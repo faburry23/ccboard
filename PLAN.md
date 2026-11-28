@@ -602,8 +602,7 @@ What `app/src-tauri` does, and nothing more:
 6. Web panes: a child webview positioned over the leaf (Tauri 2 multi-webview, feature
    `unstable`). If the spike in step 4.3 shows it is not usable, use a separate
    always-on-top window instead and write that in the Decisions log.
-7. Updater (`tauri-plugin-updater`) against GitHub releases, enabled only when builds
-   are signed.
+7. Updater (`tauri-plugin-updater`) against GitHub releases (step 4.4).
 
 ---
 
@@ -943,10 +942,10 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   field, back, reload, open in system browser.
   **Done when:** a YouTube embed URL plays; hiding the pane frees its memory (check in
   Activity Monitor and note the numbers).
-- [ ] **4.4 Signing, notarisation, updater** (M)
-  **Do:** signing in `release.yml` when secrets exist; otherwise ad-hoc signing and a
-  README note ("right-click, Open, the first time"). Updater configured but enabled
-  only for signed builds.
+- [ ] **4.4 Release build and updater** (M)
+  **Do:** `release.yml` builds the `.dmg` on a tag. The owner provides release
+  secrets later; until then the build is unsigned and the README says how to open it
+  the first time. Updater configured against GitHub releases.
   **Done when:** a tag builds a `.dmg` that opens on the owner's Mac.
 - [ ] **4.5 All-day measurement** (S)
   **Do:** eight hours open on the owner's side monitor on a working day, `make measure`
@@ -1087,7 +1086,6 @@ doing.
 | Tauri's multi-webview is not usable | The spike in 4.3 decides early. The always-on-top window is an acceptable fallback. |
 | WebKitGTK on Linux is slower and lacks codecs | Keep the board free of heavy CSS effects. Document video as a limitation on Linux. |
 | Rust compile times | Use `cargo check` in the editor; the board's dev server does not rebuild Rust. |
-| No paid Apple developer account | Ad-hoc signing for the owner's Macs. Document the right-click open. The updater stays off until builds are signed. |
 | A network feature leaks a secret from a log | Core has no network code (CI). The server binds loopback or Tailscale with identity. Notifications and webhooks carry state only. Exports redact by default. |
 | Memory grows over the day | Bounded buffers everywhere: hub queues, mounted entries, the event ring buffer, state histories capped by turn count with history on demand. The eight-hour measurement in 4.5. |
 | SQLite corruption | WAL mode, one writer, `PRAGMA quick_check` at start, `ccboard reindex` from the archive. |
@@ -1105,8 +1103,6 @@ doing.
 2. The licence. Default MIT.
 3. Where the new repository lives. Default: a sibling folder of this one.
 4. The GitHub repository, for CI and releases.
-5. When to join the Apple Developer Program (signing and notarisation, step 4.4 only;
-   nothing before phase 4 depends on it). Until then, unsigned builds.
 
 ---
 
