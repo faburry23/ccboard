@@ -16,6 +16,12 @@ repository at `../claude_visual`. `PLAN.md` points into it with paths written as
 - Already copied here: `tests/fixtures/*.jsonl` (made-up, scrubbed) and
   `docs/LOG_FORMAT.md` (the verified log format). Do not re-copy them.
 
+## The decisions are made
+The stack is final: Rust core, Tauri 2 shell, React board, one WebSocket transport
+(PLAN sections 4 and 18). Do not compare alternatives, do not propose Swift, Electron
+or anything else, do not discuss app stores or developer programmes. Start coding
+the first unticked step.
+
 ## Session start
 1. `git status` and `git log -3 --oneline`.
 2. Read `TODO.md`. Find the first unticked step in `PLAN.md` section 14.
@@ -46,8 +52,8 @@ repository at `../claude_visual`. `PLAN.md` points into it with paths written as
 - Rust 1.100 stable via rustup; `cargo-deny` installed (`cargo deny check bans`).
 - Node 22, pnpm 9 (via corepack). The Tauri CLI is a project dependency: use
   `pnpm -C app tauri dev` / `pnpm -C app tauri build`, never a global install.
-- Xcode command line tools present. No Apple Developer Program yet: builds are
-  ad-hoc signed (PLAN 4.4).
+- Xcode command line tools present. Signing and notarisation (PLAN 4.4) are a
+  phase-4 detail; nothing before phase 4 needs them, so do not bring them up.
 - `make dev | test | lint | fmt | build | measure` are the only commands you need
   once step 0.1 creates the Makefile. Before 0.1 exists, there is nothing to run.
 - Tools you may not have: `gh` (GitHub CLI) is not installed; CI runs on push.

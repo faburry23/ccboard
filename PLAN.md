@@ -1105,8 +1105,8 @@ doing.
 2. The licence. Default MIT.
 3. Where the new repository lives. Default: a sibling folder of this one.
 4. The GitHub repository, for CI and releases.
-5. When to join the Apple Developer Program (signing and notarisation). Until then,
-   ad-hoc signing.
+5. When to join the Apple Developer Program (signing and notarisation, step 4.4 only;
+   nothing before phase 4 depends on it). Until then, unsigned builds.
 
 ---
 
