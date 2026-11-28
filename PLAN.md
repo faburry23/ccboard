@@ -735,7 +735,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   **Look at:** `ref:src/ccview/model.py`.
   **Test:** serde round trip for every variant; unknown fields ignored.
   **Done when:** tests pass; `cargo doc` shows every field documented in one line.
-- [ ] **1.2 Adapter, part 1: envelope, assistant lines, prompts** (M)
+- [x] **1.2 Adapter, part 1: envelope, assistant lines, prompts** (M)
   **Do:** `adapter/claude/`: envelope fields; `assistant` lines, one block per line
   (`text`, non-empty `thinking`, `tool_use` with the one-line `summary`); `user` lines
   that are prompts, meta text, slash commands, compaction summaries; queued prompts
@@ -1136,6 +1136,11 @@ One line per decision the plan did not make: date, step, decision, why.
   `Finding`) is written `<variant>_kind` on the wire (`notice_kind`, ...): the event's `kind` is
   the variant name. Fields the reference has beyond Appendix A are kept; `FindingLevel` adds
   `Info`, which the reference's claims watcher uses. Timestamps stay strings (no date crate).
+- 2026-11-28 · 1.2 · A `system`/`turn_duration` line becomes `Notice{kind:"turn_duration",
+  text:"<ms>"}` (Appendix A has no event for it). Notice kinds keep the reference's names
+  (`command`, `command_output`, `interrupt`, `compact_summary`, ...). An adapter panic is caught
+  per line and counted as `adapter-error`. `serde_json` uses `preserve_order` so tool inputs
+  keep the log's key order.
 
 ---
 

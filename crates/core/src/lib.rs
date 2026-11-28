@@ -2,6 +2,7 @@
 //! This crate has no network code (PLAN section 4).
 #![warn(missing_docs)]
 
+pub mod adapter;
 pub mod model;
 
 /// The version of this crate.

@@ -1,0 +1,191 @@
+//! The Claude Code adapter: session-log lines to events, following `docs/LOG_FORMAT.md`.
+//!
+//! The log format is not a stable API. Unknown line types, block types and keys never
+//! stop parsing; the shapes that look like drift are counted in [`Skipped`].
+
+mod assistant;
+pub mod summary;
+mod text;
+mod user;
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use serde_json::Value;
+
+use super::{Adapter, Skipped};
+use crate::model::{Compaction, CostState, Event, EventBody, Notice, SessionMeta};
+use text::{opt_str, str_of, truthy, u64_of};
+
+/// The adapter for one Claude Code session log.
+#[derive(Debug, Default)]
+pub struct ClaudeAdapter {
+    meta: SessionMeta,
+    skipped: Skipped,
+    custom_title: bool,
+    /// Log lines seen, including malformed ones: the next event's `seq`.
+    lines: u64,
+}
+
+/// The fields every event takes from its log line.
+#[derive(Debug, Clone)]
+struct Envelope {
+    turn: u32,
+    seq: u64,
+    ts: Option<String>,
+    sidechain: bool,
+    uuid: Option<String>,
+}
+
+impl Envelope {
+    fn event(&self, body: EventBody) -> Event {
+        Event {
+            turn: self.turn,
+            seq: self.seq,
+            ts: self.ts.clone(),
+            sidechain: self.sidechain,
+            uuid: self.uuid.clone(),
+            body,
+        }
+    }
+}
+
+impl Adapter for ClaudeAdapter {
+    fn feed(&mut self, line: &[u8]) -> Vec<Event> {
+        self.lines += 1;
+        let Ok(value) = serde_json::from_slice::<Value>(line) else {
+            if !line.iter().all(u8::is_ascii_whitespace) {
+                self.skipped.add("bad-json");
+            }
+            return Vec::new();
+        };
+        if !value.is_object() {
+            self.skipped.add("bad-json");
+            return Vec::new();
+        }
+        // A bug in here must cost one line, never the session.
+        match catch_unwind(AssertUnwindSafe(|| self.line(&value))) {
+            Ok(events) => events,
+            Err(_) => {
+                self.skipped.add("adapter-error");
+                Vec::new()
+            }
+        }
+    }
+
+    fn skipped(&self) -> &Skipped {
+        &self.skipped
+    }
+
+    fn meta(&self) -> &SessionMeta {
+        &self.meta
+    }
+}
+
+impl ClaudeAdapter {
+    /// A new adapter for one session log.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn line(&mut self, d: &Value) -> Vec<Event> {
+        self.update_meta(d);
+        let kind = d.get("type").and_then(Value::as_str);
+        match kind {
+            Some("assistant") => self.assistant(d),
+            Some("user") => self.user(d),
+            Some("attachment") => self.attachment(d),
+            Some("cost-state") => vec![self.cost_state(d)],
+            Some("system") => self.system(d),
+            _ => {
+                if d.get("message").is_some() {
+                    self.skipped
+                        .add(&format!("line:{}", kind.unwrap_or("None")));
+                }
+                Vec::new()
+            }
+        }
+    }
+
+    fn update_meta(&mut self, d: &Value) {
+        let m = &mut self.meta;
+        if let Some(id) = opt_str(d, "sessionId") {
+            m.session_id = Some(id);
+        }
+        if m.cwd.is_none() {
+            m.cwd = opt_str(d, "cwd");
+            m.project = m.cwd.as_deref().and_then(project_name);
+        }
+        if let Some(version) = opt_str(d, "version") {
+            m.claude_version = Some(version);
+        }
+        if m.git_branch.is_none() {
+            m.git_branch = opt_str(d, "gitBranch");
+        }
+        if let Some(title) = opt_str(d, "customTitle") {
+            m.title = Some(title);
+            self.custom_title = true;
+        } else if let Some(title) = opt_str(d, "aiTitle").filter(|_| !self.custom_title) {
+            m.title = Some(title);
+        }
+        if let Some(ts) = opt_str(d, "timestamp") {
+            m.started.get_or_insert_with(|| ts.clone());
+            m.last = Some(ts);
+        }
+    }
+
+    fn envelope(&self, d: &Value) -> Envelope {
+        Envelope {
+            turn: self.meta.turns,
+            seq: self.lines,
+            ts: opt_str(d, "timestamp"),
+            sidechain: truthy(d, "isSidechain"),
+            uuid: opt_str(d, "uuid"),
+        }
+    }
+
+    fn cost_state(&self, d: &Value) -> Event {
+        let models = d.get("modelUsage").and_then(Value::as_object);
+        self.envelope(d).event(EventBody::CostState(CostState {
+            total_usd: d.get("totalCostUSD").and_then(Value::as_f64).unwrap_or(0.0),
+            lines_added: u64_of(d, "totalLinesAdded"),
+            lines_removed: u64_of(d, "totalLinesRemoved"),
+            model_usage: models.cloned().unwrap_or_default(),
+            api_ms: u64_of(d, "totalAPIDuration"),
+            wall_ms: u64_of(d, "totalDuration"),
+        }))
+    }
+
+    fn system(&mut self, d: &Value) -> Vec<Event> {
+        let env = self.envelope(d);
+        match str_of(d, "subtype") {
+            // Slash commands and their output are sometimes logged this way instead.
+            "local_command" => match d.get("content").and_then(Value::as_str) {
+                Some(content) => self.classify(env, content, 0, false),
+                None => Vec::new(),
+            },
+            "compact_boundary" => {
+                let meta = d.get("compactMetadata").cloned().unwrap_or(Value::Null);
+                vec![env.event(EventBody::Compaction(Compaction {
+                    trigger: opt_str(&meta, "trigger"),
+                    pre_tokens: meta.get("preTokens").and_then(Value::as_u64),
+                    post_tokens: meta.get("postTokens").and_then(Value::as_u64),
+                }))]
+            }
+            "turn_duration" => match d.get("durationMs").and_then(Value::as_u64) {
+                Some(ms) => vec![env.event(EventBody::Notice(Notice {
+                    kind: "turn_duration".into(),
+                    text: ms.to_string(),
+                }))],
+                None => Vec::new(),
+            },
+            _ => Vec::new(),
+        }
+    }
+}
+
+/// The last part of a folder path, the project's name.
+fn project_name(cwd: &str) -> Option<String> {
+    let trimmed = cwd.trim_end_matches(['/', '\\']);
+    let name = trimmed.rsplit(['/', '\\']).next()?;
+    (!name.is_empty()).then(|| name.to_string())
+}
