@@ -4,6 +4,10 @@ mod common;
 
 use ccboard_core::adapter::Adapter;
 use ccboard_core::adapter::claude::ClaudeAdapter;
+use std::collections::HashMap;
+
+use ccboard_core::adapter::claude::RAW_DATA_KEY;
+use ccboard_core::model::{ErrorKind, Event, EventBody, ToolResult};
 use common::{feed_json, parse};
 use serde_json::json;
 
@@ -80,7 +84,7 @@ fn turns_are_numbered_from_one_at_each_prompt() {
     assert!(seqs.windows(2).all(|w| w[0] <= w[1]), "seq follows the log");
 }
 
-fn notices(events: &[ccboard_core::model::Event]) -> Vec<(String, String)> {
+fn notices(events: &[Event]) -> Vec<(String, String)> {
     of!(events, Notice)
         .iter()
         .map(|n| (n.kind.clone(), n.text.clone()))
@@ -179,7 +183,7 @@ fn sidechain_call_is_labelled_not_dropped() {
     let (_, events) = parse("mixed.jsonl");
     let side = events
         .iter()
-        .find(|e| matches!(&e.body, ccboard_core::model::EventBody::ToolCall(c) if c.id == "toolu_side"))
+        .find(|e| matches!(&e.body, EventBody::ToolCall(c) if c.id == "toolu_side"))
         .unwrap();
     assert!(side.sidechain);
 }
@@ -268,6 +272,10 @@ fn unknown_shapes_are_counted_by_kind() {
     );
     feed_json(
         &mut adapter,
+        json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "never", "content": "x"}]}}),
+    );
+    feed_json(
+        &mut adapter,
         json!({"type": "telepathy", "message": {"content": "?"}}),
     );
     feed_json(
@@ -280,8 +288,9 @@ fn unknown_shapes_are_counted_by_kind() {
     assert_eq!(s.get("block:hologram"), 1);
     assert_eq!(s.get("line:telepathy"), 1);
     assert_eq!(s.get("bad-json"), 1);
-    assert_eq!(s.total(), 3, "known noise and blank lines are not drift");
-    assert!(s.summary(4).starts_with("3 unknown shapes in this log ("));
+    assert_eq!(s.get("orphan-result"), 1);
+    assert_eq!(s.total(), 4, "known noise and blank lines are not drift");
+    assert!(s.summary(4).starts_with("4 unknown shapes in this log ("));
     assert_eq!(ClaudeAdapter::new().skipped().summary(4), "");
 }
 
@@ -300,6 +309,199 @@ fn fixtures_have_no_unknown_shapes() {
             adapter.skipped()
         );
     }
-    let (adapter, _) = parse("mixed.jsonl"); // malformed lines on purpose
+    // malformed lines and a result without its call, on purpose
+    let (adapter, _) = parse("mixed.jsonl");
     assert_eq!(adapter.skipped().get("bad-json"), 2);
+    assert_eq!(adapter.skipped().get("orphan-result"), 1);
+    assert_eq!(adapter.skipped().total(), 3);
+}
+
+// ---- tool results -------------------------------------------------------------------
+
+fn results(events: &[Event]) -> HashMap<String, ToolResult> {
+    of!(events, ToolResult)
+        .into_iter()
+        .map(|r| (r.tool_use_id.clone(), r.clone()))
+        .collect()
+}
+
+#[test]
+fn real_session_pairs_out_of_order_results() {
+    // In tasks.jsonl a TaskUpdate result lands before the Bash result it followed.
+    let (adapter, events) = parse("tasks.jsonl");
+    let bash: Vec<&ToolResult> = of!(events, ToolResult)
+        .into_iter()
+        .filter(|r| r.tool.as_deref() == Some("Bash"))
+        .collect();
+    let outputs: Vec<&str> = bash.iter().map(|r| r.content.as_str()).collect();
+    assert_eq!(outputs, ["one", "two", "three"]);
+    assert!(bash.iter().all(|r| r.exit_code == Some(0) && !r.is_error));
+    assert!(bash.iter().all(|r| r.duration_ms.is_some()));
+    assert!(
+        adapter.pending_ids().is_empty(),
+        "every call got its result"
+    );
+}
+
+#[test]
+fn bash_results() {
+    let (_, events) = parse("mixed.jsonl");
+    let r = results(&events);
+    let ok = &r["toolu_bash_ok"];
+    assert_eq!(ok.content, "1 passed in 0.01s");
+    assert_eq!(
+        (ok.exit_code, ok.is_error, ok.duration_ms),
+        (Some(0), false, Some(1500))
+    );
+    assert_eq!(ok.error_kind, ErrorKind::None);
+
+    let fail = &r["toolu_bash_fail"];
+    assert!(fail.is_error);
+    assert_eq!(fail.exit_code, Some(2));
+    assert_eq!(fail.error_kind, ErrorKind::ExitCode);
+    assert!(
+        fail.content.starts_with("python: can't open file"),
+        "Exit code prefix stripped"
+    );
+
+    let grep = &r["toolu_grep"];
+    assert!(!grep.is_error);
+    assert_eq!(grep.benign_nonzero.as_deref(), Some("No matches found"));
+    assert_eq!(grep.exit_code, None);
+
+    let denied = &r["toolu_denied"];
+    assert!(denied.is_error && denied.exit_code.is_none());
+    assert_eq!(denied.error_kind, ErrorKind::Denied);
+    assert_eq!(
+        denied.data[RAW_DATA_KEY], "User rejected tool use",
+        "a string toolUseResult is kept"
+    );
+
+    let big = &r["toolu_big"];
+    let spilled = big
+        .spilled_path
+        .as_ref()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    assert!(spilled.ends_with("/tool-results/b1.txt"));
+    assert_eq!(big.content, "line 1", "wrapper stripped, preview kept");
+}
+
+#[test]
+fn edit_and_write_results_keep_structured_data() {
+    let (_, events) = parse("mixed.jsonl");
+    let r = results(&events);
+    let edit = &r["toolu_edit1"];
+    assert_eq!(edit.tool.as_deref(), Some("Edit"));
+    assert!(!edit.is_error, "is_error absent in the log means false");
+    let lines = &edit.data["structuredPatch"][0]["lines"];
+    assert_eq!(lines.as_array().unwrap().last().unwrap(), "+print('hello')");
+    assert_eq!(r["toolu_write1"].data["type"], "create");
+}
+
+#[test]
+fn tool_result_data_is_trimmed_to_what_the_board_uses() {
+    let (_, events) = parse("mixed.jsonl");
+    let r = results(&events);
+    let write = &r["toolu_write1"].data;
+    assert!(!write.contains_key("content") && !write.contains_key("originalFile"));
+    assert_eq!(write["type"], "create");
+    let edit = &r["toolu_edit1"].data;
+    assert!(!edit.contains_key("oldString") && !edit.contains_key("originalFile"));
+    assert!(edit.contains_key("structuredPatch"));
+    let bash = &r["toolu_bash_ok"].data;
+    assert_eq!(bash["stdout"], "1 passed in 0.01s");
+    assert!(!bash.contains_key("noOutputExpected"));
+}
+
+#[test]
+fn list_content_result_with_image() {
+    let (_, events) = parse("mixed.jsonl");
+    let shot = &results(&events)["toolu_shot"];
+    assert_eq!(
+        (shot.content.as_str(), shot.images),
+        ("Screenshot taken", 1)
+    );
+}
+
+#[test]
+fn sidechain_result_is_labelled() {
+    let (_, events) = parse("mixed.jsonl");
+    let side = events
+        .iter()
+        .find(|e| matches!(&e.body, EventBody::ToolResult(r) if r.tool_use_id == "toolu_side"))
+        .unwrap();
+    assert!(side.sidechain);
+    assert_eq!(results(&events)["toolu_side"].tool.as_deref(), Some("Read"));
+}
+
+#[test]
+fn result_without_seen_call() {
+    // The follower started late: the call was never seen.
+    let (_, events) = parse("mixed.jsonl");
+    let r = &results(&events)["toolu_unseen"];
+    assert_eq!((r.tool.as_deref(), r.duration_ms), (None, None));
+}
+
+#[test]
+fn ask_user_question_answers_are_kept() {
+    let (_, events) = parse("questions.jsonl");
+    let r = &results(&events)["toolu_ask1"];
+    let answers = r.data["answers"].as_object().unwrap();
+    assert_eq!(answers["Which test runner should the demo use?"], "pytest");
+}
+
+#[test]
+fn second_result_for_one_call_is_a_notice() {
+    let (_, events) = parse("interrupted.jsonl");
+    assert_eq!(of!(events, ToolCall).len(), 1);
+    let rs = of!(events, ToolResult);
+    assert_eq!(rs.len(), 1);
+    assert_eq!(rs[0].content, "done");
+    assert!(!rs[0].is_error);
+    let interrupted: Vec<&Event> = events
+        .iter()
+        .filter(|e| matches!(&e.body, EventBody::Notice(n) if n.kind == "interrupted"))
+        .collect();
+    assert_eq!(interrupted.len(), 1);
+    let EventBody::Notice(n) = &interrupted[0].body else {
+        unreachable!()
+    };
+    assert_eq!(n.text, "Request interrupted by user for tool use");
+    assert_eq!(interrupted[0].turn, 1);
+    assert_eq!(
+        interrupted[0].ts.as_deref(),
+        Some("2026-11-25T10:00:11.000Z")
+    );
+}
+
+#[test]
+fn second_plain_result_is_counted() {
+    let mut adapter = ClaudeAdapter::new();
+    let call = json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash"}]}});
+    let result = json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}});
+    feed_json(&mut adapter, call);
+    assert_eq!(feed_json(&mut adapter, result.clone()).len(), 1);
+    assert!(feed_json(&mut adapter, result).is_empty());
+    assert_eq!(adapter.skipped().get("second-result"), 1);
+}
+
+#[test]
+fn answered_and_pending_ids_are_bounded() {
+    let mut adapter = ClaudeAdapter::with_max_ids(3);
+    for i in 0..5 {
+        feed_json(
+            &mut adapter,
+            json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": format!("t{i}"), "name": "Bash"}]}}),
+        );
+    }
+    assert_eq!(adapter.pending_ids(), ["t2", "t3", "t4"]);
+    for id in ["t2", "t3", "t4", "t9"] {
+        feed_json(
+            &mut adapter,
+            json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": id, "content": "ok"}]}}),
+        );
+    }
+    assert_eq!(adapter.answered_ids(), ["t3", "t4", "t9"]);
 }

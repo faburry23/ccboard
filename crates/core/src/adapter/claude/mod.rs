@@ -4,8 +4,11 @@
 //! stop parsing; the shapes that look like drift are counted in [`Skipped`].
 
 mod assistant;
+mod bounded;
+mod result;
 pub mod summary;
 mod text;
+mod time;
 mod user;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -14,6 +17,9 @@ use serde_json::Value;
 
 use super::{Adapter, Skipped};
 use crate::model::{Compaction, CostState, Event, EventBody, Notice, SessionMeta};
+use bounded::BoundedMap;
+use result::PendingCall;
+pub use result::{DATA_KEYS, RAW_DATA_KEY};
 use text::{opt_str, str_of, truthy, u64_of};
 
 /// The adapter for one Claude Code session log.
@@ -24,6 +30,10 @@ pub struct ClaudeAdapter {
     custom_title: bool,
     /// Log lines seen, including malformed ones: the next event's `seq`.
     lines: u64,
+    /// Calls still waiting for their result.
+    calls: BoundedMap<PendingCall>,
+    /// Ids that already produced a result.
+    answered: BoundedMap<()>,
 }
 
 /// The fields every event takes from its log line.
@@ -85,6 +95,26 @@ impl ClaudeAdapter {
     /// A new adapter for one session log.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// An adapter that remembers at most `max` pending and `max` answered call ids
+    /// (10,000 by default).
+    pub fn with_max_ids(max: usize) -> Self {
+        Self {
+            calls: BoundedMap::new(max),
+            answered: BoundedMap::new(max),
+            ..Self::default()
+        }
+    }
+
+    /// The ids of calls still waiting for their result, oldest first.
+    pub fn pending_ids(&self) -> Vec<&str> {
+        self.calls.ids()
+    }
+
+    /// The ids of calls that got their result, oldest first (bounded).
+    pub fn answered_ids(&self) -> Vec<&str> {
+        self.answered.ids()
     }
 
     fn line(&mut self, d: &Value) -> Vec<Event> {

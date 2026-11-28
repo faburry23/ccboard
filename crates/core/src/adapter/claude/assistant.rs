@@ -2,9 +2,10 @@
 
 use serde_json::{Map, Value};
 
-use super::ClaudeAdapter;
+use super::result::PendingCall;
 use super::summary::call_summary;
 use super::text::{block_type, str_of, truthy};
+use super::{ClaudeAdapter, Envelope};
 use crate::model::{AssistantText, Event, EventBody, Thinking, ToolCall};
 
 /// Block types seen in real logs; anything else is counted as possible drift.
@@ -32,14 +33,20 @@ impl ClaudeAdapter {
                 is_error,
                 model: model.clone(),
             };
-            if let Some(body) = self.assistant_block(block, text) {
+            if let Some(body) = self.assistant_block(block, &env, text) {
                 out.push(env.event(body));
             }
         }
         out
     }
 
-    fn assistant_block(&mut self, b: &Value, template: AssistantText) -> Option<EventBody> {
+    fn assistant_block(
+        &mut self,
+        b: &Value,
+        env: &Envelope,
+        template: AssistantText,
+    ) -> Option<EventBody> {
+        let (ts, sidechain) = (&env.ts, env.sidechain);
         let kind = block_type(b);
         match kind {
             Some("text") if !str_of(b, "text").trim().is_empty() => {
@@ -54,7 +61,14 @@ impl ClaudeAdapter {
                 }))
             }
             Some("tool_use") if !str_of(b, "id").is_empty() => {
-                Some(EventBody::ToolCall(tool_call(b)))
+                let call = tool_call(b);
+                let pending = PendingCall {
+                    call: call.clone(),
+                    ts: ts.clone(),
+                    sidechain,
+                };
+                self.calls.insert(&call.id, pending);
+                Some(EventBody::ToolCall(call))
             }
             Some(k) if ASSISTANT_BLOCKS.contains(&k) => None,
             _ => {

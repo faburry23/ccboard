@@ -26,7 +26,10 @@ impl ClaudeAdapter {
                 }
             }
             if blocks.iter().any(|b| block_type(b) == Some("tool_result")) {
-                return Vec::new(); // tool results: step 1.3
+                let results = blocks
+                    .iter()
+                    .filter(|b| block_type(b) == Some("tool_result"));
+                return results.flat_map(|b| self.result(b, d)).collect();
             }
         }
         if truthy(d, "isMeta") {

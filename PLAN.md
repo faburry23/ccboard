@@ -745,7 +745,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   `ref:src/ccview/summary.py`; `ref:tests/test_parser.py`.
   **Test:** port the parser tests that cover these parts.
   **Done when:** ported tests pass; `Skipped` is zero on every fixture for these parts.
-- [ ] **1.3 Adapter, part 2: tool results** (M)
+- [x] **1.3 Adapter, part 2: tool results** (M)
   **Do:** pair `tool_result` to its call by `tool_use_id`; `is_error` rules (absent =
   false; `returnCodeInterpretation` = benign); error kind by content prefix;
   `toolUseResult` as object, list or string; keep the `DATA_KEYS` subset in
@@ -1141,6 +1141,11 @@ One line per decision the plan did not make: date, step, decision, why.
   (`command`, `command_output`, `interrupt`, `compact_summary`, ...). An adapter panic is caught
   per line and counted as `adapter-error`. `serde_json` uses `preserve_order` so tool inputs
   keep the log's key order.
+- 2026-11-28 · 1.3 · A `toolUseResult` that is a string or a list is kept whole in
+  `ToolResult.data["value"]` (`data` is a map). Timestamps are parsed by a small ISO-8601
+  function in the adapter (`time.rs`) instead of a date crate. `error_kind` is `ExitCode` for an
+  `Exit code N` prefix, `Denied` for the two denial phrases, `BadCall` for `<tool_use_error>`,
+  else `Other`.
 
 ---
 
