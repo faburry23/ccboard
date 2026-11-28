@@ -1,0 +1,77 @@
+# Protocol
+
+The board and the core talk through JSON frames over one WebSocket to the local server.
+This is true in the desktop app and in a browser tab. Events inside frames are described
+in [the event model](../PLAN.md#appendix-a--events).
+
+## Connecting
+
+1. The client connects to `ws://127.0.0.1:<port>/ws` and sends
+   `{"type":"hello","v":1,"token":"<token>","client":"board"}`.
+2. The server answers `{"type":"welcome","v":1,"server":{"version":"0.1.0"}}`, or closes
+   the connection with code 4403 when the token is wrong.
+3. The client sends `{"type":"subscribe","sub":"main","project":null,"history":"all"}`.
+   `project: null` means the session the locator picks for the server's folder; a path
+   means that project; `"any": true` means the newest live session anywhere.
+4. The server sends `session` (which session), then `snapshot` frames (history in chunks
+   under 1 MB, `more: true` until the last), then live `events`, `state` and `status`
+   frames as things happen.
+5. The client sends `select` when the user clicks; the server broadcasts it to every other
+   client on that session.
+6. The client sends `ping` every 20 s; the server closes a connection that is silent for
+   60 s. The client reconnects with backoff (1, 2, 4, 8, 15 s) and shows "last update N s
+   ago".
+
+## Rules
+
+- Unknown frame types and unknown fields are ignored by both sides.
+- Every frame carries `sub` when it belongs to a subscription.
+- Events on the wire carry a `kind` field equal to the event's variant name.
+
+## Client to server
+
+| type | fields | meaning |
+|---|---|---|
+| `hello` | `v: 1`, `token`, `client: "board"\|"cli"\|"test"` | first frame; wrong token closes with 4403 |
+| `subscribe` | `sub`, `project: string\|null`, `session?: string`, `any?: bool`, `history: "all"\|"tail"\|number` | follow a session |
+| `unsubscribe` | `sub` | |
+| `select` | `sub`, `turn`, `call?`, `file?` | the user selected something |
+| `history` | `sub`, `turn` | events of one turn no longer in the client's window |
+| `state_get` | `sub`, `slice` | full snapshot of one slice |
+| `notes_get` / `notes_set` | `sub`, `text?` | |
+| `marks_get` / `marks_set` | `sub`, `turns: number[]` | bookmarks |
+| `layouts_list` / `layout_get` / `layout_put` / `layout_delete` | `name?`, `tree?` | |
+| `settings_get` / `settings_put` | `values?` | includes changed keys |
+| `sessions` | `query?` | archived sessions |
+| `search` | `query`, `limit` | full-text search |
+| `stats` | `since?`, `project?` | |
+| `export` | `session`, `format`, `redact: bool`, `full: bool` | |
+| `replay` | `session`, `speed: number` | open an archived session as a subscription |
+| `system_on` / `system_off` | `sub` | system samples |
+| `shell` | `action: "notify"\|"open_url"\|"save"`, `args` | native actions through the Shell trait |
+| `ping` | | every 20 s |
+
+## Server to client
+
+| type | fields | meaning |
+|---|---|---|
+| `welcome` | `v: 1`, `server{version, pid, started}` | |
+| `session` | `sub`, `session{id, path, cwd, project, title, started}`, `meta`, `switched: bool` | after `switched: true` the board resets its panes |
+| `none` | `sub`, `project`, `recent: string[]` | no session yet |
+| `snapshot` | `sub`, `events[]`, `more: bool`, `tail_seq` | history in chunks |
+| `events` | `sub`, `events[]`, `replay: bool`, `history: bool` | |
+| `state` | `sub`, `slice`, `snapshot?`, `delta?` | derived state |
+| `status` | `sub`, `state`, `detail`, `since`, `doing` | on change and every 5 s |
+| `select` | `sub`, `turn`, `call?`, `file?`, `origin` | from another client |
+| `recorder` | `sub`, `on: bool`, `stopped?: string` | |
+| `system` | `sub`, `sample{cpu_per_core[], mem, swap, load, claude{cpu, rss}}` | |
+| `skipped` | `sub`, `counts` | drift counters, on change |
+| `notes`, `marks`, `layouts`, `layout`, `settings`, `sessions`, `search`, `stats`, `export` | replies | |
+| `error` | `code`, `message`, `sub?` | non-fatal |
+| `pong` | | |
+
+## HTTP
+
+- `GET /` and static files, with `Cache-Control: no-store`.
+- `GET /api/health`, without a token.
+- `GET /api/export/<id>?format=&redact=&full=`, with the token in `Authorization: Bearer`.

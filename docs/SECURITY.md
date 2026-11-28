@@ -1,0 +1,51 @@
+# Security
+
+ccboard watches Claude Code by reading the files Claude Code already writes. This page
+lists everything it reads, writes and listens on, and what it never does. `ccboard audit`
+prints the same list with the real paths on your machine and the port in use.
+
+## What it reads
+
+| Path | What |
+|---|---|
+| `~/.claude/projects/<project>/<session-id>.jsonl` | the session log Claude Code writes |
+| `~/.claude/projects/<project>/<session-id>/tool-results/*.txt` | large tool outputs Claude Code spilled to disk |
+| `~/.claude/sessions/<pid>.json` | whether a Claude Code process is live and what it is doing |
+
+If `CLAUDE_CONFIG_DIR` is set, ccboard reads under that folder instead of `~/.claude`.
+
+## What it writes
+
+| Path | When | What |
+|---|---|---|
+| `~/.claude/settings.json` | once, only when you run `ccboard init` and answer `y` | the hook registration |
+| `<app dir>/ccboard.sqlite` | while recording is on | the index used for search and statistics |
+| `<app dir>/archive/<session-id>.jsonl` and `<app dir>/archive/<session-id>/tool-results/` | while recording is on | copies of the session logs |
+| `<app dir>/sessions/<session-id>.json` | when the hook runs | which log belongs to the live session |
+| `<app dir>/wake` | when the hook runs | touched so the board refreshes at once |
+| `<app dir>/debug.log` | only when `CCBOARD_DEBUG=1` | debug messages |
+
+`<app dir>` is `~/Library/Application Support/ccboard` on macOS, the platform's data
+directory on Linux and Windows, or `$CCBOARD_DIR` when that is set. Nothing else is
+written.
+
+## What it listens on
+
+- `127.0.0.1` on a random free port: the local server the board connects to. Every
+  WebSocket connection must present a random token created at start. Requests whose
+  `Origin` does not match their `Host` are refused.
+- With `--tailscale` only: `tailscale serve` on top of the local server, so devices on
+  your own tailnet can open the board. Requests must carry a Tailscale login, and
+  `--allow LOGIN` limits which logins are accepted.
+
+## What never happens
+
+- ccboard never sends input to Claude Code, never runs `claude`, and never controls it.
+- It never reads `~/.claude/.credentials*`, any keychain, or any environment variable
+  ending in `_API_KEY`.
+- The core library contains no network code. CI fails if it ever depends on an HTTP or
+  WebSocket library.
+- Git commands are read-only: `status`, `log`, `diff`, `rev-parse`, `branch`, `show`.
+- Notifications and webhooks carry the state (for example "needs approval") and the pane
+  name, never the content of the session.
+- Exports redact secrets by default.

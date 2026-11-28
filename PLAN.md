@@ -720,7 +720,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   `release.yml` on tags `v*` with `tauri-apps/tauri-action` building `.dmg`,
   `.AppImage`, `.deb`, `.msi`; signing steps run only when the secrets exist.
   **Done when:** a push is green on three OSes; a test tag produces four artefacts.
-- [ ] **0.3 Docs and fixtures** (S)
+- [x] **0.3 Docs and fixtures** (S)
   **Do:** `docs/LOG_FORMAT.md` and `tests/fixtures/*.jsonl` were already copied by the
   lead when the repository was created; check they are there and do not change them.
   Write `docs/SECURITY.md` from section 11; `docs/MEASURE.md` from
@@ -1129,6 +1129,9 @@ One line per decision the plan did not make: date, step, decision, why.
   React). The template's `@tauri-apps/api` and opener plugin are removed: no Tauri IPC in the board.
 - 2026-11-28 · 0.1 · Bundle id `com.felipeburry.ccboard` (pattern of section 17.1). `make
   measure` prints a placeholder until `ccboard measure` exists.
+- 2026-11-28 · 0.3 · The markdown link check is `scripts/check-links.mjs` (Node, no new
+  dependency): relative links and `#anchors` only; external links are not fetched, so lint
+  stays offline.
 
 ---
 
