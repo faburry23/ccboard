@@ -1,0 +1,17 @@
+# Rust
+target/
+# Node
+node_modules/
+app/dist/
+app/src-tauri/gen/
+app/src-tauri/target/
+sdk/*/dist/
+# Test and tool output
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.snap.new
+coverage/
+.insta/
+# OS
+.DS_Store

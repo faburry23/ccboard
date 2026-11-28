@@ -1,0 +1,1261 @@
+# ccboard — the plan
+
+A desktop monitor for Claude Code sessions, built with Rust and Tauri.
+Written 2026-11-26 by the lead. Rewritten the same day for clarity.
+
+This document is the complete specification. It is written for an engineer who
+codes well but has not seen this project before. Read it top to bottom once
+before writing any code. Then work the phases in section 14 in order.
+
+The current product, `ccview`, lives in this repository (Python, Textual). It is the
+**reference**. We are not extending it. We are rebuilding it with a different user
+interface and a different language, and we reuse its knowledge: the log format, the
+parsing rules, the watchers, the tests and the fixtures. Paths written as `ref:` point
+into this repository, for example `ref:src/ccview/parser.py`. Keep this repository
+checked out next to the new one so the paths resolve as `../claude_visual/...`.
+
+The working name of the new product is `ccboard`. The owner may rename it later.
+
+---
+
+## 1. What we are building
+
+A window that shows what Claude Code is doing, live, in many small panes at once.
+Think of a factory control room: every instrument is visible all the time, and you can
+zoom into one of them when you need detail.
+
+- It runs on a second monitor while the user works with Claude Code in a terminal or
+  an IDE.
+- It **reads** the session log file that Claude Code writes. It never writes to Claude,
+  never sends keystrokes, never calls any API, never touches credentials.
+- It must be **light**: open all day, 0 % CPU when nothing happens, small memory.
+- It must be **nice**: real colours, two themes, readable from a distance, smooth.
+- It must work on macOS first, and build for Linux and Windows from the same code.
+- The same user interface also opens in a browser tab, on the same machine or on
+  another device on the user's private network. No special code for any device.
+
+### 1.1 What we are NOT building
+Do not build any of these, even if they look useful or easy:
+
+- Anything that sends input to Claude Code or controls it.
+- A terminal emulator inside the app. The user keeps their own terminal.
+- Electron. We use Tauri.
+- Native user interfaces per operating system. One web user interface for all.
+- Support for other coding agents. Only Claude Code.
+- Mobile apps, app stores, watches, accounts, servers for other people, team features.
+- A plugin marketplace or a plugin store. User panes (phase 8) load from a local folder only.
+
+If a step seems to need one of these, stop and ask the owner.
+
+---
+
+## 2. Words used in this document
+
+| Word | Meaning |
+|---|---|
+| **Session** | One Claude Code conversation. One `.jsonl` log file. One session id. |
+| **Log line** | One line of the `.jsonl` file. One JSON object. |
+| **Event** | One parsed fact from the log: a prompt, a tool call, a result, a to-do update... (Appendix A). |
+| **Turn** | One user prompt and everything Claude does until the next user prompt. Turns are numbered from 1. |
+| **Adapter** | The code that turns log lines into events. There is one adapter: Claude Code. |
+| **Derived state** | Structures built from the events: the list of turns, of files touched, of tests run, the cost... |
+| **Follower** | For one session: finds the log, reads new lines as they appear, runs the adapter, updates derived state. |
+| **Hub** | Holds followers and sends their output to connected clients. |
+| **Frame** | One JSON message between the hub and a client (Appendix B). |
+| **Board** | The user interface: the window with the panes. A web page. |
+| **Pane** | One module of the board that shows one kind of information (commands, diffs, cost...). |
+| **Tile** | The small rendering of a pane: a few lines, no scrolling. |
+| **Full view** | The large rendering of a pane: everything, with scrolling and controls. |
+| **Leaf** | One rectangle of the layout that holds one pane. |
+| **Layout** | The tree of splits and leaves. Saved by name. |
+| **Strip** | The bar across the top of the board that shows the session's state. |
+| **Selection** | The turn (or tool call, or file) the user clicked. Every pane highlights it. |
+| **Following** | A pane that scrolls to the newest entry by itself. |
+| **Paused** | A pane that stopped following because the user is looking at something. |
+| **Passive pane** | A pane that only redraws when new data arrives. |
+| **Active pane** | A pane that has its own loop (a game, an animated chart, a web page). |
+| **Finding** | Something a watcher noticed: a dangerous command, a secret in an output, an unverified claim. |
+| **Live status** | What Claude Code is doing right now: working, your turn, needs approval, needs input, not running. |
+| **Hook** | A small command Claude Code runs on events (session start, notification, stop). Ours tells the app which session is live. |
+| **Pointer file** | A file our hook writes with the path of the live session's log. |
+| **Wake file** | A file our hook touches so the follower re-reads immediately. |
+| **Skipped** | Counters of log lines or blocks the adapter did not understand. Shown to the user. |
+
+---
+
+## 3. How the user experiences it
+
+### 3.1 First run
+1. The user installs the app and opens it. A tray (menu bar) icon appears. A window
+   opens with the board, empty, and one sentence: "No Claude Code session found in a
+   project yet. Run `ccboard init` to install the hook, or start Claude Code."
+2. The user runs `ccboard init` in a terminal. It shows the JSON snippet to add to
+   `~/.claude/settings.json`, asks "Add it now? [y/N]", and adds it on `y`.
+3. The user starts `claude` in a project folder. Within one second the strip shows the
+   project and the state, and the panes start filling.
+
+### 3.2 The board
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ ◐ WORKING · 1m20s · $ uv run pytest -q           claude_visual · turn 14    │  ← strip
+├───────────────────────┬─────────────────────────┬───────────────────────────┤
+│▌commands        3 ✗   │▌diffs           2 files │▌todos            4/9      │
+│ ...                   │ ...                     │ ...                       │  ← panes
+│                       │                         │                           │
+├───────────────────────┼─────────────────────────┼───────────────────────────┤
+│▌messages              │▌tests          12 ✓ 1 ✗ │▌cost        $4.21 · 62 %  │
+│ ...                   │ ...                     │ ...                       │
+└───────────────────────┴─────────────────────────┴───────────────────────────┘
+```
+
+- **The strip** (top, full width, large type): a state icon and word in the state's
+  colour, how long in that state, what Claude is doing right now (the running
+  command, the file being edited, or "thinking"), the project name, the turn number.
+  With several sessions running, one row per session; clicking a row switches the
+  board to that session.
+- **The panes** fill the rest in a fixed layout of splits. Each pane has a frame: a
+  3 px coloured edge on the left and a title row with the pane's name and its own
+  counters. The edge is neutral when quiet, accent-coloured when something arrived in
+  the last 5 s, red when the pane holds a danger finding or something that needs the
+  user. An alarm (a finding, an approval prompt) pulses the edge three times. Nothing
+  ever moves or rearranges by itself.
+- **Tile or full view.** A pane shows its tile when its leaf is small (below the
+  pane's declared threshold) and its full view when the leaf is large. The user does
+  not choose; the size does.
+- **Zoom.** Press `z`, double-click a title row, or tap a tile: that pane fills the
+  board as a full view. Press `Esc` or `z`: back, with the board exactly as it was. The
+  other panes kept updating while zoomed.
+- **Selection.** Click an entry (a command, a turn, a file) in any pane: every other
+  pane highlights what it has for that turn and scrolls to it if it is in full view.
+  `[` and `]` move the selection one turn back or forward in every pane.
+- **Idle looks idle.** When Claude is not working, nothing animates, no spinner, no
+  timer. The strip says "YOUR TURN" or "NOT RUNNING" and stays still.
+
+### 3.3 Inside a full view
+These behaviours come from the reference and must be kept the same:
+
+- **Following.** The pane scrolls to the newest entry while Claude works. It pauses
+  when the user scrolls up, clicks, expands an entry, filters, or when a selection
+  arrives from another pane. A "paused" marker appears at the bottom: "⏸ paused ·
+  following again in 20 s · click or press f". It follows again after 20 s without
+  interaction, on `End` or `f`, on a click on the marker, or when scrolled to the
+  bottom. Entries that arrive while paused start under a thin "── new ──" divider.
+- **History.** A pane keeps the newest 2,000 entries. Selecting an older turn asks the
+  hub for that turn's events and rebuilds the pane from there, with a marker
+  "⟲ history from turn N · End for live".
+- **Filter.** `/` opens a text box in the pane. Only entries containing the text stay
+  visible. `Esc` clears it.
+- **Expand.** `Enter` or double-click on an entry shows all of it (full output, full
+  diff, full prompt). Again collapses.
+- **Copy.** `y` copies the entry's main text (the command, the path, the prompt).
+  `Y` copies its output or diff.
+- **Bookmarks.** `b` bookmarks the selected turn (again removes it). `B` selects the
+  next bookmarked turn. Bookmarks show in the turns pane and in exports.
+
+### 3.4 Keys
+Every key has an id, a default, a description and a scope. The settings screen lists
+them, lets the user change one by pressing the new key, refuses clashes and says why,
+and every hint in the interface shows the current key. Defaults:
+
+| id | key | what | scope |
+|---|---|---|---|
+| `zoom` | `z` | zoom the focused pane / back | board |
+| `back` | `Escape` | leave zoom, clear filter, close dialogs | board (fixed, not changeable) |
+| `prev_turn` / `next_turn` | `[` / `]` | move the selection one turn | board |
+| `follow` | `f` | follow again in every paused pane | board |
+| `filter` | `/` | filter box in the focused pane | board |
+| `copy` / `copy_more` | `y` / `Y` | copy the entry / its output or diff | board |
+| `mark` / `next_mark` | `b` / `B` | bookmark / next bookmark | board |
+| `export` | `e` | export dialog | board |
+| `settings` | `,` | settings screen | board |
+| `sessions` | `s` | sessions screen | board |
+| `focus_left/right/up/down` | `Alt+arrows` | move focus between panes | board (fixed) |
+| `expand` | `Enter` | expand or collapse the entry | entries |
+| `select` | `click` | select the entry | entries (fixed) |
+| `toggle_done` | `d` | todos, tasks: show finished items | pane |
+| `failures_only` | `x` | commands, tasks: only failures | pane |
+| `notes_toggle` | `n` | messages: show progress notes | pane |
+| `files_touched` | `t` | files: touched only | pane |
+| `files_view` | `v` | files: file or its changes | pane |
+| `files_history` | `h` | files: the file's versions | pane |
+| `new_entry` | `Ctrl+n` | notes: new timestamped entry | pane |
+
+Clash rules (port from `ref:src/ccview/keys.py` and `ref:tests/test_keys.py`, with the
+fixes the review of 2026-11-26 asked for):
+1. Two actions with the same scope may not share a key.
+2. A board-scope key may not equal a pane-scope or entries-scope key (the pane's would
+   hide the board's while that pane has focus).
+3. An entries-scope key may not equal a pane-scope key (an entry has focus almost
+   always, so the pane's key would be unreachable).
+4. Exception to 1–3: two actions that are both still at their defaults may overlap.
+5. Fixed keys (`Escape`, `Tab`, arrows with any modifier, `Home`, `End`, `PageUp`,
+   `PageDown`, `Ctrl+c`, `Ctrl+q`, `Cmd+q`, `Cmd+w`) cannot be assigned.
+
+### 3.5 Active panes: games, charts, web pages
+- A **passive** pane (every information pane) may stay visible all day. It does no work
+  between data updates.
+- An **active** pane runs its loop only while it is **visible and zoomed or focused**.
+  As a tile it shows a static card (the game's name and high score, and "Claude is
+  working, play while you wait" when the state is working). When hidden, unfocused,
+  zoomed away, or when the window is minimised, its loop **stops**. When Claude's
+  state changes to needs-approval or needs-input, an active pane stops and shows the
+  state in large type; the strip pulses.
+- Games: the runner (port of `ref:src/ccview/ui/play.py`) and snake. Keys reach the game
+  only while it has focus.
+- A **web pane** shows a web page (documentation, a video) inside the app. It is an
+  active pane: unloaded when hidden. It never receives session data.
+
+### 3.6 Other screens
+- **Settings** (`,`): theme (system, dark, light), density (comfortable, compact),
+  follow-again seconds (20), notifications on/off per event, launch at login, recording
+  on/off, archive retention (days, MB), keys, the Tailscale option (phase 7).
+- **Sessions** (`s`): a table of archived sessions (date, project, title, turns, cost,
+  size) with a search box. Opening one shows it on the board, read-only, replayed at
+  a chosen speed. A "back to live" button returns to the live session.
+- **Export** (`e`): format (Markdown, HTML, JSON, review), redact secrets (on), full
+  outputs (off). Saves through the system dialog. In a browser tab it downloads.
+
+### 3.7 Tray and notifications (desktop app only)
+- The tray icon shows the state with one of five icons: working, your turn, needs
+  approval, needs input, not running. Its menu: Open board, Sessions, Recording on/off,
+  Launch at login, Quit.
+- Closing the window keeps the app in the tray. Clicking the icon reopens the window.
+- Notifications (each one can be turned off): Claude needs your approval; Claude asks
+  a question; Claude finished (your turn); a finding (danger, secret, unverified claim).
+  The text is the state and the pane name, **never the content** of the session.
+  Clicking a notification opens the board on that session and turn.
+
+---
+
+## 4. Technology (final)
+
+| Part | Choice | Version | Why, in one line |
+|---|---|---|---|
+| Core, server, CLI, app shell | Rust | current stable | Safe parsing of untrusted text all day; one build for three platforms; same language as Tauri. |
+| Desktop shell | Tauri | 2.x | Uses the system webview: 10–15 MB installed, 40–80 MB open. |
+| Board | React + TypeScript + Vite | React 18, TS 5, Vite 6 | Best-known web stack; least room for mistakes. |
+| Board state | Zustand | 5 | Small, simple store. |
+| Long lists | `@tanstack/react-virtual` | 3 | Renders only visible rows. |
+| Markdown | `react-markdown` | 9 | Safe by default (no raw HTML). |
+| Code colours | `highlight.js` | 11 | Commands and file previews. |
+| Charts | uPlot | 1.6 | Tiny, built for live time series. |
+| Database | SQLite via `rusqlite` features `bundled`, `fts5` | 0.3x | One file, full-text search. |
+| File watching | `notify` | 7 | 0 % CPU when nothing changes. |
+| HTTP + WebSocket | `axum`, `tokio`, `tower-http` | current | Serves the board and the frames. |
+| Diffs | `similar` | 2 | Unified diffs. |
+| Shell splitting | `shlex` | 1 | The risk watcher splits commands like the reference. |
+| Processes | `sysinfo` | 0.3x | The `ps` command, the system pane. |
+| CLI parsing | `clap` | 4 | |
+| Logging | `tracing`, `tracing-subscriber` | | To a file when `CCBOARD_DEBUG=1`. |
+| JSON | `serde`, `serde_json` | | |
+| Errors | `thiserror` (library), `anyhow` (binaries) | | |
+| Paths | `directories` | | The app directory per OS. |
+| Static files | `rust-embed` | | The built board inside the binary. |
+| Tests (Rust) | `cargo test`, `insta`, `assert_cmd` | | |
+| Tests (board) | `vitest`, `@testing-library/react` | | |
+| Lint | `cargo clippy -D warnings`, `cargo fmt`, `eslint`, `prettier` | | |
+| Node, pnpm | Node 22, pnpm 9 | | |
+
+**Rule:** no other library without a line in the Decisions log (section 18) saying why.
+**Rule:** the `ccboard-core` crate must have **no network library** in its dependency
+tree. CI checks this (step 0.2).
+
+### 4.1 One way for the board to talk to the core
+There is exactly **one** transport: a WebSocket to a local HTTP server. This is true
+in the desktop app and in a browser tab. The desktop app starts the server inside its
+own process on `127.0.0.1` on a random free port and opens its window on that URL.
+`ccboard serve` starts the same server from the terminal and prints the URL. So the
+board is the same page everywhere, and anything that works in the window works in
+Chrome, where it is easy to debug. There is no Tauri IPC in the board.
+
+Native actions the board needs (show a notification, open a URL in the system browser,
+save a file) go as frames to the server, which calls a `Shell` trait. The desktop app
+implements `Shell` with Tauri plugins; `ccboard serve` implements it with no-ops (and
+a browser download for saving).
+
+---
+
+## 5. Repository layout
+
+```
+ccboard/
+  Cargo.toml                  Rust workspace
+  crates/
+    core/                     ccboard-core (library). No network code.
+      src/model.rs            events (Appendix A)
+      src/adapter/mod.rs      the Adapter trait and Skipped counters
+      src/adapter/claude/     the Claude Code adapter
+      src/state/              derived state (one file per structure)
+      src/follow/             locator.rs, tailer.rs, status.rs, wake.rs, follower.rs
+      src/watch/              risk.rs, secrets.rs, claims.rs
+      src/store/              db.rs (schema), archive.rs, index.rs, search.rs, notes.rs, layouts.rs, settings.rs
+      src/export/             markdown.rs, html.rs, json.rs, review.rs, redact.rs
+      src/protocol/           frames.rs, hub.rs
+      src/shell.rs            the Shell trait
+      src/hook.rs             hook handler
+    serve/                    ccboard-serve (library): axum server, static board, token, Tailscale identity
+    cli/                      ccboard (binary): all commands, including `serve` and `hook`
+  app/
+    src-tauri/                the Tauri app: starts the server, tray, window, notifications, Shell impl
+    src/                      the board (React)
+      main.tsx, App.tsx
+      store/                  Zustand store, frame handling
+      transport/              WebSocket client with reconnect
+      layout/                 tree model, Split, Leaf, dividers, zoom
+      shell/                  Strip, PaneFrame, Settings, Sessions, Export, KeysEditor
+      panes/<name>/           manifest.ts, Tile.tsx, Full.tsx, <name>.test.tsx
+      lib/                    virtual list, keys, theme, formatting helpers
+  sdk/pane-sdk/               @ccboard/pane-sdk: TypeScript types and helpers for user panes (phase 8)
+  examples/panes/             example user panes, e.g. letter-count (phase 8)
+  docs/
+    SCHEMA.md                 the SQLite tables and columns, generated from the code (step 1.11)
+    LOG_FORMAT.md             copied from ref:NOTES.md §1–10 and "Drift detection"; maintained here
+    PANES.md                  how to write a pane (section 9 + an example)
+    PROTOCOL.md               Appendix B, kept current
+    SECURITY.md               what is read, what is written, what listens, what never happens
+    MEASURE.md                budgets and measured numbers (section 15)
+  tests/fixtures/             copied from ref:tests/fixtures (scrubbed), new ones added here
+  .github/workflows/          ci.yml, release.yml
+  Makefile                    dev, test, lint, fmt, build, measure
+  PLAN.md                     this file
+  TODO.md                     open work, short
+  CHANGELOG.md  LICENSE  README.md
+```
+
+---
+
+## 6. How data flows, step by step
+
+1. Claude Code appends a line to `~/.claude/projects/<encoded-project>/<session-id>.jsonl`.
+2. The **tailer** gets a file-system notification (or, if watching fails, polls every
+   1 s), reads from its saved byte offset to the end, and splits complete lines. A
+   partial last line waits for the next read.
+3. The **adapter** turns each line into zero or more **events**. What it does not
+   understand is counted in **Skipped**, never crashes.
+4. The **watchers** look at the new events and may add **Finding** events.
+5. The **derived state** applies the events: a new tool call goes into `calls`, a file
+   edit into `files`, a `cost-state` line into `cost`, and so on.
+6. The **recorder** appends the raw lines to `archive/<session-id>.jsonl` and the
+   **indexer** writes rows to SQLite.
+7. The **hub** sends to every subscribed client: an `events` frame with the new events,
+   and `state` frames with what changed in the derived state.
+8. The **board** receives the frames, updates the store, and the panes that use those
+   slices re-render. A pane that is following scrolls to the bottom.
+
+Example: the line
+`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"uv run pytest -q"}}]},...}`
+becomes a `ToolCall{id:"toolu_1", name:"Bash", summary:"$ uv run pytest -q"}` event;
+`calls` gets a new running call; the commands pane shows it with a running marker; the
+strip's "doing" text becomes `$ uv run pytest -q`; the risk watcher finds nothing.
+When the matching `tool_result` line arrives, a `ToolResult` event closes the call with
+its duration and status, and the tests state detects a pytest run and records its
+counts.
+
+**Replay.** When a follower starts on a log that already has content, it reads it all
+first and marks those batches `replay: true`. The board skips animations during replay
+and the panes only render the final state once replay ends.
+
+---
+
+## 7. The core (Rust)
+
+### 7.1 Adapter
+```rust
+pub trait Adapter {
+    fn feed(&mut self, line: &[u8]) -> Vec<Event>;   // one log line in, events out
+    fn skipped(&self) -> &Skipped;
+    fn meta(&self) -> &SessionMeta;
+}
+```
+The Claude Code adapter follows `docs/LOG_FORMAT.md` exactly. Port it from
+`ref:src/ccview/parser.py` one part at a time, with the tests from
+`ref:tests/test_parser.py`. Rules:
+- Lenient at runtime: an unknown line type, block type or shape adds to `Skipped`
+  (kinds: `line:<type>`, `block:<type>`, `orphan-result`, `second-result`, `bad-json`,
+  `adapter-error`), and parsing continues.
+- Strict in tests: `CCBOARD_REAL_LOGS=1 cargo test -p ccboard-core --test real_logs`
+  parses every log under `~/.claude/projects` and fails if any `Skipped` count is
+  non-zero. It prints counts only, **never log content**.
+- A turn starts at each real user prompt (not meta, not a tool result, not a slash
+  command, not a compaction summary). Queued prompts (typed while Claude works) are
+  prompts too.
+
+### 7.2 Follower
+`Locator` finds the session for a project folder, in this order: a pointer file whose
+`cwd` is the folder or a parent of it; a live Claude process in `~/.claude/sessions/*.json`
+whose `cwd` matches and whose pid is alive; the newest `.jsonl` in the project's log
+folder. `--session <id or path>` overrides. Port from `ref:src/ccview/locator.py` and
+`ref:NOTES.md` "Decisions". `Tailer` as in section 6, port from `ref:src/ccview/tailer.py`,
+including detection of a replaced or truncated file. `LiveStatus` reads
+`~/.claude/sessions/<pid>.json` (`ref:src/ccview/status.py`); when that file is absent
+or unreadable, infer: a tool call without result → `working`; the last event is an
+answer (`AssistantText.final`) → `your_turn`; an open AskUserQuestion → `needs_input`;
+no process → `not_running`. The wake file's mtime change triggers an immediate read.
+`Follower` ties these together and emits `Batch{events, replay, status, state_deltas}`.
+
+### 7.3 Derived state
+One struct per slice, each with `fn apply(&mut self, e: &Event) -> Vec<Delta>` and
+`fn snapshot(&self) -> Snapshot`:
+
+| slice | holds | port from |
+|---|---|---|
+| `turns` | number, prompt, start, end, duration, counts of commands, edits, errors | `ref:src/ccview/turnstats.py`, `ref:src/ccview/ui/turns.py` |
+| `calls` | tool calls paired with results: status, duration, risk level, summary | `ref:src/ccview/summary.py`, `ref:src/ccview/ui/commands.py` |
+| `files` | touched files: kind (created, edited N, changed by command N, read), version history with +/− and `userModified` | `ref:src/ccview/versions.py`, `ref:src/ccview/files.py`, `ref:src/ccview/ui/files.py` |
+| `diffs` | unified diff per edit, computed as soon as the call appears | `ref:src/ccview/diffs.py` |
+| `tests` | test runs found in commands: tool, passed, failed, failing names, trend | `ref:src/ccview/testruns.py` |
+| `todos` | the to-do list from both mechanisms | `ref:NOTES.md` §7, `ref:src/ccview/ui/todos.py` |
+| `cost` | totals, per model, context size, estimate since the last `cost-state`, compaction forecast | `ref:src/ccview/costs.py`, `ref:src/ccview/ui/cost.py` |
+| `context` | model, modes, MCP servers, skills, instructions, agents | `ref:src/ccview/ui/context.py` |
+| `questions` | open AskUserQuestion, permission prompt, dialog; past answers | `ref:src/ccview/ui/questions.py` |
+| `background` | background tasks and monitors | `ref:src/ccview/ui/tasks.py` |
+| `errors` | everything that needed the user, by kind; plus the drift entry from Skipped | `ref:src/ccview/ui/errors.py` |
+| `web` | WebFetch and WebSearch calls | `ref:src/ccview/ui/web.py` |
+| `git` | branch, uncommitted files, commits this session (read-only `git` commands) | `ref:src/ccview/ui/git.py` |
+| `timing` | per turn: thinking time, tool time by kind, gap | `ref:src/ccview/timing.py` |
+| `findings` | all findings | `ref:src/ccview/watch/` |
+
+The reference pane files tell you what each slice must contain: everything the pane
+shows must be in the slice, because the board computes nothing from raw events.
+
+### 7.4 Watchers
+Pure functions `fn feed(&mut self, events: &[Event]) -> Vec<Finding>`. Port the rule
+tables **verbatim** from `ref:src/ccview/watch/risk.py` (`RULES`, `RAW_RULES`),
+`secrets.py`, `claims.py`, with their tests `ref:tests/test_risk.py`,
+`ref:tests/test_secrets_watch.py`, `ref:tests/test_claims.py`. A secret finding never
+contains the secret.
+
+### 7.5 Store
+One SQLite file, WAL mode, one writer (the follower's recorder thread). Tables:
+`sessions`, `turns`, `prompts` (text), `answers` (text), `calls` (command, status,
+duration, output head and tail), `files`, `file_versions`, `tests`, `findings`,
+`notes`, `bookmarks`, `layouts`, `settings`, plus FTS5 tables `fts_prompts`,
+`fts_answers`, `fts_commands`, `fts_paths`, `fts_notes`. The text tables exist so
+that user scripts and user panes can answer questions with SQL (step 1.11, phase 8).
+`docs/SCHEMA.md` documents every table and column and is generated from the code. Queries: search, sessions list, stats
+(per day and project: turns, cost, working vs waiting time, failures, tests), history
+(sessions that touched a file), approvals (commands approved by hand and the allow
+rules to paste). Port behaviour from `ref:src/ccview/index.py`, `grep.py`, `stats.py`,
+`history.py`, `approvals.py`, `marks.py`, `sessions.py`, `recorder.py`, `clean.py`.
+The archive `.jsonl` is the source of truth: `ccboard reindex` rebuilds the database.
+
+### 7.6 Exporters
+Markdown, HTML, JSON, review. Redaction on by default for anything that leaves the
+machine. Port from `ref:src/ccview/export/*.py`. Review format: per file changed, the
+net diff from before the first change to after the last, with the note Claude wrote
+before each change, then the commands that mattered and the open to-dos
+(`ref:src/ccview/export/review.py`).
+
+### 7.7 Shell trait
+```rust
+pub trait Shell: Send + Sync {
+    fn notify(&self, title: &str, body: &str, session: &str, turn: u32);
+    fn open_url(&self, url: &str);
+    fn set_tray_state(&self, state: LiveState);
+    fn save_file(&self, suggested_name: &str, content: &[u8]) -> Result<Option<PathBuf>>;
+}
+```
+`NoopShell` for `ccboard serve` and tests. `TauriShell` in the app.
+
+### 7.8 Hook
+`ccboard hook` reads JSON from stdin (`ref:NOTES.md` §9). On `SessionStart`: write
+`<app dir>/sessions/<session-id>.json` with `transcript_path`, `cwd`, `time`. On
+`Notification` and `Stop`: touch `<app dir>/wake`. Always exit 0. Print nothing.
+Finish in under 50 ms. Opt-in `--carry-over`: on `SessionStart`, print the previous
+session's open to-dos to stdout (this is the only thing that is ever printed; Claude
+Code adds stdout to the model's context). Port from `ref:src/ccview/hook.py`.
+Registration for `~/.claude/settings.json`:
+```json
+{"hooks": {
+  "SessionStart": [{"hooks": [{"type": "command", "command": "ccboard hook", "timeout": 5}]}],
+  "Notification": [{"hooks": [{"type": "command", "command": "ccboard hook", "timeout": 5}]}],
+  "Stop":         [{"hooks": [{"type": "command", "command": "ccboard hook", "timeout": 5}]}]
+}}
+```
+
+---
+
+## 8. The protocol
+
+JSON frames over one WebSocket (Appendix B has every frame). The flow:
+
+1. Client connects to `ws://127.0.0.1:<port>/ws` and sends
+   `{"type":"hello","v":1,"token":"<token>","client":"board"}`.
+2. Server answers `{"type":"welcome","v":1,"server":{"version":"0.1.0"}}` or closes
+   with code 4403 (bad token).
+3. Client sends `{"type":"subscribe","sub":"main","project":null,"history":"all"}`.
+   `project: null` means "the session the locator picks for the server's folder";
+   a path means that project; `"any": true` means the newest live session anywhere.
+4. Server sends `session` (which session), then `snapshot` frames (history in chunks
+   under 1 MB, `more: true` until the last), then live `events`, `state`, `status`
+   frames as things happen.
+5. Client sends `select` when the user clicks; server broadcasts it to every other
+   client on that session.
+6. Client sends `ping` every 20 s; server closes a connection silent for 60 s. Client
+   reconnects with backoff (1, 2, 4, 8, 15 s) and shows "last update N s ago".
+
+Rules: unknown frame types and unknown fields are ignored by both sides. Every frame
+carries `sub` when it belongs to a subscription. Events on the wire are Appendix A
+with a `kind` field equal to the variant name.
+
+---
+
+## 9. The board (React)
+
+### 9.1 Structure
+- `transport/ws.ts`: connect, hello, reconnect, `send(frame)`, `onFrame(cb)`.
+- `store/`: one Zustand store with slices mirroring the derived state, plus `events`
+  (bounded ring buffer of 5,000), `status`, `session`, `selection`, `layout`,
+  `settings`, `keys`, `ui` (zoomed pane, focused pane, filters per pane).
+  `store/apply.ts` applies each frame type to the store. No pane touches the transport.
+- `layout/`: the tree model (section 9.3), `Split` and `Leaf` components, draggable
+  dividers (8 px hit area, min leaf 120×80 px), zoom.
+- `shell/`: `Strip`, `PaneFrame` (edge, title, counters, tile/full switch, error
+  boundary), `Settings`, `Sessions`, `Export`, `KeysEditor`.
+- `panes/<name>/`: `manifest.ts`, `Tile.tsx`, `Full.tsx`, a test.
+- `lib/`: `VirtualList` (wraps `@tanstack/react-virtual`, keeps the scroll anchored to
+  the bottom while following), `keys.ts` (registry, clash rules, hints), `theme.ts`,
+  `format.ts` (durations, sizes, money).
+
+### 9.2 Pane contract
+```ts
+export interface PaneManifest {
+  id: string;                      // "commands"
+  title: string;                   // "Commands"
+  kind: "passive" | "active";
+  slices: SliceName[];             // which store slices the pane reads, e.g. ["calls", "status"]
+  tileThreshold: { w: number; h: number }; // show the tile when the leaf is smaller (CSS px)
+  keys: KeyDef[];                  // id, default, what, scope: "pane" | "entries"
+  maxEntries?: number;             // default 2000
+}
+
+export interface PaneProps {
+  mode: "tile" | "full";
+  visible: boolean;                // false when hidden, zoomed away, or the window is hidden
+  focused: boolean;
+  selection: Selection | null;
+  select(sel: Selection): void;
+  copy(text: string): void;
+  requestHistory(turn: number): Promise<Event[]>;
+  filter: string;                  // current filter text for this pane ("" when none)
+  following: boolean; pause(): void; follow(): void;
+}
+```
+Rules for a pane:
+- It reads data **only** from the store slices listed in its manifest, with the
+  store's hooks. It never imports the transport. It never uses `fetch`,
+  `localStorage`, or any browser API that reaches outside the page.
+- Everything a pane shows must already be in a slice. If something is missing, add it
+  to the slice in Rust (and to the frames), not to the pane.
+- An active pane starts its loop in an effect that depends on
+  `visible && (focused || mode === "full" && zoomed)` and stops it in the cleanup.
+- Per-entry state (expanded, selected) lives in a `Map` keyed by the event's `seq`.
+- Every key the pane handles is declared in its manifest so the board can detect
+  clashes and show hints with the current key.
+- A pane that throws is caught by `PaneFrame`'s error boundary: the frame shows
+  "failed · reload" and the other panes keep running. The error goes to the debug log.
+- A pane has a test that renders its tile and its full view from a fixture and checks
+  the key facts (counts, first line, status glyph).
+- User panes (phase 8) get the same `PaneProps` through a bridge into a sandboxed
+  iframe, plus `query(sql, params)` for read-only SQL. Built-in panes never need
+  `query`: their data is in the slices.
+
+### 9.3 Layout format
+The reference's format, unchanged, so the owner's saved layouts keep working:
+```json
+{"split": "right", "size": 0.6,
+ "first": {"view": "commands"},
+ "second": {"split": "down", "size": 0.5,
+            "first": {"view": "diffs"},
+            "second": {"view": "todos", "args": {}}}}
+```
+`split` is `right` (first on the left) or `down` (first on top); `size` is the first
+child's share. Leaves name a pane with `view`. Unknown views render an empty frame
+titled "unknown pane: X". Layouts are stored by the core (`layouts` table) and fetched
+through frames; `last` is saved on every change. Presets ship: `one`, `two`, `four`,
+`eight`, `twelve`, `default` (commands, diffs, todos, messages, tests, cost).
+
+### 9.4 Theme
+CSS custom properties on `:root`, overridden under `[data-theme="light"]` (Appendix C).
+Follow the system setting unless the user chose one. Respect `prefers-reduced-motion`.
+Bundle two fonts with licences that allow it: a monospace (JetBrains Mono) and a sans
+(Inter). Three sizes: body 13 px, tile 16 px, strip 28 px; compact density scales body
+to 12 px and paddings by 0.75.
+
+---
+
+## 10. The desktop app (Tauri)
+
+What `app/src-tauri` does, and nothing more:
+1. Start the server from `ccboard-serve` in a thread on `127.0.0.1:0`, with a random
+   32-byte token. Keep the port and token.
+2. Open the main window on `http://127.0.0.1:<port>/?token=<token>`. The page moves
+   the token to `sessionStorage` and strips it from the URL.
+3. Create the tray icon and menu (section 3.7). Update the icon when the server reports
+   a state change (through `Shell::set_tray_state`).
+4. Implement `Shell`: notifications with `tauri-plugin-notification`, open URL with
+   `tauri-plugin-opener`, save file with `tauri-plugin-dialog`.
+5. Remember window position and size (`tauri-plugin-window-state`), one instance only
+   (`tauri-plugin-single-instance`), launch at login (`tauri-plugin-autostart`, off by
+   default).
+6. Web panes: a child webview positioned over the leaf (Tauri 2 multi-webview, feature
+   `unstable`). If the spike in step 4.3 shows it is not usable, use a separate
+   always-on-top window instead and write that in the Decisions log.
+7. Updater (`tauri-plugin-updater`) against GitHub releases, enabled only when builds
+   are signed.
+
+---
+
+## 11. Files the app reads and writes
+
+| Path | Read / write | What |
+|---|---|---|
+| `~/.claude/projects/<p>/<id>.jsonl` and `<id>/tool-results/*.txt` | read | session logs (`CLAUDE_CONFIG_DIR` honoured) |
+| `~/.claude/sessions/<pid>.json` | read | live status |
+| `~/.claude/settings.json` | write once, with permission, by `ccboard init` | hook registration |
+| `<app dir>/ccboard.sqlite` | write | the database |
+| `<app dir>/archive/<id>.jsonl`, `<app dir>/archive/<id>/tool-results/` | write | copies of the logs |
+| `<app dir>/sessions/<id>.json` | write (hook) | pointer files |
+| `<app dir>/wake` | write (hook) | wake file |
+| `<app dir>/debug.log` | write when `CCBOARD_DEBUG=1` | |
+| `127.0.0.1:<random port>` | listen | the server; `--tailscale` adds `tailscale serve` on top (phase 7) |
+
+`<app dir>` is `directories::ProjectDirs::from("", "", "ccboard").data_dir()`
+(macOS: `~/Library/Application Support/ccboard`), or `$CCBOARD_DIR` when set. Nothing
+else is read or written. `ccboard audit` prints this table with the real paths and the
+port in use. The core never reads `~/.claude/.credentials*`, any keychain, or any
+environment variable ending in `_API_KEY`, and never runs `claude`. Git commands are
+read-only: `status`, `log`, `diff`, `rev-parse`, `branch`, `show`.
+
+---
+
+## 12. Settings and defaults
+
+| setting | default | notes |
+|---|---|---|
+| `theme` | `system` | `dark`, `light` |
+| `density` | `comfortable` | `compact` |
+| `follow_again_seconds` | 20 | |
+| `max_entries` | 2000 | per pane |
+| `notify.approval`, `notify.question`, `notify.finished`, `notify.finding` | on, on, on, on | |
+| `launch_at_login` | off | desktop only |
+| `recording` | on | the archive and index |
+| `archive_days`, `archive_max_mb` | 90, 2000 | retention |
+| `keys` | section 3.4 | only changed keys are stored |
+| `webhook_url` | empty | phase 6, state only |
+| `tailscale` | off | phase 7 |
+
+---
+
+## 13. Rules for working
+
+1. **One step = one commit.** The subject starts with the step id:
+   `1.3 Adapter: tool results paired to calls`. The body says what was done, what the
+   tests cover, measured numbers if the step asked for them, and anything left out
+   and why. Before committing, run from the repository root:
+   ```
+   make lint && make test
+   ```
+   Both must exit 0. When the adapter changed, also run
+   `CCBOARD_REAL_LOGS=1 cargo test -p ccboard-core --test real_logs`.
+2. **Tick the step's box** in `PLAN.md` in the same commit. Keep `TODO.md` current.
+3. **Do not redesign.** Sections 3 to 12 and the appendices are final. If a step does
+   not say how to do something, do the simplest thing that passes the step's "Done
+   when" list, and add one line to the Decisions log (section 18): date, step, what
+   you chose, why. If you think a decision is wrong, finish the step as written, then
+   say so in the commit body and in `TODO.md`.
+4. **Port, do not invent.** When a step names a reference file, open it, read all of
+   it, port its behaviour and its tests. Only then add what the step asks for.
+5. **Stop and ask the owner** when: a "Done when" item cannot be met after a real try;
+   a real log differs from `docs/LOG_FORMAT.md`; a test fails sometimes (flaky); a spike
+   fails; or you need something only the owner has (an account, a device, a name).
+   Report the exact command and the exact error. Do not skip ahead.
+6. **Never open real logs or the archive.** Do not read files under
+   `~/.claude/projects`, `~/.claude/ccview`, or the app directory's `archive/`. They
+   are large, they contain secrets, and nothing in this plan needs their content. Use
+   `tests/fixtures/` for every example. When the owner reports a parsing problem, ask
+   for the shape (keys and types), never the content. **Never copy real log content**
+   into tests, fixtures, docs, this file or commits.
+   Logs contain command output, so they contain secrets. Fixtures are made up,
+   following the shapes in `docs/LOG_FORMAT.md`. When a real log shows a new shape,
+   describe the shape in `docs/LOG_FORMAT.md` and write a made-up fixture for it.
+7. **No fixed sleeps in tests.** Wait for a condition with a timeout. Rust: a helper
+   `wait_until(|| cond, Duration::from_secs(5))`. TypeScript: `vi.waitFor`.
+8. **Keep the read-only promise** (section 11). CI checks the dependency tree. You
+   check the rest: nothing writes under `~/.claude` except `init` with permission;
+   nothing runs `claude`; git is read-only.
+9. **Measure when a step says so** with `make measure`, and write the numbers in
+   `docs/MEASURE.md` with date and commit. A step over budget is not done.
+10. **Spikes have a time limit and a question.** Answer the question in the Decisions
+    log, delete the code unless told to keep it, stop at the limit.
+11. **Write for strangers.** README, PANES.md and SECURITY.md are for people who never
+    saw the reference. Do not mention `ccview` in them.
+12. **Small, boring code.** No clever abstractions. Functions under 50 lines. Name
+    things what they are. Comments say why, not what.
+
+---
+
+## 14. Phases and steps
+
+Each step: **Do**, **Files**, **Look at** (reference), **Test**, **Done when**.
+Sizes: S = under half a day, M = one or two days, L = three to five days.
+
+### Phase 0 — scaffold
+
+- [ ] **0.1 Repository and workspace** (S)
+  **Do:** create the repository (owner decides where). Cargo workspace with `crates/core`,
+  `crates/serve`, `crates/cli`; `pnpm create tauri-app` in `app/` with React and
+  TypeScript; `Makefile` with `dev`, `test`, `lint`, `fmt`, `build`, `measure`,
+  `clean`; `deny.toml` banning `reqwest`, `hyper`, `ureq`, `tungstenite`, `axum` in
+  `ccboard-core`; copy this file as `PLAN.md`; create `TODO.md`, `CHANGELOG.md`,
+  `LICENSE` (MIT), a one-paragraph `README.md`.
+  **Done when:** `make lint test` passes on the empty project; `pnpm -C app tauri dev`
+  opens a window titled "ccboard".
+- [ ] **0.2 CI** (S)
+  **Do:** `.github/workflows/ci.yml` on push and pull request: matrix `ubuntu-latest`,
+  `macos-latest`, `windows-latest`; steps: Rust toolchain, Node 22 + pnpm 9 with cache,
+  Linux Tauri system packages (`libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`,
+  `librsvg2-dev`), `cargo deny check bans`, `make lint`, `make test`, and this check:
+  `cargo tree -p ccboard-core -e normal | grep -E "reqwest|hyper|axum|ureq|tungstenite" && exit 1 || true`.
+  `release.yml` on tags `v*` with `tauri-apps/tauri-action` building `.dmg`,
+  `.AppImage`, `.deb`, `.msi`; signing steps run only when the secrets exist.
+  **Done when:** a push is green on three OSes; a test tag produces four artefacts.
+- [ ] **0.3 Docs and fixtures** (S)
+  **Do:** `docs/LOG_FORMAT.md` and `tests/fixtures/*.jsonl` were already copied by the
+  lead when the repository was created; check they are there and do not change them.
+  Write `docs/SECURITY.md` from section 11; `docs/MEASURE.md` from
+  section 15 without numbers; `docs/PROTOCOL.md` from Appendix B; `docs/PANES.md` from
+  section 9.2.
+  **Done when:** the files exist and `make lint` runs a markdown link check that passes.
+
+### Phase 1 — the core, usable from the terminal
+
+- [ ] **1.1 Event model** (S)
+  **Do:** `crates/core/src/model.rs`: Appendix A as Rust enums and structs with serde.
+  **Look at:** `ref:src/ccview/model.py`.
+  **Test:** serde round trip for every variant; unknown fields ignored.
+  **Done when:** tests pass; `cargo doc` shows every field documented in one line.
+- [ ] **1.2 Adapter, part 1: envelope, assistant lines, prompts** (M)
+  **Do:** `adapter/claude/`: envelope fields; `assistant` lines, one block per line
+  (`text`, non-empty `thinking`, `tool_use` with the one-line `summary`); `user` lines
+  that are prompts, meta text, slash commands, compaction summaries; queued prompts
+  from `attachment` lines; `system` subtypes `turn_duration` and `compact_boundary`;
+  `cost-state`; title lines; turn numbering; `Skipped`.
+  **Look at:** `docs/LOG_FORMAT.md` §2–4, §8; `ref:src/ccview/parser.py`;
+  `ref:src/ccview/summary.py`; `ref:tests/test_parser.py`.
+  **Test:** port the parser tests that cover these parts.
+  **Done when:** ported tests pass; `Skipped` is zero on every fixture for these parts.
+- [ ] **1.3 Adapter, part 2: tool results** (M)
+  **Do:** pair `tool_result` to its call by `tool_use_id`; `is_error` rules (absent =
+  false; `returnCodeInterpretation` = benign); error kind by content prefix;
+  `toolUseResult` as object, list or string; keep the `DATA_KEYS` subset in
+  `ToolResult.data`; a second result for one call becomes `Notice{kind:"interrupted"}`
+  when it is an interruption, else `Skipped("second-result")`; duration from
+  timestamps; spilled outputs referenced by path, not read; AskUserQuestion answers.
+  **Look at:** `docs/LOG_FORMAT.md` §5–6; `ref:src/ccview/parser.py`.
+  **Test:** port the remaining parser tests.
+  **Done when:** all ported parser tests pass.
+- [ ] **1.4 Adapter, part 3: to-dos, background tasks, context, usage** (M)
+  **Do:** `TodoUpdate` from both mechanisms; `BackgroundStart`/`BackgroundEvent`;
+  `ContextInfo`; `Usage`; `Compaction`.
+  **Look at:** `docs/LOG_FORMAT.md` §7; `ref:tests/fixtures/tasks.jsonl`,
+  `todowrite.jsonl`; `ref:src/ccview/parser.py`.
+  **Test:** port the tests; add `tests/real_logs.rs` behind `CCBOARD_REAL_LOGS=1`.
+  **Done when:** `CCBOARD_REAL_LOGS=1 cargo test -p ccboard-core --test real_logs`
+  reports zero skipped on every local log, printing counts only.
+- [ ] **1.5 Follower** (M)
+  **Do:** `follow/`: `locator.rs`, `tailer.rs` (notify + 1 s fallback; replaced and
+  truncated file detection), `status.rs` (file plus inference rules of 7.2), `wake.rs`,
+  `follower.rs` emitting batches with `replay`.
+  **Look at:** `ref:src/ccview/locator.py`, `tailer.py`, `status.py`,
+  `core/follower.py`; `ref:NOTES.md` "Decisions".
+  **Test:** temp directory as `CLAUDE_CONFIG_DIR`; a growing log; a replaced file; a
+  `/clear` (new file and pointer); a session without a hook; status inference cases.
+  **Done when:** tests pass; replay of a 220 MB, 30k-line log (generate it from
+  fixtures in the test) completes in under 2 s on the owner's Mac; a follower on a
+  quiet log shows 0.0 % CPU over 60 s with `make measure`.
+- [ ] **1.6 Derived state** (L)
+  **Do:** `state/`: every slice of section 7.3 with `apply` and `snapshot`.
+  **Look at:** the "port from" column of 7.3. Read each reference pane file fully:
+  what it shows is what the slice must hold.
+  **Test:** one test file per slice, driven by fixtures; `insta` snapshots of
+  `snapshot()`. Copy the counts the reference's tests assert for `mixed.jsonl`.
+  **Done when:** every slice has tests; counts match the reference.
+- [ ] **1.7 Watchers** (M)
+  **Do:** `watch/risk.rs`, `secrets.rs`, `claims.rs`; the follower runs them on every
+  batch and appends `Finding` events.
+  **Look at:** `ref:src/ccview/watch/*.py` and the three test files.
+  **Test:** port every test case.
+  **Done when:** ported tests pass, including quoted text not being a command.
+- [ ] **1.8 Store** (L)
+  **Do:** `store/`: schema of 7.5 with migrations (a `schema_version` table), the
+  recorder, the indexer, FTS, search, sessions, stats, history, approvals, notes,
+  bookmarks, layouts, settings, retention, `reindex`.
+  **Look at:** the files listed in 7.5.
+  **Test:** temp directory; search finds a prompt, a command, a path; stats on a
+  fixture; retention removes only what it should; `reindex` rebuilds the same rows.
+  **Done when:** tests pass; search over 100 archived fixture sessions answers in
+  under 100 ms.
+- [ ] **1.9 Exporters** (M)
+  **Do:** `export/`: markdown, html, json, review, redact.
+  **Look at:** `ref:src/ccview/export/*.py` and their tests.
+  **Test:** port; expected outputs for fixtures under `tests/expected/`.
+  **Done when:** outputs match the reference's for the same fixtures (whitespace
+  differences allowed; document them).
+- [ ] **1.10 CLI** (M)
+  **Do:** `crates/cli`: `status [--short]` (exit codes as the reference), `sessions`,
+  `grep`, `stats`, `history`, `approvals`, `export`, `clean`, `reindex`, `ps`,
+  `hook [--carry-over]`, `init`, `audit`, `import-ccview` (copies the reference's
+  `~/.claude/ccview/archive`, layouts, notes, bookmarks, `keys.json`; asks first).
+  **Look at:** `ref:src/ccview/cli.py`, `statuscmd.py`, `ps.py`, `clean.py`,
+  `hook.py`.
+  **Test:** `assert_cmd` for every command on fixtures; the hook runs in under 50 ms
+  and prints nothing.
+  **Done when:** `ccboard status --short` prints the real state on the owner's
+  machine; `ccboard grep <word>` finds it in the owner's imported archive.
+- [ ] **1.11 Read-only SQL and the schema document** (M)
+  **Do:** `ccboard query "<sql>" [--limit N] [--json] [--params a,b]`: opens the
+  database **read-only** (`?mode=ro`), refuses any statement that is not read-only
+  (rusqlite `Statement::readonly()`), wraps the query as `SELECT * FROM (<sql>) LIMIT
+  N` with N = 50 by default and 1000 at most, stops a query after 5 s (SQLite progress
+  handler), prints a table or JSON. The same function is exposed in core as
+  `store::query_readonly(sql, params, limit)` for phase 8. Generate `docs/SCHEMA.md`
+  from the schema (table, column, type, one-line meaning taken from a `COMMENT`
+  map in `db.rs`) with a test that fails when the document is stale.
+  **Test:** a `SELECT` works and is limited; an `UPDATE` is refused; a `SELECT` with a
+  recursive CTE that never ends is stopped at 5 s; the schema document matches.
+  **Done when:** this works on the owner's imported archive:
+  ```
+  ccboard query "SELECT turn, LENGTH(text) - LENGTH(REPLACE(text,'a','')) AS a_count FROM answers WHERE session_id = ? ORDER BY turn" --params <id>
+  ```
+
+### Phase 2 — protocol and server
+
+- [ ] **2.1 Frames** (S)
+  **Do:** `protocol/frames.rs`: Appendix B as serde types.
+  **Test:** round trip; unknown types and fields ignored.
+  **Done when:** tests pass; `docs/PROTOCOL.md` matches the code.
+- [ ] **2.2 Hub** (M)
+  **Do:** `protocol/hub.rs`: one follower per followed session, reference-counted by
+  subscriptions, closed 30 s after the last leaves; snapshot in chunks under 1 MB; one
+  bounded queue per client (a client 1,000 frames behind is disconnected, the hub never
+  blocks); deltas; `select` broadcast; `history` on demand with cached turn offsets;
+  `status` on change and every 5 s; `system` samples once per second only while a
+  client asked.
+  **Look at:** `ref:src/ccview/monitor/hub.py`.
+  **Test:** two fake clients; the slow one is dropped, the fast one gets every frame; a
+  session switch sends `session{switched:true}`; a subscription to a project with no
+  session gets `none`, then `session` when one appears.
+  **Done when:** tests pass.
+- [ ] **2.3 Server** (M)
+  **Do:** `crates/serve`: axum; `GET /` serves the built board (embedded) with
+  `Cache-Control: no-store`; `GET /api/health` without token; `/ws` requires the token
+  in `hello`; `Origin` must match the `Host` when present; `--tailscale` runs
+  `tailscale serve` in the foreground, reads `Tailscale-User-Login`, supports
+  `--allow LOGIN`, and refuses a proxied request (`X-Forwarded-For` present) that has
+  no login header. The CLI gets `ccboard serve [--port N] [--tailscale] [--allow LOGIN]`.
+  **Look at:** `ref:src/ccview/monitor/server.py`, `ref:src/ccview/tailscale.py` and
+  their tests; `ref:PLAN.md` §8.2 "Access, as built".
+  **Test:** port the security tests (bad token 4403, bad origin refused, proxied without
+  login refused); health works without token.
+  **Done when:** `ccboard serve` prints `http://127.0.0.1:<port>/?token=...` and a
+  browser shows a placeholder page from the embedded assets; `ccboard audit` lists the port.
+
+### Phase 3 — the board
+
+- [ ] **3.1 Transport and store** (M)
+  **Do:** `transport/ws.ts` (token from URL to `sessionStorage`, hello, subscribe,
+  reconnect with backoff, "last update N s ago"); Zustand store with every slice and
+  `store/apply.ts`; a `FakeTransport` that replays a frames fixture for tests
+  (generate `tests/fixtures/frames/mixed.json` from `mixed.jsonl` with a small Rust
+  test helper in `crates/cli`, `ccboard dump-frames <log>`).
+  **Test:** apply every frame type; reconnect after a closed socket.
+  **Done when:** a page shows the raw status and event count from a live session.
+- [ ] **3.2 Layout and shell** (L)
+  **Do:** layout tree (9.3), `Split`, `Leaf`, dividers, presets, `last` saving; `Strip`;
+  `PaneFrame` with edge colour rules, title, counters, unread dot, tile/full switch by
+  threshold, error boundary; zoom and back; focus model (one focused pane, visible
+  ring, `Alt+arrows`); the key registry with clash rules (3.4) and the hints helper;
+  theme tokens (Appendix C) and system theme detection; density.
+  **Look at:** `ref:src/ccview/ui/workspace.py`, `ref:src/ccview/layout.py` (format),
+  `ref:src/ccview/keys.py`, `ref:tests/test_keys.py`.
+  **Test:** layout load/save round trip including the owner's example above;
+  threshold switch; zoom and back restores the tree; selection broadcast to panes;
+  every clash-rule case; the error boundary isolates a throwing pane.
+  **Done when:** with `FakeTransport`, the shell shows the strip and empty frames in
+  the `default` layout; Chrome's task manager shows 0 % CPU once the fixture stops.
+- [ ] **3.3 Pane framework and the first pane** (M)
+  **Do:** `definePane`, `PaneProps`, visibility propagation (leaf hidden, zoomed away,
+  `document.visibilityState`), following and paused state, the "new" divider, the
+  "paused" marker, filter box, expand, copy, history request, `VirtualList`. Build
+  **commands** as the first pane, tile and full (Appendix D).
+  **Look at:** `ref:src/ccview/ui/pane.py`, `ref:src/ccview/ui/commands.py`,
+  `ref:docs/PANES.md`.
+  **Test:** following pauses on scroll and resumes on `End`; the divider appears and
+  goes; filter hides non-matching entries; an active test pane's loop stops when
+  `visible` turns false; commands tile and full from the fixture.
+  **Done when:** tests pass; `docs/PANES.md` has a twenty-line example pane.
+- [ ] **3.4 Panes, set one** (L)
+  **Do:** in this order: **questions**, **messages**, **diffs**, **turns**, **todos**,
+  **recap**, **errors**. Each: `manifest.ts`, `Tile.tsx`, `Full.tsx`, a test.
+  **Look at:** Appendix D for the tile; the reference pane file for the full view.
+  **Done when:** each pane's test renders tile and full from a fixture and checks the
+  key facts; `make lint test` green after each pane (one commit per pane is allowed
+  inside this step; name them `3.4 Pane: diffs`).
+- [ ] **3.5 Panes, set two** (L)
+  **Do:** **files**, **cost** (instruments on canvas: context gauge with forecast,
+  tokens per turn sparkline), **tests** (trend sparkline), **tasks**, **web**, **git**,
+  **timeline**, **context**, **system**, **notes** (editor, autosave through
+  `notes_set`, timestamped entries, bookmarks listed), **history**.
+  **Done when:** as 3.4.
+- [ ] **3.6 Settings, sessions, export screens** (M)
+  **Do:** section 3.6 screens; the keys editor inside settings.
+  **Look at:** `ref:src/ccview/ui/keysmenu.py`, `ref:src/ccview/sessions.py`.
+  **Test:** changing a key updates a hint; a refused clash shows its reason; the
+  sessions table filters; export produces a download in the browser.
+  **Done when:** tests pass; an archived fixture session replays at 10× on the board.
+- [ ] **3.7 Parity check and first measurement** (S)
+  **Do:** go through `ref:README.md` "Single views" and "Keys" tables; every row has a
+  pane or a key, or a Decisions-log line saying why not. Run the `twelve` layout in
+  Chrome on a live session for 10 minutes with `make measure`.
+  **Done when:** `docs/MEASURE.md` has the numbers and they meet section 15, or the
+  step stays open.
+
+### Phase 4 — the desktop app
+
+- [ ] **4.1 Window, server, tray** (M)
+  **Do:** section 10 items 1, 2, 3, 5.
+  **Test:** a Rust unit test for the token and URL building; manual checks listed in
+  the commit body.
+  **Done when:** the app opens the board from its own server; closing the window keeps
+  the tray; the tray icon changes within 1 s of Claude's state changing.
+- [ ] **4.2 Shell: notifications, open URL, save** (S)
+  **Do:** `TauriShell`; the four notifications with their settings; clicking one opens
+  the board on that session and turn.
+  **Test:** the payload builder never includes session content (unit test); manual run.
+  **Done when:** all four notifications work on the owner's Mac.
+- [ ] **4.3 Web panes** (M; **spike first**, 2 hours: "Can a child webview be placed
+  over a leaf's rectangle and follow resizes on macOS with Tauri 2's `unstable`
+  feature?")
+  **Do:** on yes, the web pane is a child webview shown and hidden with its leaf. On
+  no, an always-on-top window the pane opens and closes; Decisions-log line. URL
+  field, back, reload, open in system browser.
+  **Done when:** a YouTube embed URL plays; hiding the pane frees its memory (check in
+  Activity Monitor and note the numbers).
+- [ ] **4.4 Signing, notarisation, updater** (M)
+  **Do:** signing in `release.yml` when secrets exist; otherwise ad-hoc signing and a
+  README note ("right-click, Open, the first time"). Updater configured but enabled
+  only for signed builds.
+  **Done when:** a tag builds a `.dmg` that opens on the owner's Mac.
+- [ ] **4.5 All-day measurement** (S)
+  **Do:** eight hours open on the owner's side monitor on a working day, `make measure`
+  sampling every 30 s.
+  **Done when:** numbers in `docs/MEASURE.md` meet section 15 and memory grew less
+  than 20 % over the day. If it grew more, find the leak before ticking.
+
+### Phase 5 — active panes
+
+- [ ] **5.1 Games** (M)
+  **Do:** `panes/games/runner` (port of `ref:src/ccview/ui/play.py`: space jumps,
+  obstacles, score, pause with the state message when Claude stops working, any key
+  resumes, high score through `settings`), then `panes/games/snake`. Canvas,
+  `requestAnimationFrame`, keyboard and touch.
+  **Test:** the loop stops when `visible` is false (reuse 3.3's test); high score
+  persists.
+  **Done when:** 60 fps on the owner's Mac; keys never leave the pane.
+- [ ] **5.2 Plot pane** (S)
+  **Do:** `panes/plot`: pick a series (tokens per turn, cost per turn, duration per
+  turn, context size) from the `turns` and `cost` slices; uPlot; live.
+  **Done when:** picking a series renders and updates on a new turn.
+
+### Phase 6 — alerts
+
+- [ ] **6.1 User rules** (M)
+  **Do:** `<app dir>/rules.toml`: extra risk rules (`name`, `level`, `pattern` regex
+  on the raw command, or `command` + `flags`), read by the risk watcher at start and on
+  change. Invalid files produce one errors-pane entry and a CLI warning, never a crash.
+  **Test:** a user rule flags a command the built-in rules do not; a malformed file
+  produces one error entry.
+- [ ] **6.2 Webhook** (S)
+  **Do:** in `ccboard-serve` (not core): when `webhook_url` is set, POST
+  `{"event":"approval|question|finished|finding","session":"<id>","turn":N,"state":"...","kind":"..."}`
+  for the same four events as notifications. State only, never content.
+  **Test:** a fake endpoint receives the JSON; a payload test proves no content field.
+
+### Phase 7 — other devices and other systems
+
+- [ ] **7.1 Browser on another device** (M)
+  **Do:** `ccboard serve --tailscale` (2.3) end to end; a web app manifest and icons so
+  the page can be added to a phone or tablet home screen; touch: tap selects, tap on a
+  tile zooms, swipe from the left edge goes back, long-press copies. Note in README:
+  some browsers deliver notifications only to an installed page over HTTPS.
+  **Done when:** the board works on a phone and a tablet over the owner's tailnet, and
+  the login gate refuses another login with 403.
+- [ ] **7.2 Linux** (M)
+  **Do:** AppImage and `.deb` from CI; tray via libayatana; fix WebKitGTK quirks
+  (fonts, scrollbars); document that video in web panes depends on the system's
+  codecs.
+  **Done when:** the board works on a live session in an Ubuntu VM; screenshot in `docs/`.
+- [ ] **7.3 Windows** (M)
+  **Do:** `.msi` from CI; WebView2 bootstrapper; paths under `%APPDATA%`;
+  `CLAUDE_CONFIG_DIR` honoured; `sysinfo` for `ps`.
+  **Done when:** core tests pass on Windows in CI; a manual run on a Windows machine or
+  VM is noted in the commit.
+
+### Phase 8 — user panes and the SDK
+
+Users add their own panes without touching the app. A user pane is a folder; the app
+loads it in a sandbox; the pane talks to the board through a small, documented API.
+Example to build along the way: a pane that counts the letter `a` in Claude's answers.
+
+- [ ] **8.1 Pane package and sandbox** (L)
+  **Do:** a user pane is a folder with `manifest.json` (same fields as `PaneManifest`
+  in 9.2, plus `"entry": "index.html"`, `"version"`, `"permissions": {"query": bool,
+  "network": [allowed origins]}`) and static files. `ccboard panes install <folder>`
+  copies it to `<app dir>/panes/<id>/`; `ccboard panes list` and `remove <id>`. The
+  server serves installed panes under `/panes/<id>/` with a strict
+  `Content-Security-Policy` (no network unless the manifest lists origins and the user
+  accepted them at install). The board renders a user pane in an `<iframe sandbox=
+  "allow-scripts">` (no `allow-same-origin`), one for the tile and one for the full
+  view, or one iframe told its `mode`. A bridge over `postMessage` delivers
+  `PaneProps` (as data; functions become messages) and these calls from the pane:
+  `select(sel)`, `copy(text)`, `requestHistory(turn)`, `query(sql, params)` (only when
+  `permissions.query` is true; goes to `store::query_readonly` with the 1.11 limits),
+  `settings.get(key)` / `settings.set(key, value)` (scoped to the pane's id, 64 KB
+  total). Slices arrive as snapshots then deltas, the same as built-in panes. A user
+  pane that throws or stops answering pings shows "failed · reload" in its frame.
+  **Test:** a test pane receives its slices; a `fetch` to a non-allowed origin is
+  blocked by CSP; `query` is refused without the permission; settings are scoped.
+  **Done when:** an installed test pane shows live data in tile and full mode.
+- [ ] **8.2 The SDK and the dev loop** (M)
+  **Do:** `sdk/pane-sdk/`: an npm package `@ccboard/pane-sdk` with the TypeScript types
+  of 9.2 and Appendix A, a `connect()` that performs the bridge handshake and returns
+  typed `props` as a subscribable object, `onSlice(name, cb)`, `onEvents(cb)`,
+  `query()`, `settings`, and a `render(tile, full)` helper for plain DOM or React. A
+  `ccboard pane dev <folder>` command serves the folder with hot reload and opens the
+  board with that pane in a `one` layout. `docs/USER_PANES.md`: a tutorial that builds
+  the letter counter in under one hundred lines, plus the API reference.
+  **Test:** the SDK's own tests against a fake bridge; the tutorial's code compiles and
+  runs in the test.
+  **Done when:** the owner builds a pane from the tutorial without reading the app's
+  code.
+- [ ] **8.3 Example panes** (S)
+  **Do:** `examples/panes/letter-count` (tile: the total; full: a per-turn bar chart;
+  uses `onEvents` for `AssistantText` and, as a second variant, `query` with the SQL of
+  1.11), `examples/panes/clock` (an active pane: shows the lifecycle), and the plot pane
+  of 5.2 rebuilt as a user pane to prove the API is complete.
+  **Done when:** all three install with `ccboard panes install` and work.
+
+**Later, not in this plan:** a `ccboard mcp` command exposing `query_readonly` and
+`search` to an MCP client, so Claude itself can ask about past sessions with targeted
+queries. Read-only and opt-in, like `--carry-over`, because results enter Claude's
+context.
+
+---
+
+## 15. Budgets and how to measure
+
+On the owner's Mac (Apple silicon), averaged over 60 s unless stated:
+
+| What | Budget |
+|---|---|
+| One follower on a quiet log (CLI) | 0.0 % CPU, under 30 MB RSS |
+| Desktop app, `twelve` layout, Claude idle | under 0.5 % CPU, under 150 MB RSS (all of the app's processes) |
+| Desktop app, Claude working | under 5 % CPU |
+| Replay of a 220 MB / 30k-line log | first frame under 3 s, complete under 5 s |
+| Launch to first frame | under 0.5 s warm, 1.5 s cold |
+| Eight-hour run | RSS growth under 20 % |
+| Installer size, macOS | under 20 MB |
+| Search over 100 sessions | under 100 ms |
+
+`make measure` runs `ccboard measure [--seconds N] [--find]` (port of
+`ref:tools/measure.py`): it samples every process whose command line contains
+`ccboard`, plus `claude`, once per second, and prints average and peak CPU and RSS per
+process. For the webview helper processes also note Activity Monitor's numbers. Write
+results in `docs/MEASURE.md` with date, commit, machine, layout, and what Claude was
+doing.
+
+---
+
+## 16. Risks and what to do about them
+
+| Risk | What to do |
+|---|---|
+| Claude Code changes the log format | The adapter counts `Skipped` and the errors pane and strip show it. After every Claude Code update run the real-logs test. Survey logs the way `ref:NOTES.md` describes, update `docs/LOG_FORMAT.md`, add a made-up fixture, fix the adapter. |
+| The live status file changes or disappears | The inference rules in 7.2 take over. The hook's Notification and Stop events are a second source. |
+| Tauri's multi-webview is not usable | The spike in 4.3 decides early. The always-on-top window is an acceptable fallback. |
+| WebKitGTK on Linux is slower and lacks codecs | Keep the board free of heavy CSS effects. Document video as a limitation on Linux. |
+| Rust compile times | Use `cargo check` in the editor; the board's dev server does not rebuild Rust. |
+| No paid Apple developer account | Ad-hoc signing for the owner's Macs. Document the right-click open. The updater stays off until builds are signed. |
+| A network feature leaks a secret from a log | Core has no network code (CI). The server binds loopback or Tailscale with identity. Notifications and webhooks carry state only. Exports redact by default. |
+| Memory grows over the day | Bounded buffers everywhere: hub queues, mounted entries, the event ring buffer, state histories capped by turn count with history on demand. The eight-hour measurement in 4.5. |
+| SQLite corruption | WAL mode, one writer, `PRAGMA quick_check` at start, `ccboard reindex` from the archive. |
+| A pane bug takes the board down | Every pane renders inside an error boundary. The pane shows "failed", the rest keeps running. |
+| The engineer drifts from the plan | Rules 3 and 4 in section 13. Review each phase against this file before starting the next. |
+| Several sessions at once | The strip stacks up to four rows, then becomes a list. Followers close 30 s after their last subscription. |
+| Wrong durations from clocks | All timestamps are UTC from the log. Durations use log timestamps only, never the wall clock. |
+
+---
+
+## 17. Decisions the owner makes (ask once; use the default meanwhile)
+
+1. The name. Default `ccboard`. Check crates.io, npm, GitHub, Homebrew, and the bundle
+   id `com.<owner>.ccboard`.
+2. The licence. Default MIT.
+3. Where the new repository lives. Default: a sibling folder of this one.
+4. The GitHub repository, for CI and releases.
+5. When to join the Apple Developer Program (signing and notarisation). Until then,
+   ad-hoc signing.
+
+---
+
+## 18. Decisions log
+
+One line per decision the plan did not make: date, step, decision, why.
+
+- 2026-11-26 · plan · Rust + Tauri + React chosen. One board for the window, a browser
+  tab and other devices; the core compiles into the shell; 10–15 MB installed. Not to
+  be reopened.
+- 2026-11-26 · plan · One transport only (WebSocket to a local server), also inside the
+  desktop app. The board is the same page everywhere and can be debugged in Chrome.
+- 2026-11-26 · plan · The terminal is never embedded. The app attaches to a session by
+  reading files.
+- 2026-11-28 · plan · User panes are in scope (phase 8), as sandboxed iframes over a
+  `postMessage` bridge, with read-only SQL (`ccboard query`, step 1.11) as the data path
+  for scripts and panes alike. An MCP server over the same read-only queries is "later".
+
+---
+
+## Appendix A — events
+
+Every event has `turn: u32` (from 1), `seq: u64` (log line number), `ts` (UTC),
+`sidechain: bool`, and on the wire a `kind` equal to the variant name. Port the fields
+from `ref:src/ccview/model.py`; the minimum is:
+
+| kind | fields |
+|---|---|
+| `UserPrompt` | `text`, `queued: bool`, `images: u32` |
+| `AssistantText` | `text`, `final: bool` (an answer, not a progress note), `is_error: bool`, `model: String` |
+| `Thinking` | `text` (only when non-empty) |
+| `ToolCall` | `id`, `name`, `input: Value`, `summary: String`, `caller: Option<String>` |
+| `ToolResult` | `tool_use_id`, `content: String`, `is_error: bool`, `error_kind: ExitCode\|Denied\|BadCall\|Other\|None`, `benign_nonzero: Option<String>`, `data: Map` (the `DATA_KEYS` subset), `duration_ms: Option<u64>`, `spilled_path: Option<PathBuf>` |
+| `TodoUpdate` | `items: Vec<TodoItem{id, subject, status, priority, active_form}>`, `source: TodoWrite\|Tasks` |
+| `BackgroundStart` | `task_id`, `kind: Bash\|Monitor`, `command`, `output_path: Option<PathBuf>` |
+| `BackgroundEvent` | `task_id`, `status`, `text` |
+| `Usage` | `input`, `output`, `cache_read`, `cache_create`, `model` |
+| `CostState` | `total_usd: f64`, `lines_added`, `lines_removed`, `model_usage: Map` |
+| `ContextInfo` | `kind: Model\|Mode\|Permission\|Skills\|SkillUsed\|Mcp\|Instructions\|Agents\|Environment`, `text` |
+| `Notice` | `kind: String` (`slash`, `interrupted`, `task_notification`, `meta`, ...), `text` |
+| `Compaction` | `trigger`, `pre_tokens`, `post_tokens` |
+| `Finding` | `kind: Danger\|Secret\|Claim`, `level: Danger\|Caution`, `text`, `detail`, `call_id: Option<String>` |
+
+`SessionMeta` (from `Adapter::meta()`, not an event): `session_id`, `project`, `cwd`,
+`title`, `claude_version`, `started`, `turns`, `git_branch`.
+
+---
+
+## Appendix B — frames
+
+Client → server
+
+| type | fields | meaning |
+|---|---|---|
+| `hello` | `v: 1`, `token`, `client: "board"\|"cli"\|"test"` | first frame; wrong token closes with 4403 |
+| `subscribe` | `sub`, `project: string\|null`, `session?: string`, `any?: bool`, `history: "all"\|"tail"\|number` | follow a session |
+| `unsubscribe` | `sub` | |
+| `select` | `sub`, `turn`, `call?`, `file?` | the user selected something |
+| `history` | `sub`, `turn` | events of one turn no longer in the client's window |
+| `state_get` | `sub`, `slice` | full snapshot of one slice |
+| `notes_get` / `notes_set` | `sub`, `text?` | |
+| `marks_get` / `marks_set` | `sub`, `turns: number[]` | bookmarks |
+| `layouts_list` / `layout_get` / `layout_put` / `layout_delete` | `name?`, `tree?` | |
+| `settings_get` / `settings_put` | `values?` | includes changed keys |
+| `sessions` | `query?` | archived sessions |
+| `search` | `query`, `limit` | full-text search |
+| `stats` | `since?`, `project?` | |
+| `export` | `session`, `format`, `redact: bool`, `full: bool` | |
+| `replay` | `session`, `speed: number` | open an archived session as a subscription |
+| `system_on` / `system_off` | `sub` | system samples |
+| `shell` | `action: "notify"\|"open_url"\|"save"`, `args` | native actions through the Shell trait |
+| `ping` | | every 20 s |
+
+Server → client
+
+| type | fields | meaning |
+|---|---|---|
+| `welcome` | `v: 1`, `server{version, pid, started}` | |
+| `session` | `sub`, `session{id, path, cwd, project, title, started}`, `meta`, `switched: bool` | after `switched: true` the board resets its panes |
+| `none` | `sub`, `project`, `recent: string[]` | no session yet |
+| `snapshot` | `sub`, `events[]`, `more: bool`, `tail_seq` | history in chunks |
+| `events` | `sub`, `events[]`, `replay: bool`, `history: bool` | |
+| `state` | `sub`, `slice`, `snapshot?`, `delta?` | derived state |
+| `status` | `sub`, `state`, `detail`, `since`, `doing` | on change and every 5 s |
+| `select` | `sub`, `turn`, `call?`, `file?`, `origin` | from another client |
+| `recorder` | `sub`, `on: bool`, `stopped?: string` | |
+| `system` | `sub`, `sample{cpu_per_core[], mem, swap, load, claude{cpu, rss}}` | |
+| `skipped` | `sub`, `counts` | drift counters, on change |
+| `notes`, `marks`, `layouts`, `layout`, `settings`, `sessions`, `search`, `stats`, `export` | replies | |
+| `error` | `code`, `message`, `sub?` | non-fatal |
+| `pong` | | |
+
+HTTP: `GET /` and static files (`no-store`); `GET /api/health` (no token);
+`GET /api/export/<id>?format=&redact=&full=` (token in `Authorization: Bearer`).
+
+---
+
+## Appendix C — colours and type
+
+CSS custom properties on `:root`; the light column under `[data-theme="light"]`.
+
+| token | meaning | dark | light |
+|---|---|---|---|
+| `--state-working` | working | `#4C8DFF` | `#1F5FD6` |
+| `--state-yours` | your turn | `#3DD68C` | `#1E9E5E` |
+| `--state-approval` | needs approval | `#FF5C5C` | `#D63A3A` |
+| `--state-input` | needs input | `#FFB64C` | `#C97A00` |
+| `--state-idle` | not running | `#7A7F8A` | `#8A8F99` |
+| `--find-danger` | dangerous command | same as approval | |
+| `--find-caution` | caution | same as input | |
+| `--find-secret` | secret seen | `#B388FF` | `#6E3FD6` |
+| `--find-claim` | unverified claim | `#FF8F4C` | `#D65F1F` |
+| `--accent` | active edge, focus ring, links | `#39C5CF` | `#0F8C96` |
+| `--bg` / `--panel` / `--panel-2` / `--border` | surfaces | `#0E1116` / `#151A21` / `#1B2129` / `#2A313B` | `#F6F7F9` / `#FFFFFF` / `#EEF1F5` / `#D5DAE1` |
+| `--fg` / `--fg-muted` / `--fg-dim` | text | `#E6E9EF` / `#A7AEBA` / `#6B7380` | `#14181E` / `#4C5563` / `#7A838F` |
+| `--diff-add` / `--diff-del` | diff line backgrounds | `#16351F` / `#3D1A1E` | `#E3F6E8` / `#FBE4E6` |
+
+Fonts: `--font-mono` (JetBrains Mono, bundled), `--font-sans` (Inter, bundled). Sizes:
+`--fs-body: 13px`, `--fs-tile: 16px`, `--fs-strip: 28px`. A unit test checks that every
+text colour on every surface has contrast of at least 4.5:1.
+
+---
+
+## Appendix D — panes: tile and full view
+
+The full view follows the reference pane (`ref:src/ccview/ui/<name>.py` and the row in
+`ref:README.md` "Single views"). The tile is new. Keep the tile to the lines listed.
+
+| pane | tile (3–8 lines, no scrolling) | full view |
+|---|---|---|
+| commands | the running command with elapsed time; the last 3 commands with a status glyph and duration | every command: first 3 lines, last 5 of output, status, duration, risk mark; expand; failures only; progress notes above the commands they introduce |
+| questions | the first open question and its option count, or "Nothing waiting" | every question with options; the permission prompt and its detail; past answers |
+| messages | the last prompt (1 line), the last answer (3 lines), unread count | prompts and answers as Markdown; progress notes toggle |
+| diffs | files changed this turn with +/−; a running edit marked | unified diffs per file, colour by line, running state, `userModified` mark |
+| turns | the current turn number and duration; counts `$ ✎ ✗`; the last 3 turns, one line each | one line per turn; bookmarks starred; click selects |
+| todos | done/total as a bar; the in-progress item | the checklist; finished toggle; sort |
+| recap | the last turn's card: prompt, duration, commands and failures, files, last test run, flags | one card per turn |
+| errors | counts by kind; the newest error in one line | everything that needed the user; the "log format" drift entry |
+| files | changed and only-read counts; the last 3 touched files | tree with marks; preview; changes view; versions list; copy `@path` |
+| cost | total cost; context gauge with forecast | per-model table; tokens per turn sparkline; API vs wall time; lines added/removed |
+| tests | last run as a pass/fail bar; trend sparkline | failing test names; per-run detail |
+| tasks | running count; the newest running task with elapsed | all tasks; output live; finished and failed toggles |
+| web | the last fetch: host, status, duration; count | every fetch and search with links |
+| git | branch; uncommitted count (Claude-changed marked); commits this session | file list; commits |
+| timeline | the current turn's bar | one bar per turn: thinking, tool time by kind, gap |
+| context | model, mode, MCP count, skills used | full lists |
+| system | CPU and memory gauges; Claude's CPU and RSS | per core, swap, load, sparklines |
+| notes | the last entry's first line; bookmark count | editor; timestamped entries; bookmarks |
+| history | sessions that touched the selected file: count and newest | table; a row opens the diff |
+| plot | the series' current value and a sparkline | full chart with axes and hover |
+| runner, snake | name, high score, "play while you wait" when working | the game (zoomed) |
+| web pane | page title, "pinned"; unloaded while hidden | the page |

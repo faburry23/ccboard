@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "additionalDirectories": ["../claude_visual"],
+    "allow": [
+      "Bash(cargo:*)",
+      "Bash(pnpm:*)",
+      "Bash(make:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(ls:*)",
+      "Bash(rg:*)",
+      "Bash(grep:*)",
+      "Bash(find:*)",
+      "Bash(wc:*)"
+    ],
+    "deny": [
+      "Read(~/.claude/projects/**)",
+      "Read(~/.claude/sessions/**)",
+      "Read(~/.claude/ccview/**)",
+      "Read(~/.claude/.credentials*)",
+      "Read(~/Library/Application Support/ccboard/**)",
+      "Edit(../claude_visual/**)",
+      "Write(../claude_visual/**)",
+      "Bash(cat ~/.claude/*)",
+      "Bash(head ~/.claude/*)",
+      "Bash(tail ~/.claude/*)",
+      "Bash(less ~/.claude/*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(rm -rf ~:*)",
+      "Bash(rm -rf /:*)"
+    ]
+  }
+}
