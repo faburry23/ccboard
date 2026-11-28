@@ -1188,6 +1188,14 @@ One line per decision the plan did not make: date, step, decision, why.
   (new dependency: the reference used markdown-it; raw HTML is shown as text) and has no
   syntax colours (the reference used Pygments). The JSON export uses this app's event model.
   The differences are listed in `docs/EXPORT.md`.
+- 2026-11-28 · 1.10 · `status` uses the live file, else PLAN 7.2's inference from the last 64 KB,
+  and says so (`inferred` in `--json`). The hook copies the previous session's notes to the new
+  one in the database on a fresh start or `/clear` (the reference copied a notes file); only
+  `--carry-over` prints anything. `init` registers the absolute path of the running binary
+  (hooks may not have the user's PATH) and keeps every existing setting and hook. `grep --in`
+  takes commands, files, prompts, answers, notes. `import-ccview` reads `<claude dir>/ccview/`
+  only after the user says yes (or `--yes`), copies without overwriting, and skips the previous
+  tool's run-state layout files (`<time>-<pid>.json`).
 
 ---
 

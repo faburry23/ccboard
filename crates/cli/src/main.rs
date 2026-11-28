@@ -1,9 +1,17 @@
 //! The `ccboard` command.
 
+mod audit;
 mod follow;
+mod hook;
+mod import;
+mod init;
 mod measure;
+mod ps;
+mod queries;
+mod status;
 
 use std::path::PathBuf;
+use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
@@ -15,8 +23,51 @@ struct Cli {
     command: Command,
 }
 
+/// Which session a command is about.
+#[derive(clap::Args, Clone, Default)]
+pub struct Which {
+    /// The project folder (default: the current folder).
+    #[arg(long, value_name = "DIR")]
+    project: Option<PathBuf>,
+    /// The newest session in any project.
+    #[arg(long)]
+    any: bool,
+    /// One specific session: an id or a log path.
+    #[arg(long, value_name = "ID|PATH")]
+    session: Option<String>,
+}
+
 #[derive(Subcommand)]
 enum Command {
+    /// Claude's state in one line; the exit code is the state (0 working, 1 your turn,
+    /// 2 needs approval, 3 needs input, 4 not running, 5 no session).
+    Status(status::Args),
+    /// Archived sessions.
+    Sessions(queries::SessionsArgs),
+    /// Search every archived session: commands, files, prompts, answers, notes.
+    Grep(queries::GrepArgs),
+    /// Per day and project: turns, cost, working and waiting time, failures, tests.
+    Stats(queries::StatsArgs),
+    /// Earlier sessions that changed a file.
+    History(queries::HistoryArgs),
+    /// Commands you approved by hand, and the allow rules to paste.
+    Approvals(queries::ApprovalsArgs),
+    /// Export a session as Markdown, HTML, JSON or a review.
+    Export(queries::ExportArgs),
+    /// Remove stale lock files, and old archived sessions when asked.
+    Clean(queries::CleanArgs),
+    /// Rebuild the database from the archive.
+    Reindex,
+    /// The ccboard processes running on this machine (and stopping them).
+    Ps(ps::Args),
+    /// The hook Claude Code runs (reads JSON on stdin, prints nothing, exits 0).
+    Hook(hook::Args),
+    /// Show the hook registration for Claude Code's settings, and add it if you say so.
+    Init(init::Args),
+    /// Everything ccboard reads, writes and listens on, with the real paths.
+    Audit,
+    /// Copy the previous tool's archive, notes, bookmarks, layouts and keys (asks first).
+    ImportCcview(import::Args),
     /// Sample CPU and memory of every ccboard process (and Claude Code) for a while.
     Measure(measure::Args),
     /// Follow a session and print one line of counts per batch (for measuring).
@@ -31,9 +82,39 @@ enum Command {
     },
 }
 
-fn main() -> anyhow::Result<()> {
-    match Cli::parse().command {
-        Command::Measure(args) => measure::run(&args),
-        Command::Follow { session, project } => follow::run(session, project),
+fn run(command: Command) -> anyhow::Result<u8> {
+    Ok(match command {
+        Command::Status(a) => status::run(&a)?,
+        Command::Sessions(a) => queries::sessions(&a)?,
+        Command::Grep(a) => queries::grep(&a)?,
+        Command::Stats(a) => queries::stats(&a)?,
+        Command::History(a) => queries::history(&a)?,
+        Command::Approvals(a) => queries::approvals(&a)?,
+        Command::Export(a) => queries::export(&a)?,
+        Command::Clean(a) => queries::clean(&a)?,
+        Command::Reindex => queries::reindex()?,
+        Command::Ps(a) => ps::run(&a)?,
+        Command::Hook(a) => hook::run(&a),
+        Command::Init(a) => init::run(&a)?,
+        Command::Audit => audit::run()?,
+        Command::ImportCcview(a) => import::run(&a)?,
+        Command::Measure(a) => {
+            measure::run(&a)?;
+            0
+        }
+        Command::Follow { session, project } => {
+            follow::run(session, project)?;
+            0
+        }
+    })
+}
+
+fn main() -> ExitCode {
+    match run(Cli::parse().command) {
+        Ok(code) => ExitCode::from(code),
+        Err(err) => {
+            eprintln!("ccboard: {err:#}");
+            ExitCode::from(1)
+        }
     }
 }

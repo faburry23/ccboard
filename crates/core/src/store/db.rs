@@ -7,7 +7,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use rusqlite::Connection;
+pub use rusqlite::Connection;
 
 /// The schema version this code writes. Each step in [`MIGRATIONS`] raises it by one.
 pub const SCHEMA_VERSION: i64 = 1;
@@ -57,8 +57,9 @@ CREATE VIRTUAL TABLE fts_paths USING fts5(text, session_id UNINDEXED, turn UNIND
 CREATE VIRTUAL TABLE fts_notes USING fts5(text, session_id UNINDEXED, turn UNINDEXED, seq UNINDEXED);
 "#];
 
-/// Every table that holds one session's rows, with its session column.
-pub const SESSION_TABLES: [(&str, &str); 14] = [
+/// Every table that holds one session's rows rebuilt from the archive, with its session
+/// column (notes and bookmarks, and their search rows, are the user's and stay).
+pub const SESSION_TABLES: [(&str, &str); 13] = [
     ("sessions", "id"),
     ("turns", "session_id"),
     ("prompts", "session_id"),
@@ -72,7 +73,6 @@ pub const SESSION_TABLES: [(&str, &str); 14] = [
     ("fts_answers", "session_id"),
     ("fts_commands", "session_id"),
     ("fts_paths", "session_id"),
-    ("fts_notes", "session_id"),
 ];
 
 /// Open (or create) the database and bring its schema up to date.

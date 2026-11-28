@@ -1,0 +1,443 @@
+//! The `ccboard` command, run as a program on fixtures in temporary folders.
+
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use assert_cmd::Command;
+use serde_json::{Value, json};
+
+fn fixtures() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures")
+}
+
+/// Claude Code's and ccboard's folders under a fresh temporary folder.
+struct Env {
+    root: PathBuf,
+}
+
+impl Env {
+    fn new() -> Self {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!("ccboard-cli-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in ["claude/projects", "claude/sessions", "app/archive", "work"] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        let root = std::fs::canonicalize(root).unwrap();
+        Self { root }
+    }
+
+    fn claude(&self) -> PathBuf {
+        self.root.join("claude")
+    }
+
+    fn app(&self) -> PathBuf {
+        self.root.join("app")
+    }
+
+    fn work(&self) -> PathBuf {
+        self.root.join("work")
+    }
+
+    fn cmd(&self) -> Command {
+        let mut cmd = Command::cargo_bin("ccboard").unwrap();
+        cmd.env("CLAUDE_CONFIG_DIR", self.claude())
+            .env("CCBOARD_DIR", self.app())
+            .env("HOME", &self.root)
+            .current_dir(self.work());
+        cmd
+    }
+
+    /// A fixture as a session log of the `work` folder.
+    fn log(&self, fixture: &str, id: &str) -> PathBuf {
+        let dir = self.claude().join("projects").join(encode(&self.work()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(format!("{id}.jsonl"));
+        std::fs::copy(fixtures().join(fixture), &path).unwrap();
+        path
+    }
+
+    fn archive(&self, fixture: &str, id: &str) {
+        let to = self.app().join("archive").join(format!("{id}.jsonl"));
+        std::fs::copy(fixtures().join(fixture), to).unwrap();
+    }
+}
+
+impl Drop for Env {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+fn encode(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    text.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect()
+}
+
+fn stdout(cmd: &mut Command) -> (String, i32) {
+    let out = cmd.output().unwrap();
+    (
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        out.status.code().unwrap_or(-1),
+    )
+}
+
+// ---- status ---------------------------------------------------------------------------
+
+#[test]
+fn status_without_a_session() {
+    let env = Env::new();
+    assert_eq!(
+        stdout(env.cmd().arg("status")),
+        ("– no session\n".into(), 5)
+    );
+    let (out, code) = stdout(env.cmd().args(["status", "--json"]));
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!((v["state"].clone(), code), (json!("no_session"), 5));
+}
+
+#[test]
+fn status_reads_the_live_file_and_the_end_of_the_log() {
+    let env = Env::new();
+    env.log("risky.jsonl", "s1");
+    let live = json!({"pid": std::process::id(), "sessionId": "s1", "status": "busy", "statusUpdatedAt": 0});
+    std::fs::write(env.claude().join("sessions/1.json"), live.to_string()).unwrap();
+    let (out, code) = stdout(env.cmd().args(["status", "--short"]));
+    assert_eq!(
+        (out.trim(), code),
+        ("◐ WORKING · $ git push --force origin main", 0)
+    );
+    let (out, _) = stdout(env.cmd().args(["status", "--json"]));
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["state"], "working");
+    assert_eq!(v["doing"], "$ git push --force origin main");
+    assert_eq!(v["code"], 0);
+    let wait = json!({"pid": std::process::id(), "sessionId": "s1", "status": "waiting", "waitingFor": "permission prompt"});
+    std::fs::write(env.claude().join("sessions/1.json"), wait.to_string()).unwrap();
+    let approval = stdout(env.cmd().args(["status", "--short"]));
+    assert_eq!(
+        approval,
+        ("⚠ NEEDS APPROVAL · permission prompt\n".into(), 2)
+    );
+}
+
+#[test]
+fn status_is_inferred_without_a_live_file() {
+    let env = Env::new();
+    env.log("tasks.jsonl", "done");
+    let (out, code) = stdout(env.cmd().args(["status", "--json"]));
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        (v["state"].clone(), v["inferred"].clone(), code),
+        (json!("your_turn"), json!(true), 1)
+    );
+}
+
+// ---- hook -----------------------------------------------------------------------------
+
+fn payload(env: &Env, id: &str, source: &str) -> String {
+    let dir = env.claude().join("projects").join(encode(&env.work()));
+    let transcript = dir.join(format!("{id}.jsonl"));
+    let p = json!({"session_id": id, "transcript_path": transcript, "cwd": env.work(),
+                   "hook_event_name": "SessionStart", "source": source});
+    p.to_string()
+}
+
+#[test]
+fn the_hook_is_silent_fast_and_always_exits_zero() {
+    let env = Env::new();
+    let inputs = [
+        payload(&env, "s1", "startup"),
+        "not json".into(),
+        String::new(),
+        "[1,2]".into(),
+        "{\"cwd\": 5}".into(),
+    ];
+    for input in inputs {
+        let start = Instant::now();
+        let out = env.cmd().arg("hook").write_stdin(input).output().unwrap();
+        let took = start.elapsed();
+        assert_eq!(
+            (out.status.code(), out.stdout.len(), out.stderr.len()),
+            (Some(0), 0, 0)
+        );
+        assert!(took.as_millis() < 500, "the hook took {took:?}");
+    }
+    let bytes = std::fs::read(env.app().join("sessions/s1.json")).unwrap();
+    let pointer: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        (pointer["session_id"].clone(), pointer["source"].clone()),
+        (json!("s1"), json!("startup"))
+    );
+}
+
+#[test]
+fn notification_and_stop_touch_the_wake_file() {
+    let env = Env::new();
+    let stop = json!({"hook_event_name": "Stop"}).to_string();
+    let out = env.cmd().arg("hook").write_stdin(stop).output().unwrap();
+    assert!(out.status.success() && out.stdout.is_empty());
+    assert!(env.app().join("wake").exists());
+    assert!(
+        !env.app().join("sessions").exists(),
+        "no pointer for a Stop"
+    );
+}
+
+#[test]
+fn a_subagent_start_writes_no_pointer() {
+    let env = Env::new();
+    let mut p: Value = serde_json::from_str(&payload(&env, "sub", "startup")).unwrap();
+    p["agent_id"] = json!("a1");
+    env.cmd()
+        .arg("hook")
+        .write_stdin(p.to_string())
+        .assert()
+        .success();
+    assert!(!env.app().join("sessions/sub.json").exists());
+}
+
+#[test]
+fn carry_over_prints_the_previous_sessions_open_todos_only_when_asked() {
+    let env = Env::new();
+    env.log("mixed.jsonl", "previous");
+    let (out, code) = stdout(
+        env.cmd()
+            .arg("hook")
+            .write_stdin(payload(&env, "next", "clear")),
+    );
+    assert_eq!(
+        (out.as_str(), code),
+        ("", 0),
+        "without --carry-over nothing reaches Claude"
+    );
+    let (out, _) = stdout(
+        env.cmd()
+            .args(["hook", "--carry-over"])
+            .write_stdin(payload(&env, "next", "clear")),
+    );
+    let head =
+        "Open to-dos carried over by ccboard from the previous session in this folder (previous";
+    assert!(out.starts_with(head), "{out}");
+    assert!(out.contains("- [in_progress] Ship it"));
+    let (out, _) = stdout(
+        env.cmd()
+            .args(["hook", "--carry-over"])
+            .write_stdin(payload(&env, "next", "resume")),
+    );
+    assert_eq!(out, "", "only on a fresh start or /clear");
+}
+
+// ---- init -----------------------------------------------------------------------------
+
+#[test]
+fn init_asks_then_adds_the_hooks_once() {
+    let env = Env::new();
+    let settings = env.claude().join("settings.json");
+    let mine = json!({"model": "opus", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "other"}]}]}});
+    std::fs::write(&settings, mine.to_string()).unwrap();
+    let (out, _) = stdout(env.cmd().arg("init").write_stdin("n\n"));
+    assert!(out.contains("Nothing changed."));
+    let (out, code) = stdout(env.cmd().arg("init").write_stdin("y\n"));
+    assert!(out.contains("Added to") && code == 0, "{out}");
+    let v: Value = serde_json::from_slice(&std::fs::read(&settings).unwrap()).unwrap();
+    assert_eq!(v["model"], "opus", "other settings stay");
+    assert_eq!(
+        v["hooks"]["Stop"].as_array().unwrap().len(),
+        2,
+        "the user's own hook stays"
+    );
+    for event in ["SessionStart", "Notification", "Stop"] {
+        assert!(v["hooks"][event].to_string().contains(" hook"), "{event}");
+    }
+    let (out, _) = stdout(env.cmd().arg("init").write_stdin("y\n"));
+    assert!(out.contains("already registered"));
+}
+
+// ---- the store ------------------------------------------------------------------------
+
+const MIXED: &str = "11111111-2222-4333-8444-555555555555";
+
+#[test]
+fn sessions_grep_stats_history_reindex() {
+    let env = Env::new();
+    env.archive("mixed.jsonl", MIXED);
+    env.archive("tasks.jsonl", "ce36fae0-cb8e-4c38-8587-9a4e4098ea4e");
+    let (out, code) = stdout(env.cmd().arg("sessions"));
+    assert!(
+        out.contains("11111111")
+            && out.contains("Fix greeting")
+            && out.contains("2 sessions")
+            && code == 0,
+        "{out}"
+    );
+    let (out, code) = stdout(env.cmd().args(["grep", "pytest"]));
+    assert!(
+        out.contains("11111111") && out.contains("python -m pytest -q") && code == 0,
+        "{out}"
+    );
+    assert_eq!(stdout(env.cmd().args(["grep", "nothing-like-this"])).1, 1);
+    let (out, _) = stdout(
+        env.cmd()
+            .args(["stats", "--all", "--days", "100000", "--format", "json"]),
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&out)
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        stdout(env.cmd().args(["stats", "--project", "/nowhere"])).1,
+        1
+    );
+    let (out, code) = stdout(env.cmd().args(["history", "/Users/dev/demo/hello.py"]));
+    assert!(
+        out.contains("turn 1") && out.contains("Fix the greeting") && code == 0,
+        "{out}"
+    );
+    let (out, _) = stdout(env.cmd().arg("reindex"));
+    assert_eq!(out.trim(), "indexed 2 archived sessions");
+}
+
+#[test]
+fn export_to_stdout_and_to_a_redacted_file() {
+    let env = Env::new();
+    env.archive("mixed.jsonl", MIXED);
+    let (out, code) = stdout(env.cmd().args(["export", "11111111", "-o", "-"]));
+    assert!(out.contains("Fix the greeting") && code == 0);
+    let (out, _) = stdout(
+        env.cmd()
+            .args(["export", "11111111", "--format", "review", "-o", "-"]),
+    );
+    assert!(out.starts_with("# Review: Fix greeting"));
+    let args = [
+        "export", "11111111", "--format", "html", "--redact", "-o", "out.html",
+    ];
+    let (out, code) = stdout(env.cmd().args(args));
+    assert!(out.contains("wrote out.html") && code == 0, "{out}");
+    assert!(env.work().join("out.html.redact.txt").exists());
+    assert_eq!(stdout(env.cmd().args(["export", "nope", "-o", "-"])).1, 1);
+}
+
+#[test]
+fn export_finds_the_folders_session() {
+    let env = Env::new();
+    env.log("mixed.jsonl", "abcdef12-0000");
+    let (out, code) = stdout(env.cmd().args(["export", "-o", "-"]));
+    assert!(out.contains("Fix the greeting") && code == 0);
+}
+
+#[test]
+fn approvals_with_nothing_recorded() {
+    let env = Env::new();
+    let (out, code) = stdout(env.cmd().arg("approvals"));
+    assert!(out.contains("Commands you approved by hand") && code == 1);
+}
+
+#[test]
+fn clean_removes_stale_locks_and_old_sessions_only_when_asked() {
+    let env = Env::new();
+    env.archive("tasks.jsonl", "old");
+    let lock = env.app().join("archive/old.lock");
+    std::fs::write(&lock, b"").unwrap();
+    let (out, _) = stdout(env.cmd().args(["clean", "--dry-run"]));
+    assert!(out.contains("would remove 1 stale lock file(s)"));
+    assert!(lock.exists());
+    let (out, _) = stdout(env.cmd().arg("clean"));
+    assert!(out.contains("removed 1 stale lock file(s)") && !lock.exists());
+    let (out, _) = stdout(env.cmd().args(["clean", "--archive-days", "30"]));
+    assert!(
+        out.contains("removed 0 archived sessions"),
+        "recent ones stay: {out}"
+    );
+}
+
+// ---- the rest -------------------------------------------------------------------------
+
+#[test]
+fn audit_lists_the_real_paths() {
+    let env = Env::new();
+    let (out, code) = stdout(env.cmd().arg("audit"));
+    assert!(code == 0 && out.contains(&env.app().join("ccboard.sqlite").display().to_string()));
+    assert!(
+        out.contains(&format!("{}/settings.json", env.claude().display()))
+            && out.contains("127.0.0.1")
+    );
+}
+
+#[test]
+fn ps_runs() {
+    let env = Env::new();
+    let (out, code) = stdout(env.cmd().arg("ps"));
+    let listed = code == 0 && out.starts_with("PID");
+    assert!(
+        code == 1 && out.contains("no ccboard processes") || listed,
+        "{out}"
+    );
+}
+
+#[test]
+fn import_ccview_copies_the_archive_notes_marks_layouts_and_keys() {
+    let env = Env::new();
+    let old = env.claude().join("ccview");
+    std::fs::create_dir_all(old.join("archive")).unwrap();
+    std::fs::create_dir_all(old.join("layouts")).unwrap();
+    std::fs::copy(
+        fixtures().join("mixed.jsonl"),
+        old.join(format!("archive/{MIXED}.jsonl")),
+    )
+    .unwrap();
+    std::fs::write(old.join(format!("archive/{MIXED}.notes.md")), "zebra notes").unwrap();
+    let marks = json!([{"turn": 2, "line": null, "label": "look", "time": 1}]);
+    std::fs::write(
+        old.join(format!("archive/{MIXED}.marks.json")),
+        marks.to_string(),
+    )
+    .unwrap();
+    std::fs::write(
+        old.join("layouts/mine.json"),
+        json!({"view": "commands"}).to_string(),
+    )
+    .unwrap();
+    std::fs::write(old.join("layouts/1795000000-123.json"), "{}").unwrap();
+    std::fs::write(old.join("keys.json"), json!({"zoom": "Z"}).to_string()).unwrap();
+    let (out, _) = stdout(env.cmd().arg("import-ccview").write_stdin("n\n"));
+    assert!(out.contains("Nothing changed."));
+    let (out, code) = stdout(env.cmd().args(["import-ccview", "--yes"]));
+    assert!(
+        out.contains("Imported 1 sessions (1 indexed)") && code == 0,
+        "{out}"
+    );
+    assert!(env.app().join(format!("archive/{MIXED}.jsonl")).exists());
+    let (out, _) = stdout(env.cmd().args(["grep", "zebra"]));
+    assert!(out.contains("notes"), "{out}");
+    assert!(
+        old.join(format!("archive/{MIXED}.jsonl")).exists(),
+        "the originals stay"
+    );
+}
+
+#[test]
+fn measure_samples_a_process() {
+    let env = Env::new();
+    let me = std::process::id().to_string();
+    let (out, code) =
+        stdout(
+            env.cmd()
+                .args(["measure", &me, "--seconds", "0.3", "--interval", "0.1"]),
+        );
+    assert!(code == 0 && out.contains("avg CPU%"), "{out}");
+}

@@ -11,6 +11,7 @@ Measured on the owner's Mac (Apple silicon), averaged over 60 s unless stated.
 |---|---|
 | Same replay with the derived state (step 1.6, on top of 86f8c56) | first batch 0.15 s, complete 0.53 s | complete under 2 s |
 | Search over 100 archived fixture sessions (step 1.8, `store::search`, debug build) | 2.9 ms (0.6 ms release) | under 100 ms |
+| `ccboard hook` (release), 30 runs each, SessionStart and Stop | median 5.8 ms and 5.5 ms; the very first run of a new binary 242 ms (macOS checks it once) | under 50 ms |
 | One follower on a quiet log (CLI) | 0.0 % CPU, under 30 MB RSS |
 | Desktop app, `twelve` layout, Claude idle | under 0.5 % CPU, under 150 MB RSS (all of the app's processes) |
 | Desktop app, Claude working | under 5 % CPU |

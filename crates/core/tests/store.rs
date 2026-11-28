@@ -475,6 +475,11 @@ fn retention_removes_only_what_it_should() {
         "keep me",
         "notes stay"
     );
+    let keep = search(&s.conn, "keep", &opts()).unwrap();
+    assert_eq!(keep.len(), 1, "and stay searchable");
+    index::reindex(&s.conn, &s.archive).unwrap();
+    let keep = search(&s.conn, "keep", &opts()).unwrap();
+    assert_eq!(keep.len(), 1, "reindex keeps them too");
     let all = clean_archive(
         &s.archive,
         Some(&s.conn),
