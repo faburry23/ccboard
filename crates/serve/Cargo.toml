@@ -5,3 +5,16 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["ws"] }
+ccboard-core = { path = "../core" }
+getrandom = "0.3"
+rust-embed = "8"
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "macros"] }
+
+[dev-dependencies]
+futures-util = "0.3"
+tokio-tungstenite = "0.27"

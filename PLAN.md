@@ -847,7 +847,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   session switch sends `session{switched:true}`; a subscription to a project with no
   session gets `none`, then `session` when one appears.
   **Done when:** tests pass.
-- [ ] **2.3 Server** (M)
+- [x] **2.3 Server** (M)
   **Do:** `crates/serve`: axum; `GET /` serves the built board (embedded) with
   `Cache-Control: no-store`; `GET /api/health` without token; `/ws` requires the token
   in `hello`; `Origin` must match the `Host` when present; `--tailscale` runs
@@ -1216,6 +1216,13 @@ One line per decision the plan did not make: date, step, decision, why.
   `Shell::set_tray_state` when a status changes. A client silent for 60 s is dropped by the
   hub. New dependency: `notify` is used directly for one shared wake channel (already in
   section 4).
+- 2026-11-28 · 2.3 · The embedded board lives in `crates/serve/board/` (a placeholder page until
+  phase 3 builds the board there). The token is 32 random bytes from `getrandom` (new
+  dependency: the standard library has no random source). The server writes
+  `<app dir>/server.json` (port, pid) while it runs so `ccboard audit` can name the port. The
+  identity gate covers every route, health included, so a proxied request without a login
+  learns nothing. Server tests use `tokio-tungstenite` and `futures-util` as dev-dependencies
+  of `ccboard-serve` only.
 
 ---
 

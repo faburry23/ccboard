@@ -8,6 +8,7 @@ mod init;
 mod measure;
 mod ps;
 mod queries;
+mod serve;
 mod status;
 
 use std::path::PathBuf;
@@ -56,6 +57,8 @@ enum Command {
     Export(queries::ExportArgs),
     /// Remove stale lock files, and old archived sessions when asked.
     Clean(queries::CleanArgs),
+    /// Serve the board on this machine (and, with --tailscale, your tailnet).
+    Serve(serve::Args),
     /// Rebuild the database from the archive.
     Reindex,
     /// Run a read-only SQL query on the database (see docs/SCHEMA.md).
@@ -94,6 +97,7 @@ fn run(command: Command) -> anyhow::Result<u8> {
         Command::Approvals(a) => queries::approvals(&a)?,
         Command::Export(a) => queries::export(&a)?,
         Command::Clean(a) => queries::clean(&a)?,
+        Command::Serve(a) => serve::run(&a)?,
         Command::Reindex => queries::reindex()?,
         Command::Query(a) => queries::query(&a)?,
         Command::Ps(a) => ps::run(&a)?,

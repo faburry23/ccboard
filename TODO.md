@@ -17,7 +17,7 @@
 - [ ] P3 · PLAN 1.11: written and tested on fixtures; the box stays open for the owner's check:
   `ccboard query "SELECT turn, LENGTH(text) - LENGTH(REPLACE(text,'a','')) AS a_count FROM answers
   WHERE session_id = ? ORDER BY turn" --params <id>` on the imported archive.
-- [ ] P4 · PLAN 2.3 Server.
+- [ ] P4 · PLAN 3.1 Transport and store.
 
 ## Done at setup (2026-11-28, by the lead)
 - [x] Repository created; `PLAN.md`, `CLAUDE.md`, `.claude/settings.json`, `.gitignore`,

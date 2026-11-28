@@ -4,6 +4,13 @@
 use ccboard_core::paths::Dirs;
 use ccboard_core::store::{archive_dir, db_path};
 
+fn listen(d: &Dirs) -> String {
+    match ccboard_serve::running_port(&d.app) {
+        Some(port) => format!("127.0.0.1:{port} (in use now)"),
+        None => "127.0.0.1:<random port> (no server running now)".to_string(),
+    }
+}
+
 pub fn run() -> anyhow::Result<u8> {
     let d = Dirs::from_env();
     let (claude, app) = (d.claude.display(), d.app.display());
@@ -54,7 +61,7 @@ pub fn run() -> anyhow::Result<u8> {
         ),
         (
             "listen",
-            "127.0.0.1:<random port>".to_string(),
+            listen(&d),
             "the local server, while the app or `ccboard serve` runs",
         ),
     ];

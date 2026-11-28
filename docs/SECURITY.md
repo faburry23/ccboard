@@ -24,6 +24,7 @@ If `CLAUDE_CONFIG_DIR` is set, ccboard reads under that folder instead of `~/.cl
 | `<app dir>/sessions/<session-id>.json` | when the hook runs | which log belongs to the live session |
 | `<app dir>/wake` | when the hook runs | touched so the board refreshes at once |
 | `<app dir>/debug.log` | only when `CCBOARD_DEBUG=1` | debug messages |
+| `<app dir>/server.json` | while a server runs | its port and process id, for `ccboard audit` |
 
 `<app dir>` is `~/Library/Application Support/ccboard` on macOS, the platform's data
 directory on Linux and Windows, or `$CCBOARD_DIR` when that is set. Nothing else is
