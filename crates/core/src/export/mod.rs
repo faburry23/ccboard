@@ -1,4 +1,127 @@
-//! Exports of a session. Step 1.9 adds the formats; the secret rules are shared with
-//! the secrets watcher already.
+//! Exports of a session: Markdown, HTML, JSON and review (PLAN 7.6). Redaction is on by
+//! default for anything that leaves the machine.
 
+pub mod html;
+pub mod json;
+pub mod markdown;
 pub mod redact;
+pub mod review;
+pub mod transcript;
+
+use std::path::{Path, PathBuf};
+
+pub use transcript::Transcript;
+
+use crate::adapter::claude::time::parse_ms;
+use crate::store::search::iso;
+
+/// The export formats.
+pub const FORMATS: [&str; 4] = ["md", "html", "json", "review"];
+
+/// How to export.
+#[derive(Debug, Clone)]
+pub struct Options {
+    /// One stream only: `commands`, `diffs` or `conversation`.
+    pub only: Option<String>,
+    /// Whole outputs and diffs, not their head and tail.
+    pub full: bool,
+    /// Lines kept of a long output or diff.
+    pub lines: usize,
+    /// Include Claude's visible thinking.
+    pub thinking: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            only: None,
+            full: false,
+            lines: 40,
+            thinking: false,
+        }
+    }
+}
+
+/// An export of `t` in `format`, or `None` for an unknown format.
+pub fn render(t: &Transcript, format: &str, o: &Options) -> Option<String> {
+    Some(match format {
+        "md" => markdown::render(t, o),
+        "html" => html::render(t, o),
+        "json" => json::render(t, o),
+        "review" => review::render(t, o),
+        _ => return None,
+    })
+}
+
+/// The copy of a session to export: the archive, unless the original has more (the
+/// archive is a prefix of it).
+pub fn best_copy(archive: &Path, original: Option<&Path>) -> Option<PathBuf> {
+    let copies = [Some(archive), original]
+        .into_iter()
+        .flatten()
+        .filter(|p| p.exists());
+    copies
+        .max_by_key(|p| (std::fs::metadata(p).map_or(0, |m| m.len()), *p == archive))
+        .map(Path::to_path_buf)
+}
+
+/// The file name an export gets by default.
+pub fn default_name(session_id: &str, format: &str) -> String {
+    let ext = if format == "review" {
+        "review.md"
+    } else {
+        format
+    };
+    let now = iso(crate::paths::now_secs());
+    let stamp = format!(
+        "{}{}{}-{}{}",
+        &now[0..4],
+        &now[5..7],
+        &now[8..10],
+        &now[11..13],
+        &now[14..16]
+    );
+    let short: String = session_id.chars().take(8).collect();
+    format!("ccboard-{stamp}-{short}.{ext}")
+}
+
+/// Notices an export shows (the compaction summary and turn timings are left out).
+pub fn shown_notice(kind: &str) -> bool {
+    kind != "compact_summary" && kind != "turn_duration"
+}
+
+/// A log timestamp as UTC text: `YYYY-MM-DD HH:MM` (or `HH:MM`), `?` when unreadable.
+pub fn utc(ts: Option<&str>, with_date: bool) -> String {
+    let Some(ms) = ts.and_then(parse_ms) else {
+        return "?".into();
+    };
+    let text = iso(ms as f64 / 1000.0);
+    if with_date {
+        format!("{} {}", &text[..10], &text[11..16])
+    } else {
+        text[11..16].to_string()
+    }
+}
+
+/// Now as `YYYY-MM-DD HH:MM` UTC.
+pub fn now_utc() -> String {
+    let text = iso(crate::paths::now_secs());
+    format!("{} {}", &text[..10], &text[11..16])
+}
+
+/// Now as ISO 8601 UTC.
+pub fn now_iso() -> String {
+    iso(crate::paths::now_secs())
+}
+
+/// A duration as the reference wrote it: `850ms`, `1.5s`, `2m05s`.
+pub fn fmt_duration(ms: u64) -> String {
+    let s = ms as f64 / 1000.0;
+    if s < 1.0 {
+        format!("{ms}ms")
+    } else if s < 60.0 {
+        format!("{s:.1}s")
+    } else {
+        format!("{}m{:02}s", ms / 60_000, ms / 1000 % 60)
+    }
+}

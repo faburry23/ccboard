@@ -1,0 +1,536 @@
+{
+  "format": "ccboard-events/1",
+  "session": {
+    "session_id": "2f3568e1-99d0-43a2-9850-c645a13c626e",
+    "project": "ccview-fixture",
+    "cwd": "/Users/dev/ccview-fixture",
+    "title": null,
+    "claude_version": "2.1.281",
+    "started": "2026-11-24T15:26:09.146Z",
+    "last": "2026-11-24T15:26:20.163Z",
+    "turns": 1,
+    "git_branch": "HEAD",
+  },
+  "only": null,
+  "events": [
+    {
+      "turn": 1,
+      "seq": 3,
+      "ts": "2026-11-24T15:26:09.192Z",
+      "sidechain": false,
+      "uuid": "7dd4e14b-4a8d-4b7f-8405-592c9801db12",
+      "kind": "UserPrompt",
+      "text": "Use your todo tool to make a 3-item list: run 'echo one', 'echo two', 'echo three'. Work through them in order, marking each in progress before and completed after.",
+      "queued": false,
+      "images": 0
+    },
+    {
+      "turn": 1,
+      "seq": 7,
+      "ts": "2026-11-24T15:26:10.436Z",
+      "sidechain": false,
+      "uuid": "ae98270d-e534-4933-b4b6-b9e335f5c2e4",
+      "kind": "ToolCall",
+      "id": "toolu_01UJ8SEkVeAdTTTbAnSdLbWt",
+      "name": "ToolSearch",
+      "input": {
+        "query": "select:TodoWrite",
+        "max_results": 1
+      },
+      "summary": "ToolSearch select:TodoWrite",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 8,
+      "ts": "2026-11-24T15:26:10.455Z",
+      "sidechain": false,
+      "uuid": "4c311f19-3466-4653-b7a9-6d8eca1a2148",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_01UJ8SEkVeAdTTTbAnSdLbWt",
+      "content": "[tool: TodoWrite]",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 19,
+      "spilled_path": null,
+      "tool": "ToolSearch",
+      "exit_code": null,
+      "interrupted": false
+    },
+    {
+      "turn": 1,
+      "seq": 12,
+      "ts": "2026-11-24T15:26:12.267Z",
+      "sidechain": false,
+      "uuid": "b6e9f06d-a991-4489-9979-a6ec5b74f3d9",
+      "kind": "ToolCall",
+      "id": "toolu_01M6n5QGg1BujtXByUgeFjD8",
+      "name": "TodoWrite",
+      "input": {
+        "todos": [
+          {
+            "content": "Run 'echo one'",
+            "status": "in_progress",
+            "activeForm": "Running 'echo one'"
+          },
+          {
+            "content": "Run 'echo two'",
+            "status": "pending",
+            "activeForm": "Running 'echo two'"
+          },
+          {
+            "content": "Run 'echo three'",
+            "status": "pending",
+            "activeForm": "Running 'echo three'"
+          }
+        ]
+      },
+      "summary": "TodoWrite 3 items",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 13,
+      "ts": "2026-11-24T15:26:12.278Z",
+      "sidechain": false,
+      "uuid": "feb3a25f-cc79-4c4b-87f3-e997f7a2528c",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_01M6n5QGg1BujtXByUgeFjD8",
+      "content": "Todos have been modified successfully. Ensure that you continue to use the todo list to track your progress. Please proceed with the current tasks if applicable",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 11,
+      "spilled_path": null,
+      "tool": "TodoWrite",
+      "exit_code": null,
+      "interrupted": false
+    },
+    {
+      "turn": 1,
+      "seq": 13,
+      "ts": "2026-11-24T15:26:12.278Z",
+      "sidechain": false,
+      "uuid": "feb3a25f-cc79-4c4b-87f3-e997f7a2528c",
+      "kind": "TodoUpdate",
+      "items": [
+        {
+          "id": null,
+          "subject": "Run 'echo one'",
+          "status": "in_progress",
+          "priority": null,
+          "active_form": "Running 'echo one'"
+        },
+        {
+          "id": null,
+          "subject": "Run 'echo two'",
+          "status": "pending",
+          "priority": null,
+          "active_form": "Running 'echo two'"
+        },
+        {
+          "id": null,
+          "subject": "Run 'echo three'",
+          "status": "pending",
+          "priority": null,
+          "active_form": "Running 'echo three'"
+        }
+      ],
+      "source": "TodoWrite",
+      "carried": false
+    },
+    {
+      "turn": 1,
+      "seq": 14,
+      "ts": "2026-11-24T15:26:12.621Z",
+      "sidechain": false,
+      "uuid": "99bfe338-b8d5-4380-993d-559eecc8d04a",
+      "kind": "ToolCall",
+      "id": "toolu_01YEv755vnvi9ctGdGKyzKvX",
+      "name": "Bash",
+      "input": {
+        "command": "echo one",
+        "description": "Print \"one\""
+      },
+      "summary": "$ echo one",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 15,
+      "ts": "2026-11-24T15:26:13.239Z",
+      "sidechain": false,
+      "uuid": "a9afa1c7-ce94-4a35-93d7-933a16c1185d",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_01YEv755vnvi9ctGdGKyzKvX",
+      "content": "one",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 618,
+      "spilled_path": null,
+      "tool": "Bash",
+      "exit_code": 0,
+      "interrupted": false
+    },
+    {
+      "turn": 1,
+      "seq": 16,
+      "ts": "2026-11-24T15:26:14.932Z",
+      "sidechain": false,
+      "uuid": "158d7fda-f6a3-435b-ad47-c872379eef5d",
+      "kind": "ToolCall",
+      "id": "toolu_0172dJ9LSWGmb7K8etyAuptM",
+      "name": "TodoWrite",
+      "input": {
+        "todos": [
+          {
+            "content": "Run 'echo one'",
+            "status": "completed",
+            "activeForm": "Running 'echo one'"
+          },
+          {
+            "content": "Run 'echo two'",
+            "status": "in_progress",
+            "activeForm": "Running 'echo two'"
+          },
+          {
+            "content": "Run 'echo three'",
+            "status": "pending",
+            "activeForm": "Running 'echo three'"
+          }
+        ]
+      },
+      "summary": "TodoWrite 3 items",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 17,
+      "ts": "2026-11-24T15:26:14.939Z",
+      "sidechain": false,
+      "uuid": "5e58d242-1254-4f95-bbec-9d4bf386d515",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_0172dJ9LSWGmb7K8etyAuptM",
+      "content": "Todos have been modified successfully. Ensure that you continue to use the todo list to track your progress. Please proceed with the current tasks if applicable",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 7,
+      "spilled_path": null,
+      "tool": "TodoWrite",
+      "exit_code": null,
+      "interrupted": false
+    },
+    {
+      "turn": 1,
+      "seq": 17,
+      "ts": "2026-11-24T15:26:14.939Z",
+      "sidechain": false,
+      "uuid": "5e58d242-1254-4f95-bbec-9d4bf386d515",
+      "kind": "TodoUpdate",
+      "items": [
+        {
+          "id": null,
+          "subject": "Run 'echo one'",
+          "status": "completed",
+          "priority": null,
+          "active_form": "Running 'echo one'"
+        },
+        {
+          "id": null,
+          "subject": "Run 'echo two'",
+          "status": "in_progress",
+          "priority": null,
+          "active_form": "Running 'echo two'"
+        },
+        {
+          "id": null,
+          "subject": "Run 'echo three'",
+          "status": "pending",
+          "priority": null,
+          "active_form": "Running 'echo three'"
+        }
+      ],
+      "source": "TodoWrite",
+      "carried": false
+    },
+    {
+      "turn": 1,
+      "seq": 18,
+      "ts": "2026-11-24T15:26:15.332Z",
+      "sidechain": false,
+      "uuid": "244caf9d-d0b6-4a33-97d5-bba2fed36ad3",
+      "kind": "ToolCall",
+      "id": "toolu_01TfncxTENEvev9XsncsMeg1",
+      "name": "Bash",
+      "input": {
+        "command": "echo two",
+        "description": "Print \"two\""
+      },
+      "summary": "$ echo two",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 19,
+      "ts": "2026-11-24T15:26:15.381Z",
+      "sidechain": false,
+      "uuid": "d2f358af-daf7-42e8-a23b-90e409237b4e",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_01TfncxTENEvev9XsncsMeg1",
+      "content": "two",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 49,
+      "spilled_path": null,
+      "tool": "Bash",
+      "exit_code": 0,
+      "interrupted": false
+    },
+    {
+      "turn": 1,
+      "seq": 20,
+      "ts": "2026-11-24T15:26:16.923Z",
+      "sidechain": false,
+      "uuid": "4556254b-f701-4e47-823a-8a3dc92ffec1",
+      "kind": "ToolCall",
+      "id": "toolu_017EhTjxPB9B9cCgHKYpLUY1",
+      "name": "TodoWrite",
+      "input": {
+        "todos": [
+          {
+            "content": "Run 'echo one'",
+            "status": "completed",
+            "activeForm": "Running 'echo one'"
+          },
+          {
+            "content": "Run 'echo two'",
+            "status": "completed",
+            "activeForm": "Running 'echo two'"
+          },
+          {
+            "content": "Run 'echo three'",
+            "status": "in_progress",
+            "activeForm": "Running 'echo three'"
+          }
+        ]
+      },
+      "summary": "TodoWrite 3 items",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 21,
+      "ts": "2026-11-24T15:26:16.929Z",
+      "sidechain": false,
+      "uuid": "022c156f-272f-4396-9774-0151188e0d97",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_017EhTjxPB9B9cCgHKYpLUY1",
+      "content": "Todos have been modified successfully. Ensure that you continue to use the todo list to track your progress. Please proceed with the current tasks if applicable",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 6,
+      "spilled_path": null,
+      "tool": "TodoWrite",
+      "exit_code": null,
+      "interrupted": false
+    },
+    {
+      "turn": 1,
+      "seq": 21,
+      "ts": "2026-11-24T15:26:16.929Z",
+      "sidechain": false,
+      "uuid": "022c156f-272f-4396-9774-0151188e0d97",
+      "kind": "TodoUpdate",
+      "items": [
+        {
+          "id": null,
+          "subject": "Run 'echo one'",
+          "status": "completed",
+          "priority": null,
+          "active_form": "Running 'echo one'"
+        },
+        {
+          "id": null,
+          "subject": "Run 'echo two'",
+          "status": "completed",
+          "priority": null,
+          "active_form": "Running 'echo two'"
+        },
+        {
+          "id": null,
+          "subject": "Run 'echo three'",
+          "status": "in_progress",
+          "priority": null,
+          "active_form": "Running 'echo three'"
+        }
+      ],
+      "source": "TodoWrite",
+      "carried": false
+    },
+    {
+      "turn": 1,
+      "seq": 22,
+      "ts": "2026-11-24T15:26:17.315Z",
+      "sidechain": false,
+      "uuid": "66f67da0-8817-4de7-be25-7711a60ca611",
+      "kind": "ToolCall",
+      "id": "toolu_01Uaahp2cPkfruXF7CHXj615",
+      "name": "Bash",
+      "input": {
+        "command": "echo three",
+        "description": "Print \"three\""
+      },
+      "summary": "$ echo three",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 23,
+      "ts": "2026-11-24T15:26:17.366Z",
+      "sidechain": false,
+      "uuid": "74ac94f7-c2a2-4830-b6f7-e00083221db3",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_01Uaahp2cPkfruXF7CHXj615",
+      "content": "three",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 51,
+      "spilled_path": null,
+      "tool": "Bash",
+      "exit_code": 0,
+      "interrupted": false
+    },
+    {
+      "turn": 1,
+      "seq": 24,
+      "ts": "2026-11-24T15:26:19.046Z",
+      "sidechain": false,
+      "uuid": "21dfc64a-5256-4f5f-aa64-30d68d9cc30e",
+      "kind": "ToolCall",
+      "id": "toolu_015Tpt3tT2a4vWCuZNXUwYvF",
+      "name": "TodoWrite",
+      "input": {
+        "todos": [
+          {
+            "content": "Run 'echo one'",
+            "status": "completed",
+            "activeForm": "Running 'echo one'"
+          },
+          {
+            "content": "Run 'echo two'",
+            "status": "completed",
+            "activeForm": "Running 'echo two'"
+          },
+          {
+            "content": "Run 'echo three'",
+            "status": "completed",
+            "activeForm": "Running 'echo three'"
+          }
+        ]
+      },
+      "summary": "TodoWrite 3 items",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 25,
+      "ts": "2026-11-24T15:26:19.054Z",
+      "sidechain": false,
+      "uuid": "ec001ff5-53a2-4bbe-9cc6-87762d607f6f",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_015Tpt3tT2a4vWCuZNXUwYvF",
+      "content": "Todos have been modified successfully. Ensure that you continue to use the todo list to track your progress. Please proceed with the current tasks if applicable",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 8,
+      "spilled_path": null,
+      "tool": "TodoWrite",
+      "exit_code": null,
+      "interrupted": false
+    },
+    {
+      "turn": 1,
+      "seq": 25,
+      "ts": "2026-11-24T15:26:19.054Z",
+      "sidechain": false,
+      "uuid": "ec001ff5-53a2-4bbe-9cc6-87762d607f6f",
+      "kind": "TodoUpdate",
+      "items": [
+        {
+          "id": null,
+          "subject": "Run 'echo one'",
+          "status": "completed",
+          "priority": null,
+          "active_form": "Running 'echo one'"
+        },
+        {
+          "id": null,
+          "subject": "Run 'echo two'",
+          "status": "completed",
+          "priority": null,
+          "active_form": "Running 'echo two'"
+        },
+        {
+          "id": null,
+          "subject": "Run 'echo three'",
+          "status": "completed",
+          "priority": null,
+          "active_form": "Running 'echo three'"
+        }
+      ],
+      "source": "TodoWrite",
+      "carried": false
+    },
+    {
+      "turn": 1,
+      "seq": 27,
+      "ts": "2026-11-24T15:26:20.163Z",
+      "sidechain": false,
+      "uuid": "8169d208-9d0c-4e89-b45c-b6f6550a263c",
+      "kind": "AssistantText",
+      "text": "I ran all three commands in order. Each was marked in progress before it ran and completed after:\n\n1. `echo one` printed `one`\n2. `echo two` printed `two`\n3. `echo three` printed `three`",
+      "final": true,
+      "is_error": false,
+      "model": "claude-opus-5-5"
+    },
+    {
+      "turn": 1,
+      "seq": 29,
+      "ts": null,
+      "sidechain": false,
+      "uuid": null,
+      "kind": "CostState",
+      "total_usd": 0.1326152,
+      "lines_added": 0,
+      "lines_removed": 0,
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 12,
+          "outputTokens": 1069,
+          "thinkingTokens": 37,
+          "cacheReadInputTokens": 108056,
+          "cacheCreationInputTokens": 11197,
+          "webSearchRequests": 0,
+          "costUSD": 0.1326152
+        }
+      },
+      "api_ms": 10193,
+      "wall_ms": 11353
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "format": "ccboard-events/1",
+  "session": {
+    "session_id": "2b3c4d5e-6f70-4a81-9b2c-3d4e5f607182",
+    "project": "demo",
+    "cwd": "/Users/dev/demo",
+    "title": null,
+    "claude_version": "2.1.281",
+    "started": "2026-11-26T13:00:00.000Z",
+    "last": "2026-11-26T13:00:03.000Z",
+    "turns": 1,
+    "git_branch": "main",
+  },
+  "only": null,
+  "events": [
+    {
+      "turn": 1,
+      "seq": 1,
+      "ts": "2026-11-26T13:00:00.000Z",
+      "sidechain": false,
+      "uuid": "u1",
+      "kind": "UserPrompt",
+      "text": "Rename the greeting.",
+      "queued": false,
+      "images": 0
+    },
+    {
+      "turn": 1,
+      "seq": 2,
+      "ts": "2026-11-26T13:00:02.000Z",
+      "sidechain": false,
+      "uuid": "a1",
+      "kind": "ToolCall",
+      "id": "toolu_01EditGreet00000000000001",
+      "name": "Edit",
+      "input": {
+        "file_path": "/Users/dev/demo/greet.py",
+        "old_string": "hi",
+        "new_string": "hello",
+        "replace_all": false
+      },
+      "summary": "Edit …/dev/demo/greet.py",
+      "caller": null
+    },
+    {
+      "turn": 1,
+      "seq": 3,
+      "ts": "2026-11-26T13:00:03.000Z",
+      "sidechain": false,
+      "uuid": "u2",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_01EditGreet00000000000001",
+      "content": "The file /Users/dev/demo/greet.py has been updated successfully.",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 1000,
+      "spilled_path": null,
+      "tool": "Edit",
+      "exit_code": null,
+      "interrupted": false,
+      "diffs": [
+        {
+          "path": "/Users/dev/demo/greet.py",
+          "kind": "edit",
+          "hunks": [
+            {
+              "old_start": 1,
+              "new_start": 1,
+              "lines": [
+                "-print('hi')",
+                "+print('hello')"
+              ]
+            }
+          ],
+          "content": null,
+          "approximate": false
+        }
+      ]
+    }
+  ]
+}

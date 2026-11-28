@@ -1,0 +1,46 @@
+# Review: Fix greeting
+
+_2026-11-24 10:00 · 3 turns · session `mixed` · from ccview_
+
+## What you asked
+
+1. Fix the greeting and run the tests
+2. What does this screenshot show?
+3. also update the README
+
+## hello.py
+
+> Let me fix the greeting.
+
+_net diff over 2 changes_
+
+```diff
+--- hello.py
++++ hello.py
+@@ -1,2 +1,2 @@
+ import sys
+-print('helo')
++print('hi')
+```
+
+## test_hello.py
+
+> Let me fix the greeting.
+
+_net diff over 1 change_
+
+```diff
+--- test_hello.py
++++ test_hello.py
+@@ -0,0 +1,2 @@
++def test_ok():
++    assert True
+```
+
+## Commands that mattered
+
+- turn 1: `python -m pytest -q` — ✓ · 1.5s · 1 passed
+
+## Open to-dos
+
+- [~] Ship it

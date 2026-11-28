@@ -796,7 +796,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   fixture; retention removes only what it should; `reindex` rebuilds the same rows.
   **Done when:** tests pass; search over 100 archived fixture sessions answers in
   under 100 ms.
-- [ ] **1.9 Exporters** (M)
+- [x] **1.9 Exporters** (M)
   **Do:** `export/`: markdown, html, json, review, redact.
   **Look at:** `ref:src/ccview/export/*.py` and their tests.
   **Test:** port; expected outputs for fixtures under `tests/expected/`.
@@ -1183,6 +1183,11 @@ One line per decision the plan did not make: date, step, decision, why.
   `File::try_lock` (no `filelock`-style crate), re-indexes the archive when it takes over, and
   writes rows after every poll that archived lines. `rusqlite` 0.37 with `bundled` (FTS5 is
   compiled in; there is no separate `fts5` feature).
+- 2026-11-28 · 1.9 · Export times are UTC (no time-zone crate); the reference's output was
+  made with `TZ=UTC` for the comparison. The HTML export renders Markdown with `pulldown-cmark`
+  (new dependency: the reference used markdown-it; raw HTML is shown as text) and has no
+  syntax colours (the reference used Pygments). The JSON export uses this app's event model.
+  The differences are listed in `docs/EXPORT.md`.
 
 ---
 

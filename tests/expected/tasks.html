@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Code session</title>
+<style>
+:root { --bg:#ffffff; --fg:#1f2328; --muted:#656d76; --line:#d0d7de; --code:#0d1117; --codefg:#e6edf3;
+  --you:#ddf4ff; --ok:#1a7f37; --err:#cf222e; --warn:#9a6700; --add:#1f3d2a; --del:#4a1d22; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#8b949e; --line:#30363d; --code:#161b22;
+  --you:#132339; --ok:#3fb950; --err:#f85149; --warn:#d29922; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.55 system-ui,-apple-system,sans-serif; }
+main { max-width: 980px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 1.6em; margin: 0 0 8px; } h2 { font-size: 1.15em; margin: 40px 0 12px;
+  padding-top: 12px; border-top: 1px solid var(--line); }
+.meta { color: var(--muted); font-size: .9em; } .meta code { color: var(--fg); }
+.warn { border-left: 3px solid var(--warn); padding: 6px 12px; margin: 16px 0; font-size: .9em; }
+.toolbar { position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 1;
+  display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+button { font: inherit; font-size: .85em; padding: 4px 10px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--fg); border-radius: 6px; cursor: pointer; }
+nav details { margin: 12px 0; } nav ol { margin: 6px 0; padding-left: 28px; columns: 2; font-size: .9em; }
+nav a { color: var(--fg); text-decoration: none; } nav a:hover { text-decoration: underline; }
+.you { background: var(--you); border-radius: 8px; padding: 10px 14px; white-space: pre-wrap;
+  overflow-wrap: anywhere; }
+.who { font-weight: 600; margin: 16px 0 4px; font-size: .9em; color: var(--muted); }
+.answer > :first-child { margin-top: 0; } .answer pre { white-space: pre-wrap; }
+.note { color: var(--muted); font-style: italic; }
+.thinking { color: var(--muted); border-left: 3px solid var(--line); padding-left: 12px; white-space: pre-wrap; }
+.step { margin: 14px 0; } .status { font-size: .85em; margin-left: 6px; }
+.ok { color: var(--ok); } .err { color: var(--err); font-weight: 600; } .warnc { color: var(--warn); }
+pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+pre { background: var(--code); color: var(--codefg); padding: 10px 12px; border-radius: 6px;
+  overflow-x: auto; margin: 6px 0; }
+.cmd { border-left: 3px solid var(--ok); } .cmd.failed { border-left-color: var(--err); }
+details > summary { cursor: pointer; color: var(--muted); font-size: .9em; }
+.diff span { display: block; } .diff .a { background: var(--add); } .diff .d { background: var(--del); }
+.diff .h { color: #79c0ff; } .diff .n { color: #6e7681; user-select: none; }
+.tool { font-size: .9em; color: var(--muted); margin: 4px 0; } .tool b { color: var(--fg); font-weight: 600; }
+.sub { color: #a371f7; font-weight: 600; }
+.todo { list-style: none; padding-left: 4px; }
+</style></head>
+<body><main>
+<h1>Claude Code session</h1>
+<div class="meta">Session <code>ce36fae0-cb8e-4c38-8587-9a4e4098ea4e</code> · project <code>/Users/dev/ccview-fixture</code><br>2026-11-24 15:25 → 2026-11-24 15:25 · Claude Code 2.1.281 · 1 turns
+<div class="warn"><b>Contains command output verbatim</b>, which may include secrets. Review before sharing.</div>
+<div class="toolbar"><button onclick="setAll(true)">expand all</button><button onclick="setAll(false)">collapse all</button></div>
+<nav><details><summary>Turns (1)</summary><ol><li value="1"><a href="#turn-1">Use your task tool to create 3 tasks: run &#x27;echo one&#x27;, &#x27;echo two&#x27;, &#x27;echo three&#x27;. Work throu</a></li></ol></details></nav>
+<section id="turn-1"><h2>Turn 1 · 15:25</h2>
+<div class="who">You</div><div class="you">Use your task tool to create 3 tasks: run &#x27;echo one&#x27;, &#x27;echo two&#x27;, &#x27;echo three&#x27;. Work through them in order, marking each in progress before and completed after.</div>
+<div class="tool"><b>ToolSearch</b> <code>select:TaskCreate,TaskUpdate</code> <span class="status ok">✓ · 18ms</span></div>
+<div class="tool"><b>TaskCreate</b> <code>Run &#x27;echo one&#x27;</code> <span class="status ok">✓ · 16ms</span></div>
+<div class="tool"><b>TaskCreate</b> <code>Run &#x27;echo two&#x27;</code> <span class="status ok">✓ · 8ms</span></div>
+<div class="tool"><b>TaskCreate</b> <code>Run &#x27;echo three&#x27;</code> <span class="status ok">✓ · 15ms</span></div>
+<div class="tool"><b>TaskUpdate</b> <code>#1 → in_progress</code> <span class="status ok">✓ · 9ms</span></div>
+<div class="step"><b>$</b> Print &quot;one&quot; <span class="status ok">✓ · 1.0s</span>
+<pre class="cmd">echo one
+</pre>
+<details class="fold" open><summary>output · 1 line</summary><pre>one</pre></details>
+</div>
+<div class="tool"><b>TaskUpdate</b> <code>#1 → completed</code> <span class="status ok">✓ · 3ms</span></div>
+<div class="tool"><b>TaskUpdate</b> <code>#2 → in_progress</code> <span class="status ok">✓ · 15ms</span></div>
+<div class="step"><b>$</b> Print &quot;two&quot; <span class="status ok">✓ · 51ms</span>
+<pre class="cmd">echo two
+</pre>
+<details class="fold" open><summary>output · 1 line</summary><pre>two</pre></details>
+</div>
+<div class="who">Claude</div><div class="answer note"><p>I've finished 1 of 3 and just ran <code>echo two</code>. Now I'll mark it complete and move on to <code>echo three</code>.</p>
+</div>
+<div class="tool"><b>TaskUpdate</b> <code>#2 → completed</code> <span class="status ok">✓ · 12ms</span></div>
+<div class="tool"><b>TaskUpdate</b> <code>#3 → in_progress</code> <span class="status ok">✓ · 13ms</span></div>
+<div class="step"><b>$</b> Print &quot;three&quot; <span class="status ok">✓ · 53ms</span>
+<pre class="cmd">echo three
+</pre>
+<details class="fold" open><summary>output · 1 line</summary><pre>three</pre></details>
+</div>
+<div class="tool"><b>TaskUpdate</b> <code>#3 → completed</code> <span class="status ok">✓ · 17ms</span></div>
+<div class="who">Claude</div><div class="answer"><p>I ran all three commands in order and each one printed what it should:</p>
+<table><thead><tr><th>Task</th><th>Command</th><th>Output</th></tr></thead><tbody>
+<tr><td>#1</td><td><code>echo one</code></td><td><code>one</code></td></tr>
+<tr><td>#2</td><td><code>echo two</code></td><td><code>two</code></td></tr>
+<tr><td>#3</td><td><code>echo three</code></td><td><code>three</code></td></tr>
+</tbody></table>
+<p>For tasks #2 and #3, I marked each one in progress, ran it, and marked it complete only after seeing its output. For task #1, I sent all three steps in one go, so it was marked complete before I'd seen its output. The command did succeed, so the result is the same.</p>
+</div></section><section id="todo"><h2>To-do list</h2><ul class="todo"><li>☑ Run &#x27;echo one&#x27;</li><li>☑ Run &#x27;echo two&#x27;</li><li>☑ Run &#x27;echo three&#x27;</li></ul></section>
+</main><script>
+function setAll(open){document.querySelectorAll('main details.fold').forEach(d=>d.open=open);}
+</script></body></html>

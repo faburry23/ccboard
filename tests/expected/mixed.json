@@ -1,0 +1,670 @@
+{
+  "format": "ccboard-events/1",
+  "session": {
+    "session_id": "11111111-2222-4333-8444-555555555555",
+    "project": "demo",
+    "cwd": "/Users/dev/demo",
+    "title": "Fix greeting",
+    "claude_version": "2.1.281",
+    "started": "2026-11-24T10:00:01.000Z",
+    "last": "2026-11-24T10:00:27.300Z",
+    "turns": 3,
+    "git_branch": "main",
+  },
+  "only": null,
+  "events": [
+    {
+      "turn": 0,
+      "seq": 1,
+      "ts": null,
+      "sidechain": false,
+      "uuid": null,
+      "kind": "ContextInfo",
+      "context_kind": "Mode",
+      "text": "",
+      "items": [
+        "normal"
+      ],
+      "removed": []
+    },
+    {
+      "turn": 0,
+      "seq": 2,
+      "ts": null,
+      "sidechain": false,
+      "uuid": null,
+      "kind": "ContextInfo",
+      "context_kind": "Permission",
+      "text": "",
+      "items": [
+        "default"
+      ],
+      "removed": []
+    },
+    {
+      "turn": 1,
+      "seq": 3,
+      "ts": "2026-11-24T10:00:01.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000001",
+      "kind": "UserPrompt",
+      "text": "Fix the greeting and run the tests",
+      "queued": false,
+      "images": 0
+    },
+    {
+      "turn": 1,
+      "seq": 6,
+      "ts": "2026-11-24T10:00:02.200Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000004",
+      "kind": "AssistantText",
+      "text": "Let me fix the greeting.",
+      "final": false,
+      "is_error": false,
+      "model": "claude-opus-5-5"
+    },
+    {
+      "turn": 1,
+      "seq": 7,
+      "ts": "2026-11-24T10:00:02.300Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000005",
+      "kind": "ToolCall",
+      "id": "toolu_edit1",
+      "name": "Edit",
+      "input": {
+        "replace_all": false,
+        "file_path": "/Users/dev/demo/hello.py",
+        "old_string": "print('helo')\n",
+        "new_string": "print('hello')\n"
+      },
+      "summary": "Edit …/dev/demo/hello.py",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 8,
+      "ts": "2026-11-24T10:00:02.500Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000006",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_edit1",
+      "content": "The file /Users/dev/demo/hello.py has been updated successfully.",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 200,
+      "spilled_path": null,
+      "tool": "Edit",
+      "exit_code": null,
+      "interrupted": false,
+      "diffs": [
+        {
+          "path": "/Users/dev/demo/hello.py",
+          "kind": "edit",
+          "hunks": [
+            {
+              "old_start": 1,
+              "new_start": 1,
+              "lines": [
+                " import sys",
+                "-print('helo')",
+                "+print('hello')"
+              ]
+            }
+          ],
+          "content": null,
+          "approximate": false
+        }
+      ]
+    },
+    {
+      "turn": 1,
+      "seq": 9,
+      "ts": "2026-11-24T10:00:03.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000007",
+      "kind": "ToolCall",
+      "id": "toolu_write1",
+      "name": "Write",
+      "input": {
+        "file_path": "/Users/dev/demo/test_hello.py",
+        "content": "def test_ok():\n    assert True\n"
+      },
+      "summary": "Write …/dev/demo/test_hello.py",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 10,
+      "ts": "2026-11-24T10:00:03.200Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000008",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_write1",
+      "content": "File created successfully at: /Users/dev/demo/test_hello.py",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 200,
+      "spilled_path": null,
+      "tool": "Write",
+      "exit_code": null,
+      "interrupted": false,
+      "diffs": [
+        {
+          "path": "/Users/dev/demo/test_hello.py",
+          "kind": "create",
+          "hunks": [],
+          "content": "def test_ok():\n    assert True\n",
+          "approximate": false
+        }
+      ]
+    },
+    {
+      "turn": 1,
+      "seq": 11,
+      "ts": "2026-11-24T10:00:04.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000009",
+      "kind": "ToolCall",
+      "id": "toolu_bash_ok",
+      "name": "Bash",
+      "input": {
+        "command": "python -m pytest -q",
+        "description": "Run tests"
+      },
+      "summary": "$ python -m pytest -q",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 12,
+      "ts": "2026-11-24T10:00:05.500Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000010",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_bash_ok",
+      "content": "1 passed in 0.01s",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 1500,
+      "spilled_path": null,
+      "tool": "Bash",
+      "exit_code": 0,
+      "interrupted": false
+    },
+    {
+      "turn": 1,
+      "seq": 13,
+      "ts": "2026-11-24T10:00:06.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000011",
+      "kind": "ToolCall",
+      "id": "toolu_bash_fail",
+      "name": "Bash",
+      "input": {
+        "command": "python missing.py",
+        "description": "Run script"
+      },
+      "summary": "$ python missing.py",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 14,
+      "ts": "2026-11-24T10:00:06.300Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000012",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_bash_fail",
+      "content": "python: can't open file 'missing.py': [Errno 2] No such file or directory",
+      "is_error": true,
+      "error_kind": "ExitCode",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 300,
+      "spilled_path": null,
+      "tool": "Bash",
+      "exit_code": 2,
+      "interrupted": false
+    },
+    {
+      "turn": 1,
+      "seq": 15,
+      "ts": "2026-11-24T10:00:07.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000013",
+      "kind": "ToolCall",
+      "id": "toolu_grep",
+      "name": "Bash",
+      "input": {
+        "command": "grep -r TODO .",
+        "description": "Find TODOs"
+      },
+      "summary": "$ grep -r TODO .",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 16,
+      "ts": "2026-11-24T10:00:07.100Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000014",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_grep",
+      "content": "",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": "No matches found",
+      "images": 0,
+      "duration_ms": 100,
+      "spilled_path": null,
+      "tool": "Bash",
+      "exit_code": null,
+      "interrupted": false
+    },
+    {
+      "turn": 1,
+      "seq": 17,
+      "ts": "2026-11-24T10:00:08.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000015",
+      "kind": "ToolCall",
+      "id": "toolu_denied",
+      "name": "Bash",
+      "input": {
+        "command": "rm -rf build",
+        "description": "Clean build"
+      },
+      "summary": "$ rm -rf build",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 18,
+      "ts": "2026-11-24T10:00:08.400Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000016",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_denied",
+      "content": "The user doesn't want to proceed with this tool use. The tool use was rejected.",
+      "is_error": true,
+      "error_kind": "Denied",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 400,
+      "spilled_path": null,
+      "tool": "Bash",
+      "exit_code": null,
+      "interrupted": false
+    },
+    {
+      "turn": 1,
+      "seq": 19,
+      "ts": "2026-11-24T10:00:09.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000017",
+      "kind": "ToolCall",
+      "id": "toolu_big",
+      "name": "Bash",
+      "input": {
+        "command": "cat big.log",
+        "description": "Show log"
+      },
+      "summary": "$ cat big.log",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 20,
+      "ts": "2026-11-24T10:00:09.200Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000018",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_big",
+      "content": "line 1",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 200,
+      "spilled_path": "/Users/dev/.claude/projects/-Users-dev-demo/11111111-2222-4333-8444-555555555555/tool-results/b1.txt",
+      "tool": "Bash",
+      "exit_code": 0,
+      "interrupted": false
+    },
+    {
+      "turn": 1,
+      "seq": 21,
+      "ts": "2026-11-24T10:00:10.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000019",
+      "kind": "ToolCall",
+      "id": "toolu_shot",
+      "name": "mcp__browser__screenshot",
+      "input": {},
+      "summary": "browser · screenshot",
+      "caller": "direct"
+    },
+    {
+      "turn": 1,
+      "seq": 22,
+      "ts": "2026-11-24T10:00:10.500Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000020",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_shot",
+      "content": "Screenshot taken",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 1,
+      "duration_ms": 500,
+      "spilled_path": null,
+      "tool": "mcp__browser__screenshot",
+      "exit_code": null,
+      "interrupted": false
+    },
+    {
+      "turn": 1,
+      "seq": 23,
+      "ts": "2026-11-24T10:00:11.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000021",
+      "kind": "AssistantText",
+      "text": "Done: greeting fixed, tests pass.",
+      "final": true,
+      "is_error": false,
+      "model": "claude-opus-5-5"
+    },
+    {
+      "turn": 1,
+      "seq": 25,
+      "ts": "2026-11-24T10:00:11.500Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000022",
+      "kind": "Notice",
+      "notice_kind": "turn_duration",
+      "text": "10500"
+    },
+    {
+      "turn": 1,
+      "seq": 27,
+      "ts": "2026-11-24T10:00:12.100Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000024",
+      "kind": "Notice",
+      "notice_kind": "command",
+      "text": "/model opus"
+    },
+    {
+      "turn": 1,
+      "seq": 28,
+      "ts": "2026-11-24T10:00:12.200Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000025",
+      "kind": "Notice",
+      "notice_kind": "command_output",
+      "text": "Set model to Opus"
+    },
+    {
+      "turn": 1,
+      "seq": 30,
+      "ts": "2026-11-24T10:00:14.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000027",
+      "kind": "Notice",
+      "notice_kind": "task_notification",
+      "text": "Background command \"sleep 1\" completed (exit code 0)"
+    },
+    {
+      "turn": 1,
+      "seq": 30,
+      "ts": "2026-11-24T10:00:14.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000027",
+      "kind": "BackgroundEvent",
+      "task_id": "b1",
+      "status": "completed",
+      "text": "Background command \"sleep 1\" completed (exit code 0)",
+      "event": "",
+      "exit_code": 0,
+      "output_path": "/tmp/o"
+    },
+    {
+      "turn": 2,
+      "seq": 31,
+      "ts": "2026-11-24T10:00:15.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000028",
+      "kind": "UserPrompt",
+      "text": "What does this screenshot show?",
+      "queued": false,
+      "images": 1
+    },
+    {
+      "turn": 2,
+      "seq": 32,
+      "ts": "2026-11-24T10:00:15.500Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000029",
+      "kind": "Notice",
+      "notice_kind": "interrupt",
+      "text": "Request interrupted by user"
+    },
+    {
+      "turn": 2,
+      "seq": 33,
+      "ts": "2026-11-24T10:00:16.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000030",
+      "kind": "AssistantText",
+      "text": "Login expired · Please run /login",
+      "final": true,
+      "is_error": true,
+      "model": "claude-opus-5-5"
+    },
+    {
+      "turn": 2,
+      "seq": 34,
+      "ts": "2026-11-24T10:00:20.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000031",
+      "kind": "Compaction",
+      "trigger": "auto",
+      "pre_tokens": 967897,
+      "post_tokens": 20822
+    },
+    {
+      "turn": 2,
+      "seq": 35,
+      "ts": "2026-11-24T10:00:21.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000032",
+      "kind": "Notice",
+      "notice_kind": "compact_summary",
+      "text": "This session is being continued from a previous conversation. Summary: fixed greeting."
+    },
+    {
+      "turn": 2,
+      "seq": 36,
+      "ts": "2026-11-24T10:00:22.000Z",
+      "sidechain": true,
+      "uuid": "00000000-0000-4000-8000-000000000033",
+      "kind": "ToolCall",
+      "id": "toolu_side",
+      "name": "Read",
+      "input": {
+        "file_path": "/Users/dev/demo/hello.py"
+      },
+      "summary": "Read …/dev/demo/hello.py",
+      "caller": "direct"
+    },
+    {
+      "turn": 2,
+      "seq": 37,
+      "ts": "2026-11-24T10:00:22.100Z",
+      "sidechain": true,
+      "uuid": "00000000-0000-4000-8000-000000000034",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_side",
+      "content": "1\timport sys",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 100,
+      "spilled_path": null,
+      "tool": "Read",
+      "exit_code": null,
+      "interrupted": false
+    },
+    {
+      "turn": 2,
+      "seq": 38,
+      "ts": "2026-11-24T10:00:23.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000035",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_unseen",
+      "content": "ok",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": null,
+      "spilled_path": null,
+      "tool": null,
+      "exit_code": null,
+      "interrupted": false
+    },
+    {
+      "turn": 2,
+      "seq": 38,
+      "ts": "2026-11-24T10:00:23.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000035",
+      "kind": "TodoUpdate",
+      "items": [
+        {
+          "id": null,
+          "subject": "Ship it",
+          "status": "in_progress",
+          "priority": null,
+          "active_form": "Shipping it"
+        }
+      ],
+      "source": "TodoWrite",
+      "carried": false
+    },
+    {
+      "turn": 3,
+      "seq": 39,
+      "ts": "2026-11-24T10:00:24.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000901",
+      "kind": "UserPrompt",
+      "text": "also update the README",
+      "queued": true,
+      "images": 0
+    },
+    {
+      "turn": 3,
+      "seq": 40,
+      "ts": "2026-11-24T10:00:25.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000902",
+      "kind": "Notice",
+      "notice_kind": "task_notification",
+      "text": "Background command \"make\" completed (exit code 0)"
+    },
+    {
+      "turn": 3,
+      "seq": 40,
+      "ts": "2026-11-24T10:00:25.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000902",
+      "kind": "BackgroundEvent",
+      "task_id": "b2",
+      "status": "completed",
+      "text": "Background command \"make\" completed (exit code 0)",
+      "event": "",
+      "exit_code": 0,
+      "output_path": null
+    },
+    {
+      "turn": 3,
+      "seq": 42,
+      "ts": "2026-11-24T10:00:27.000Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000904",
+      "kind": "ToolCall",
+      "id": "toolu_sed",
+      "name": "Bash",
+      "input": {
+        "command": "sed -i '' 's/hello/hi/' hello.py",
+        "description": "Shorten greeting"
+      },
+      "summary": "$ sed -i '' 's/hello/hi/' hello.py",
+      "caller": "direct"
+    },
+    {
+      "turn": 3,
+      "seq": 43,
+      "ts": "2026-11-24T10:00:27.300Z",
+      "sidechain": false,
+      "uuid": "00000000-0000-4000-8000-000000000905",
+      "kind": "ToolResult",
+      "tool_use_id": "toolu_sed",
+      "content": "(Bash completed with no output)",
+      "is_error": false,
+      "error_kind": "None",
+      "benign_nonzero": null,
+      "images": 0,
+      "duration_ms": 300,
+      "spilled_path": null,
+      "tool": "Bash",
+      "exit_code": 0,
+      "interrupted": false,
+      "diffs": [
+        {
+          "path": "/Users/dev/demo/hello.py",
+          "kind": "bash",
+          "hunks": [
+            {
+              "old_start": 1,
+              "new_start": 1,
+              "lines": [
+                " import sys",
+                "-print('hello')",
+                "+print('hi')"
+              ]
+            }
+          ],
+          "content": null,
+          "approximate": false
+        }
+      ]
+    },
+    {
+      "turn": 3,
+      "seq": 45,
+      "ts": null,
+      "sidechain": false,
+      "uuid": null,
+      "kind": "CostState",
+      "total_usd": 0.5,
+      "lines_added": 0,
+      "lines_removed": 0,
+      "model_usage": {},
+      "api_ms": 0,
+      "wall_ms": 0
+    }
+  ]
+}

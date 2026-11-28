@@ -1,0 +1,15 @@
+# Review: /Users/dev/demo
+
+_2026-11-26 12:00 · 4 turns · session `claims` · from ccview_
+
+## What you asked
+
+1. Fix the parser.
+2. Run the tests this time.
+3. Fix them and run again.
+4. Anything else?
+
+## Commands that mattered
+
+- turn 2: `uv run pytest -q` — **✗ failed (exit 1)** · 1.0s · 5 passed, 3 failed
+- turn 3: `uv run pytest -q` — ✓ · 1.0s · 8 passed

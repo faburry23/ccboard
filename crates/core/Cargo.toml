@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 directories = "6"
 notify = "7"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 regex = "1"
 rusqlite = { version = "0.37", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

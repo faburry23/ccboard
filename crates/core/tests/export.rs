@@ -1,0 +1,221 @@
+//! Exports, compared with expected files under `tests/expected/` and with the
+//! reference's own output for the same fixtures (`tests/expected/reference/`).
+//!
+//! `CCBOARD_UPDATE_EXPECTED=1 cargo test -p ccboard-core --test export` rewrites the
+//! expected files from the current code.
+
+mod common;
+
+use std::path::PathBuf;
+
+use ccboard_core::export::redact::{Identity, Report, redact};
+use ccboard_core::export::{Options, Transcript, render};
+use common::fixtures;
+
+const FIXTURES: [&str; 5] = ["mixed", "tasks", "todowrite", "claims", "usermod"];
+
+fn expected_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/expected")
+}
+
+/// A fixture's transcript, loaded from a copy named like the reference's run
+/// (`<name>.jsonl`), so the session file name matches.
+fn transcript(name: &str) -> Transcript {
+    Transcript::load(&fixtures().join(format!("{name}.jsonl"))).unwrap()
+}
+
+/// Lines that hold the export time or a log path, which differ on every run.
+fn stable(text: &str) -> String {
+    let lines = text.lines().filter(|l| {
+        !l.contains("Exported by ") && !l.contains("\"exported_at\"") && !l.contains("\"log\"")
+    });
+    let out: Vec<String> = lines
+        .map(|l| l.split(" · exported by ").next().unwrap_or(l).to_string())
+        .collect();
+    out.join("\n")
+}
+
+#[test]
+fn outputs_match_the_expected_files() {
+    let update = std::env::var_os("CCBOARD_UPDATE_EXPECTED").is_some();
+    for name in FIXTURES {
+        let t = transcript(name);
+        for format in ["md", "html", "json", "review"] {
+            let got = stable(&render(&t, format, &Options::default()).unwrap());
+            let path = expected_dir().join(format!("{name}.{format}"));
+            if update {
+                std::fs::write(&path, &got).unwrap();
+                continue;
+            }
+            let want = std::fs::read_to_string(&path)
+                .unwrap_or_else(|_| panic!("missing {}", path.display()));
+            assert_eq!(got, want, "{name}.{format}");
+        }
+    }
+}
+
+/// What differs from the reference's output on purpose (docs/EXPORT.md): the product
+/// name, and the reference's syntax colouring in HTML.
+fn like_reference(text: &str) -> String {
+    stable(text).replace("from ccview", "from ccboard")
+}
+
+#[test]
+fn markdown_and_review_match_the_reference() {
+    for name in FIXTURES {
+        let t = transcript(name);
+        for format in ["md", "review"] {
+            let ours = stable(&render(&t, format, &Options::default()).unwrap());
+            let path = expected_dir()
+                .join("reference")
+                .join(format!("{name}.{format}"));
+            let theirs = like_reference(&std::fs::read_to_string(&path).unwrap());
+            let trim = |s: &str| {
+                s.lines()
+                    .map(str::trim_end)
+                    .collect::<Vec<_>>()
+                    .join("\n")
+                    .trim()
+                    .to_string()
+            };
+            assert_eq!(
+                trim(&ours),
+                trim(&theirs),
+                "{name}.{format} differs from the reference"
+            );
+        }
+    }
+}
+
+#[test]
+fn markdown_has_prompts_answers_commands_and_diffs() {
+    let t = render(&transcript("mixed"), "md", &Options::default()).unwrap();
+    assert!(t.contains("> Fix the greeting and run the tests"));
+    assert!(t.contains("**Claude:**\n\nDone: greeting fixed, tests pass."));
+    assert!(t.contains("```bash\npython -m pytest -q\n```") && t.contains("1 passed in 0.01s"));
+    assert!(
+        t.contains("**✎ edit** `/Users/dev/demo/hello.py`")
+            && t.contains("-print('helo')\n+print('hello')")
+    );
+    assert!(t.contains("**$ changed by the command** `/Users/dev/demo/hello.py`"));
+    assert!(
+        t.contains("**✗ failed (exit 2)**")
+            && t.contains("**⊘ denied**")
+            && t.contains("~ No matches found")
+    );
+    assert!(t.contains("Contains command output verbatim"));
+}
+
+#[test]
+fn only_streams_and_thinking() {
+    let md = |only: Option<&str>, thinking| {
+        let o = Options {
+            only: only.map(str::to_string),
+            thinking,
+            ..Options::default()
+        };
+        render(&transcript("mixed"), "md", &o).unwrap()
+    };
+    let (cmds, diffs, conv) = (
+        md(Some("commands"), false),
+        md(Some("diffs"), false),
+        md(Some("conversation"), false),
+    );
+    assert!(
+        cmds.contains("pytest") && !cmds.contains("Fix the greeting") && !cmds.contains("```diff")
+    );
+    assert!(diffs.contains("```diff") && !diffs.contains("pytest"));
+    assert!(conv.contains("Fix the greeting") && !conv.contains("```bash"));
+    assert!(!md(None, false).contains("Need to look at hello.py first."));
+    assert!(md(None, true).contains("Need to look at hello.py first."));
+}
+
+#[test]
+fn cut_and_fence() {
+    use ccboard_core::export::markdown::{cut, fence};
+    let text: String = (0..100)
+        .map(|i| format!("line {i}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let short = cut(&text, Some(10));
+    assert!(
+        short.contains("line 0") && short.contains("line 99") && short.contains("90 lines omitted")
+    );
+    assert_eq!(cut(&text, None), text);
+    let f = fence("```\nnot the end\n```", "");
+    assert!(f.starts_with("````") && f.ends_with("````"));
+}
+
+#[test]
+fn todo_list_at_the_end() {
+    let t = render(&transcript("tasks"), "md", &Options::default()).unwrap();
+    assert!(t.trim_end().ends_with("- [x] Run 'echo three'"));
+}
+
+#[test]
+fn html_escapes_everything_from_the_log() {
+    let mut t = transcript("mixed");
+    t.notes = "Look: <script>alert(1)</script> *ok*\n\n<div onclick=x>block</div>".into();
+    let html = render(&t, "html", &Options::default()).unwrap();
+    assert!(!html.contains("<script>alert"));
+    assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;") && html.contains("<em>ok</em>"));
+    assert!(!html.contains("<div onclick") && html.contains("&lt;div onclick=x&gt;"));
+}
+
+#[test]
+fn json_carries_diffs_not_tool_data() {
+    let doc: serde_json::Value =
+        serde_json::from_str(&render(&transcript("mixed"), "json", &Options::default()).unwrap())
+            .unwrap();
+    assert_eq!(doc["format"], "ccboard-events/1");
+    let edit = doc["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["tool_use_id"] == "toolu_edit1")
+        .unwrap();
+    assert!(edit.get("data").is_none());
+    assert_eq!(edit["diffs"][0]["kind"], "edit");
+}
+
+#[test]
+fn redaction_replaces_secrets_and_anonymizes() {
+    let gh = format!("ghp_{}", "Fake".repeat(9));
+    let text = format!(
+        "token {gh}\nAPI_KEY=supersecretvalue\nsee /Users/maxwell/proj and maxwell@example.com on host bigbox\nby maxwell\n"
+    );
+    let who = Identity {
+        home: "/Users/maxwell".into(),
+        user: "maxwell".into(),
+        host: "bigbox".into(),
+    };
+    let mut report = Report::default();
+    let out = redact(&text, &who, &mut report);
+    assert!(!out.contains(&gh) && out.contains("[REDACTED:github-token]"));
+    assert!(out.contains("API_KEY=[REDACTED:secret-assignment]"));
+    assert!(
+        out.contains("~/proj")
+            && out.contains("[email]")
+            && out.contains("[host]")
+            && out.contains("by [user]")
+    );
+    assert_eq!(report.hits.len(), 2);
+    assert!(
+        !report.summary().contains(&gh),
+        "the report never repeats a secret"
+    );
+    let short = Identity {
+        home: "/home/dev".into(),
+        user: "dev".into(),
+        host: String::new(),
+    };
+    let out = redact(
+        "/home/dev/x and dev@x.io and the dev team",
+        &short,
+        &mut Report::default(),
+    );
+    assert_eq!(
+        out, "~/x and [email] and the dev team",
+        "short names only where clearly a user name"
+    );
+}

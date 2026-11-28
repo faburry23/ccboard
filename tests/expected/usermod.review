@@ -1,0 +1,19 @@
+# Review: /Users/dev/demo
+
+_2026-11-26 13:00 · 1 turns · session `usermod` · from ccboard_
+
+## What you asked
+
+1. Rename the greeting.
+
+## greet.py
+
+_net diff over 1 change_
+
+```diff
+--- greet.py
++++ greet.py
+@@ -1 +1 @@
+-print('hi')
++print('hello')
+```

@@ -214,3 +214,200 @@ mod tests {
         assert_eq!(tokens(&format!("{token}==")), [(0, token.len() + 2)]);
     }
 }
+
+/// What `redact` replaced: (rule, line, a masked preview).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Report {
+    /// Each replacement.
+    pub hits: Vec<(String, usize, String)>,
+}
+
+impl Report {
+    fn add(&mut self, rule: &str, text: &str, start: usize, secret: &str) {
+        let line = text[..start.min(text.len())].matches('\n').count() + 1;
+        let preview = if secret.chars().count() > 8 {
+            secret.chars().take(4).collect::<String>() + "…"
+        } else {
+            "…".into()
+        };
+        self.hits.push((rule.to_string(), line, preview));
+    }
+
+    /// The report written next to a redacted export; it never repeats a secret.
+    pub fn summary(&self) -> String {
+        if self.hits.is_empty() {
+            return "ccboard --redact: nothing replaced.\n".into();
+        }
+        let mut counts: Vec<(String, usize)> = Vec::new();
+        for (rule, _, _) in &self.hits {
+            match counts.iter_mut().find(|(r, _)| r == rule) {
+                Some((_, n)) => *n += 1,
+                None => counts.push((rule.clone(), 1)),
+            }
+        }
+        counts.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+        let mut out = vec![
+            "ccboard --redact report (secrets are not repeated here)".to_string(),
+            String::new(),
+        ];
+        out.extend(counts.iter().map(|(rule, n)| format!("{n:5}  {rule}")));
+        out.extend([
+            String::new(),
+            "line   rule                 starts with".to_string(),
+        ]);
+        out.extend(
+            self.hits
+                .iter()
+                .map(|(rule, line, preview)| format!("{line:<6} {rule:<20} {preview}")),
+        );
+        out.join("\n") + "\n"
+    }
+}
+
+/// Who and where the export was made, to anonymize.
+#[derive(Debug, Clone, Default)]
+pub struct Identity {
+    /// The home folder.
+    pub home: String,
+    /// The user name.
+    pub user: String,
+    /// The host name (first part).
+    pub host: String,
+}
+
+impl Identity {
+    /// This machine's home, user and host.
+    pub fn of_this_machine() -> Self {
+        let home = std::env::var("HOME")
+            .or_else(|_| std::env::var("USERPROFILE"))
+            .unwrap_or_default();
+        let user = home.rsplit(['/', '\\']).next().unwrap_or("").to_string();
+        let host = std::process::Command::new("hostname")
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default();
+        let host = host.split('.').next().unwrap_or("").to_string();
+        Self { home, user, host }
+    }
+}
+
+static EMAIL: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b").unwrap());
+
+fn alnum_at(text: &str, i: usize, before: bool) -> bool {
+    let c = if before {
+        text[..i].chars().next_back()
+    } else {
+        text[i..].chars().next()
+    };
+    c.is_some_and(|c| c.is_ascii_alphanumeric())
+}
+
+/// Replace every match of `pattern` whose neighbours pass `ok` with `with`.
+fn replace_checked(
+    text: &str,
+    pattern: &Regex,
+    with: &dyn Fn(&regex::Captures) -> String,
+    ok: &dyn Fn(&str, usize, usize) -> bool,
+) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0;
+    for c in pattern.captures_iter(text) {
+        let m = c.get(0).unwrap();
+        if !ok(text, m.start(), m.end()) {
+            continue;
+        }
+        out.push_str(&text[last..m.start()]);
+        out.push_str(&with(&c));
+        last = m.end();
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
+/// Secrets replaced by `[REDACTED:<rule>]`, random-looking tokens by
+/// `[REDACTED:token?]`, and the home path, user, host and e-mail addresses anonymized.
+/// It cannot promise to catch everything: review the export and the report.
+pub fn redact(text: &str, who: &Identity, report: &mut Report) -> String {
+    let mut text = text.to_string();
+    for (name, pattern, group) in SECRET_RULES.iter() {
+        let source = text.clone();
+        text = pattern
+            .replace_all(&source, |c: &regex::Captures| {
+                let whole = c.get(0).unwrap();
+                let Some(secret) = c
+                    .get(*group)
+                    .filter(|s| !s.as_str().starts_with("[REDACTED"))
+                else {
+                    return whole.as_str().to_string();
+                };
+                report.add(name, &source, secret.start(), secret.as_str());
+                let (a, b) = (secret.start() - whole.start(), secret.end() - whole.start());
+                let w = whole.as_str();
+                format!("{}[REDACTED:{name}]{}", &w[..a], &w[b..])
+            })
+            .into_owned();
+    }
+    let source = text.clone();
+    let mut out = String::new();
+    let mut last = 0;
+    for (a, b) in tokens(&source) {
+        if !looks_random(&source[a..b]) {
+            continue;
+        }
+        report.add("random-token", &source, a, &source[a..b]);
+        out.push_str(&source[last..a]);
+        out.push_str("[REDACTED:token?]");
+        last = b;
+    }
+    out.push_str(&source[last..]);
+    anonymize(out, who)
+}
+
+fn anonymize(mut text: String, who: &Identity) -> String {
+    if !who.home.is_empty() && who.home != "/" {
+        text = text.replace(&who.home, "~");
+        let encoded: String = who
+            .home
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' {
+                    c
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        text = text.replace(&format!("{encoded}-"), "-~-"); // Claude Code's folder names
+    }
+    text = EMAIL.replace_all(&text, "[email]").into_owned();
+    if who.host.len() >= 5 {
+        let host = Regex::new(&format!(r"\b{}\b", regex::escape(&who.host))).unwrap();
+        text = host.replace_all(&text, "[host]").into_owned();
+    }
+    if who.user.is_empty() {
+        return text;
+    }
+    // short user names ("max", "dev") would scrub ordinary words: only where they are
+    // clearly a user name; longer ones anywhere as a whole word
+    let u = regex::escape(&who.user);
+    let in_path = Regex::new(&format!(r"(?i)(/(?:Users|home)/){u}")).unwrap();
+    text = replace_checked(
+        &text,
+        &in_path,
+        &|c| format!("{}[user]", &c[1]),
+        &|t, _, end| !alnum_at(t, end, false),
+    );
+    let at = Regex::new(&format!(r"(?i){u}@")).unwrap();
+    text = replace_checked(&text, &at, &|_| "[user]@".into(), &|t, start, _| {
+        !alnum_at(t, start, true)
+    });
+    if who.user.len() >= 5 {
+        let word = Regex::new(&format!(r"(?i){u}")).unwrap();
+        text = replace_checked(&text, &word, &|_| "[user]".into(), &|t, start, end| {
+            !alnum_at(t, start, true) && !alnum_at(t, end, false)
+        });
+    }
+    text
+}
