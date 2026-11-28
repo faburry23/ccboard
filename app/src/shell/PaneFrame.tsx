@@ -1,0 +1,94 @@
+// One leaf's frame: a 3 px edge (neutral, accent when something arrived in the last
+// 5 s, red when the pane holds danger or something that needs the user), a title row
+// with the pane's name and counters, the tile or full view chosen by the leaf's size,
+// and an error boundary so a pane that throws never takes the board down.
+import { Component, type ReactNode } from "react";
+
+import { PANES } from "../panes/registry";
+import type { PaneProps } from "../panes/types";
+
+export type Edge = "quiet" | "recent" | "alert";
+
+class Boundary extends Component<
+  { children: ReactNode; name: string },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error(`[ccboard] pane ${this.props.name} failed`, error);
+  }
+  render() {
+    if (this.state.failed) {
+      return (
+        <div className="pane-failed">
+          failed ·{" "}
+          <button
+            type="button"
+            onClick={() => this.setState({ failed: false })}
+          >
+            reload
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export interface FrameProps {
+  view: string;
+  size: { w: number; h: number };
+  edge: Edge;
+  pane: Omit<PaneProps, "mode">;
+  onTitleDoubleClick?: () => void;
+  onFocus?: () => void;
+}
+
+export function modeFor(
+  view: string,
+  size: { w: number; h: number },
+): "tile" | "full" {
+  const m = PANES[view]?.manifest;
+  if (!m) return "tile";
+  return size.w < m.tileThreshold.w || size.h < m.tileThreshold.h
+    ? "tile"
+    : "full";
+}
+
+export function PaneFrame({
+  view,
+  size,
+  edge,
+  pane,
+  onTitleDoubleClick,
+  onFocus,
+}: FrameProps) {
+  const module = PANES[view];
+  const mode = modeFor(view, size);
+  const title = module ? module.manifest.title : `unknown pane: ${view}`;
+  const View = module ? (mode === "tile" ? module.Tile : module.Full) : null;
+  return (
+    <section
+      className={`pane edge-${edge}${pane.focused ? " focused" : ""}`}
+      data-view={view}
+      data-mode={mode}
+      onMouseDown={onFocus}
+      onClick={() => mode === "tile" && module && onTitleDoubleClick?.()}
+    >
+      <header className="pane-title" onDoubleClick={onTitleDoubleClick}>
+        <span className="pane-name">{title}</span>
+        <span className="pane-counters">{module?.counters?.() ?? ""}</span>
+      </header>
+      <div className="pane-body">
+        {View ? (
+          <Boundary name={view}>
+            <View {...pane} mode={mode} />
+          </Boundary>
+        ) : null}
+      </div>
+    </section>
+  );
+}

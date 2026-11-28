@@ -1,0 +1,62 @@
+// The strip across the top (PLAN 3.2): the state's icon and word in its colour, how
+// long in that state, what Claude is doing, the project and the turn. Idle looks idle:
+// nothing moves unless Claude is working.
+import { useEffect, useState } from "react";
+
+import { useBoard } from "../store/store";
+import type { LiveState } from "../store/types";
+
+export const WORDS: Record<LiveState, [string, string]> = {
+  working: ["◐", "WORKING"],
+  your_turn: ["✓", "YOUR TURN"],
+  needs_approval: ["⚠", "NEEDS APPROVAL"],
+  needs_input: ["▣", "NEEDS INPUT"],
+  not_running: ["○", "NOT RUNNING"],
+};
+
+export function elapsed(since: number | null | undefined, now: number): string {
+  if (since == null) return "";
+  const s = Math.max(0, Math.floor((now - since) / 1000));
+  if (s < 60) return `${s}s`;
+  if (s < 3600)
+    return `${Math.floor(s / 60)}m${String(s % 60).padStart(2, "0")}s`;
+  return `${Math.floor(s / 3600)}h${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}m`;
+}
+
+export function Strip() {
+  const status = useBoard((s) => s.status);
+  const session = useBoard((s) => s.session);
+  const meta = useBoard((s) => s.meta);
+  const none = useBoard((s) => s.none);
+  const state: LiveState = status?.state ?? "not_running";
+  const working = state === "working";
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!working) return; // idle looks idle: no timer
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [working]);
+  const [icon, word] = WORDS[state];
+  const project = (session?.cwd ?? "").split("/").filter(Boolean).pop() ?? "";
+  const turns = typeof meta.turns === "number" ? meta.turns : 0;
+  return (
+    <div className={`strip state-${state}`} data-testid="strip">
+      <span className="strip-state">
+        {icon} {word}
+      </span>
+      {working && status?.since ? (
+        <span className="strip-time"> · {elapsed(status.since, now)}</span>
+      ) : null}
+      {status?.doing && (working || state === "needs_approval") ? (
+        <span className="strip-doing"> · {status.doing}</span>
+      ) : null}
+      <span className="strip-where">
+        {none
+          ? "No Claude Code session found in a project yet. Run `ccboard init` to install the hook, or start Claude Code."
+          : project
+            ? `${project} · turn ${turns}`
+            : ""}
+      </span>
+    </div>
+  );
+}

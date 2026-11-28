@@ -1,0 +1,175 @@
+// The layout tree (PLAN 9.3), in the reference's format so saved layouts keep working:
+//   {"split": "right"|"down", "size": 0.6, "first": <node>, "second": <node>}
+//   {"view": "commands", "args": {}}
+// `right` puts first on the left, `down` first on top; `size` is the first child's share.
+
+export interface LeafNode {
+  view: string;
+  args?: Record<string, unknown>;
+}
+
+export interface SplitNode {
+  split: "right" | "down";
+  size: number;
+  first: LayoutNode;
+  second: LayoutNode;
+}
+
+export type LayoutNode = LeafNode | SplitNode;
+
+/** A node's place: "f" and "s" steps from the root ("" is the root). */
+export type Path = string;
+
+export const isSplit = (n: LayoutNode): n is SplitNode => "split" in n;
+
+/** A tree from JSON, or null when it is not one. Sizes are kept between 0.05 and 0.95. */
+export function parse(raw: unknown): LayoutNode | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.view === "string") {
+    const args =
+      o.args && typeof o.args === "object"
+        ? (o.args as Record<string, unknown>)
+        : undefined;
+    return args ? { view: o.view, args } : { view: o.view };
+  }
+  if (o.split !== "right" && o.split !== "down") return null;
+  const first = parse(o.first);
+  const second = parse(o.second);
+  if (!first || !second) return null;
+  const size =
+    typeof o.size === "number" && Number.isFinite(o.size)
+      ? Math.min(0.95, Math.max(0.05, o.size))
+      : 0.5;
+  return { split: o.split, size, first, second };
+}
+
+/** Every leaf with its path, in reading order. */
+export function leaves(
+  n: LayoutNode,
+  path: Path = "",
+): { path: Path; leaf: LeafNode }[] {
+  if (!isSplit(n)) return [{ path, leaf: n }];
+  return [...leaves(n.first, path + "f"), ...leaves(n.second, path + "s")];
+}
+
+export function nodeAt(n: LayoutNode, path: Path): LayoutNode | null {
+  let cur: LayoutNode = n;
+  for (const step of path) {
+    if (!isSplit(cur)) return null;
+    cur = step === "f" ? cur.first : cur.second;
+  }
+  return cur;
+}
+
+/** The tree with one split's size changed. */
+export function withSize(n: LayoutNode, path: Path, size: number): LayoutNode {
+  if (!isSplit(n)) return n;
+  if (path === "") return { ...n, size: Math.min(0.95, Math.max(0.05, size)) };
+  const [step, rest] = [path[0], path.slice(1)];
+  return step === "f"
+    ? { ...n, first: withSize(n.first, rest, size) }
+    : { ...n, second: withSize(n.second, rest, size) };
+}
+
+const leaf = (view: string): LeafNode => ({ view });
+const row = (views: string[]): LayoutNode =>
+  views.length === 1
+    ? leaf(views[0])
+    : {
+        split: "right",
+        size: 1 / views.length,
+        first: leaf(views[0]),
+        second: row(views.slice(1)),
+      };
+const rows = (grid: string[][]): LayoutNode =>
+  grid.length === 1
+    ? row(grid[0])
+    : {
+        split: "down",
+        size: 1 / grid.length,
+        first: row(grid[0]),
+        second: rows(grid.slice(1)),
+      };
+
+/** The layouts that ship with the board. */
+export const PRESETS: Record<string, LayoutNode> = {
+  one: leaf("commands"),
+  two: row(["commands", "diffs"]),
+  four: rows([
+    ["commands", "diffs"],
+    ["messages", "todos"],
+  ]),
+  eight: rows([
+    ["commands", "diffs", "todos", "questions"],
+    ["messages", "tests", "cost", "errors"],
+  ]),
+  twelve: rows([
+    ["commands", "diffs", "todos", "questions"],
+    ["messages", "tests", "cost", "errors"],
+    ["turns", "files", "tasks", "context"],
+  ]),
+  default: rows([
+    ["commands", "diffs", "todos"],
+    ["messages", "tests", "cost"],
+  ]),
+};
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Each leaf's rectangle in a unit square, for moving focus between neighbours. */
+export function rects(
+  n: LayoutNode,
+  r: Rect = { x: 0, y: 0, w: 1, h: 1 },
+  path: Path = "",
+): Map<Path, Rect> {
+  if (!isSplit(n)) return new Map([[path, r]]);
+  const [a, b]: [Rect, Rect] =
+    n.split === "right"
+      ? [
+          { ...r, w: r.w * n.size },
+          { ...r, x: r.x + r.w * n.size, w: r.w * (1 - n.size) },
+        ]
+      : [
+          { ...r, h: r.h * n.size },
+          { ...r, y: r.y + r.h * n.size, h: r.h * (1 - n.size) },
+        ];
+  return new Map([
+    ...rects(n.first, a, path + "f"),
+    ...rects(n.second, b, path + "s"),
+  ]);
+}
+
+/** The leaf next to `from` in a direction, or `from` when there is none. */
+export function neighbour(
+  n: LayoutNode,
+  from: Path,
+  dir: "left" | "right" | "up" | "down",
+): Path {
+  const all = rects(n);
+  const me = all.get(from);
+  if (!me) return leaves(n)[0]?.path ?? "";
+  const [cx, cy] = [me.x + me.w / 2, me.y + me.h / 2];
+  let best: [number, Path] | null = null;
+  for (const [path, r] of all) {
+    if (path === from) continue;
+    const [x, y] = [r.x + r.w / 2, r.y + r.h / 2];
+    const ok =
+      dir === "left"
+        ? r.x + r.w <= me.x + 1e-9
+        : dir === "right"
+          ? r.x >= me.x + me.w - 1e-9
+          : dir === "up"
+            ? r.y + r.h <= me.y + 1e-9
+            : r.y >= me.y + me.h - 1e-9;
+    if (!ok) continue;
+    const d = Math.hypot(x - cx, y - cy);
+    if (!best || d < best[0]) best = [d, path];
+  }
+  return best ? best[1] : from;
+}

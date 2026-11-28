@@ -1229,6 +1229,12 @@ One line per decision the plan did not make: date, step, decision, why.
   (`app/src/store/slices.ts`); the errors slice now sends `set` (its counts change with every
   entry). `ccboard dump-frames` is hidden; a CLI test fails when `tests/fixtures/frames/mixed.json`
   is stale.
+- 2026-11-28 · 3.2 · Pane-scope keys clash only within the panes that handle them (rule 1 reads
+  "same scope" per pane); a key event is named like `Ctrl+n`, `Alt+ArrowLeft`, `Y`. The board's
+  own UI state (layout, focus, zoom, filters, keys, theme) is a second small Zustand store
+  (`store/ui.ts`). Fonts are bundled with `@fontsource/inter` and `@fontsource/jetbrains-mono`
+  (new dependencies, OFL). Appendix C's colours do not all reach 4.5:1 (see TODO.md); the test
+  lists the ones below and fails if that list changes.
 
 ---
 

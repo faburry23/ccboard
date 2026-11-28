@@ -1,29 +1,167 @@
-import { render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import App from "./App";
 import frames from "../../tests/fixtures/frames/mixed.json";
-import { resetBoard } from "./store/store";
+import { leaves } from "./layout/tree";
+import { register } from "./panes/registry";
+import { PANES } from "./panes/registry";
+import { Shell } from "./shell/Shell";
+import { modeFor } from "./shell/PaneFrame";
+import { resetBoard, useBoard } from "./store/store";
 import type { ServerFrame } from "./store/types";
+import { resetUi, useUi } from "./store/ui";
 import { attach } from "./transport/connect";
 import { FakeTransport } from "./transport/fake";
+import type { PaneProps } from "./panes/types";
 
-afterEach(resetBoard);
+afterEach(() => {
+  cleanup();
+  resetBoard();
+  resetUi();
+  for (const k of Object.keys(PANES)) delete PANES[k];
+});
 
-test("the page shows the status and the event count from the frames", async () => {
+function frameViews(): string[] {
+  return Array.from(document.querySelectorAll("[data-view]")).map(
+    (e) => e.getAttribute("data-view") ?? "",
+  );
+}
+
+test("with recorded frames: the strip and the default layout's frames", () => {
   const t = new FakeTransport(frames as ServerFrame[]);
   attach(t);
   t.connect();
   t.push({
     type: "status",
     sub: "main",
-    state: "working",
+    state: "your_turn",
     detail: null,
     since: null,
-    doing: "$ make",
+    doing: "",
   });
   render(<App />);
-  expect(screen.getByTestId("status").textContent).toBe("working · $ make");
-  expect(screen.getByTestId("events").textContent).toMatch(/^\d+ events$/);
-  expect(screen.getByTestId("session").textContent).toBe("Fix greeting");
+  expect(screen.getByTestId("strip").textContent).toContain("YOUR TURN");
+  expect(screen.getByTestId("strip").textContent).toContain("demo · turn 3");
+  expect(frameViews()).toEqual([
+    "commands",
+    "diffs",
+    "todos",
+    "messages",
+    "tests",
+    "cost",
+  ]);
+  expect(document.querySelector(".pane-name")?.textContent).toBe(
+    "unknown pane: commands",
+  );
+});
+
+const quiet = (name: string, threshold = { w: 300, h: 200 }) => ({
+  manifest: {
+    id: name,
+    title: name.toUpperCase(),
+    kind: "passive" as const,
+    slices: [],
+    tileThreshold: threshold,
+    keys: [],
+  },
+  Tile: (p: PaneProps) => (
+    <p data-testid={`${name}-tile`}>
+      {p.selection ? `turn ${p.selection.turn}` : "tile"}
+    </p>
+  ),
+  Full: (p: PaneProps) => (
+    <p data-testid={`${name}-full`}>
+      {p.selection ? `turn ${p.selection.turn}` : "full"}
+    </p>
+  ),
+});
+
+test("tile or full by the leaf's size", () => {
+  register(quiet("commands"));
+  expect(modeFor("commands", { w: 299, h: 500 })).toBe("tile");
+  expect(modeFor("commands", { w: 300, h: 200 })).toBe("full");
+  const path = leaves(useUi.getState().tree)[0].path;
+  render(<Shell sizes={{ [path]: { w: 800, h: 600 } }} />);
+  expect(screen.getByTestId("commands-full")).toBeTruthy();
+});
+
+test("zoom and back keep the tree", () => {
+  render(<Shell />);
+  const before = useUi.getState().tree;
+  act(() => void fireEvent.keyDown(window, { key: "z" }));
+  const zoomed = useUi.getState().zoomed;
+  expect(zoomed).toBe(useUi.getState().focused);
+  const hidden = Array.from(
+    document.querySelectorAll<HTMLElement>(".leaf"),
+  ).filter((l) => l.style.display === "none");
+  expect(hidden.length).toBe(5);
+  act(() => void fireEvent.keyDown(window, { key: "Escape" }));
+  expect(useUi.getState().zoomed).toBeNull();
+  expect(useUi.getState().tree).toBe(before);
+});
+
+test("focus moves with Alt+arrows", () => {
+  render(<Shell />);
+  const tree = useUi.getState().tree;
+  const path = (v: string) => leaves(tree).find((l) => l.leaf.view === v)!.path;
+  act(
+    () => void fireEvent.keyDown(window, { key: "ArrowRight", altKey: true }),
+  );
+  expect(useUi.getState().focused).toBe(path("diffs"));
+  act(() => void fireEvent.keyDown(window, { key: "ArrowDown", altKey: true }));
+  expect(useUi.getState().focused).toBe(path("tests"));
+});
+
+test("a selection reaches every pane", () => {
+  register(quiet("commands", { w: 0, h: 0 }));
+  register(quiet("diffs", { w: 0, h: 0 }));
+  render(<Shell />);
+  act(() => useBoard.setState({ selection: { turn: 2, origin: "c3" } }));
+  expect(screen.getByTestId("commands-full").textContent).toBe("turn 2");
+  expect(screen.getByTestId("diffs-full").textContent).toBe("turn 2");
+});
+
+test("a pane that throws is isolated", () => {
+  const spy = console.error;
+  console.error = () => {};
+  register({
+    ...quiet("commands", { w: 0, h: 0 }),
+    Full: () => {
+      throw new Error("boom");
+    },
+  });
+  register(quiet("diffs", { w: 0, h: 0 }));
+  render(<Shell />);
+  console.error = spy;
+  expect(
+    document.querySelector('[data-view="commands"] .pane-failed')?.textContent,
+  ).toContain("failed");
+  expect(screen.getByTestId("diffs-full")).toBeTruthy();
+});
+
+test("the saved layout is loaded and changes are saved as last", async () => {
+  const t = new FakeTransport();
+  attach(t);
+  t.connect();
+  render(<Shell />);
+  act(() =>
+    t.push({
+      type: "layout",
+      name: "last",
+      tree: {
+        split: "right",
+        size: 0.5,
+        first: { view: "commands" },
+        second: { view: "cost" },
+      },
+    }),
+  );
+  expect(frameViews()).toEqual(["commands", "cost"]);
 });

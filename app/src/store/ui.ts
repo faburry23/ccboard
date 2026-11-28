@@ -1,0 +1,44 @@
+// The board's own state: the layout, which leaf is focused or zoomed, filters, the
+// user's key changes and look. Kept apart from the session's data.
+import { create } from "zustand";
+
+import { PRESETS, leaves, type LayoutNode, type Path } from "../layout/tree";
+import type { Changes } from "../lib/keys";
+import type { ThemeChoice } from "../lib/theme";
+
+export interface UiState {
+  tree: LayoutNode;
+  layoutName: string;
+  zoomed: Path | null;
+  focused: Path;
+  filters: Record<Path, string>;
+  keys: Changes;
+  theme: ThemeChoice;
+  density: "comfortable" | "compact";
+  windowVisible: boolean;
+}
+
+export const initialUi = (): UiState => ({
+  tree: PRESETS.default,
+  layoutName: "default",
+  zoomed: null,
+  focused: leaves(PRESETS.default)[0].path,
+  filters: {},
+  keys: {},
+  theme: "system",
+  density: "comfortable",
+  windowVisible: true,
+});
+
+export const useUi = create<UiState>(() => initialUi());
+
+export function resetUi(): void {
+  useUi.setState(initialUi(), true);
+}
+
+/** Zoom the focused leaf, or back when one is zoomed. */
+export function toggleZoom(path?: Path): void {
+  useUi.setState((s) => ({
+    zoomed: s.zoomed != null ? null : (path ?? s.focused),
+  }));
+}

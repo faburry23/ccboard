@@ -1,0 +1,95 @@
+import { describe, expect, test } from "vitest";
+
+import {
+  DEFAULT_KEYS,
+  actionFor,
+  changesToStore,
+  clash,
+  current,
+  hint,
+  isFixedKey,
+  keyName,
+  type KeyDef,
+} from "./keys";
+
+const defs: KeyDef[] = [
+  ...DEFAULT_KEYS,
+  { id: "pane_a", key: "q", what: "a", scope: "pane", panes: ["files"] },
+  { id: "pane_b", key: "q", what: "b", scope: "pane", panes: ["files"] },
+  { id: "entries_a", key: "w", what: "c", scope: "entries" },
+];
+
+describe("clash rules", () => {
+  test("1: the same scope may not share a key", () => {
+    expect(clash("follow", "z", {})).toMatch(/already zoom/);
+    expect(clash("files_view", "t", {})).toMatch(/already files_touched/);
+    expect(clash("toggle_done", "t", {})).toBeNull(); // other panes: they never have focus together
+  });
+
+  test("2: a board key may not equal a pane or entries key", () => {
+    expect(clash("follow", "d", {})).toMatch(/would hide/);
+    expect(clash("files_touched", "e", {})).toMatch(/would hide/);
+    expect(clash("follow", "Enter", {})).toMatch(/would hide/);
+  });
+
+  test("3: an entries key may not equal a pane key", () => {
+    expect(clash("expand", "n", {})).toMatch(/would hide/);
+  });
+
+  test("4: two actions both at their defaults may overlap", () => {
+    expect(clash("pane_a", "q", {}, defs)).toBeNull();
+    expect(clash("pane_b", "q", {}, defs)).toBeNull();
+    expect(clash("pane_a", "x", {}, defs)).toBeNull(); // x is commands' and tasks', not files'
+    expect(clash("pane_a", "t", {}, defs)).toMatch(/already files_touched/);
+  });
+
+  test("5: fixed keys cannot be assigned, fixed actions cannot change", () => {
+    for (const key of [
+      "Escape",
+      "Tab",
+      "Home",
+      "End",
+      "PageUp",
+      "PageDown",
+      "Ctrl+c",
+      "Ctrl+q",
+      "Cmd+q",
+      "Cmd+w",
+      "Alt+ArrowLeft",
+      "ArrowUp",
+      "Shift+ArrowDown",
+    ]) {
+      expect(isFixedKey(key)).toBe(true);
+      expect(clash("follow", key, {})).toMatch(/kept for the board/);
+    }
+    expect(clash("back", "q", {})).toMatch(/cannot be changed/);
+    expect(isFixedKey("z")).toBe(false);
+  });
+
+  test("a changed key frees its old one", () => {
+    const changes = { zoom: "Z" };
+    expect(clash("follow", "z", changes)).toBeNull();
+    expect(clash("follow", "Z", changes)).toMatch(/already zoom/);
+  });
+});
+
+test("current keys, hints, what is stored", () => {
+  expect(current("zoom", {})).toBe("z");
+  expect(current("zoom", { zoom: "Z" })).toBe("Z");
+  expect(hint("focus_left", {})).toBe("Alt+←");
+  expect(
+    changesToStore({ zoom: "z", follow: "j", back: "q", nope: "x" }),
+  ).toEqual({ follow: "j" });
+});
+
+test("key names from keyboard events and the action they trigger", () => {
+  expect(keyName({ key: "z" })).toBe("z");
+  expect(keyName({ key: "Y", shiftKey: true })).toBe("Y");
+  expect(keyName({ key: "n", ctrlKey: true })).toBe("Ctrl+n");
+  expect(keyName({ key: "ArrowLeft", altKey: true })).toBe("Alt+ArrowLeft");
+  expect(keyName({ key: "Enter" })).toBe("Enter");
+  expect(actionFor("t", {}, "files")).toBe("files_touched");
+  expect(actionFor("t", {}, "commands")).toBeNull();
+  expect(actionFor("z", {}, "files")).toBe("zoom");
+  expect(actionFor("Enter", {}, null)).toBe("expand");
+});

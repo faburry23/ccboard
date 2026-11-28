@@ -1,0 +1,312 @@
+// The key registry (PLAN 3.4): every key has an id, a default, a description and a
+// scope. Only changed keys are stored. Clash rules:
+//   1. two actions in the same scope may not share a key;
+//   2. a board key may not equal a pane or entries key (the pane's would hide it);
+//   3. an entries key may not equal a pane key (an entry almost always has focus);
+//   4. except that two actions both still at their defaults may overlap;
+//   5. fixed keys cannot be assigned.
+
+export type Scope = "board" | "pane" | "entries";
+
+export interface KeyDef {
+  id: string;
+  key: string;
+  what: string;
+  scope: Scope;
+  /** For pane keys: the panes that handle it. */
+  panes?: string[];
+  /** Cannot be changed. */
+  fixed?: boolean;
+}
+
+export const DEFAULT_KEYS: KeyDef[] = [
+  {
+    id: "zoom",
+    key: "z",
+    what: "zoom the focused pane / back",
+    scope: "board",
+  },
+  {
+    id: "back",
+    key: "Escape",
+    what: "leave zoom, clear filter, close dialogs",
+    scope: "board",
+    fixed: true,
+  },
+  {
+    id: "prev_turn",
+    key: "[",
+    what: "move the selection one turn back",
+    scope: "board",
+  },
+  {
+    id: "next_turn",
+    key: "]",
+    what: "move the selection one turn forward",
+    scope: "board",
+  },
+  {
+    id: "follow",
+    key: "f",
+    what: "follow again in every paused pane",
+    scope: "board",
+  },
+  {
+    id: "filter",
+    key: "/",
+    what: "filter box in the focused pane",
+    scope: "board",
+  },
+  { id: "copy", key: "y", what: "copy the entry", scope: "board" },
+  {
+    id: "copy_more",
+    key: "Y",
+    what: "copy its output or diff",
+    scope: "board",
+  },
+  { id: "mark", key: "b", what: "bookmark the selected turn", scope: "board" },
+  {
+    id: "next_mark",
+    key: "B",
+    what: "select the next bookmark",
+    scope: "board",
+  },
+  { id: "export", key: "e", what: "export dialog", scope: "board" },
+  { id: "settings", key: ",", what: "settings screen", scope: "board" },
+  { id: "sessions", key: "s", what: "sessions screen", scope: "board" },
+  {
+    id: "focus_left",
+    key: "Alt+ArrowLeft",
+    what: "focus the pane on the left",
+    scope: "board",
+    fixed: true,
+  },
+  {
+    id: "focus_right",
+    key: "Alt+ArrowRight",
+    what: "focus the pane on the right",
+    scope: "board",
+    fixed: true,
+  },
+  {
+    id: "focus_up",
+    key: "Alt+ArrowUp",
+    what: "focus the pane above",
+    scope: "board",
+    fixed: true,
+  },
+  {
+    id: "focus_down",
+    key: "Alt+ArrowDown",
+    what: "focus the pane below",
+    scope: "board",
+    fixed: true,
+  },
+  {
+    id: "expand",
+    key: "Enter",
+    what: "expand or collapse the entry",
+    scope: "entries",
+  },
+  {
+    id: "select",
+    key: "click",
+    what: "select the entry",
+    scope: "entries",
+    fixed: true,
+  },
+  {
+    id: "toggle_done",
+    key: "d",
+    what: "show finished items",
+    scope: "pane",
+    panes: ["todos", "tasks"],
+  },
+  {
+    id: "failures_only",
+    key: "x",
+    what: "only failures",
+    scope: "pane",
+    panes: ["commands", "tasks"],
+  },
+  {
+    id: "notes_toggle",
+    key: "n",
+    what: "show progress notes",
+    scope: "pane",
+    panes: ["messages"],
+  },
+  {
+    id: "files_touched",
+    key: "t",
+    what: "touched files only",
+    scope: "pane",
+    panes: ["files"],
+  },
+  {
+    id: "files_view",
+    key: "v",
+    what: "the file or its changes",
+    scope: "pane",
+    panes: ["files"],
+  },
+  {
+    id: "files_history",
+    key: "h",
+    what: "the file's versions",
+    scope: "pane",
+    panes: ["files"],
+  },
+  {
+    id: "new_entry",
+    key: "Ctrl+n",
+    what: "new timestamped entry",
+    scope: "pane",
+    panes: ["notes"],
+  },
+];
+
+/** Keys the board or the system needs for itself. */
+export function isFixedKey(key: string): boolean {
+  const k = key.toLowerCase();
+  const fixed = [
+    "escape",
+    "tab",
+    "home",
+    "end",
+    "pageup",
+    "pagedown",
+    "ctrl+c",
+    "ctrl+q",
+    "cmd+q",
+    "cmd+w",
+  ];
+  return fixed.includes(k) || /(^|\+)arrow(left|right|up|down)$/.test(k);
+}
+
+export type Changes = Record<string, string>;
+
+export function defOf(
+  id: string,
+  defs: KeyDef[] = DEFAULT_KEYS,
+): KeyDef | undefined {
+  return defs.find((d) => d.id === id);
+}
+
+/** The key an action uses now. */
+export function current(
+  id: string,
+  changes: Changes,
+  defs: KeyDef[] = DEFAULT_KEYS,
+): string {
+  return changes[id] ?? defOf(id, defs)?.key ?? "";
+}
+
+/** How a key reads in a hint: "Alt+←" for "Alt+ArrowLeft". */
+export function shown(key: string): string {
+  return key
+    .replace("ArrowLeft", "←")
+    .replace("ArrowRight", "→")
+    .replace("ArrowUp", "↑")
+    .replace("ArrowDown", "↓");
+}
+
+/** The hint text for an action, with its current key. */
+export function hint(
+  id: string,
+  changes: Changes,
+  defs: KeyDef[] = DEFAULT_KEYS,
+): string {
+  return shown(current(id, changes, defs));
+}
+
+function share(a: KeyDef, b: KeyDef): boolean {
+  if (a.scope !== b.scope) return false;
+  if (a.scope !== "pane") return true;
+  return (a.panes ?? []).some((p) => (b.panes ?? []).includes(p));
+}
+
+function hides(a: KeyDef, b: KeyDef): boolean {
+  const pair = [a.scope, b.scope].sort().join("/");
+  return (
+    pair === "board/pane" || pair === "board/entries" || pair === "entries/pane"
+  );
+}
+
+/** Why `id` may not use `key`, or null when it may. */
+export function clash(
+  id: string,
+  key: string,
+  changes: Changes,
+  defs: KeyDef[] = DEFAULT_KEYS,
+): string | null {
+  const me = defOf(id, defs);
+  if (!me) return `no action ${id}`;
+  if (me.fixed) return `${id} cannot be changed`;
+  if (isFixedKey(key)) return `${key} is kept for the board itself`;
+  const next = { ...changes, [id]: key };
+  for (const other of defs) {
+    if (other.id === id || current(other.id, next, defs) !== key) continue;
+    const bothDefault =
+      !(id in next && next[id] !== me.key) &&
+      !(other.id in next && next[other.id] !== other.key);
+    if (bothDefault) continue;
+    if (share(me, other))
+      return `${key} is already ${other.id} (${other.what})`;
+    if (hides(me, other))
+      return `${key} is ${other.id} (${other.scope}); one would hide the other`;
+  }
+  return null;
+}
+
+/** Only the changes that differ from the defaults (what is stored). */
+export function changesToStore(
+  changes: Changes,
+  defs: KeyDef[] = DEFAULT_KEYS,
+): Changes {
+  const out: Changes = {};
+  for (const [id, key] of Object.entries(changes)) {
+    const d = defOf(id, defs);
+    if (d && !d.fixed && d.key !== key) out[id] = key;
+  }
+  return out;
+}
+
+/** A keyboard event as a key name: "z", "Y", "Ctrl+n", "Alt+ArrowLeft", "Enter". */
+export function keyName(e: {
+  key: string;
+  ctrlKey?: boolean;
+  altKey?: boolean;
+  metaKey?: boolean;
+  shiftKey?: boolean;
+}): string {
+  const mods = [
+    e.metaKey ? "Cmd" : "",
+    e.ctrlKey ? "Ctrl" : "",
+    e.altKey ? "Alt" : "",
+  ].filter(Boolean);
+  const printable = e.key.length === 1;
+  if (e.shiftKey && !printable) mods.push("Shift");
+  const key = printable && mods.length ? e.key.toLowerCase() : e.key;
+  return [...mods, key].join("+");
+}
+
+/** The action a key triggers in a scope (the board's first, then the pane's). */
+export function actionFor(
+  key: string,
+  changes: Changes,
+  pane: string | null,
+  defs: KeyDef[] = DEFAULT_KEYS,
+): string | null {
+  const live = defs.filter((d) => current(d.id, changes, defs) === key);
+  const paneHit = live.find(
+    (d) => d.scope === "pane" && pane != null && (d.panes ?? []).includes(pane),
+  );
+  return (
+    (
+      paneHit ??
+      live.find((d) => d.scope === "board") ??
+      live.find((d) => d.scope === "entries")
+    )?.id ?? null
+  );
+}

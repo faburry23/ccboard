@@ -1,0 +1,79 @@
+/* Colours and type (PLAN Appendix C). Dark is the default; light under [data-theme="light"]. */
+:root {
+  --state-working: #4c8dff;
+  --state-yours: #3dd68c;
+  --state-approval: #ff5c5c;
+  --state-input: #ffb64c;
+  --state-idle: #7a7f8a;
+  --find-danger: var(--state-approval);
+  --find-caution: var(--state-input);
+  --find-secret: #b388ff;
+  --find-claim: #ff8f4c;
+  --accent: #39c5cf;
+  --bg: #0e1116;
+  --panel: #151a21;
+  --panel-2: #1b2129;
+  --border: #2a313b;
+  --fg: #e6e9ef;
+  --fg-muted: #a7aeba;
+  --fg-dim: #6b7380;
+  --diff-add: #16351f;
+  --diff-del: #3d1a1e;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --fs-body: 13px;
+  --fs-tile: 16px;
+  --fs-strip: 28px;
+  --pad: 8px;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --state-working: #1f5fd6;
+  --state-yours: #1e9e5e;
+  --state-approval: #d63a3a;
+  --state-input: #c97a00;
+  --state-idle: #8a8f99;
+  --find-secret: #6e3fd6;
+  --find-claim: #d65f1f;
+  --accent: #0f8c96;
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --panel-2: #eef1f5;
+  --border: #d5dae1;
+  --fg: #14181e;
+  --fg-muted: #4c5563;
+  --fg-dim: #7a838f;
+  --diff-add: #e3f6e8;
+  --diff-del: #fbe4e6;
+  color-scheme: light;
+}
+
+:root[data-density="compact"] {
+  --fs-body: 12px;
+  --pad: 6px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: var(--fs-body) / 1.45 var(--font-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

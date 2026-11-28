@@ -1,0 +1,44 @@
+// The pane contract (PLAN 9.2).
+import type { ComponentType } from "react";
+
+import type { KeyDef } from "../lib/keys";
+import type { Selection } from "../store/store";
+import type { BoardEvent, SliceName } from "../store/types";
+
+export interface PaneManifest {
+  id: string;
+  title: string;
+  kind: "passive" | "active";
+  /** The store slices the pane reads. */
+  slices: (SliceName | "status" | "events" | "session")[];
+  /** Show the tile when the leaf is smaller than this (CSS px). */
+  tileThreshold: { w: number; h: number };
+  keys: KeyDef[];
+  maxEntries?: number;
+}
+
+export interface PaneProps {
+  mode: "tile" | "full";
+  /** False when hidden, zoomed away, or the window is hidden. */
+  visible: boolean;
+  focused: boolean;
+  /** The leaf is zoomed to fill the board. */
+  zoomed: boolean;
+  selection: Selection | null;
+  select(sel: Omit<Selection, "origin">): void;
+  copy(text: string): void;
+  requestHistory(turn: number): Promise<BoardEvent[]>;
+  /** The pane's filter text ("" when none). */
+  filter: string;
+  following: boolean;
+  pause(): void;
+  follow(): void;
+}
+
+export interface PaneModule {
+  manifest: PaneManifest;
+  Tile: ComponentType<PaneProps>;
+  Full: ComponentType<PaneProps>;
+  /** Counters shown in the frame's title row ("3 ✗"). */
+  counters?: () => string;
+}
