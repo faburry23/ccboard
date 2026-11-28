@@ -8,7 +8,7 @@
   then CI simply does not run, and 0.2 is written and committed anyway).
 
 ## Next
-- [ ] P1 · PLAN 0.1 Repository and workspace (the first step).
+- [ ] P1 · PLAN 0.2 CI.
 
 ## Done at setup (2026-11-28, by the lead)
 - [x] Repository created; `PLAN.md`, `CLAUDE.md`, `.claude/settings.json`, `.gitignore`,

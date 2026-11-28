@@ -1,0 +1,18 @@
+[package]
+name = "ccboard-app"
+description = "The ccboard desktop app."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# The `_lib` suffix keeps the lib name apart from the bin name (cargo issue 8519, Windows).
+name = "ccboard_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }

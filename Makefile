@@ -1,0 +1,34 @@
+# The only commands you need. Run from the repository root.
+.PHONY: dev test lint fmt build measure clean
+
+NETWORK_CRATES := reqwest|hyper|axum|ureq|tungstenite
+
+dev:
+	pnpm -C app tauri dev
+
+test:
+	cargo test --workspace
+	pnpm -C app test
+
+lint:
+	cargo fmt --all --check
+	cargo clippy --workspace --all-targets -- -D warnings
+	cargo deny --manifest-path crates/core/Cargo.toml check bans
+	@if cargo tree -p ccboard-core -e normal | grep -E "$(NETWORK_CRATES)"; then \
+		echo "ccboard-core depends on a network crate"; exit 1; fi
+	pnpm -C app lint
+
+fmt:
+	cargo fmt --all
+	pnpm -C app fmt
+
+build:
+	pnpm -C app tauri build
+
+# `ccboard measure` arrives with PLAN section 15; until then this says so.
+measure:
+	@echo "make measure: 'ccboard measure' is not built yet (PLAN section 15)"
+
+clean:
+	cargo clean
+	rm -rf app/dist app/node_modules

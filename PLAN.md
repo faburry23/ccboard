@@ -702,7 +702,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
 
 ### Phase 0 — scaffold
 
-- [ ] **0.1 Repository and workspace** (S)
+- [x] **0.1 Repository and workspace** (S)
   **Do:** create the repository (owner decides where). Cargo workspace with `crates/core`,
   `crates/serve`, `crates/cli`; `pnpm create tauri-app` in `app/` with React and
   TypeScript; `Makefile` with `dev`, `test`, `lint`, `fmt`, `build`, `measure`,
@@ -1120,6 +1120,15 @@ One line per decision the plan did not make: date, step, decision, why.
 - 2026-11-28 · plan · User panes are in scope (phase 8), as sandboxed iframes over a
   `postMessage` bridge, with read-only SQL (`ccboard query`, step 1.11) as the data path
   for scripts and panes alike. An MCP server over the same read-only queries is "later".
+- 2026-11-28 · 0.1 · `cargo deny` runs with the core as the only root (`--manifest-path
+  crates/core/Cargo.toml`): a workspace-wide ban on `axum` would also forbid it in `ccboard-serve`.
+- 2026-11-28 · 0.1 · `app/src-tauri` (`ccboard-app`) is a workspace member: one lockfile, one
+  `target/`, and `make lint` covers it.
+- 2026-11-28 · 0.1 · Board dev tools beyond section 4: `jsdom` (DOM for vitest and Testing
+  Library), `typescript-eslint`, `@eslint/js`, `eslint-plugin-react-hooks` (eslint for TS and
+  React). The template's `@tauri-apps/api` and opener plugin are removed: no Tauri IPC in the board.
+- 2026-11-28 · 0.1 · Bundle id `com.felipeburry.ccboard` (pattern of section 17.1). `make
+  measure` prints a placeholder until `ccboard measure` exists.
 
 ---
 

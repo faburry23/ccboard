@@ -1,0 +1,15 @@
+# Checked with the core as the only root of the graph:
+#   cargo deny --manifest-path crates/core/Cargo.toml check bans
+# so that ccboard-serve may use axum while ccboard-core may not (PLAN section 4).
+[graph]
+all-features = true
+
+[bans]
+multiple-versions = "allow"
+deny = [
+    { crate = "reqwest" },
+    { crate = "hyper" },
+    { crate = "ureq" },
+    { crate = "tungstenite" },
+    { crate = "axum" },
+]
