@@ -1,0 +1,44 @@
+---
+source: crates/core/tests/state/tests.rs
+expression: state.tests.snapshot()
+---
+{
+  "runs": [
+    {
+      "call_id": "toolu_01PytestFail000000000001",
+      "turn": 2,
+      "seq": 5,
+      "command": "uv run pytest -q",
+      "framework": "pytest",
+      "passed": 5,
+      "failed": 3,
+      "skipped": 0,
+      "errors": 0,
+      "duration": 1.02,
+      "failing": [
+        "tests/test_a.py::test_x"
+      ],
+      "parsed": true,
+      "ok": false,
+      "is_error": true,
+      "duration_ms": 1000
+    },
+    {
+      "call_id": "toolu_01PytestPass000000000001",
+      "turn": 3,
+      "seq": 9,
+      "command": "uv run pytest -q",
+      "framework": "pytest",
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "errors": 0,
+      "duration": 1.01,
+      "failing": [],
+      "parsed": true,
+      "ok": true,
+      "is_error": false,
+      "duration_ms": 1000
+    }
+  ]
+}

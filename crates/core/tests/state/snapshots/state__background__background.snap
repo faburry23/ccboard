@@ -1,0 +1,24 @@
+---
+source: crates/core/tests/state/background.rs
+expression: state.background.snapshot()
+---
+{
+  "tasks": [
+    {
+      "task_id": "bg1",
+      "kind": "Bash",
+      "label": "Build everything",
+      "command": "make all",
+      "output_path": "/tmp/bg1.output",
+      "moved": false,
+      "started": "2026-11-24T10:00:01.000Z",
+      "turn": 1,
+      "status": "failed",
+      "ended": "2026-11-24T10:00:09.000Z",
+      "summary": "Background command \"Build everything\" failed (exit code 2)",
+      "exit_code": 2,
+      "events": 0,
+      "last_event": ""
+    }
+  ]
+}

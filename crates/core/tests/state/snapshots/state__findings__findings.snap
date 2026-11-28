@@ -1,0 +1,17 @@
+---
+source: crates/core/tests/state/findings.rs
+expression: state.findings.snapshot()
+---
+{
+  "findings": [
+    {
+      "turn": 2,
+      "seq": 7,
+      "finding_kind": "Secret",
+      "level": "Danger",
+      "text": "token in output",
+      "detail": "",
+      "call_id": null
+    }
+  ]
+}

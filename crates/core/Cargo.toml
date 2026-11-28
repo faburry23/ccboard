@@ -9,6 +9,11 @@ publish.workspace = true
 [dependencies]
 directories = "6"
 notify = "7"
+regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+similar = "2"
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+
+[dev-dependencies]
+insta = { version = "1", features = ["json"] }

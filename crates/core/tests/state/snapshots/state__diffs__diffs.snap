@@ -1,0 +1,91 @@
+---
+source: crates/core/tests/state/diffs.rs
+expression: state.diffs.snapshot()
+---
+{
+  "diffs": [
+    {
+      "call_id": "toolu_edit1",
+      "tool": "Edit",
+      "turn": 1,
+      "seq": 7,
+      "running": false,
+      "failed": false,
+      "user_modified": false,
+      "more_files": 0,
+      "files": [
+        {
+          "path": "/Users/dev/demo/hello.py",
+          "kind": "edit",
+          "hunks": [
+            {
+              "old_start": 1,
+              "new_start": 1,
+              "lines": [
+                " import sys",
+                "-print('helo')",
+                "+print('hello')"
+              ]
+            }
+          ],
+          "content": null,
+          "approximate": false,
+          "added": 1,
+          "removed": 1
+        }
+      ]
+    },
+    {
+      "call_id": "toolu_write1",
+      "tool": "Write",
+      "turn": 1,
+      "seq": 9,
+      "running": false,
+      "failed": false,
+      "user_modified": false,
+      "more_files": 0,
+      "files": [
+        {
+          "path": "/Users/dev/demo/test_hello.py",
+          "kind": "create",
+          "hunks": [],
+          "content": "def test_ok():\n    assert True\n",
+          "approximate": false,
+          "added": 2,
+          "removed": 0
+        }
+      ]
+    },
+    {
+      "call_id": "toolu_sed",
+      "tool": "Bash",
+      "turn": 3,
+      "seq": 43,
+      "running": false,
+      "failed": false,
+      "user_modified": false,
+      "more_files": 0,
+      "files": [
+        {
+          "path": "/Users/dev/demo/hello.py",
+          "kind": "bash",
+          "hunks": [
+            {
+              "old_start": 1,
+              "new_start": 1,
+              "lines": [
+                " import sys",
+                "-print('hello')",
+                "+print('hi')"
+              ]
+            }
+          ],
+          "content": null,
+          "approximate": false,
+          "added": 1,
+          "removed": 1
+        }
+      ]
+    }
+  ]
+}

@@ -6,6 +6,7 @@ pub mod adapter;
 pub mod follow;
 pub mod model;
 pub mod paths;
+pub mod state;
 
 /// The version of this crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

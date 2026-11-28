@@ -1,0 +1,56 @@
+---
+source: crates/core/tests/state/errors.rs
+expression: state.errors.snapshot()
+---
+{
+  "entries": [
+    {
+      "kind": "failed",
+      "turn": 1,
+      "seq": 14,
+      "title": "$ python missing.py (exit 2)",
+      "detail": "python: can't open file 'missing.py': [Errno 2] No such file or directory",
+      "call_id": "toolu_bash_fail"
+    },
+    {
+      "kind": "denied",
+      "turn": 1,
+      "seq": 18,
+      "title": "$ rm -rf build",
+      "detail": "The user doesn't want to proceed with this tool use. The tool use was rejected.",
+      "call_id": "toolu_denied"
+    },
+    {
+      "kind": "interrupted",
+      "turn": 2,
+      "seq": 32,
+      "title": "Request interrupted by user",
+      "detail": "",
+      "call_id": null
+    },
+    {
+      "kind": "api-error",
+      "turn": 2,
+      "seq": 33,
+      "title": "Login expired · Please run /login",
+      "detail": "Login expired · Please run /login",
+      "call_id": null
+    },
+    {
+      "kind": "compacted",
+      "turn": 2,
+      "seq": 34,
+      "title": "conversation compacted (auto)",
+      "detail": "967897 → 20822 tokens",
+      "call_id": null
+    }
+  ],
+  "counts": {
+    "api-error": 1,
+    "compacted": 1,
+    "denied": 1,
+    "failed": 1,
+    "interrupted": 1
+  },
+  "drift": ""
+}

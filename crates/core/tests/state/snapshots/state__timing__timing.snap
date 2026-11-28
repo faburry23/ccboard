@@ -1,0 +1,40 @@
+---
+source: crates/core/tests/state/timing.rs
+expression: state.timing.snapshot()
+---
+{
+  "turns": {
+    "1": {
+      "turn": 1,
+      "start_ms": 1795514401000,
+      "end_ms": 1795514414000,
+      "by_kind": {
+        "bash": 2500,
+        "edit": 400,
+        "model": 9600,
+        "other": 500
+      },
+      "waiting_ms": 1000
+    },
+    "2": {
+      "turn": 2,
+      "start_ms": 1795514415000,
+      "end_ms": 1795514423000,
+      "by_kind": {
+        "model": 7900,
+        "read": 100
+      },
+      "waiting_ms": 1000
+    },
+    "3": {
+      "turn": 3,
+      "start_ms": 1795514424000,
+      "end_ms": 1795514427300,
+      "by_kind": {
+        "bash": 300,
+        "model": 3000
+      },
+      "waiting_ms": 0
+    }
+  }
+}

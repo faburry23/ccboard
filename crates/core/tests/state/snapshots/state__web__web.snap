@@ -1,0 +1,39 @@
+---
+source: crates/core/tests/state/web.rs
+expression: state.web.snapshot()
+---
+{
+  "entries": [
+    {
+      "call_id": "f1",
+      "tool": "WebFetch",
+      "turn": 1,
+      "seq": 2,
+      "target": "https://tauri.app/start/",
+      "host": "tauri.app",
+      "status": "ok",
+      "duration_ms": 340,
+      "code": 200,
+      "bytes": 5120,
+      "hits": []
+    },
+    {
+      "call_id": "s1",
+      "tool": "WebSearch",
+      "turn": 1,
+      "seq": 4,
+      "target": "tauri tray",
+      "host": null,
+      "status": "ok",
+      "duration_ms": 1500,
+      "code": null,
+      "bytes": null,
+      "hits": [
+        [
+          "Tray",
+          "https://v2.tauri.app/learn/system-tray/"
+        ]
+      ]
+    }
+  ]
+}

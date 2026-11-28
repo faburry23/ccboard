@@ -1,0 +1,57 @@
+---
+source: crates/core/tests/state/files.rs
+expression: state.files.snapshot()
+---
+{
+  "files": {
+    "/Users/dev/demo/hello.py": {
+      "path": "/Users/dev/demo/hello.py",
+      "reads": 1,
+      "edits": 1,
+      "by_command": 1,
+      "created": false,
+      "last_seq": 43,
+      "last_turn": 3,
+      "versions": [
+        {
+          "turn": 1,
+          "seq": 8,
+          "call_id": "toolu_edit1",
+          "kind": "edit",
+          "added": 1,
+          "removed": 1,
+          "user_modified": false
+        },
+        {
+          "turn": 3,
+          "seq": 43,
+          "call_id": "toolu_sed",
+          "kind": "bash",
+          "added": 1,
+          "removed": 1,
+          "user_modified": false
+        }
+      ]
+    },
+    "/Users/dev/demo/test_hello.py": {
+      "path": "/Users/dev/demo/test_hello.py",
+      "reads": 0,
+      "edits": 1,
+      "by_command": 0,
+      "created": true,
+      "last_seq": 10,
+      "last_turn": 1,
+      "versions": [
+        {
+          "turn": 1,
+          "seq": 10,
+          "call_id": "toolu_write1",
+          "kind": "create",
+          "added": 2,
+          "removed": 0,
+          "user_modified": false
+        }
+      ]
+    }
+  }
+}

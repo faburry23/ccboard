@@ -1,0 +1,36 @@
+---
+source: crates/core/tests/state/todos.rs
+expression: state.todos.snapshot()
+---
+{
+  "items": [
+    {
+      "id": "1",
+      "subject": "Run 'echo one'",
+      "status": "completed",
+      "priority": null,
+      "active_form": "Running 'echo one'",
+      "changed_turn": 1
+    },
+    {
+      "id": "2",
+      "subject": "Run 'echo two'",
+      "status": "completed",
+      "priority": null,
+      "active_form": "Running 'echo two'",
+      "changed_turn": 1
+    },
+    {
+      "id": "3",
+      "subject": "Run 'echo three'",
+      "status": "completed",
+      "priority": null,
+      "active_form": "Running 'echo three'",
+      "changed_turn": 1
+    }
+  ],
+  "source": "Tasks",
+  "carried": false,
+  "done": 3,
+  "turn": 1
+}

@@ -1,0 +1,137 @@
+use std::collections::HashMap;
+
+use ccboard_core::state::Slice;
+use ccboard_core::state::diff::DiffKind;
+use ccboard_core::state::versions::{originals_from_log, versions};
+use serde_json::{Value, json};
+
+use super::{events_of, state_of, state_of_events};
+
+/// The reference's touch-map session: a read, an edit, a create, a sed.
+fn session(root: &str) -> Vec<Value> {
+    let mut lines = vec![
+        json!({"type": "user", "timestamp": "2026-11-24T10:00:00.000Z", "cwd": root, "message": {"content": "go"}}),
+    ];
+    let mut tool = |n: usize, name: &str, input: Value, data: Value| {
+        let id = format!("t{n}");
+        lines.push(json!({"type": "assistant", "timestamp": "2026-11-24T10:00:01.000Z",
+            "message": {"content": [{"type": "tool_use", "id": id, "name": name, "input": input}]}}));
+        lines.push(json!({"type": "user", "timestamp": "2026-11-24T10:00:02.000Z",
+            "message": {"content": [{"type": "tool_result", "tool_use_id": id, "content": "ok", "is_error": false}]},
+            "toolUseResult": data}));
+    };
+    let p = |f: &str| format!("{root}/{f}");
+    tool(
+        1,
+        "Read",
+        json!({"file_path": p("notes.txt")}),
+        json!({"type": "text"}),
+    );
+    tool(
+        2,
+        "Edit",
+        json!({"file_path": p("src/app.py"), "old_string": "print('hi')", "new_string": "print('hello')"}),
+        json!({"filePath": p("src/app.py"), "structuredPatch": [{"oldStart": 1, "oldLines": 1, "newStart": 1, "newLines": 1,
+               "lines": ["-print('hi')", "+print('hello')"]}]}),
+    );
+    tool(
+        3,
+        "Write",
+        json!({"file_path": p("new.py"), "content": "x = 1\n"}),
+        json!({"type": "create", "filePath": p("new.py"), "content": "x = 1\n", "structuredPatch": []}),
+    );
+    tool(
+        4,
+        "Bash",
+        json!({"command": "sed -i '' s/demo/Demo/ README.md"}),
+        json!({"stdout": "", "bashEditDiff": {"files": [{"filePath": p("README.md"),
+               "hunks": [{"oldStart": 1, "oldLines": 1, "newStart": 1, "newLines": 1, "lines": ["-# demo", "+# Demo"]}]}]}}),
+    );
+    tool(
+        5,
+        "Read",
+        json!({"file_path": "/etc/hosts"}),
+        json!({"type": "text"}),
+    );
+    lines
+}
+
+#[test]
+fn touch_map() {
+    let (state, _, _) = state_of_events(events_of(session("/p")));
+    let f = |p: &str| state.files.get(p).unwrap();
+    assert_eq!(f("/p/notes.txt").reads, 1);
+    assert!(!f("/p/notes.txt").changed());
+    assert_eq!(f("/p/src/app.py").edits, 1);
+    assert!(f("/p/new.py").created);
+    assert_eq!(f("/p/README.md").by_command, 1);
+    assert!(state.files.get("/etc/hosts").is_some());
+    let v = &f("/p/src/app.py").versions;
+    assert_eq!(
+        (v.len(), v[0].kind, v[0].added, v[0].removed),
+        (1, DiffKind::Edit, 1, 1)
+    );
+}
+
+#[test]
+fn snapshot() {
+    let (state, _, _) = state_of("mixed.jsonl");
+    insta::assert_json_snapshot!("files", state.files.snapshot());
+}
+
+#[test]
+fn versions_rebuild_each_step() {
+    let p = "/x/app.py";
+    let edit = |i: usize, old: &str, new: &str, patch: Option<Value>| {
+        let mut data = json!({"filePath": p});
+        if let Some(patch) = patch {
+            data["structuredPatch"] = patch;
+        }
+        vec![
+            json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": format!("e{i}"), "name": "Edit",
+                   "input": {"file_path": p, "old_string": old, "new_string": new}}]}}),
+            json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": format!("e{i}"), "content": "ok"}]},
+                   "toolUseResult": data}),
+        ]
+    };
+    let patch = json!([{"oldStart": 1, "oldLines": 2, "newStart": 1, "newLines": 2, "lines": [" a", "-b", "+B"]}]);
+    let mut lines = vec![json!({"type": "user", "message": {"content": "one"}})];
+    lines.extend(edit(1, "b", "B", Some(patch)));
+    lines.push(json!({"type": "user", "message": {"content": "two"}}));
+    lines.extend(edit(3, "c", "C", None));
+    lines.push(json!({"type": "user", "message": {"content": "three"}}));
+    lines.push(json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "w", "name": "Write", "input": {"file_path": p, "content": "fresh\n"}}]}}));
+    lines.push(json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "w", "content": "ok"}]}, "toolUseResult": {"filePath": p, "type": "update"}}));
+    let events = events_of(lines);
+    let originals = HashMap::from([("e1".to_string(), Some("a\nb\nc\n".to_string()))]);
+    let vs = versions(&events, p, &originals);
+    let kinds: Vec<(u32, &str)> = vs.iter().map(|v| (v.turn, v.kind)).collect();
+    assert_eq!(kinds, [(1, "edit"), (2, "edit"), (3, "write")]);
+    let after: Vec<Option<&str>> = vs.iter().map(|v| v.after.as_deref()).collect();
+    assert_eq!(
+        after,
+        [Some("a\nB\nc\n"), Some("a\nB\nC\n"), Some("fresh\n")]
+    );
+    assert_eq!(
+        (vs[0].before.as_deref(), vs[0].added, vs[0].removed),
+        (Some("a\nb\nc\n"), 1, 1)
+    );
+    assert_eq!(
+        versions(&events, p, &HashMap::new())[0].after,
+        None,
+        "unknown start: nothing to apply to"
+    );
+}
+
+#[test]
+fn originals_come_from_the_raw_log() {
+    let log = super::common::fixtures().join("mixed.jsonl");
+    let got = originals_from_log(&log, "/Users/dev/demo/hello.py");
+    assert_eq!(
+        got,
+        HashMap::from([(
+            "toolu_edit1".to_string(),
+            Some("import sys\nprint('helo')\n".to_string())
+        )])
+    );
+}

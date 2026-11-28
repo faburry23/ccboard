@@ -774,7 +774,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   **Done when:** tests pass; replay of a 220 MB, 30k-line log (generate it from
   fixtures in the test) completes in under 2 s on the owner's Mac; a follower on a
   quiet log shows 0.0 % CPU over 60 s with `make measure`.
-- [ ] **1.6 Derived state** (L)
+- [x] **1.6 Derived state** (L)
   **Do:** `state/`: every slice of section 7.3 with `apply` and `snapshot`.
   **Look at:** the "port from" column of 7.3. Read each reference pane file fully:
   what it shows is what the slice must hold.
@@ -1159,6 +1159,15 @@ One line per decision the plan did not make: date, step, decision, why.
   them; `measure --find` matches processes by program name, so `sh -c` wrappers and `cargo`
   are not counted. New dependencies from section 4: `notify` 7, `sysinfo` 0.37, `directories`,
   `clap`, `anyhow`.
+- 2026-11-28 · 1.6 · Deltas are generic: `{slice, op: upsert|remove|set, key?, value}` (an
+  entry by key, or the whole slice for small ones), so the board applies every slice the same
+  way. List slices keep the newest 5,000 entries. The calls slice keeps the first 3 and last 5
+  output lines (the full output stays in the events). Versions are counts in the files slice;
+  their content is rebuilt on demand by `state::versions` (the reference's way). The git slice
+  runs only `rev-parse`, `status` (also for ahead/behind, instead of `rev-list`) and `log`, when
+  the caller asks (`Git::refresh`). The follower applies the state and puts the deltas in its
+  batches. New dependencies: `similar` 2, `regex` (not in section 4: the test-run and risk rules
+  are regular expressions ported verbatim), `insta` (tests).
 
 ---
 

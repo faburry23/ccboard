@@ -1,0 +1,18 @@
+---
+source: crates/core/tests/state/questions.rs
+expression: q.snapshot()
+---
+{
+  "open": [],
+  "answered": [
+    [
+      "Which test runner should the demo use?",
+      "pytest"
+    ],
+    [
+      "Which checks should run on save?",
+      "lint"
+    ]
+  ],
+  "risks": {}
+}

@@ -12,6 +12,7 @@ use crate::adapter::Adapter;
 use crate::adapter::claude::ClaudeAdapter;
 use crate::model::{Event, EventBody};
 use crate::paths::Dirs;
+use crate::state::{Delta, State};
 
 /// Events kept for jumps into old turns; older ones are dropped.
 pub const HISTORY_MAX: usize = 20_000;
@@ -35,6 +36,8 @@ pub struct Batch {
     pub meta_changed: bool,
     /// Bytes read from the log.
     pub read: u64,
+    /// What changed in the derived state.
+    pub deltas: Vec<Delta>,
 }
 
 /// How to start following.
@@ -56,6 +59,7 @@ pub struct Follower {
     replaying: bool,
     answered: bool,
     history: VecDeque<Event>,
+    state: State,
 }
 
 impl Follower {
@@ -83,6 +87,7 @@ impl Follower {
             replaying: true,
             answered: false,
             history: VecDeque::new(),
+            state: State::default(),
             session,
         };
         if options.tail {
@@ -104,6 +109,7 @@ impl Follower {
             .split_inclusive(|b| *b == b'\n')
             .flat_map(|line| self.adapter.feed(line))
             .collect();
+        self.state.apply_all(&events);
         self.remember(&events);
     }
 
@@ -117,6 +123,10 @@ impl Follower {
             for line in &lines {
                 batch.events.extend(self.adapter.feed(line));
             }
+            batch.deltas = self.state.apply_all(&batch.events);
+            batch
+                .deltas
+                .extend(self.state.set_skipped(self.adapter.skipped()));
             self.remember(&batch.events);
             batch.meta_changed = self.adapter.meta().title != title;
         }
@@ -147,6 +157,7 @@ impl Follower {
     fn restart(&mut self) {
         self.adapter = ClaudeAdapter::new();
         self.history.clear();
+        self.state = State::default();
         self.answered = false;
         self.replaying = true;
     }
@@ -209,6 +220,16 @@ impl Follower {
     /// The adapter, for its session facts and drift counters.
     pub fn adapter(&self) -> &ClaudeAdapter {
         &self.adapter
+    }
+
+    /// The derived state.
+    pub fn state(&self) -> &State {
+        &self.state
+    }
+
+    /// The derived state, to refresh what is read outside the log (git).
+    pub fn state_mut(&mut self) -> &mut State {
+        &mut self.state
     }
 
     /// The last live status read.

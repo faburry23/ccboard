@@ -312,6 +312,15 @@ fn status_is_read_once_a_second_unless_woken() {
 }
 
 #[test]
+fn batches_carry_state_deltas() {
+    let s = setup();
+    let mut f = Follower::new(s.session("mixed.jsonl"), &s.dirs, Options::default());
+    let batch = f.poll();
+    assert!(batch.deltas.iter().any(|d| d.slice == "turns"));
+    assert_eq!(f.state().turns.all().count(), 3);
+}
+
+#[test]
 fn skipped_counts_reach_the_caller() {
     let s = setup();
     let mut f = Follower::new(s.session("drift.jsonl"), &s.dirs, Options::default());

@@ -10,7 +10,7 @@ mod context;
 mod result;
 pub mod summary;
 mod text;
-mod time;
+pub mod time;
 mod todo;
 mod user;
 

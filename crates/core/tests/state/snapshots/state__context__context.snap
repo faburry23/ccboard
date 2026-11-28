@@ -1,0 +1,26 @@
+---
+source: crates/core/tests/state/context.rs
+expression: c.snapshot()
+---
+{
+  "model": "Opus 5.5",
+  "model_id": "claude-opus-5-5",
+  "mode": "normal",
+  "permission": "auto",
+  "mcp": [
+    "claude-in-chrome"
+  ],
+  "skills": [
+    "a:b",
+    "c"
+  ],
+  "skills_used": [
+    "c"
+  ],
+  "instructions": [],
+  "agents": [],
+  "environment": [
+    "platform: darwin"
+  ],
+  "secrets": 0
+}

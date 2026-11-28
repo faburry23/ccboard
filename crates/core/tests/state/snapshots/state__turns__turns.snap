@@ -1,0 +1,85 @@
+---
+source: crates/core/tests/state/turns.rs
+expression: state.turns.snapshot()
+---
+{
+  "turns": {
+    "1": {
+      "turn": 1,
+      "prompt": "Fix the greeting and run the tests",
+      "preview": "Fix the greeting and run the tests",
+      "start": "2026-11-24T10:00:01.000Z",
+      "end": "2026-11-24T10:00:11.000Z",
+      "duration_ms": 10000,
+      "commands": 5,
+      "failed": 1,
+      "edits": 2,
+      "tools": 1,
+      "errors": 2,
+      "running": 0,
+      "files": {
+        "/Users/dev/demo/hello.py": [
+          1,
+          1
+        ],
+        "/Users/dev/demo/test_hello.py": [
+          2,
+          0
+        ]
+      },
+      "tests": "1 passed",
+      "tests_ok": true,
+      "questions": 0,
+      "output_tokens": 0,
+      "flags": 0,
+      "cost_usd": null
+    },
+    "2": {
+      "turn": 2,
+      "prompt": "What does this screenshot show?",
+      "preview": "What does this screenshot show?",
+      "start": "2026-11-24T10:00:15.000Z",
+      "end": "2026-11-24T10:00:22.100Z",
+      "duration_ms": 7100,
+      "commands": 0,
+      "failed": 0,
+      "edits": 0,
+      "tools": 1,
+      "errors": 0,
+      "running": 0,
+      "files": {},
+      "tests": null,
+      "tests_ok": null,
+      "questions": 0,
+      "output_tokens": 0,
+      "flags": 0,
+      "cost_usd": null
+    },
+    "3": {
+      "turn": 3,
+      "prompt": "also update the README",
+      "preview": "also update the README",
+      "start": "2026-11-24T10:00:24.000Z",
+      "end": "2026-11-24T10:00:27.300Z",
+      "duration_ms": 3300,
+      "commands": 1,
+      "failed": 0,
+      "edits": 0,
+      "tools": 0,
+      "errors": 0,
+      "running": 0,
+      "files": {
+        "/Users/dev/demo/hello.py": [
+          1,
+          1
+        ]
+      },
+      "tests": null,
+      "tests_ok": null,
+      "questions": 0,
+      "output_tokens": 0,
+      "flags": 0,
+      "cost_usd": null
+    }
+  }
+}

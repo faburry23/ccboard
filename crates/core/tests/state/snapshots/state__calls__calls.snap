@@ -1,0 +1,236 @@
+---
+source: crates/core/tests/state/calls.rs
+expression: state.calls.snapshot()
+---
+{
+  "calls": [
+    {
+      "id": "toolu_edit1",
+      "turn": 1,
+      "seq": 7,
+      "ts": "2026-11-24T10:00:02.300Z",
+      "name": "Edit",
+      "summary": "Edit …/dev/demo/hello.py",
+      "command": null,
+      "status": "ok",
+      "duration_ms": 200,
+      "exit_code": null,
+      "note": null,
+      "output_head": [
+        "The file /Users/dev/demo/hello.py has been updated successfully."
+      ],
+      "output_tail": [],
+      "output_lines": 1,
+      "output_bytes": 64,
+      "spilled_path": null,
+      "sidechain": false,
+      "risk": null,
+      "result_seq": 8
+    },
+    {
+      "id": "toolu_write1",
+      "turn": 1,
+      "seq": 9,
+      "ts": "2026-11-24T10:00:03.000Z",
+      "name": "Write",
+      "summary": "Write …/dev/demo/test_hello.py",
+      "command": null,
+      "status": "ok",
+      "duration_ms": 200,
+      "exit_code": null,
+      "note": null,
+      "output_head": [
+        "File created successfully at: /Users/dev/demo/test_hello.py"
+      ],
+      "output_tail": [],
+      "output_lines": 1,
+      "output_bytes": 59,
+      "spilled_path": null,
+      "sidechain": false,
+      "risk": null,
+      "result_seq": 10
+    },
+    {
+      "id": "toolu_bash_ok",
+      "turn": 1,
+      "seq": 11,
+      "ts": "2026-11-24T10:00:04.000Z",
+      "name": "Bash",
+      "summary": "$ python -m pytest -q",
+      "command": "python -m pytest -q",
+      "status": "ok",
+      "duration_ms": 1500,
+      "exit_code": 0,
+      "note": null,
+      "output_head": [
+        "1 passed in 0.01s"
+      ],
+      "output_tail": [],
+      "output_lines": 1,
+      "output_bytes": 17,
+      "spilled_path": null,
+      "sidechain": false,
+      "risk": null,
+      "result_seq": 12
+    },
+    {
+      "id": "toolu_bash_fail",
+      "turn": 1,
+      "seq": 13,
+      "ts": "2026-11-24T10:00:06.000Z",
+      "name": "Bash",
+      "summary": "$ python missing.py",
+      "command": "python missing.py",
+      "status": "error",
+      "duration_ms": 300,
+      "exit_code": 2,
+      "note": null,
+      "output_head": [
+        "python: can't open file 'missing.py': [Errno 2] No such file or directory"
+      ],
+      "output_tail": [],
+      "output_lines": 1,
+      "output_bytes": 73,
+      "spilled_path": null,
+      "sidechain": false,
+      "risk": null,
+      "result_seq": 14
+    },
+    {
+      "id": "toolu_grep",
+      "turn": 1,
+      "seq": 15,
+      "ts": "2026-11-24T10:00:07.000Z",
+      "name": "Bash",
+      "summary": "$ grep -r TODO .",
+      "command": "grep -r TODO .",
+      "status": "note",
+      "duration_ms": 100,
+      "exit_code": null,
+      "note": "No matches found",
+      "output_head": [],
+      "output_tail": [],
+      "output_lines": 0,
+      "output_bytes": 0,
+      "spilled_path": null,
+      "sidechain": false,
+      "risk": null,
+      "result_seq": 16
+    },
+    {
+      "id": "toolu_denied",
+      "turn": 1,
+      "seq": 17,
+      "ts": "2026-11-24T10:00:08.000Z",
+      "name": "Bash",
+      "summary": "$ rm -rf build",
+      "command": "rm -rf build",
+      "status": "denied",
+      "duration_ms": 400,
+      "exit_code": null,
+      "note": null,
+      "output_head": [
+        "The user doesn't want to proceed with this tool use. The tool use was rejected."
+      ],
+      "output_tail": [],
+      "output_lines": 1,
+      "output_bytes": 79,
+      "spilled_path": null,
+      "sidechain": false,
+      "risk": null,
+      "result_seq": 18
+    },
+    {
+      "id": "toolu_big",
+      "turn": 1,
+      "seq": 19,
+      "ts": "2026-11-24T10:00:09.000Z",
+      "name": "Bash",
+      "summary": "$ cat big.log",
+      "command": "cat big.log",
+      "status": "ok",
+      "duration_ms": 200,
+      "exit_code": 0,
+      "note": null,
+      "output_head": [
+        "line 1"
+      ],
+      "output_tail": [],
+      "output_lines": 1,
+      "output_bytes": 6,
+      "spilled_path": "/Users/dev/.claude/projects/-Users-dev-demo/11111111-2222-4333-8444-555555555555/tool-results/b1.txt",
+      "sidechain": false,
+      "risk": null,
+      "result_seq": 20
+    },
+    {
+      "id": "toolu_shot",
+      "turn": 1,
+      "seq": 21,
+      "ts": "2026-11-24T10:00:10.000Z",
+      "name": "mcp__browser__screenshot",
+      "summary": "browser · screenshot",
+      "command": null,
+      "status": "ok",
+      "duration_ms": 500,
+      "exit_code": null,
+      "note": null,
+      "output_head": [
+        "Screenshot taken"
+      ],
+      "output_tail": [],
+      "output_lines": 1,
+      "output_bytes": 16,
+      "spilled_path": null,
+      "sidechain": false,
+      "risk": null,
+      "result_seq": 22
+    },
+    {
+      "id": "toolu_side",
+      "turn": 2,
+      "seq": 36,
+      "ts": "2026-11-24T10:00:22.000Z",
+      "name": "Read",
+      "summary": "Read …/dev/demo/hello.py",
+      "command": null,
+      "status": "ok",
+      "duration_ms": 100,
+      "exit_code": null,
+      "note": null,
+      "output_head": [
+        "1\timport sys"
+      ],
+      "output_tail": [],
+      "output_lines": 1,
+      "output_bytes": 12,
+      "spilled_path": null,
+      "sidechain": true,
+      "risk": null,
+      "result_seq": 37
+    },
+    {
+      "id": "toolu_sed",
+      "turn": 3,
+      "seq": 42,
+      "ts": "2026-11-24T10:00:27.000Z",
+      "name": "Bash",
+      "summary": "$ sed -i '' 's/hello/hi/' hello.py",
+      "command": "sed -i '' 's/hello/hi/' hello.py",
+      "status": "ok",
+      "duration_ms": 300,
+      "exit_code": 0,
+      "note": null,
+      "output_head": [
+        "(Bash completed with no output)"
+      ],
+      "output_tail": [],
+      "output_lines": 1,
+      "output_bytes": 31,
+      "spilled_path": null,
+      "sidechain": false,
+      "risk": null,
+      "result_seq": 43
+    }
+  ]
+}
