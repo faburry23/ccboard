@@ -8,7 +8,9 @@
   then CI simply does not run, and 0.2 is written and committed anyway).
 
 ## Next
-- [ ] P1 · PLAN 0.2 CI.
+- [ ] P1 · PLAN 0.2 CI: workflows written and committed; the box stays open until a push is
+  green on three OSes and a test tag produces four artefacts (needs `origin`).
+- [ ] P2 · PLAN 0.3 Docs and fixtures.
 
 ## Done at setup (2026-11-28, by the lead)
 - [x] Repository created; `PLAN.md`, `CLAUDE.md`, `.claude/settings.json`, `.gitignore`,

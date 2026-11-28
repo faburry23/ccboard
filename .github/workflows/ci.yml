@@ -1,0 +1,62 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      # rust-toolchain.toml picks the channel and components.
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Linux Tauri system packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+
+      - name: GNU make on Windows
+        if: runner.os == 'Windows'
+        run: command -v make || choco install make -y
+
+      - name: Board dependencies
+        run: pnpm -C app install --frozen-lockfile
+
+      - name: cargo deny check bans (core only)
+        run: cargo deny --manifest-path crates/core/Cargo.toml check bans
+
+      - name: No network crate in ccboard-core
+        run: cargo tree -p ccboard-core -e normal | grep -E "reqwest|hyper|axum|ureq|tungstenite" && exit 1 || true
+
+      - name: make lint
+        run: make lint
+
+      - name: make test
+        run: make test
