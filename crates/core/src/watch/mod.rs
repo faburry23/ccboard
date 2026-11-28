@@ -1,0 +1,31 @@
+//! Watchers: they read events and return findings (PLAN 7.4). The follower runs them on
+//! every batch and appends their findings to the event stream, so every pane, export
+//! and status sees the same findings. Nothing here acts on Claude.
+
+pub mod claims;
+pub mod risk;
+pub mod secrets;
+pub mod shell;
+
+use crate::model::Event;
+
+/// The three watchers, run in this order.
+#[derive(Debug, Default)]
+pub struct Watchers {
+    /// Dangerous commands.
+    pub risk: risk::RiskWatch,
+    /// Secrets in the log.
+    pub secrets: secrets::SecretsWatch,
+    /// Unverified claims.
+    pub claims: claims::ClaimsWatch,
+}
+
+impl Watchers {
+    /// Finding events for these events; `project` is the session's folder.
+    pub fn feed(&mut self, events: &[Event], project: Option<&str>) -> Vec<Event> {
+        let mut out = self.risk.feed(events, project);
+        out.extend(self.secrets.feed(events));
+        out.extend(self.claims.feed(events));
+        out
+    }
+}

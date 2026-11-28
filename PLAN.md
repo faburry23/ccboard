@@ -781,7 +781,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   **Test:** one test file per slice, driven by fixtures; `insta` snapshots of
   `snapshot()`. Copy the counts the reference's tests assert for `mixed.jsonl`.
   **Done when:** every slice has tests; counts match the reference.
-- [ ] **1.7 Watchers** (M)
+- [x] **1.7 Watchers** (M)
   **Do:** `watch/risk.rs`, `secrets.rs`, `claims.rs`; the follower runs them on every
   batch and appends `Finding` events.
   **Look at:** `ref:src/ccview/watch/*.py` and the three test files.
@@ -1168,6 +1168,13 @@ One line per decision the plan did not make: date, step, decision, why.
   the caller asks (`Git::refresh`). The follower applies the state and puts the deltas in its
   batches. New dependencies: `similar` 2, `regex` (not in section 4: the test-run and risk rules
   are regular expressions ported verbatim), `insta` (tests).
+- 2026-11-28 · 1.7 · Watchers return `Finding` events (with turn, seq and time of the event they
+  are about) instead of bare findings. `Finding.call_id` also holds a prompt's or an answer's
+  uuid, as the reference's `ref` did. The `shlex` crate does not split `;|&<>()` the way the
+  reference's `shlex.shlex(punctuation_chars=True)` does, so `watch/shell.rs` is a small port of
+  that tokenizer instead (no dependency added). The secret rules live in `export/redact.rs`
+  already, as in the reference; Rust's regex has no look-around, so the long-token rule is a
+  hand-written scan.
 
 ---
 

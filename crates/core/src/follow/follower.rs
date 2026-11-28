@@ -1,7 +1,7 @@
 //! Following one session: the tailer, the adapter, the history kept for jumps into old
 //! turns, and Claude's live status. The caller polls; the follower never blocks.
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
 use super::locator::Session;
@@ -13,6 +13,7 @@ use crate::adapter::claude::ClaudeAdapter;
 use crate::model::{Event, EventBody};
 use crate::paths::Dirs;
 use crate::state::{Delta, State};
+use crate::watch::Watchers;
 
 /// Events kept for jumps into old turns; older ones are dropped.
 pub const HISTORY_MAX: usize = 20_000;
@@ -60,6 +61,8 @@ pub struct Follower {
     answered: bool,
     history: VecDeque<Event>,
     state: State,
+    watchers: Watchers,
+    announced: HashSet<String>,
 }
 
 impl Follower {
@@ -88,6 +91,8 @@ impl Follower {
             answered: false,
             history: VecDeque::new(),
             state: State::default(),
+            watchers: Watchers::default(),
+            announced: HashSet::new(),
             session,
         };
         if options.tail {
@@ -109,6 +114,9 @@ impl Follower {
             .split_inclusive(|b| *b == b'\n')
             .flat_map(|line| self.adapter.feed(line))
             .collect();
+        let cwd = self.adapter.meta().cwd.clone();
+        let findings = self.watchers.feed(&events, cwd.as_deref());
+        let events = [events, findings].concat();
         self.state.apply_all(&events);
         self.remember(&events);
     }
@@ -118,23 +126,59 @@ impl Follower {
         let mut batch = Batch::default();
         let lines = self.read_lines(&mut batch);
         batch.replay = self.replaying;
-        if !lines.is_empty() {
-            let title = self.adapter.meta().title.clone();
-            for line in &lines {
-                batch.events.extend(self.adapter.feed(line));
-            }
-            batch.deltas = self.state.apply_all(&batch.events);
-            batch
-                .deltas
-                .extend(self.state.set_skipped(self.adapter.skipped()));
-            self.remember(&batch.events);
-            batch.meta_changed = self.adapter.meta().title != title;
-        }
+        let title = self.adapter.meta().title.clone();
+        let mut events: Vec<Event> = lines
+            .iter()
+            .flat_map(|line| self.adapter.feed(line))
+            .collect();
+        let cwd = self.adapter.meta().cwd.clone();
+        events.extend(self.watchers.feed(&events, cwd.as_deref()));
         if !self.tailer.more {
             self.replaying = false;
         }
+        self.remember(&events);
         batch.status = self.read_status();
+        if let Some(finding) = self.awaiting() {
+            self.remember(std::slice::from_ref(&finding));
+            events.push(finding);
+        }
+        if !events.is_empty() {
+            batch.deltas = self.state.apply_all(&events);
+            batch
+                .deltas
+                .extend(self.state.set_skipped(self.adapter.skipped()));
+            batch.meta_changed = self.adapter.meta().title != title;
+        }
+        batch.events = events;
         batch
+    }
+
+    /// The permission prompt is open: if the newest pending Bash call is risky, say so
+    /// once ("awaiting your approval").
+    fn awaiting(&mut self) -> Option<Event> {
+        if self.live.as_ref().map(|l| l.state) != Some(super::status::LiveState::NeedsApproval) {
+            return None;
+        }
+        let pending = self.adapter.pending_calls();
+        let call = pending.iter().rev().find(|c| c.name == "Bash")?;
+        let risky = self.watchers.risk.risky.get(&call.id)?;
+        if !self.announced.insert(call.id.clone()) {
+            return None;
+        }
+        let finding = crate::model::Finding {
+            text: "awaiting your approval".into(),
+            detail: risky.text.clone(),
+            ..risky.clone()
+        };
+        let last = self.history.back();
+        Some(Event {
+            turn: self.adapter.meta().turns,
+            seq: last.map_or(0, |e| e.seq),
+            ts: last.and_then(|e| e.ts.clone()),
+            sidechain: false,
+            uuid: None,
+            body: EventBody::Finding(finding),
+        })
     }
 
     fn read_lines(&mut self, batch: &mut Batch) -> Vec<Vec<u8>> {
@@ -158,6 +202,8 @@ impl Follower {
         self.adapter = ClaudeAdapter::new();
         self.history.clear();
         self.state = State::default();
+        self.watchers = Watchers::default();
+        self.announced.clear();
         self.answered = false;
         self.replaying = true;
     }
