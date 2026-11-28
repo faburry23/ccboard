@@ -27,6 +27,12 @@ in [the event model](../PLAN.md#appendix-a--events).
 - Unknown frame types and unknown fields are ignored by both sides.
 - Every frame carries `sub` when it belongs to a subscription.
 - Events on the wire carry a `kind` field equal to the event's variant name.
+- A `state` frame carries either `snapshot` (the whole slice) or `delta`, one change:
+  `{"op": "upsert", "key": "<entry key>", "value": {...}}`, `{"op": "remove", "key": "..."}`
+  or `{"op": "set", "value": {...}}` (the whole slice replaced). The key is a call id, a
+  path or a turn number, depending on the slice.
+- The frame types are defined in `crates/core/src/protocol/frames.rs`; a test checks
+  that the tables below name every one of them.
 
 ## Client to server
 
@@ -66,7 +72,15 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `recorder` | `sub`, `on: bool`, `stopped?: string` | |
 | `system` | `sub`, `sample{cpu_per_core[], mem, swap, load, claude{cpu, rss}}` | |
 | `skipped` | `sub`, `counts` | drift counters, on change |
-| `notes`, `marks`, `layouts`, `layout`, `settings`, `sessions`, `search`, `stats`, `export` | replies | |
+| `notes` | `sub`, `text` | reply to `notes_get` and `notes_set` |
+| `marks` | `sub`, `turns: number[]` | reply to `marks_get` and `marks_set` |
+| `layouts` | `names: string[]` | reply to `layouts_list` |
+| `layout` | `name`, `tree` (null when none) | reply to `layout_get` and `layout_put` |
+| `settings` | `values` | reply to `settings_get` and `settings_put` |
+| `sessions` | `rows[]` | reply to `sessions` |
+| `search` | `hits[]` | reply to `search` |
+| `stats` | `rows[]` | reply to `stats` |
+| `export` | `session`, `format`, `name`, `content` | reply to `export` |
 | `error` | `code`, `message`, `sub?` | non-fatal |
 | `pong` | | |
 

@@ -831,7 +831,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
 
 ### Phase 2 — protocol and server
 
-- [ ] **2.1 Frames** (S)
+- [x] **2.1 Frames** (S)
   **Do:** `protocol/frames.rs`: Appendix B as serde types.
   **Test:** round trip; unknown types and fields ignored.
   **Done when:** tests pass; `docs/PROTOCOL.md` matches the code.
@@ -1201,6 +1201,11 @@ One line per decision the plan did not make: date, step, decision, why.
   rusqlite's progress handler (feature `hooks`). `--params` values are bound as text.
   `docs/SCHEMA.md` is rewritten by `CCBOARD_UPDATE_EXPECTED=1 cargo test -p ccboard-core --test
   query`; the test also fails when a column has no comment.
+- 2026-11-28 · 2.1 · Appendix B's "replies" got these fields: `notes{sub,text}`,
+  `marks{sub,turns}`, `layouts{names}`, `layout{name,tree}`, `settings{values}`,
+  `sessions{rows}`, `search{hits}`, `stats{rows}`, `export{session,format,name,content}`.
+  `state.delta` is the slice's `{op, key?, value?}` from step 1.6. Both frame enums end in an
+  `Unknown` variant so an unknown type is ignored, not an error.
 
 ---
 

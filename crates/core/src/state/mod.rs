@@ -45,7 +45,7 @@ pub struct Delta {
 }
 
 /// What changed in a slice.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Op {
     /// An entry was added or replaced.

@@ -1,0 +1,331 @@
+//! The protocol frames: round trips, unknown types and fields, and docs/PROTOCOL.md.
+
+use std::collections::BTreeMap;
+
+use ccboard_core::follow::LiveState;
+use ccboard_core::model::{Event, EventBody, SessionMeta, UserPrompt};
+use ccboard_core::protocol::frames::*;
+use ccboard_core::state::Op;
+use serde_json::{Value, json};
+
+fn every_client_frame() -> Vec<ClientFrame> {
+    let sub = || "main".to_string();
+    vec![
+        ClientFrame::Hello {
+            v: 1,
+            token: "t".into(),
+            client: "board".into(),
+        },
+        ClientFrame::Subscribe {
+            sub: sub(),
+            project: None,
+            session: Some("s".into()),
+            any: Some(false),
+            history: HistorySpec::Count(200),
+        },
+        ClientFrame::Unsubscribe { sub: sub() },
+        ClientFrame::Select {
+            sub: sub(),
+            turn: 3,
+            call: Some("toolu_1".into()),
+            file: None,
+        },
+        ClientFrame::History {
+            sub: sub(),
+            turn: 2,
+        },
+        ClientFrame::StateGet {
+            sub: sub(),
+            slice: "calls".into(),
+        },
+        ClientFrame::NotesGet { sub: sub() },
+        ClientFrame::NotesSet {
+            sub: sub(),
+            text: "n".into(),
+        },
+        ClientFrame::MarksGet { sub: sub() },
+        ClientFrame::MarksSet {
+            sub: sub(),
+            turns: vec![1, 4],
+        },
+        ClientFrame::LayoutsList,
+        ClientFrame::LayoutGet {
+            name: "last".into(),
+        },
+        ClientFrame::LayoutPut {
+            name: "last".into(),
+            tree: json!({"view": "commands"}),
+        },
+        ClientFrame::LayoutDelete { name: "x".into() },
+        ClientFrame::SettingsGet,
+        ClientFrame::SettingsPut {
+            values: BTreeMap::from([("theme".to_string(), json!("dark"))]),
+        },
+        ClientFrame::Sessions {
+            query: Some("demo".into()),
+        },
+        ClientFrame::Search {
+            query: "pytest".into(),
+            limit: Some(10),
+        },
+        ClientFrame::Stats {
+            since: Some(7.0),
+            project: None,
+        },
+        ClientFrame::Export {
+            session: "s".into(),
+            format: "md".into(),
+            redact: true,
+            full: false,
+        },
+        ClientFrame::Replay {
+            session: "s".into(),
+            speed: 10.0,
+        },
+        ClientFrame::SystemOn { sub: sub() },
+        ClientFrame::SystemOff { sub: sub() },
+        ClientFrame::Shell {
+            action: "open_url".into(),
+            args: json!({"url": "https://example.com"}),
+        },
+        ClientFrame::Ping,
+    ]
+}
+
+fn event() -> Event {
+    Event {
+        turn: 1,
+        seq: 3,
+        ts: None,
+        sidechain: false,
+        uuid: None,
+        body: EventBody::UserPrompt(UserPrompt {
+            text: "hi".into(),
+            queued: false,
+            images: 0,
+        }),
+    }
+}
+
+fn every_server_frame() -> Vec<ServerFrame> {
+    let sub = || "main".to_string();
+    vec![
+        ServerFrame::Welcome {
+            v: 1,
+            server: ServerInfo {
+                version: "0.1.0".into(),
+                pid: 7,
+                started: "2026-11-28T00:00:00.000Z".into(),
+            },
+        },
+        ServerFrame::Session {
+            sub: sub(),
+            session: SessionInfo {
+                id: "s".into(),
+                path: "/x/s.jsonl".into(),
+                ..SessionInfo::default()
+            },
+            meta: SessionMeta::default(),
+            switched: true,
+        },
+        ServerFrame::NoSession {
+            sub: sub(),
+            project: Some("/p".into()),
+            recent: vec!["/q".into()],
+        },
+        ServerFrame::Snapshot {
+            sub: sub(),
+            events: vec![event()],
+            more: true,
+            tail_seq: 3,
+        },
+        ServerFrame::Events {
+            sub: sub(),
+            events: vec![event()],
+            replay: false,
+            history: false,
+        },
+        ServerFrame::State {
+            sub: sub(),
+            slice: "turns".into(),
+            snapshot: None,
+            delta: Some(WireDelta {
+                op: Op::Upsert {
+                    key: "1".into(),
+                    value: json!({"turn": 1}),
+                },
+            }),
+        },
+        ServerFrame::Status {
+            sub: sub(),
+            state: LiveState::NeedsApproval,
+            detail: Some("permission prompt".into()),
+            since: Some(5),
+            doing: "$ make".into(),
+        },
+        ServerFrame::Select {
+            sub: sub(),
+            turn: 2,
+            call: None,
+            file: Some("/a.py".into()),
+            origin: "c1".into(),
+        },
+        ServerFrame::Recorder {
+            sub: sub(),
+            on: true,
+            stopped: None,
+        },
+        ServerFrame::System {
+            sub: sub(),
+            sample: json!({"mem": 1}),
+        },
+        ServerFrame::Skipped {
+            sub: sub(),
+            counts: BTreeMap::from([("bad-json".to_string(), 2)]),
+        },
+        ServerFrame::Notes {
+            sub: sub(),
+            text: "n".into(),
+        },
+        ServerFrame::Marks {
+            sub: sub(),
+            turns: vec![1],
+        },
+        ServerFrame::Layouts {
+            names: vec!["last".into()],
+        },
+        ServerFrame::Layout {
+            name: "last".into(),
+            tree: Value::Null,
+        },
+        ServerFrame::Settings {
+            values: BTreeMap::new(),
+        },
+        ServerFrame::Sessions { rows: json!([]) },
+        ServerFrame::Search { hits: json!([]) },
+        ServerFrame::Stats { rows: json!([]) },
+        ServerFrame::Export {
+            session: "s".into(),
+            format: "md".into(),
+            name: "x.md".into(),
+            content: "# x".into(),
+        },
+        ServerFrame::Error {
+            code: "bad_frame".into(),
+            message: "?".into(),
+            sub: None,
+        },
+        ServerFrame::Pong,
+    ]
+}
+
+fn type_of(v: &impl serde::Serialize) -> String {
+    serde_json::to_value(v).unwrap()["type"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+#[test]
+fn client_frames_round_trip() {
+    let frames = every_client_frame();
+    let types: Vec<String> = frames.iter().map(type_of).collect();
+    assert_eq!(types, CLIENT_TYPES, "one case per frame type");
+    for frame in frames {
+        let text = serde_json::to_string(&frame).unwrap();
+        assert_eq!(parse_client(&text), Some(frame), "{text}");
+    }
+}
+
+#[test]
+fn server_frames_round_trip() {
+    let frames = every_server_frame();
+    let types: Vec<String> = frames.iter().map(type_of).collect();
+    assert_eq!(types, SERVER_TYPES, "one case per frame type");
+    for frame in frames {
+        let text = serde_json::to_string(&frame).unwrap();
+        assert_eq!(parse_server(&text), Some(frame), "{text}");
+    }
+}
+
+#[test]
+fn unknown_types_and_fields_are_ignored() {
+    assert_eq!(
+        parse_client(r#"{"type": "teleport", "where": "mars"}"#),
+        Some(ClientFrame::Unknown)
+    );
+    assert_eq!(
+        parse_client(r#"{"type": "ping", "extra": [1, 2]}"#),
+        Some(ClientFrame::Ping)
+    );
+    let sub = parse_client(
+        r#"{"type": "subscribe", "sub": "main", "project": null, "history": "all", "future": true}"#,
+    );
+    assert!(
+        matches!(sub, Some(ClientFrame::Subscribe { history: HistorySpec::Named(h), .. }) if h == "all")
+    );
+    assert_eq!(parse_client("not json"), None);
+    assert_eq!(parse_client("[1]"), None);
+    assert_eq!(
+        parse_server(r#"{"type": "hologram"}"#),
+        Some(ServerFrame::Unknown)
+    );
+    assert_eq!(
+        parse_server(r#"{"type": "pong", "new": 1}"#),
+        Some(ServerFrame::Pong)
+    );
+}
+
+#[test]
+fn the_wire_form_of_some_frames() {
+    let hello = serde_json::to_value(&every_client_frame()[0]).unwrap();
+    assert_eq!(
+        hello,
+        json!({"type": "hello", "v": 1, "token": "t", "client": "board"})
+    );
+    let state = serde_json::to_value(&every_server_frame()[5]).unwrap();
+    assert_eq!(
+        state,
+        json!({"type": "state", "sub": "main", "slice": "turns", "delta": {"op": "upsert", "key": "1", "value": {"turn": 1}}})
+    );
+    let status = serde_json::to_value(&every_server_frame()[6]).unwrap();
+    assert_eq!(status["state"], "needs_approval");
+    let event = serde_json::to_value(&every_server_frame()[4]).unwrap();
+    assert_eq!(event["events"][0]["kind"], "UserPrompt");
+}
+
+#[test]
+fn the_protocol_document_names_every_frame() {
+    let doc = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../docs/PROTOCOL.md"
+    ))
+    .unwrap();
+    let section = |head: &str| -> Vec<String> {
+        let start = doc.find(head).unwrap();
+        let rest = &doc[start + head.len()..];
+        let end = rest.find("\n## ").unwrap_or(rest.len());
+        rest[..end]
+            .lines()
+            .filter(|l| l.starts_with("| `"))
+            .flat_map(|l| {
+                l.split('|')
+                    .nth(1)
+                    .unwrap()
+                    .split('/')
+                    .map(|t| t.trim().trim_matches('`').to_string())
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    };
+    let mut client = section("## Client to server");
+    let mut server = section("## Server to client");
+    client.sort();
+    server.sort();
+    let mut want_client: Vec<String> = CLIENT_TYPES.iter().map(|s| s.to_string()).collect();
+    let mut want_server: Vec<String> = SERVER_TYPES.iter().map(|s| s.to_string()).collect();
+    want_client.sort();
+    want_server.sort();
+    assert_eq!(client, want_client, "docs/PROTOCOL.md client frames");
+    assert_eq!(server, want_server, "docs/PROTOCOL.md server frames");
+}

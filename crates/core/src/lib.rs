@@ -7,6 +7,7 @@ pub mod export;
 pub mod follow;
 pub mod model;
 pub mod paths;
+pub mod protocol;
 pub mod state;
 pub mod store;
 pub mod watch;

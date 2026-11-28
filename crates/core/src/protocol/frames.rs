@@ -1,0 +1,499 @@
+//! The JSON frames between the hub and its clients (PLAN Appendix B). Every frame has
+//! `type`; frames that belong to a subscription carry `sub`. Unknown frame types and
+//! unknown fields are ignored on both sides.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::follow::LiveState;
+use crate::model::{Event, SessionMeta};
+use crate::state::Op;
+
+/// The protocol version.
+pub const VERSION: u32 = 1;
+
+/// How much history a subscription wants.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum HistorySpec {
+    /// `"all"` or `"tail"` (only new events).
+    Named(String),
+    /// The newest this many events.
+    Count(u64),
+}
+
+impl Default for HistorySpec {
+    fn default() -> Self {
+        Self::Named("all".into())
+    }
+}
+
+/// A frame from a client.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ClientFrame {
+    /// The first frame; a wrong token closes the connection with 4403.
+    Hello {
+        /// Protocol version.
+        #[serde(default)]
+        v: u32,
+        /// The server's token.
+        #[serde(default)]
+        token: String,
+        /// `board`, `cli` or `test`.
+        #[serde(default)]
+        client: String,
+    },
+    /// Follow a session.
+    Subscribe {
+        /// The subscription's name, chosen by the client.
+        sub: String,
+        /// A project folder; none means the server's folder.
+        #[serde(default)]
+        project: Option<String>,
+        /// One specific session id or log path.
+        #[serde(default)]
+        session: Option<String>,
+        /// The newest live session anywhere.
+        #[serde(default)]
+        any: Option<bool>,
+        /// How much history to send first.
+        #[serde(default)]
+        history: HistorySpec,
+    },
+    /// Stop following.
+    Unsubscribe {
+        /// The subscription.
+        sub: String,
+    },
+    /// The user selected something.
+    Select {
+        /// The subscription.
+        sub: String,
+        /// The turn.
+        turn: u32,
+        /// A call id.
+        #[serde(default)]
+        call: Option<String>,
+        /// A file path.
+        #[serde(default)]
+        file: Option<String>,
+    },
+    /// The events of one turn no longer in the client's window.
+    History {
+        /// The subscription.
+        sub: String,
+        /// The turn.
+        turn: u32,
+    },
+    /// A full snapshot of one slice.
+    StateGet {
+        /// The subscription.
+        sub: String,
+        /// The slice.
+        slice: String,
+    },
+    /// The session's notes.
+    NotesGet {
+        /// The subscription.
+        sub: String,
+    },
+    /// Replace the session's notes.
+    NotesSet {
+        /// The subscription.
+        sub: String,
+        /// The new notes.
+        #[serde(default)]
+        text: String,
+    },
+    /// The session's bookmarked turns.
+    MarksGet {
+        /// The subscription.
+        sub: String,
+    },
+    /// Replace the session's bookmarked turns.
+    MarksSet {
+        /// The subscription.
+        sub: String,
+        /// The turns.
+        #[serde(default)]
+        turns: Vec<i64>,
+    },
+    /// The saved layouts' names.
+    LayoutsList,
+    /// One layout.
+    LayoutGet {
+        /// Its name.
+        name: String,
+    },
+    /// Save a layout.
+    LayoutPut {
+        /// Its name.
+        name: String,
+        /// The tree (PLAN 9.3).
+        tree: Value,
+    },
+    /// Delete a layout.
+    LayoutDelete {
+        /// Its name.
+        name: String,
+    },
+    /// The settings the user changed.
+    SettingsGet,
+    /// Change settings (`null` resets one).
+    SettingsPut {
+        /// Setting → value.
+        #[serde(default)]
+        values: BTreeMap<String, Value>,
+    },
+    /// Archived sessions.
+    Sessions {
+        /// Only those whose title, folder or id contains this.
+        #[serde(default)]
+        query: Option<String>,
+    },
+    /// Full-text search.
+    Search {
+        /// Words or a regular expression.
+        query: String,
+        /// At most this many hits.
+        #[serde(default)]
+        limit: Option<usize>,
+    },
+    /// Statistics.
+    Stats {
+        /// Days back.
+        #[serde(default)]
+        since: Option<f64>,
+        /// Only this project.
+        #[serde(default)]
+        project: Option<String>,
+    },
+    /// Export a session.
+    Export {
+        /// The session id.
+        session: String,
+        /// `md`, `html`, `json` or `review`.
+        format: String,
+        /// Redact secrets (on by default).
+        #[serde(default = "yes")]
+        redact: bool,
+        /// Whole outputs.
+        #[serde(default)]
+        full: bool,
+    },
+    /// Open an archived session as a subscription, replayed at a speed.
+    Replay {
+        /// The session id.
+        session: String,
+        /// Times the original pace (0 = as fast as possible).
+        #[serde(default)]
+        speed: f64,
+    },
+    /// Start system samples.
+    SystemOn {
+        /// The subscription.
+        sub: String,
+    },
+    /// Stop system samples.
+    SystemOff {
+        /// The subscription.
+        sub: String,
+    },
+    /// A native action through the Shell trait.
+    Shell {
+        /// `notify`, `open_url` or `save`.
+        action: String,
+        /// The action's arguments.
+        #[serde(default)]
+        args: Value,
+    },
+    /// Keep the connection alive (every 20 s).
+    Ping,
+    /// A frame type this server does not know (ignored).
+    #[serde(other)]
+    Unknown,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// The server's facts in `welcome`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ServerInfo {
+    /// The server's version.
+    pub version: String,
+    /// Its process id.
+    pub pid: u32,
+    /// When it started (ISO 8601 UTC).
+    pub started: String,
+}
+
+/// Which session a subscription follows.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SessionInfo {
+    /// The session id.
+    pub id: String,
+    /// The log.
+    pub path: String,
+    /// The folder Claude Code runs in.
+    pub cwd: Option<String>,
+    /// The project folder the session was found for.
+    pub project: Option<String>,
+    /// The title.
+    pub title: Option<String>,
+    /// When it started.
+    pub started: Option<String>,
+}
+
+/// One change to a slice, as sent in a `state` frame.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WireDelta {
+    /// What changed.
+    #[serde(flatten)]
+    pub op: Op,
+}
+
+/// A frame from the server.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ServerFrame {
+    /// The answer to `hello`.
+    Welcome {
+        /// Protocol version.
+        v: u32,
+        /// The server.
+        server: ServerInfo,
+    },
+    /// Which session a subscription follows; after `switched: true` the board resets.
+    Session {
+        /// The subscription.
+        sub: String,
+        /// The session.
+        session: SessionInfo,
+        /// The adapter's facts.
+        meta: SessionMeta,
+        /// It replaced another session.
+        switched: bool,
+    },
+    /// No session yet for the project.
+    #[serde(rename = "none")]
+    NoSession {
+        /// The subscription.
+        sub: String,
+        /// The project folder looked at.
+        project: Option<String>,
+        /// Folders of recently active sessions.
+        recent: Vec<String>,
+    },
+    /// History, in chunks under 1 MB.
+    Snapshot {
+        /// The subscription.
+        sub: String,
+        /// The events.
+        events: Vec<Event>,
+        /// More chunks follow.
+        more: bool,
+        /// The newest event's seq so far.
+        tail_seq: u64,
+    },
+    /// New events.
+    Events {
+        /// The subscription.
+        sub: String,
+        /// The events.
+        events: Vec<Event>,
+        /// Still catching up on the log's history.
+        replay: bool,
+        /// The answer to a `history` request.
+        history: bool,
+    },
+    /// Derived state: a whole slice or one change.
+    State {
+        /// The subscription.
+        sub: String,
+        /// The slice.
+        slice: String,
+        /// The whole slice.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        snapshot: Option<Value>,
+        /// One change.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        delta: Option<WireDelta>,
+    },
+    /// Claude's live status, on change and every 5 s.
+    Status {
+        /// The subscription.
+        sub: String,
+        /// The state.
+        state: LiveState,
+        /// Claude Code's detail when waiting.
+        detail: Option<String>,
+        /// Milliseconds since 1970 of the last change.
+        since: Option<i64>,
+        /// What Claude is running right now.
+        doing: String,
+    },
+    /// Another client selected something.
+    Select {
+        /// The subscription.
+        sub: String,
+        /// The turn.
+        turn: u32,
+        /// A call id.
+        call: Option<String>,
+        /// A file path.
+        file: Option<String>,
+        /// Which client it came from.
+        origin: String,
+    },
+    /// The recorder's state.
+    Recorder {
+        /// The subscription.
+        sub: String,
+        /// This process records the session.
+        on: bool,
+        /// Why recording stopped.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        stopped: Option<String>,
+    },
+    /// A system sample.
+    System {
+        /// The subscription.
+        sub: String,
+        /// CPU per core, memory, swap, load, Claude's CPU and RSS.
+        sample: Value,
+    },
+    /// The adapter's drift counters, on change.
+    Skipped {
+        /// The subscription.
+        sub: String,
+        /// Kind → count.
+        counts: BTreeMap<String, u64>,
+    },
+    /// The session's notes.
+    Notes {
+        /// The subscription.
+        sub: String,
+        /// The notes.
+        text: String,
+    },
+    /// The session's bookmarked turns.
+    Marks {
+        /// The subscription.
+        sub: String,
+        /// The turns.
+        turns: Vec<i64>,
+    },
+    /// The saved layouts' names.
+    Layouts {
+        /// The names.
+        names: Vec<String>,
+    },
+    /// One layout.
+    Layout {
+        /// Its name.
+        name: String,
+        /// The tree, or null when there is none.
+        tree: Value,
+    },
+    /// The settings the user changed.
+    Settings {
+        /// Setting → value.
+        values: BTreeMap<String, Value>,
+    },
+    /// Archived sessions.
+    Sessions {
+        /// The rows.
+        rows: Value,
+    },
+    /// Search hits.
+    Search {
+        /// The hits.
+        hits: Value,
+    },
+    /// Statistics rows.
+    Stats {
+        /// The rows.
+        rows: Value,
+    },
+    /// An export.
+    Export {
+        /// The session.
+        session: String,
+        /// The format.
+        format: String,
+        /// The suggested file name.
+        name: String,
+        /// The exported text.
+        content: String,
+    },
+    /// Something went wrong; not fatal.
+    Error {
+        /// A short code (`bad_frame`, `no_session`, ...).
+        code: String,
+        /// What happened.
+        message: String,
+        /// The subscription, when it is about one.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        sub: Option<String>,
+    },
+    /// The answer to `ping`.
+    Pong,
+    /// A frame type this client does not know (ignored).
+    #[serde(other)]
+    Unknown,
+}
+
+/// A server frame from text (for clients and tests); unknown types come back as
+/// [`ServerFrame::Unknown`].
+pub fn parse_server(text: &str) -> Option<ServerFrame> {
+    serde_json::from_str(text).ok()
+}
+
+/// A client frame from text, or `None` when it is not JSON or not an object. Unknown
+/// types come back as [`ClientFrame::Unknown`]; unknown fields are ignored.
+pub fn parse_client(text: &str) -> Option<ClientFrame> {
+    let value: Value = serde_json::from_str(text).ok()?;
+    value.get("type")?.as_str()?;
+    serde_json::from_value(value).ok()
+}
+
+/// The `type` names of every client frame.
+pub const CLIENT_TYPES: [&str; 25] = [
+    "hello",
+    "subscribe",
+    "unsubscribe",
+    "select",
+    "history",
+    "state_get",
+    "notes_get",
+    "notes_set",
+    "marks_get",
+    "marks_set",
+    "layouts_list",
+    "layout_get",
+    "layout_put",
+    "layout_delete",
+    "settings_get",
+    "settings_put",
+    "sessions",
+    "search",
+    "stats",
+    "export",
+    "replay",
+    "system_on",
+    "system_off",
+    "shell",
+    "ping",
+];
+
+/// The `type` names of every server frame.
+pub const SERVER_TYPES: [&str; 22] = [
+    "welcome", "session", "none", "snapshot", "events", "state", "status", "select", "recorder",
+    "system", "skipped", "notes", "marks", "layouts", "layout", "settings", "sessions", "search",
+    "stats", "export", "error", "pong",
+];
