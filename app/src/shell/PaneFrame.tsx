@@ -80,7 +80,9 @@ export function PaneFrame({
     >
       <header className="pane-title" onDoubleClick={onTitleDoubleClick}>
         <span className="pane-name">{title}</span>
-        <span className="pane-counters">{module?.counters?.() ?? ""}</span>
+        <span className="pane-counters">
+          {module?.Counters ? <module.Counters /> : null}
+        </span>
       </header>
       <div className="pane-body">
         {View ? (

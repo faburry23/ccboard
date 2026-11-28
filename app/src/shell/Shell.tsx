@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Board } from "../layout/Board";
 import { leaves, neighbour, parse } from "../layout/tree";
 import { actionFor, keyName } from "../lib/keys";
+import { sendPaneKey } from "../lib/paneKeys";
 import { applyTheme } from "../lib/theme";
 import { useBoard } from "../store/store";
 import { toggleZoom, useUi } from "../store/ui";
@@ -51,6 +52,19 @@ export function boardKey(action: string | null): boolean {
   }
 }
 
+/** Hand an action to the focused pane (or, for follow, to every pane). */
+export function paneAction(action: string, focused: string): void {
+  if (action === "filter") {
+    useUi.setState({ filterOpen: focused });
+    return;
+  }
+  const selector =
+    action === "follow" ? ".leaf" : `.leaf[data-path="${focused}"]`;
+  document
+    .querySelectorAll(selector)
+    .forEach((leaf) => sendPaneKey(leaf, action));
+}
+
 export function Shell({
   sizes,
 }: {
@@ -87,8 +101,13 @@ export function Shell({
       const view =
         leaves(ui.tree).find((l) => l.path === ui.focused)?.leaf.view ?? null;
       const name = keyName(e);
-      if (boardKey(name === "Escape" ? "back" : actionFor(name, ui.keys, view)))
+      const action =
+        name === "Escape" ? "back" : actionFor(name, ui.keys, view);
+      if (boardKey(action)) e.preventDefault();
+      else if (action) {
+        paneAction(action, ui.focused);
         e.preventDefault();
+      }
     };
     const onVisibility = () =>
       useUi.setState({ windowVisible: document.visibilityState !== "hidden" });

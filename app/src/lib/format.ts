@@ -1,0 +1,27 @@
+// Small text helpers: durations, sizes, money.
+
+export function duration(ms: number | null | undefined): string {
+  if (ms == null) return "";
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  const s = ms / 1000;
+  if (s < 60) return `${s.toFixed(1)}s`;
+  return `${Math.floor(s / 60)}m${String(Math.floor(s % 60)).padStart(2, "0")}s`;
+}
+
+export function size(n: number | null | undefined): string {
+  if (!n) return "";
+  if (n < 1024) return `${n}B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)}KB`;
+  return `${(n / 1024 / 1024).toFixed(1)}MB`;
+}
+
+export function money(usd: number | null | undefined): string {
+  return usd == null ? "" : `$${usd.toFixed(2)}`;
+}
+
+/** Milliseconds since 1970 of an ISO time, or null. */
+export function parseTs(ts: string | null | undefined): number | null {
+  if (!ts) return null;
+  const t = Date.parse(ts);
+  return Number.isNaN(t) ? null : t;
+}

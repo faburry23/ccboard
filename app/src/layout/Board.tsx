@@ -8,6 +8,9 @@ import {
   type ReactNode,
 } from "react";
 
+import { useFollowState } from "../lib/follow";
+import { hint } from "../lib/keys";
+import { LeafContext, PANE_KEY } from "../lib/paneKeys";
 import { PaneFrame, type Edge } from "../shell/PaneFrame";
 import { useBoardApi } from "../shell/context";
 import { useBoard } from "../store/store";
@@ -52,16 +55,42 @@ function Leaf({
   const hidden = useUi((s) => s.zoomed != null && s.zoomed !== path);
   const windowVisible = useUi((s) => s.windowVisible);
   const filter = useUi((s) => s.filters[path] ?? "");
+  const filterOpen = useUi((s) => s.filterOpen === path);
+  const seconds = useUi((s) => s.followAgainSeconds);
   const selection = useBoard((s) => s.selection);
   const api = useBoardApi();
-  const [following, setFollowing] = useState(true);
+  const { following, left, pause, follow } = useFollowState(seconds);
+  const [target] = useState(() => new EventTarget());
+  useEffect(() => {
+    // the shell sends keys to the leaf's element; the pane listens on its context
+    const el = ref.current;
+    if (!el) return;
+    const relay = (e: Event) =>
+      target.dispatchEvent(
+        new CustomEvent(PANE_KEY, { detail: (e as CustomEvent).detail }),
+      );
+    el.addEventListener(PANE_KEY, relay);
+    return () => el.removeEventListener(PANE_KEY, relay);
+  }, [ref, target]);
+  const me = `leaf:${path}`;
+  useEffect(() => {
+    // a selection made elsewhere: this pane shows it, so it stops following
+    if (selection && selection.origin !== me) pause();
+  }, [selection, me, pause]);
+  useEffect(() => {
+    const on = (e: Event) => (e as CustomEvent).detail === "follow" && follow();
+    target.addEventListener(PANE_KEY, on);
+    return () => target.removeEventListener(PANE_KEY, on);
+  }, [target, follow]);
   const select = useCallback(
     (sel: { turn: number; call?: string | null; file?: string | null }) => {
-      useBoard.setState({ selection: { ...sel, origin: "here" } });
+      useBoard.setState({ selection: { ...sel, origin: me } });
       api.send({ type: "select", sub: "main", ...sel });
     },
-    [api],
+    [api, me],
   );
+  const setFilter = (text: string) =>
+    useUi.setState((s) => ({ filters: { ...s.filters, [path]: text } }));
   const edge: Edge = "quiet";
   return (
     <div
@@ -70,26 +99,53 @@ function Leaf({
       data-path={path}
       style={hidden ? { display: "none" } : undefined}
     >
-      <PaneFrame
-        view={view}
-        size={size}
-        edge={edge}
-        onFocus={() => useUi.setState({ focused: path })}
-        onTitleDoubleClick={() => toggleZoom(path)}
-        pane={{
-          visible: !hidden && windowVisible,
-          focused,
-          zoomed,
-          selection,
-          select,
-          copy: api.copy,
-          requestHistory: async () => [],
-          filter,
-          following,
-          pause: () => setFollowing(false),
-          follow: () => setFollowing(true),
-        }}
-      />
+      <LeafContext.Provider value={target}>
+        <PaneFrame
+          view={view}
+          size={size}
+          edge={edge}
+          onFocus={() => useUi.setState({ focused: path })}
+          onTitleDoubleClick={() => toggleZoom(path)}
+          pane={{
+            visible: !hidden && windowVisible,
+            focused,
+            zoomed,
+            selection,
+            select,
+            copy: api.copy,
+            requestHistory: api.history,
+            filter,
+            following,
+            pause,
+            follow,
+          }}
+        />
+        {filterOpen ? (
+          <input
+            className="filter-box"
+            autoFocus
+            aria-label="filter"
+            value={filter}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              pause();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setFilter("");
+                useUi.setState({ filterOpen: null });
+                follow();
+              }
+            }}
+          />
+        ) : null}
+        {!following ? (
+          <button type="button" className="paused-marker" onClick={follow}>
+            ⏸ paused · following again in {left} s · click or press{" "}
+            {hint("follow", useUi.getState().keys)}
+          </button>
+        ) : null}
+      </LeafContext.Provider>
     </div>
   );
 }

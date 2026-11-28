@@ -40,5 +40,5 @@ export interface PaneModule {
   Tile: ComponentType<PaneProps>;
   Full: ComponentType<PaneProps>;
   /** Counters shown in the frame's title row ("3 ✗"). */
-  counters?: () => string;
+  Counters?: ComponentType;
 }

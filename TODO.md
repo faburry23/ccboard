@@ -28,7 +28,7 @@
   (3.4), `--accent` (3.6). Pick new values (or say these are not used as text), and I change the
   table, the CSS and the test. (2) Chrome's task manager at 0 % CPU once the fixture stops (no
   browser connection here).
-- [ ] P6 · PLAN 3.3 Pane framework and the first pane.
+- [ ] P6 · PLAN 3.4 Panes, set one.
 
 ## Done at setup (2026-11-28, by the lead)
 - [x] Repository created; `PLAN.md`, `CLAUDE.md`, `.claude/settings.json`, `.gitignore`,

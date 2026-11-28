@@ -12,6 +12,9 @@ export interface UiState {
   zoomed: Path | null;
   focused: Path;
   filters: Record<Path, string>;
+  /** The leaf whose filter box is open. */
+  filterOpen: Path | null;
+  followAgainSeconds: number;
   keys: Changes;
   theme: ThemeChoice;
   density: "comfortable" | "compact";
@@ -24,6 +27,8 @@ export const initialUi = (): UiState => ({
   zoomed: null,
   focused: leaves(PRESETS.default)[0].path,
   filters: {},
+  filterOpen: null,
+  followAgainSeconds: 20,
   keys: {},
   theme: "system",
   density: "comfortable",

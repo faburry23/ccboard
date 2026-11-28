@@ -58,3 +58,42 @@ export interface PaneProps {
   "failed · reload" and the other panes keep running.
 - Every pane has a test that renders its tile and its full view from a fixture and checks
   the key facts (counts, first line, status glyph).
+
+## An example: a pane that counts prompts
+
+Put this in `app/src/panes/prompts/index.tsx` and add `import "./prompts";` to
+`app/src/panes/index.ts`. The tile shows the count; the full view lists each prompt
+and selects its turn on a click.
+
+```tsx
+import { useBoard } from "../../store/store";
+import { definePane } from "../definePane";
+import type { PaneProps } from "../types";
+
+const usePrompts = () => useBoard((s) => s.events.filter((e) => e.kind === "UserPrompt"));
+
+function Tile() {
+  return <div>{usePrompts().length} prompts</div>;
+}
+
+function Full({ select, selection }: PaneProps) {
+  return (
+    <ol>
+      {usePrompts().map((e) => (
+        <li key={e.seq} className={selection?.turn === e.turn ? "selected" : ""} onClick={() => select({ turn: e.turn })}>
+          {String(e.text)}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const manifest = { id: "prompts", title: "Prompts", kind: "passive" as const, slices: ["events" as const], tileThreshold: { w: 300, h: 200 }, keys: [] };
+export default definePane({ manifest, Tile, Full });
+```
+
+Long lists should use `lib/VirtualList.tsx`, follow with the leaf's `following`,
+`pause()` and `follow()`, and place the "── new ──" divider with `useNewDivider`. A
+pane handles a key it declares with `usePaneKey("failures_only", fn)`; an active pane
+runs its loop with `useActiveLoop(props, step)`. `panes/commands/` is the complete
+example.

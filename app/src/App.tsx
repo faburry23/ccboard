@@ -5,6 +5,7 @@ import "@fontsource/jetbrains-mono/400.css";
 import "./lib/theme.css";
 import "./shell/shell.css";
 
+import "./panes";
 import { Shell } from "./shell/Shell";
 
 function App() {

@@ -1,0 +1,156 @@
+// The commands full view (Appendix D): every call; Bash ones with the first lines of
+// the command and the last lines of the output, status, duration and risk mark;
+// expand shows all of it; x shows failures only; progress notes above the commands
+// they introduce.
+import { useCallback, useMemo, useState } from "react";
+
+import { duration } from "../../lib/format";
+import { useNewDivider } from "../../lib/follow";
+import { usePaneKey } from "../../lib/paneKeys";
+import { VirtualList } from "../../lib/VirtualList";
+import type { PaneProps } from "../types";
+import {
+  FAILED,
+  GLYPH,
+  fullOutput,
+  notesBefore,
+  searchText,
+  useCalls,
+  type Call,
+} from "./data";
+
+const COMMAND_LINES = 3;
+
+function Entry({
+  c,
+  open,
+  note,
+  selected,
+  onSelect,
+  onToggle,
+}: {
+  c: Call;
+  open: boolean;
+  note?: string;
+  selected: boolean;
+  onSelect(): void;
+  onToggle(): void;
+}) {
+  const mark = c.risk === "Danger" ? "☠ " : c.risk === "Caution" ? "⚠ " : "";
+  const lines = (c.command ?? c.summary).split("\n");
+  const command = open ? lines : lines.slice(0, COMMAND_LINES);
+  const output = open
+    ? (
+        fullOutput(c.id) ?? [...c.output_head, ...c.output_tail].join("\n")
+      ).split("\n")
+    : c.output_tail;
+  const hidden = c.output_lines - c.output_tail.length;
+  return (
+    <div
+      className={`call status-${c.status}${selected ? " selected" : ""}`}
+      data-call={c.id}
+      onClick={onSelect}
+      onDoubleClick={onToggle}
+    >
+      {note ? <div className="note">{note}</div> : null}
+      <div className="call-head">
+        {mark}
+        {GLYPH[c.status]} {c.name === "Bash" ? "$ " : `${c.name} `}
+        <code>
+          {c.name === "Bash"
+            ? command.join("\n")
+            : c.summary.replace(/^\$ /, "")}
+        </code>
+        {!open && lines.length > COMMAND_LINES ? (
+          <span className="dim">
+            {" "}
+            … {lines.length - COMMAND_LINES} more lines
+          </span>
+        ) : null}
+        <span className="dim"> {duration(c.duration_ms)}</span>
+        {c.status === "error" && c.exit_code != null ? (
+          <span className="dim"> exit {c.exit_code}</span>
+        ) : null}
+        {c.status === "note" && c.note ? (
+          <span className="dim"> {c.note}</span>
+        ) : null}
+      </div>
+      {c.name === "Bash" && output.length > 0 && output.join("").trim() ? (
+        <pre className="call-output">
+          {!open && hidden > 0
+            ? `… ${hidden} lines above · Enter to expand\n`
+            : ""}
+          {output.join("\n")}
+        </pre>
+      ) : null}
+    </div>
+  );
+}
+
+export function Full(props: PaneProps) {
+  const calls = useCalls();
+  const [failuresOnly, setFailuresOnly] = useState(false);
+  const [open, setOpen] = useState<Map<number, boolean>>(new Map());
+  const [cursor, setCursor] = useState<string | null>(null);
+  const filter = props.filter.toLowerCase();
+  const shown = useMemo(
+    () =>
+      calls.filter(
+        (c) =>
+          (!failuresOnly || FAILED.includes(c.status)) &&
+          (!filter || searchText(c).includes(filter)),
+      ),
+    [calls, failuresOnly, filter],
+  );
+  const notes = useMemo(() => notesBefore(shown.map((c) => c.seq)), [shown]);
+  const divider = useNewDivider(shown.length, props.following);
+  const current = shown.find((c) => c.id === cursor) ?? shown[shown.length - 1];
+  const toggle = useCallback(
+    (c: Call) => {
+      setOpen((m) => new Map(m).set(c.seq, !m.get(c.seq)));
+      props.pause();
+    },
+    [props],
+  );
+  usePaneKey("failures_only", () => setFailuresOnly((v) => !v));
+  usePaneKey("expand", () => current && toggle(current));
+  usePaneKey(
+    "copy",
+    () => current && props.copy(current.command ?? current.summary),
+  );
+  usePaneKey(
+    "copy_more",
+    () =>
+      current &&
+      props.copy(fullOutput(current.id) ?? current.output_tail.join("\n")),
+  );
+  return (
+    <div className="commands-full">
+      {failuresOnly ? (
+        <div className="dim">failures only · x for all</div>
+      ) : null}
+      <VirtualList
+        items={shown}
+        keyOf={(c) => c.id}
+        following={props.following}
+        dividerAt={divider}
+        onScrollUp={props.pause}
+        onBottom={props.follow}
+        render={(c) => (
+          <Entry
+            c={c}
+            open={!!open.get(c.seq)}
+            note={notes.get(c.seq)}
+            selected={props.selection?.turn === c.turn}
+            onToggle={() => toggle(c)}
+            onSelect={() => {
+              setCursor(c.id);
+              props.select({ turn: c.turn, call: c.id });
+              props.pause();
+            }}
+          />
+        )}
+      />
+    </div>
+  );
+}

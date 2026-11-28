@@ -133,3 +133,70 @@
 .pane-failed {
   color: var(--find-danger);
 }
+.vlist {
+  height: 100%;
+  overflow: auto;
+}
+.new-divider {
+  color: var(--accent);
+  text-align: center;
+  font-size: 0.85em;
+}
+.paused-marker {
+  position: absolute;
+  bottom: 6px;
+  right: 10px;
+  background: var(--panel-2);
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+.leaf {
+  position: relative;
+}
+.filter-box {
+  position: absolute;
+  top: 24px;
+  right: 8px;
+  font: inherit;
+  background: var(--panel-2);
+  color: var(--fg);
+  border: 1px solid var(--accent);
+}
+.dim {
+  color: var(--fg-muted);
+}
+.note {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+.call {
+  padding: 2px 0;
+  border-left: 2px solid transparent;
+  padding-left: 6px;
+}
+.call.selected {
+  background: var(--panel-2);
+}
+.call code,
+.call-output {
+  font-family: var(--font-mono);
+}
+.call-output {
+  margin: 2px 0 6px;
+  white-space: pre-wrap;
+  color: var(--fg-muted);
+}
+.status-error,
+.status-denied {
+  color: var(--find-danger);
+}
+.call.status-error,
+.call.status-denied {
+  border-left-color: var(--find-danger);
+}
+.call.status-running {
+  border-left-color: var(--state-working);
+}

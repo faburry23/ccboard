@@ -57,9 +57,11 @@ test("with recorded frames: the strip and the default layout's frames", () => {
     "tests",
     "cost",
   ]);
-  expect(document.querySelector(".pane-name")?.textContent).toBe(
-    "unknown pane: commands",
+  const names = Array.from(document.querySelectorAll(".pane-name")).map(
+    (e) => e.textContent,
   );
+  expect(names[0]).toBe("Commands");
+  expect(names[1]).toBe("unknown pane: diffs");
 });
 
 const quiet = (name: string, threshold = { w: 300, h: 200 }) => ({

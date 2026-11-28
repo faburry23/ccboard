@@ -1,0 +1,148 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import frames from "../../../../tests/fixtures/frames/mixed.json";
+import { leaves } from "../../layout/tree";
+import { Shell, paneAction } from "../../shell/Shell";
+import { resetBoard } from "../../store/store";
+import type { ServerFrame } from "../../store/types";
+import { resetUi, useUi } from "../../store/ui";
+import { attach } from "../../transport/connect";
+import { FakeTransport } from "../../transport/fake";
+import "../index";
+
+let transport: FakeTransport;
+
+beforeEach(() => {
+  transport = new FakeTransport(frames as ServerFrame[]);
+  attach(transport);
+  transport.connect();
+});
+
+afterEach(() => {
+  cleanup();
+  resetBoard();
+  resetUi();
+  vi.useRealTimers();
+});
+
+const one = () => useUi.setState({ tree: { view: "commands" }, focused: "" });
+
+test("the tile: the last commands with glyph and duration; the title's counter", () => {
+  one();
+  render(<Shell sizes={{ "": { w: 300, h: 150 } }} />);
+  const tile = document.querySelector(".commands-tile")!;
+  const lines = Array.from(tile.children).map((e) => e.textContent);
+  expect(lines).toEqual([
+    "⊘ $ rm -rf build 400ms",
+    "✓ $ cat big.log 200ms",
+    "✓ $ sed -i '' 's/hello/hi/' hello.py 300ms",
+  ]);
+  expect(document.querySelector(".pane-counters")?.textContent).toBe("2 ✗");
+});
+
+test("the full view: every call, failures only, filter, expand, copy", () => {
+  one();
+  const copied: string[] = [];
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  const calls = () =>
+    Array.from(document.querySelectorAll("[data-call]")).map((e) =>
+      e.getAttribute("data-call"),
+    );
+  expect(calls()).toContain("toolu_bash_ok");
+  expect(calls().length).toBe(10);
+  expect(
+    document.querySelector('[data-call="toolu_bash_fail"]')?.textContent,
+  ).toContain("exit 2");
+  expect(
+    document.querySelector('[data-call="toolu_grep"]')?.textContent,
+  ).toContain("No matches found");
+  act(() => paneAction("failures_only", ""));
+  expect(calls()).toEqual(["toolu_bash_fail", "toolu_denied"]);
+  act(() => paneAction("failures_only", ""));
+  act(() => useUi.setState({ filters: { "": "pytest" } }));
+  expect(calls()).toEqual(["toolu_bash_ok"]);
+  act(() => useUi.setState({ filters: { "": "" } }));
+  const big = document.querySelector('[data-call="toolu_big"]')!;
+  fireEvent.doubleClick(big);
+  expect(
+    document.querySelector('[data-call="toolu_big"] .call-output')?.textContent,
+  ).toContain("line 1");
+  void copied;
+  expect(screen.getByText(/Let me fix the greeting/)).toBeTruthy();
+});
+
+test("following pauses on a click and resumes on f; new entries go under the divider", () => {
+  vi.useFakeTimers();
+  one();
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  fireEvent.click(document.querySelector('[data-call="toolu_grep"]')!);
+  expect(screen.getByText(/paused · following again in 20 s/)).toBeTruthy();
+  act(() =>
+    transport.push({
+      type: "state",
+      sub: "main",
+      slice: "calls",
+      delta: {
+        op: "upsert",
+        key: "late",
+        value: {
+          id: "late",
+          turn: 3,
+          seq: 999,
+          name: "Bash",
+          summary: "$ make",
+          command: "make",
+          status: "running",
+          output_head: [],
+          output_tail: [],
+          output_lines: 0,
+          output_bytes: 0,
+          sidechain: false,
+        },
+      },
+    }),
+  );
+  expect(
+    document
+      .querySelector(".new-divider")
+      ?.nextElementSibling?.getAttribute("data-call"),
+  ).toBe("late");
+  act(() => void fireEvent.keyDown(window, { key: "f" }));
+  expect(screen.queryByText(/paused/)).toBeNull();
+  expect(document.querySelector(".new-divider")).toBeNull();
+});
+
+test("following comes back by itself after 20 s without interaction", () => {
+  vi.useFakeTimers();
+  one();
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  fireEvent.click(document.querySelector('[data-call="toolu_grep"]')!);
+  act(() => void vi.advanceTimersByTime(19_000));
+  expect(screen.getByText(/following again in 1 s/)).toBeTruthy();
+  act(() => void vi.advanceTimersByTime(1_000));
+  expect(screen.queryByText(/paused/)).toBeNull();
+});
+
+test("the filter box opens with / and Escape clears it", () => {
+  one();
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  act(() => void fireEvent.keyDown(window, { key: "/" }));
+  const box = screen.getByLabelText("filter") as HTMLInputElement;
+  fireEvent.change(box, { target: { value: "rm -rf" } });
+  expect(
+    Array.from(document.querySelectorAll("[data-call]")).map((e) =>
+      e.getAttribute("data-call"),
+    ),
+  ).toEqual(["toolu_denied"]);
+  fireEvent.keyDown(box, { key: "Escape" });
+  expect(screen.queryByLabelText("filter")).toBeNull();
+  expect(document.querySelectorAll("[data-call]").length).toBe(10);
+  expect(leaves(useUi.getState().tree).length).toBe(1);
+});

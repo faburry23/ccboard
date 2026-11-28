@@ -1,0 +1,60 @@
+// Following (PLAN 3.3): a pane sticks to the newest entry while Claude works. It pauses
+// when the user scrolls up, clicks, expands, filters or a selection arrives; it
+// follows again after N seconds without interaction, on End or f, on a click on the
+// marker, or when scrolled to the bottom. Entries that arrive while paused start under
+// a "── new ──" divider.
+import { useCallback, useEffect, useRef, useState } from "react";
+
+export const FOLLOW_AGAIN_SECONDS = 20;
+
+export interface FollowState {
+  following: boolean;
+  /** Seconds left before following again (while paused). */
+  left: number;
+  pause(): void;
+  follow(): void;
+}
+
+/** A leaf's following state. Each `pause()` starts the countdown over. */
+export function useFollowState(
+  seconds: number = FOLLOW_AGAIN_SECONDS,
+): FollowState {
+  const [following, setFollowing] = useState(true);
+  const [touched, setTouched] = useState(0);
+  const [left, setLeft] = useState(seconds);
+  const follow = useCallback(() => setFollowing(true), []);
+  const pause = useCallback(() => {
+    setFollowing(false);
+    setTouched((n) => n + 1);
+  }, []);
+  useEffect(() => {
+    if (following) return;
+    setLeft(seconds);
+    const tick = setInterval(() => setLeft((l) => Math.max(0, l - 1)), 1000);
+    const back = setTimeout(() => setFollowing(true), seconds * 1000);
+    return () => {
+      clearInterval(tick);
+      clearTimeout(back);
+    };
+  }, [following, touched, seconds]);
+  return { following, left, pause, follow };
+}
+
+/** Where the "── new ──" divider goes: the first entry that arrived while paused. */
+export function useNewDivider(
+  count: number,
+  following: boolean,
+): number | null {
+  const atPause = useRef<number | null>(null);
+  const [from, setFrom] = useState<number | null>(null);
+  useEffect(() => {
+    if (following) {
+      atPause.current = null;
+      setFrom(null);
+      return;
+    }
+    if (atPause.current == null) atPause.current = count;
+    if (count > atPause.current && from == null) setFrom(atPause.current);
+  }, [count, following, from]);
+  return from;
+}

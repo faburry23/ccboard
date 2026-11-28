@@ -884,7 +884,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   every clash-rule case; the error boundary isolates a throwing pane.
   **Done when:** with `FakeTransport`, the shell shows the strip and empty frames in
   the `default` layout; Chrome's task manager shows 0 % CPU once the fixture stops.
-- [ ] **3.3 Pane framework and the first pane** (M)
+- [x] **3.3 Pane framework and the first pane** (M)
   **Do:** `definePane`, `PaneProps`, visibility propagation (leaf hidden, zoomed away,
   `document.visibilityState`), following and paused state, the "new" divider, the
   "paused" marker, filter box, expand, copy, history request, `VirtualList`. Build
@@ -1235,6 +1235,11 @@ One line per decision the plan did not make: date, step, decision, why.
   (`store/ui.ts`). Fonts are bundled with `@fontsource/inter` and `@fontsource/jetbrains-mono`
   (new dependencies, OFL). Appendix C's colours do not all reach 4.5:1 (see TODO.md); the test
   lists the ones below and fails if that list changes.
+- 2026-11-28 · 3.3 · Following lives in the leaf (`useFollowState`: the paused marker and the
+  countdown), the divider in the pane (`useNewDivider`). Keys reach the focused pane as an event
+  on its leaf (`usePaneKey`); `follow` goes to every leaf. A frame's counters are a small
+  component (`Counters`) so they stay live. `VirtualList` draws every row when the list has no
+  measured height (tests, hidden leaves). New dependency from section 4: `@tanstack/react-virtual`.
 
 ---
 
