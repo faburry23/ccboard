@@ -1196,6 +1196,11 @@ One line per decision the plan did not make: date, step, decision, why.
   takes commands, files, prompts, answers, notes. `import-ccview` reads `<claude dir>/ccview/`
   only after the user says yes (or `--yes`), copies without overwriting, and skips the previous
   tool's run-state layout files (`<time>-<pid>.json`).
+- 2026-11-28 · 1.11 · The statement as written must itself be read-only (checked before it is
+  wrapped), the connection is opened with SQLite's read-only flag, and the 5 s stop uses
+  rusqlite's progress handler (feature `hooks`). `--params` values are bound as text.
+  `docs/SCHEMA.md` is rewritten by `CCBOARD_UPDATE_EXPECTED=1 cargo test -p ccboard-core --test
+  query`; the test also fails when a column has no comment.
 
 ---
 

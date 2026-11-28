@@ -438,3 +438,87 @@ pub fn reindex() -> anyhow::Result<u8> {
     println!("indexed {n} archived sessions");
     Ok(0)
 }
+
+#[derive(clap::Args)]
+pub struct QueryArgs {
+    /// A read-only SQL statement (see docs/SCHEMA.md).
+    sql: String,
+    /// At most this many rows (50 by default, 1000 at most).
+    #[arg(long)]
+    limit: Option<usize>,
+    /// Print JSON instead of a table.
+    #[arg(long)]
+    json: bool,
+    /// Values for the statement's `?` placeholders, comma-separated.
+    #[arg(long, value_delimiter = ',')]
+    params: Vec<String>,
+}
+
+pub fn query(a: &QueryArgs) -> anyhow::Result<u8> {
+    let dirs = Dirs::from_env();
+    let path = db_path(&dirs.app);
+    anyhow::ensure!(path.exists(), "no database yet at {}", path.display());
+    let conn = ccboard_core::store::query::open_readonly(&path)?;
+    let rows = ccboard_core::store::query::query_readonly(&conn, &a.sql, &a.params, a.limit)?;
+    if a.json {
+        let objects: Vec<serde_json::Value> = rows
+            .rows
+            .iter()
+            .map(|r| {
+                serde_json::Value::Object(
+                    rows.columns
+                        .iter()
+                        .cloned()
+                        .zip(r.iter().cloned())
+                        .collect(),
+                )
+            })
+            .collect();
+        println!("{}", serde_json::to_string_pretty(&objects)?);
+        return Ok(0);
+    }
+    let cell = |v: &serde_json::Value| match v {
+        serde_json::Value::String(s) => s.split_whitespace().collect::<Vec<_>>().join(" "),
+        serde_json::Value::Null => String::new(),
+        other => other.to_string(),
+    };
+    let table: Vec<Vec<String>> = rows
+        .rows
+        .iter()
+        .map(|r| {
+            r.iter()
+                .map(|v| cell(v).chars().take(80).collect())
+                .collect()
+        })
+        .collect();
+    let widths: Vec<usize> = (0..rows.columns.len())
+        .map(|i| {
+            table
+                .iter()
+                .map(|r| r[i].chars().count())
+                .chain([rows.columns[i].len()])
+                .max()
+                .unwrap_or(0)
+        })
+        .collect();
+    let line = |cells: &[String]| {
+        cells
+            .iter()
+            .zip(&widths)
+            .map(|(c, w)| format!("{c:<w$}"))
+            .collect::<Vec<_>>()
+            .join("  ")
+            .trim_end()
+            .to_string()
+    };
+    println!("{}", line(&rows.columns));
+    for r in &table {
+        println!("{}", line(r));
+    }
+    println!(
+        "({} row{})",
+        table.len(),
+        if table.len() == 1 { "" } else { "s" }
+    );
+    Ok(0)
+}

@@ -3,7 +3,7 @@
 `PLAN.md` is the roadmap. This file is the short status. Priorities: 1 = next.
 
 ## Waiting for the owner (nothing here blocks phases 0 to 3; keep working)
-- [ ] Run the two 1.10 checks above (they read your real sessions, which only you may do).
+- [ ] Run the 1.10 and 1.11 checks below (they read your real sessions, which only you may do).
 - [ ] Confirm the name `ccboard` (default in use) and the licence (MIT by default).
 - [ ] Create the GitHub repository and add it as `origin` (needed by CI, PLAN 0.2; until
   then CI simply does not run, and 0.2 is written and committed anyway).
@@ -14,7 +14,10 @@
 - [ ] P2 · PLAN 1.10 CLI: written and tested on fixtures; the box stays open for two checks on
   the owner's machine: `ccboard status --short` during a live Claude Code session, and
   `ccboard import-ccview` then `ccboard grep <a word you remember>`.
-- [ ] P3 · PLAN 1.11 Read-only SQL and the schema document.
+- [ ] P3 · PLAN 1.11: written and tested on fixtures; the box stays open for the owner's check:
+  `ccboard query "SELECT turn, LENGTH(text) - LENGTH(REPLACE(text,'a','')) AS a_count FROM answers
+  WHERE session_id = ? ORDER BY turn" --params <id>` on the imported archive.
+- [ ] P4 · PLAN 2.1 Frames.
 
 ## Done at setup (2026-11-28, by the lead)
 - [x] Repository created; `PLAN.md`, `CLAUDE.md`, `.claude/settings.json`, `.gitignore`,

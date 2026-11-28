@@ -7,6 +7,7 @@ pub mod db;
 pub mod index;
 pub mod layouts;
 pub mod notes;
+pub mod query;
 pub mod search;
 pub mod settings;
 

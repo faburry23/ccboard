@@ -441,3 +441,30 @@ fn measure_samples_a_process() {
         );
     assert!(code == 0 && out.contains("avg CPU%"), "{out}");
 }
+
+#[test]
+fn query_is_read_only_and_answers_the_letter_count() {
+    let env = Env::new();
+    env.archive("mixed.jsonl", MIXED);
+    env.cmd().arg("sessions").assert().success(); // builds the database
+    let sql = "SELECT turn, LENGTH(text) - LENGTH(REPLACE(text,'a','')) AS a_count FROM answers WHERE session_id = ? ORDER BY turn";
+    let (out, code) = stdout(env.cmd().args(["query", sql, "--params", MIXED]));
+    assert_eq!(code, 0);
+    assert_eq!(
+        out.lines().collect::<Vec<_>>(),
+        ["turn  a_count", "1     1", "(1 row)"]
+    );
+    let (out, _) = stdout(
+        env.cmd()
+            .args(["query", "SELECT id, turns FROM sessions", "--json"]),
+    );
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v[0]["turns"], 3);
+    let refused = env
+        .cmd()
+        .args(["query", "DELETE FROM sessions"])
+        .output()
+        .unwrap();
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("only read-only statements"));
+}

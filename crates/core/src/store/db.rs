@@ -134,3 +134,265 @@ pub fn quick_check(conn: &Connection) -> bool {
     let ok: rusqlite::Result<String> = conn.query_row("PRAGMA quick_check", [], |r| r.get(0));
     ok.is_ok_and(|s| s == "ok")
 }
+
+/// What each table and column holds, one line each; `docs/SCHEMA.md` is generated from
+/// this and the schema (a test fails when the document is stale or a column has none).
+pub const COMMENTS: &[(&str, &str)] = &[
+    ("schema_version", "One row per migration applied."),
+    (
+        "schema_version.version",
+        "The schema version after the migration.",
+    ),
+    ("sessions", "One row per archived session."),
+    ("sessions.id", "The session id (the log's file name)."),
+    ("sessions.project", "The folder Claude Code ran in (`cwd`)."),
+    (
+        "sessions.title",
+        "The session's title (custom title, else the AI title).",
+    ),
+    (
+        "sessions.claude_version",
+        "The Claude Code version that wrote the log.",
+    ),
+    ("sessions.git_branch", "The git branch at the start."),
+    ("sessions.started", "UTC time of the first line (ISO 8601)."),
+    (
+        "sessions.last_update",
+        "UTC time of the last line (ISO 8601).",
+    ),
+    (
+        "sessions.size",
+        "Bytes of the archived log when it was indexed.",
+    ),
+    ("sessions.turns", "Number of turns (prompts)."),
+    (
+        "sessions.cost",
+        "Claude Code's last saved total cost in US dollars.",
+    ),
+    ("sessions.archive", "Path of the archived log."),
+    ("turns", "One row per turn."),
+    ("turns.session_id", "The session."),
+    ("turns.turn", "The turn number, from 1."),
+    (
+        "turns.prompt",
+        "The prompt (first 500 characters; the prompts table has all of it).",
+    ),
+    ("turns.started", "UTC time of the prompt."),
+    (
+        "turns.duration_ms",
+        "Milliseconds from the prompt to the turn's last call, result or answer.",
+    ),
+    ("turns.commands", "Bash commands."),
+    (
+        "turns.failed",
+        "Bash commands that failed (denials and interruptions are not failures).",
+    ),
+    (
+        "turns.edits",
+        "Edit, Write, MultiEdit and NotebookEdit calls.",
+    ),
+    ("turns.tools", "Other tool calls."),
+    ("turns.errors", "Results that were errors."),
+    (
+        "turns.tests_ok",
+        "1 when the turn's last test run passed, 0 when it failed, empty when none ran.",
+    ),
+    (
+        "turns.tests_failed",
+        "Failed tests in the last run, when it failed.",
+    ),
+    ("turns.output_tokens", "Output tokens."),
+    (
+        "turns.cost",
+        "Estimated cost in US dollars at the session's own rates.",
+    ),
+    ("prompts", "Every prompt, in full."),
+    ("prompts.session_id", "The session."),
+    ("prompts.turn", "The turn it started."),
+    ("prompts.seq", "Its log line."),
+    ("prompts.text", "The prompt as typed."),
+    (
+        "answers",
+        "Every final answer Claude wrote (not progress notes, not API errors).",
+    ),
+    ("answers.session_id", "The session."),
+    ("answers.turn", "The turn."),
+    ("answers.seq", "Its log line."),
+    ("answers.text", "The answer."),
+    ("calls", "Every tool call with how it ended."),
+    ("calls.session_id", "The session."),
+    ("calls.id", "The call id (`toolu_…`)."),
+    ("calls.turn", "The turn."),
+    ("calls.seq", "The log line of the call."),
+    ("calls.tool", "The tool's name."),
+    (
+        "calls.summary",
+        "One line saying what the call does, e.g. `$ uv run pytest -q`.",
+    ),
+    ("calls.command", "The full command (Bash only)."),
+    (
+        "calls.status",
+        "running, stale, ok, error, note, denied or interrupted.",
+    ),
+    ("calls.duration_ms", "Milliseconds from call to result."),
+    ("calls.exit_code", "Bash exit code, when known."),
+    ("calls.output_head", "The first 3 lines of the output."),
+    ("calls.output_tail", "The last 5 lines of the output."),
+    ("files", "Every file a session read or changed."),
+    ("files.session_id", "The session."),
+    ("files.path", "The file (absolute)."),
+    ("files.reads", "Read calls."),
+    ("files.edits", "Successful Edit, Write and MultiEdit calls."),
+    ("files.by_command", "Bash commands that changed it."),
+    ("files.created", "1 when Claude created it."),
+    (
+        "files.last_turn",
+        "The turn of its latest change (or read).",
+    ),
+    ("file_versions", "Every change Claude made to a file."),
+    ("file_versions.session_id", "The session."),
+    ("file_versions.path", "The file."),
+    ("file_versions.turn", "The turn."),
+    ("file_versions.seq", "The log line of the result."),
+    ("file_versions.call_id", "The call that made the change."),
+    (
+        "file_versions.kind",
+        "edit, create, overwrite, write or bash.",
+    ),
+    ("file_versions.added", "Lines added."),
+    ("file_versions.removed", "Lines removed."),
+    (
+        "file_versions.user_modified",
+        "1 when Claude Code says the user changed the file after this edit.",
+    ),
+    ("tests", "Every test run found in a Bash command."),
+    ("tests.session_id", "The session."),
+    ("tests.call_id", "The Bash call."),
+    ("tests.turn", "The turn."),
+    ("tests.seq", "The log line of the result."),
+    (
+        "tests.framework",
+        "pytest, unittest, jest, vitest, cargo, go or npm.",
+    ),
+    ("tests.command", "The command's first line."),
+    ("tests.passed", "Tests passed."),
+    ("tests.failed", "Tests failed."),
+    ("tests.skipped", "Tests skipped or ignored."),
+    ("tests.errors", "Errors outside tests."),
+    ("tests.ok", "1 when a summary was found and nothing failed."),
+    ("tests.failing", "Names of failing tests, one per line."),
+    ("findings", "Everything the watchers noticed."),
+    ("findings.session_id", "The session."),
+    ("findings.turn", "The turn."),
+    ("findings.seq", "The log line it is about."),
+    ("findings.kind", "danger, secret or claim."),
+    ("findings.level", "danger, caution or info."),
+    (
+        "findings.text",
+        "What was noticed (never a secret's value).",
+    ),
+    ("findings.detail", "More detail."),
+    (
+        "findings.call_id",
+        "The call (or the prompt's or answer's uuid) it is about.",
+    ),
+    ("notes", "The user's notes, one text per session."),
+    ("notes.session_id", "The session."),
+    ("notes.text", "The notes."),
+    ("notes.updated", "Seconds since 1970 of the last change."),
+    ("bookmarks", "Turns (and lines) the user bookmarked."),
+    ("bookmarks.session_id", "The session."),
+    ("bookmarks.turn", "The turn."),
+    (
+        "bookmarks.line",
+        "A log line in the turn, when one was marked.",
+    ),
+    ("bookmarks.label", "What it was about."),
+    ("bookmarks.time", "Seconds since 1970 when it was made."),
+    (
+        "layouts",
+        "Saved board layouts by name (`last` is saved on every change).",
+    ),
+    ("layouts.name", "The layout's name."),
+    ("layouts.tree", "The layout tree as JSON (PLAN 9.3)."),
+    ("layouts.updated", "Seconds since 1970 of the last save."),
+    (
+        "settings",
+        "Settings the user changed (defaults are not stored).",
+    ),
+    ("settings.key", "The setting."),
+    ("settings.value", "Its value as JSON."),
+    (
+        "approvals",
+        "Commands the user approved by hand at a permission prompt.",
+    ),
+    ("approvals.time", "Seconds since 1970."),
+    ("approvals.project", "The session's folder."),
+    ("approvals.command", "The command."),
+    ("fts_prompts", "Full-text search over prompts (FTS5)."),
+    ("fts_answers", "Full-text search over answers (FTS5)."),
+    (
+        "fts_commands",
+        "Full-text search over Bash commands (FTS5).",
+    ),
+    (
+        "fts_paths",
+        "Full-text search over changed file paths (FTS5), one row per change.",
+    ),
+    ("fts_notes", "Full-text search over notes (FTS5)."),
+    ("fts.text", "The searchable text."),
+    ("fts.session_id", "The session."),
+    ("fts.turn", "The turn."),
+    ("fts.seq", "The log line."),
+];
+
+/// The comment for a table (`table`) or a column (`table.column`).
+pub fn comment(key: &str) -> Option<&'static str> {
+    let shared = key
+        .strip_prefix("fts_")
+        .and_then(|rest| rest.split_once('.'))
+        .map(|(_, col)| format!("fts.{col}"));
+    let key = shared.as_deref().unwrap_or(key);
+    COMMENTS.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
+}
+
+/// `docs/SCHEMA.md`, generated from the schema and [`COMMENTS`].
+pub fn schema_markdown(conn: &Connection) -> rusqlite::Result<String> {
+    let mut out = vec![
+        "# Database schema".to_string(),
+        String::new(),
+        "Generated from the code (`crates/core/src/store/db.rs`); a test fails when it is stale.".to_string(),
+        format!("Schema version {SCHEMA_VERSION}. The file is `<app dir>/ccboard.sqlite`. Every table except"),
+        "notes, bookmarks, layouts, settings and approvals is rebuilt from the archive by `ccboard reindex`.".to_string(),
+        "Query it with `ccboard query \"<sql>\"` (read-only).".to_string(),
+    ];
+    let mut stmt = conn.prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+         AND name NOT GLOB 'fts_*_*' ORDER BY rowid",
+    )?;
+    let tables: Vec<String> = stmt
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for table in tables {
+        out.extend([String::new(), format!("## {table}"), String::new()]);
+        out.push(comment(&table).unwrap_or("").to_string());
+        out.extend([
+            String::new(),
+            "| column | type | meaning |".to_string(),
+            "|---|---|---|".to_string(),
+        ]);
+        let mut cols = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+        let rows = cols.query_map([], |r| Ok((r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
+        for row in rows {
+            let (name, kind) = row?;
+            let meaning = comment(&format!("{table}.{name}")).unwrap_or("");
+            let kind = if kind.is_empty() {
+                "any"
+            } else {
+                kind.as_str()
+            };
+            out.push(format!("| `{name}` | {kind} | {meaning} |"));
+        }
+    }
+    Ok(out.join("\n") + "\n")
+}

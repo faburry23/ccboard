@@ -58,6 +58,8 @@ enum Command {
     Clean(queries::CleanArgs),
     /// Rebuild the database from the archive.
     Reindex,
+    /// Run a read-only SQL query on the database (see docs/SCHEMA.md).
+    Query(queries::QueryArgs),
     /// The ccboard processes running on this machine (and stopping them).
     Ps(ps::Args),
     /// The hook Claude Code runs (reads JSON on stdin, prints nothing, exits 0).
@@ -93,6 +95,7 @@ fn run(command: Command) -> anyhow::Result<u8> {
         Command::Export(a) => queries::export(&a)?,
         Command::Clean(a) => queries::clean(&a)?,
         Command::Reindex => queries::reindex()?,
+        Command::Query(a) => queries::query(&a)?,
         Command::Ps(a) => ps::run(&a)?,
         Command::Hook(a) => hook::run(&a),
         Command::Init(a) => init::run(&a)?,
