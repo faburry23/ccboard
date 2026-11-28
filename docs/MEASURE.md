@@ -30,4 +30,14 @@ Claude was doing.
 
 ## Results
 
-None yet.
+### 2026-11-28 · step 1.5 · on top of 7fcbf03 · Apple M1, macOS 27.0.1
+
+| What | Measured | Budget |
+|---|---|---|
+| Replay of a 228 MB / 30,000-line log (generated from fixture shapes; release build) | first batch 0.11 s, complete 0.37 s | complete under 2 s (step 1.5) |
+| One follower on a quiet log (`ccboard follow`, release), 60 s, one sample per second | 0.0 % avg CPU (0.1 % peak), 8.3 MB RSS | 0.0 % CPU, under 30 MB RSS |
+
+How: `cargo test --release -p ccboard-core --test replay_speed -- --ignored --nocapture`;
+`ccboard follow --session <copy of mixed.jsonl>` with `CLAUDE_CONFIG_DIR` and `CCBOARD_DIR`
+pointing at empty folders, then `make measure MEASURE_ARGS="<pid> --seconds 60"`. Claude was
+not involved.

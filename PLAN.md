@@ -763,7 +763,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   **Test:** port the tests; add `tests/real_logs.rs` behind `CCBOARD_REAL_LOGS=1`.
   **Done when:** `CCBOARD_REAL_LOGS=1 cargo test -p ccboard-core --test real_logs`
   reports zero skipped on every local log, printing counts only.
-- [ ] **1.5 Follower** (M)
+- [x] **1.5 Follower** (M)
   **Do:** `follow/`: `locator.rs`, `tailer.rs` (notify + 1 s fallback; replaced and
   truncated file detection), `status.rs` (file plus inference rules of 7.2), `wake.rs`,
   `follower.rs` emitting batches with `replay`.
@@ -1149,6 +1149,16 @@ One line per decision the plan did not make: date, step, decision, why.
 - 2026-11-28 · 1.4 · The hook's carry-over text is recognised by "Open to-dos carried over by
   ccboard" (what step 1.10's hook will print) and by the previous tool's wording, for imported
   archives. `ContextInfo.text` holds the model id for `Model`; the names are in `items`.
+- 2026-11-28 · 1.5 · Pointer files are `<app dir>/sessions/<id>.json` (`transcript_path`, `cwd`,
+  `session_id`, `time`); `any` follows the newest pointer, else the newest log. A live file whose
+  pid is dead means `not_running`; inference (7.2) applies only when no live file names the
+  session. Replaced files are told apart by inode on Unix only. The follower is polled; callers
+  wait on `follow::watch::Watch` (notify on the log folder, Claude's sessions folder and the app
+  folder; 1 s polling when a folder cannot be watched). `ccboard measure` (section 15) and a
+  hidden `ccboard follow` that prints counts arrive here because this step's measurement needs
+  them; `measure --find` matches processes by program name, so `sh -c` wrappers and `cargo`
+  are not counted. New dependencies from section 4: `notify` 7, `sysinfo` 0.37, `directories`,
+  `clap`, `anyhow`.
 
 ---
 

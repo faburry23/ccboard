@@ -1,0 +1,94 @@
+//! Replay speed (PLAN 1.5): a 220 MB, 30k-line log must replay in under 2 s on the
+//! owner's Mac. Slow in a debug build, so it is opt-in:
+//!
+//! `cargo test --release -p ccboard-core --test replay_speed -- --ignored --nocapture`
+
+mod common;
+
+use std::io::Write;
+use std::time::Instant;
+
+use ccboard_core::follow::{Follower, Options, Session, Source};
+use ccboard_core::paths::Dirs;
+use common::{TempDir, fixtures};
+use serde_json::{Value, json};
+
+/// Groups of three lines (prompt, Bash call, large result) shaped like the fixtures.
+fn write_log(path: &std::path::Path, groups: usize, output_bytes: usize) -> (u64, usize) {
+    let fixture = std::fs::read_to_string(fixtures().join("mixed.jsonl")).unwrap();
+    let envelope: Value = serde_json::from_str(fixture.lines().next().unwrap()).unwrap();
+    let mut file = std::io::BufWriter::new(std::fs::File::create(path).unwrap());
+    let output: String = "x".repeat(output_bytes - 1) + "\n";
+    let mut lines = 0;
+    for g in 0..groups {
+        let id = format!("toolu_{g}");
+        let ts = format!("2026-11-24T10:{:02}:{:02}.000Z", (g / 60) % 60, g % 60);
+        let with = |extra: Value| {
+            let mut line = envelope.clone();
+            line.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            line["timestamp"] = json!(ts);
+            line
+        };
+        let prompt = with(
+            json!({"type": "user", "message": {"role": "user", "content": format!("prompt {g}")}}),
+        );
+        let call = with(
+            json!({"type": "assistant", "message": {"role": "assistant", "stop_reason": "tool_use",
+            "content": [{"type": "tool_use", "id": id, "name": "Bash", "input": {"command": "make test"}}]}}),
+        );
+        let result = with(json!({"type": "user",
+            "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": id, "content": output, "is_error": false}]},
+            "toolUseResult": {"stdout": output, "stderr": "", "interrupted": false}}));
+        for line in [prompt, call, result] {
+            serde_json::to_writer(&mut file, &line).unwrap();
+            file.write_all(b"\n").unwrap();
+            lines += 1;
+        }
+    }
+    file.flush().unwrap();
+    (std::fs::metadata(path).unwrap().len(), lines)
+}
+
+#[test]
+#[ignore]
+fn replay_of_a_220_mb_log() {
+    let tmp = TempDir::new();
+    let path = tmp.join("big.jsonl");
+    let (bytes, lines) = write_log(&path, 10_000, 11_000);
+    let dirs = Dirs {
+        claude: tmp.join("claude"),
+        app: tmp.join("app"),
+    };
+    let session = Session {
+        path,
+        session_id: "big".into(),
+        source: Source::Explicit,
+        started: 0.0,
+        active: 0.0,
+    };
+    let start = Instant::now();
+    let mut follower = Follower::new(session, &dirs, Options::default());
+    let mut events = 0;
+    let mut first = None;
+    loop {
+        let batch = follower.poll();
+        if first.is_none() && !batch.events.is_empty() {
+            first = Some(start.elapsed());
+        }
+        events += batch.events.len();
+        if !follower.replaying() {
+            break;
+        }
+    }
+    let total = start.elapsed();
+    println!(
+        "{:.0} MB, {lines} lines, {events} events: first batch {:.2} s, complete {:.2} s",
+        bytes as f64 / 1e6,
+        first.unwrap().as_secs_f64(),
+        total.as_secs_f64()
+    );
+    assert!(bytes > 220_000_000 && lines == 30_000);
+    assert!(total.as_secs_f64() < 2.0, "replay took {total:?}");
+}

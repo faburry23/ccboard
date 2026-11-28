@@ -56,6 +56,13 @@ impl<V> BoundedMap<V> {
         Some(value)
     }
 
+    /// The values, oldest first.
+    pub fn values(&self) -> Vec<&V> {
+        let ids = self.order.values();
+        ids.filter_map(|id| self.entries.get(id).map(|(_, v)| v))
+            .collect()
+    }
+
     /// True when the id is in the map.
     pub fn contains(&self, id: &str) -> bool {
         self.entries.contains_key(id)

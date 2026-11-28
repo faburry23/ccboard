@@ -62,3 +62,65 @@ macro_rules! events_of {
             .collect::<Vec<_>>()
     };
 }
+
+/// A folder under the system's temp folder, removed when dropped.
+pub struct TempDir(pub PathBuf);
+
+impl TempDir {
+    /// A new empty folder.
+    pub fn new() -> Self {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .subsec_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("ccboard-test-{}-{n}-{nanos}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // Canonical, so it compares equal to what the locator resolves (/private/var on macOS).
+        Self(std::fs::canonicalize(&dir).unwrap())
+    }
+
+    /// A path inside the folder.
+    pub fn join(&self, part: &str) -> PathBuf {
+        self.0.join(part)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Waits until `cond` holds, checking often, failing after `timeout`.
+pub fn wait_until(mut cond: impl FnMut() -> bool, timeout: std::time::Duration, what: &str) {
+    let deadline = std::time::Instant::now() + timeout;
+    while !cond() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "timed out waiting for {what}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5)); // the poll interval, not a wait
+    }
+}
+
+/// Sets a file's modification time to `secs` seconds since 1970.
+pub fn set_mtime(path: &std::path::Path, secs: f64) {
+    let time = std::time::UNIX_EPOCH + std::time::Duration::from_secs_f64(secs);
+    let file = std::fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(time).unwrap();
+}
+
+/// Appends bytes to a file, creating it.
+pub fn append(path: &std::path::Path, data: &[u8]) {
+    use std::io::Write;
+    let mut file = std::fs::File::options()
+        .create(true)
+        .append(true)
+        .open(path)
+        .unwrap();
+    file.write_all(data).unwrap();
+}

@@ -1,0 +1,436 @@
+//! Find the session log to follow, scoped to a project folder (PLAN 7.2).
+//!
+//! For project P, a session belongs to P when it was started with `cwd` = P. Sources,
+//! in order, each giving candidates with a start time and an activity time:
+//!
+//! 1. pointer files `<app dir>/sessions/<session-id>.json` written by the hook;
+//! 2. live processes `<claude dir>/sessions/<pid>.json` whose pid is alive;
+//! 3. the `.jsonl` files in P's log folder `<claude dir>/projects/<encoded P>/`.
+//!
+//! On the first lookup the most recently active candidate wins. After that the choice
+//! is sticky: it switches only to a session that started (or resumed) after the
+//! current one was picked, so two sessions writing at once do not make it flap, and
+//! sessions in other projects never take over. When P has no sessions, the parent
+//! folders are tried (started in `P/src`, it still finds P).
+
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+use serde_json::Value;
+
+use super::status::pid_alive;
+use crate::paths::{Dirs, birth, mtime, now_secs};
+
+/// Seconds between looks for a project's log folder under another name.
+const SCAN_EVERY: f64 = 30.0;
+
+/// Where a session was found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Source {
+    /// A pointer file written by the hook.
+    Pointer,
+    /// A live Claude Code process.
+    Live,
+    /// A log file in the project's folder.
+    File,
+    /// Named by the user (`--session`).
+    Explicit,
+    /// The newest session anywhere (`any`).
+    Any,
+}
+
+/// A session log to follow.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Session {
+    /// The `.jsonl` log (it may not exist yet).
+    pub path: PathBuf,
+    /// The session id.
+    pub session_id: String,
+    /// Where it was found.
+    pub source: Source,
+    /// When it started or was resumed, in seconds since 1970.
+    pub started: f64,
+    /// Its last sign of activity, in seconds since 1970.
+    pub active: f64,
+}
+
+/// What to follow.
+#[derive(Debug, Clone)]
+pub enum Target {
+    /// The session of a project folder.
+    Project(PathBuf),
+    /// The newest session anywhere.
+    Any,
+    /// A session id or log path.
+    Explicit(String),
+}
+
+/// Claude Code's project-folder name: every character outside `[A-Za-z0-9-]` is `-`.
+pub fn encode_project(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    text.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect()
+}
+
+/// Picks the session to follow, and notices when a newer one starts.
+pub struct Locator {
+    dirs: Dirs,
+    target: Target,
+    clock: Box<dyn Fn() -> f64 + Send>,
+    current: Option<Session>,
+    locked_at: f64,
+    level: Option<PathBuf>,
+    dir_cwd: HashMap<String, String>,
+    next_scan: f64,
+}
+
+impl Locator {
+    /// A locator for `target` in `dirs`.
+    pub fn new(dirs: Dirs, target: Target) -> Self {
+        Self::with_clock(dirs, target, Box::new(now_secs))
+    }
+
+    /// A locator whose idea of "now" is `clock` (tests).
+    pub fn with_clock(dirs: Dirs, target: Target, clock: Box<dyn Fn() -> f64 + Send>) -> Self {
+        let target = match target {
+            Target::Project(p) => Target::Project(std::fs::canonicalize(&p).unwrap_or(p)),
+            other => other,
+        };
+        Self {
+            dirs,
+            target,
+            clock,
+            current: None,
+            locked_at: 0.0,
+            level: None,
+            dir_cwd: HashMap::new(),
+            next_scan: 0.0,
+        }
+    }
+
+    /// The session to follow now. Compare with the previous value to notice a switch.
+    pub fn poll(&mut self) -> Option<Session> {
+        match self.target.clone() {
+            Target::Explicit(name) => {
+                if self.current.is_none() {
+                    self.current = Some(self.explicit(&name));
+                }
+            }
+            Target::Any => self.poll_any(),
+            Target::Project(project) => self.poll_project(&project),
+        }
+        self.current.clone()
+    }
+
+    /// The project folder the session was found for (the folder or a parent of it).
+    pub fn project(&self) -> Option<PathBuf> {
+        match &self.target {
+            Target::Project(p) => Some(self.level.clone().unwrap_or_else(|| p.clone())),
+            _ => None,
+        }
+    }
+
+    fn poll_project(&mut self, project: &Path) {
+        let mut levels: Vec<PathBuf> = project.ancestors().map(Path::to_path_buf).collect();
+        if let Some(level) = &self.level
+            && let Some(i) = levels.iter().position(|l| l == level)
+        {
+            levels.truncate(i + 1); // only this level or more specific ones may take over
+        }
+        for level in levels {
+            let candidates = self.candidates(&level);
+            if candidates.is_empty() {
+                continue;
+            }
+            let Some(current) = self.current.clone() else {
+                let best = candidates.into_iter().max_by(by_activity).unwrap();
+                self.lock(best, level);
+                return;
+            };
+            let newer = candidates
+                .into_iter()
+                .filter(|s| s.started > self.locked_at && s.path != current.path)
+                .max_by(|a, b| a.started.total_cmp(&b.started));
+            if let Some(best) = newer {
+                self.lock(best, level);
+                return;
+            }
+            if self.level.as_ref() == Some(&level) {
+                return;
+            }
+        }
+    }
+
+    fn lock(&mut self, session: Session, level: PathBuf) {
+        self.locked_at = (self.clock)().max(session.started);
+        self.current = Some(session);
+        self.level = Some(level);
+    }
+
+    fn candidates(&mut self, folder: &Path) -> Vec<Session> {
+        let logs_dir = self.project_dir(folder);
+        let mut out = self.pointers(folder);
+        out.extend(self.live(folder, &logs_dir));
+        for path in jsonl_files(&logs_dir) {
+            let session_id = stem(&path);
+            out.push(Session {
+                started: birth(&path),
+                active: mtime(&path),
+                session_id,
+                source: Source::File,
+                path,
+            });
+        }
+        out
+    }
+
+    /// Pointer files whose `cwd` is this folder.
+    fn pointers(&self, folder: &Path) -> Vec<Session> {
+        let mut out = Vec::new();
+        for file in json_files(&self.dirs.app.join("sessions")) {
+            let Some(d) = read_json(&file) else { continue };
+            if d.get("cwd").and_then(Value::as_str) != Some(&*folder.to_string_lossy()) {
+                continue;
+            }
+            let Some(path) = d
+                .get("transcript_path")
+                .and_then(Value::as_str)
+                .map(PathBuf::from)
+            else {
+                continue;
+            };
+            let id = d
+                .get("session_id")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            let t = mtime(&file);
+            out.push(Session {
+                session_id: id.unwrap_or_else(|| stem(&path)),
+                source: Source::Pointer,
+                started: t,
+                active: t.max(mtime(&path)),
+                path,
+            });
+        }
+        out
+    }
+
+    /// Live Claude Code processes started in this folder.
+    fn live(&self, folder: &Path, logs_dir: &Path) -> Vec<Session> {
+        let mut out = Vec::new();
+        for file in json_files(&self.dirs.claude.join("sessions")) {
+            let Some(d) = read_json(&file) else { continue };
+            let Some(id) = d
+                .get("sessionId")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+            else {
+                continue;
+            };
+            if d.get("cwd").and_then(Value::as_str) != Some(&*folder.to_string_lossy()) {
+                continue;
+            }
+            let pid = d
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|p| u32::try_from(p).ok());
+            if !pid.is_some_and(pid_alive) {
+                continue;
+            }
+            let path = logs_dir.join(format!("{id}.jsonl"));
+            let started = d.get("startedAt").and_then(Value::as_f64).unwrap_or(0.0) / 1000.0;
+            out.push(Session {
+                session_id: id.to_string(),
+                source: Source::Live,
+                active: started.max(mtime(&path)),
+                started,
+                path,
+            });
+        }
+        out
+    }
+
+    /// Where Claude Code keeps this folder's logs: the encoded name, or, when no folder
+    /// has that name, the folder whose logs record this folder as their `cwd`.
+    fn project_dir(&mut self, folder: &Path) -> PathBuf {
+        let projects = self.dirs.claude.join("projects");
+        let encoded = projects.join(encode_project(folder));
+        if encoded.is_dir() {
+            return encoded;
+        }
+        let now = (self.clock)();
+        if now >= self.next_scan {
+            self.next_scan = now + SCAN_EVERY;
+            self.learn_cwds(&projects);
+        }
+        let want = folder.to_string_lossy();
+        let found = self.dir_cwd.iter().find(|(_, cwd)| **cwd == want);
+        found.map_or(encoded, |(name, _)| projects.join(name))
+    }
+
+    fn learn_cwds(&mut self, projects: &Path) {
+        let Ok(entries) = std::fs::read_dir(projects) else {
+            return;
+        };
+        for sub in entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
+            let name = sub
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
+            if self.dir_cwd.contains_key(&name) {
+                continue;
+            }
+            let newest = jsonl_files(&sub)
+                .into_iter()
+                .max_by(|a, b| mtime(a).total_cmp(&mtime(b)));
+            if let Some(cwd) = newest.as_deref().and_then(first_cwd) {
+                self.dir_cwd.insert(name, cwd);
+            }
+        }
+    }
+
+    fn explicit(&self, name: &str) -> Session {
+        let mut path = PathBuf::from(name);
+        if path.extension().is_none_or(|e| e != "jsonl") && !path.exists() {
+            let projects = self.dirs.claude.join("projects");
+            let hit = subdirs(&projects)
+                .into_iter()
+                .map(|d| d.join(format!("{name}.jsonl")))
+                .find(|p| p.exists());
+            if let Some(hit) = hit {
+                path = hit;
+            }
+        }
+        Session {
+            session_id: stem(&path),
+            source: Source::Explicit,
+            started: birth(&path),
+            active: mtime(&path),
+            path,
+        }
+    }
+
+    /// The newest pointer, else the newest log anywhere.
+    fn poll_any(&mut self) {
+        let pointers = json_files(&self.dirs.app.join("sessions"));
+        let newest_pointer = pointers.iter().max_by(|a, b| mtime(a).total_cmp(&mtime(b)));
+        let from_pointer = newest_pointer.and_then(|p| {
+            let path = read_json(p)?
+                .get("transcript_path")?
+                .as_str()
+                .map(PathBuf::from)?;
+            Some((path, mtime(p)))
+        });
+        let found = from_pointer.or_else(|| {
+            let logs = subdirs(&self.dirs.claude.join("projects"))
+                .into_iter()
+                .flat_map(|d| jsonl_files(&d));
+            let newest = logs.max_by(|a, b| mtime(a).total_cmp(&mtime(b)))?;
+            let started = birth(&newest);
+            Some((newest, started))
+        });
+        let Some((path, started)) = found else { return };
+        if self.current.as_ref().is_none_or(|c| c.path != path) {
+            self.current = Some(Session {
+                session_id: stem(&path),
+                source: Source::Any,
+                started,
+                active: mtime(&path),
+                path,
+            });
+        }
+    }
+}
+
+fn by_activity(a: &Session, b: &Session) -> std::cmp::Ordering {
+    a.active
+        .total_cmp(&b.active)
+        .then(a.started.total_cmp(&b.started))
+}
+
+fn stem(path: &Path) -> String {
+    path.file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn read_json(path: &Path) -> Option<Value> {
+    let d: Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+    d.is_object().then_some(d)
+}
+
+fn files_with(dir: &Path, ext: &str) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let paths = entries.flatten().map(|e| e.path());
+    paths
+        .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == ext))
+        .collect()
+}
+
+fn json_files(dir: &Path) -> Vec<PathBuf> {
+    files_with(dir, "json")
+}
+
+fn jsonl_files(dir: &Path) -> Vec<PathBuf> {
+    files_with(dir, "jsonl")
+}
+
+fn subdirs(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect()
+}
+
+/// The `cwd` recorded in the first 50 lines of a session log.
+fn first_cwd(log: &Path) -> Option<String> {
+    let file = std::fs::File::open(log).ok()?;
+    for line in BufReader::new(file).split(b'\n').take(50) {
+        let line = line.ok()?;
+        if !line.windows(5).any(|w| w == b"\"cwd\"") {
+            continue;
+        }
+        let d: Value = serde_json::from_slice(&line).ok()?;
+        return d.get("cwd").and_then(Value::as_str).map(str::to_string);
+    }
+    None
+}
+
+/// Folders of the most recently active sessions (the `cwd` in their logs), newest first.
+pub fn recent_projects(claude_dir: &Path, limit: usize) -> Vec<String> {
+    let mut logs: Vec<PathBuf> = subdirs(&claude_dir.join("projects"))
+        .iter()
+        .flat_map(|d| jsonl_files(d))
+        .collect();
+    logs.sort_by(|a, b| mtime(b).total_cmp(&mtime(a)));
+    let mut out: Vec<String> = Vec::new();
+    for log in logs {
+        if out.len() >= limit {
+            break;
+        }
+        if let Some(cwd) = first_cwd(&log)
+            && !out.contains(&cwd)
+        {
+            out.push(cwd);
+        }
+    }
+    out
+}

@@ -1,0 +1,320 @@
+//! The follower and the live status, ported from the reference's tests, plus the
+//! status inference rules and a growing log seen through file-system notifications.
+
+mod common;
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use ccboard_core::adapter::Adapter;
+use ccboard_core::follow::status::{LogFacts, StatusReader, infer};
+use ccboard_core::follow::tailer::Tailer;
+use ccboard_core::follow::watch::Watch;
+use ccboard_core::follow::{Follower, LiveState, Options, Session, Source};
+use ccboard_core::model::Event;
+use ccboard_core::paths::{Dirs, now_secs};
+use common::{TempDir, append, fixtures, parse_bytes, set_mtime, wait_until};
+use serde_json::json;
+
+struct Setup {
+    tmp: TempDir,
+    dirs: Dirs,
+}
+
+fn setup() -> Setup {
+    let tmp = TempDir::new();
+    let dirs = Dirs {
+        claude: tmp.join("claude"),
+        app: tmp.join("app"),
+    };
+    std::fs::create_dir_all(dirs.claude.join("sessions")).unwrap();
+    std::fs::create_dir_all(&dirs.app).unwrap();
+    Setup { tmp, dirs }
+}
+
+impl Setup {
+    fn session(&self, fixture: &str) -> Session {
+        let path = self.tmp.join(fixture);
+        std::fs::copy(fixtures().join(fixture), &path).unwrap();
+        session_at(path)
+    }
+
+    fn live_file(&self, body: serde_json::Value) {
+        std::fs::write(self.dirs.claude.join("sessions/1.json"), body.to_string()).unwrap();
+    }
+}
+
+fn session_at(path: PathBuf) -> Session {
+    Session {
+        path,
+        session_id: "s1".into(),
+        source: Source::Explicit,
+        started: 0.0,
+        active: 0.0,
+    }
+}
+
+fn drain(f: &mut Follower) -> Vec<Event> {
+    let mut events = Vec::new();
+    loop {
+        let batch = f.poll();
+        events.extend(batch.events);
+        if !f.replaying() && batch.read == 0 {
+            return events;
+        }
+    }
+}
+
+fn direct(path: &Path) -> Vec<Event> {
+    parse_bytes(&std::fs::read(path).unwrap()).1
+}
+
+// ---- replay ---------------------------------------------------------------------------
+
+#[test]
+fn replay_equals_feeding_the_adapter_directly() {
+    let s = setup();
+    let session = s.session("mixed.jsonl");
+    let mut f = Follower::new(session.clone(), &s.dirs, Options::default());
+    let first = f.poll();
+    assert!(first.replay, "replaying until caught up");
+    let mut events = first.events;
+    events.extend(drain(&mut f));
+    let want = direct(&session.path);
+    assert_eq!(events, want);
+    assert_eq!(f.history().cloned().collect::<Vec<_>>(), want);
+    assert!(!f.replaying());
+    assert!(f.adapter().meta().turns > 0);
+}
+
+#[test]
+fn replay_in_small_reads_gives_the_same_events() {
+    let s = setup();
+    let session = s.session("mixed.jsonl");
+    let small = |path: &Path, offset| Tailer::with_chunk(path, offset, 512);
+    let mut f = Follower::with_tailer(session.clone(), &s.dirs, Options::default(), small);
+    assert_eq!(drain(&mut f), direct(&session.path));
+}
+
+#[test]
+fn a_growing_log() {
+    let s = setup();
+    let path = s.tmp.join("grow.jsonl");
+    append(
+        &path,
+        b"{\"type\":\"user\",\"message\":{\"content\":\"one\"}}\n{\"type\":\"user\",\"mess",
+    );
+    let mut f = Follower::new(session_at(path.clone()), &s.dirs, Options::default());
+    assert_eq!(drain(&mut f).len(), 1, "the partial line waits");
+    append(&path, b"age\":{\"content\":\"two\"}}\n");
+    let events = drain(&mut f);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].turn, 2);
+}
+
+#[test]
+fn file_system_notifications_report_a_growing_log() {
+    let s = setup();
+    let path = s.tmp.join("watched.jsonl");
+    append(&path, b"");
+    let watch = Watch::new(&[s.tmp.0.as_path()]);
+    assert!(watch.watching);
+    let mut f = Follower::new(session_at(path.clone()), &s.dirs, Options::default());
+    drain(&mut f);
+    append(
+        &path,
+        b"{\"type\":\"user\",\"message\":{\"content\":\"hi\"}}\n",
+    );
+    let mut events = Vec::new();
+    wait_until(
+        || {
+            if watch.wait(Duration::from_millis(100)) {
+                events.extend(f.poll().events);
+            }
+            !events.is_empty()
+        },
+        Duration::from_secs(5),
+        "a notification for the appended line",
+    );
+    assert_eq!(events.len(), 1);
+}
+
+#[test]
+fn tail_skips_the_history_but_keeps_turn_numbers() {
+    let s = setup();
+    let session = s.session("mixed.jsonl");
+    let mut f = Follower::new(session.clone(), &s.dirs, Options { tail: true });
+    assert!(drain(&mut f).is_empty(), "nothing new to show");
+    let turns = f.adapter().meta().turns;
+    append(
+        &session.path,
+        b"{\"type\":\"user\",\"timestamp\":\"2026-11-24T12:00:00.000Z\",\"message\":{\"role\":\"user\",\"content\":\"next\"}}\n",
+    );
+    let new = drain(&mut f);
+    assert_eq!(f.adapter().meta().turns, turns + 1);
+    assert_eq!(new.last().unwrap().turn, turns + 1);
+}
+
+#[test]
+fn truncation_sets_reset_and_starts_over() {
+    let s = setup();
+    let session = s.session("mixed.jsonl");
+    let mut f = Follower::new(session.clone(), &s.dirs, Options::default());
+    drain(&mut f);
+    let data = std::fs::read(&session.path).unwrap();
+    let first = &data[..data.iter().position(|b| *b == b'\n').unwrap() + 1];
+    std::fs::write(&session.path, first).unwrap();
+    let batch = f.poll();
+    assert!(batch.reset && batch.replay);
+    assert_eq!(batch.events, direct(&session.path));
+    assert_eq!(f.history().cloned().collect::<Vec<_>>(), batch.events);
+}
+
+#[test]
+fn a_replaced_file_starts_over() {
+    let s = setup();
+    let session = s.session("mixed.jsonl");
+    let mut f = Follower::new(session.clone(), &s.dirs, Options::default());
+    drain(&mut f);
+    let other = s.tmp.join("other.jsonl");
+    std::fs::copy(fixtures().join("tasks.jsonl"), &other).unwrap();
+    std::fs::rename(&other, &session.path).unwrap();
+    let batch = f.poll();
+    assert!(batch.reset);
+    let mut events = batch.events;
+    events.extend(drain(&mut f));
+    assert_eq!(events, direct(&session.path));
+}
+
+#[test]
+fn events_of_turn() {
+    let s = setup();
+    let mut f = Follower::new(s.session("mixed.jsonl"), &s.dirs, Options::default());
+    drain(&mut f);
+    let two = f.events_of_turn(2, None).unwrap();
+    assert_eq!(two[0].turn, 2);
+    assert_eq!(f.events_of_turn(2, Some(1)).unwrap().len(), 1);
+    assert!(f.events_of_turn(999, None).is_none());
+}
+
+// ---- live status ----------------------------------------------------------------------
+
+#[test]
+fn live_status_states() {
+    let s = setup();
+    let me = std::process::id();
+    let now = (now_secs() * 1000.0) as i64;
+    let mut reader = StatusReader::new(&s.dirs.claude, "s");
+    let read = |reader: &mut StatusReader| reader.read(LogFacts::default());
+    s.live_file(json!({"pid": me, "sessionId": "s", "status": "busy", "statusUpdatedAt": now}));
+    assert_eq!(read(&mut reader).state, LiveState::Working);
+    s.live_file(json!({"pid": me, "sessionId": "s", "status": "idle", "statusUpdatedAt": now}));
+    assert_eq!(read(&mut reader).state, LiveState::YourTurn);
+    s.live_file(
+        json!({"pid": me, "sessionId": "s", "status": "waiting", "waitingFor": "permission prompt",
+                       "statusUpdatedAt": now}),
+    );
+    let st = read(&mut reader);
+    assert_eq!(st.state, LiveState::NeedsApproval);
+    assert_eq!(
+        (st.detail.as_deref(), st.since, st.inferred),
+        (Some("permission prompt"), Some(now), false)
+    );
+    s.live_file(
+        json!({"pid": me, "sessionId": "s", "status": "waiting", "waitingFor": "dialog open"}),
+    );
+    assert_eq!(read(&mut reader).state, LiveState::NeedsInput);
+}
+
+#[test]
+fn other_sessions_and_dead_processes() {
+    let s = setup();
+    std::fs::write(
+        s.dirs.claude.join("sessions/1.json"),
+        json!({"pid": std::process::id(), "sessionId": "other", "status": "busy"}).to_string(),
+    )
+    .unwrap();
+    std::fs::write(
+        s.dirs.claude.join("sessions/2.json"),
+        json!({"pid": 999_999_999u32, "sessionId": "s", "status": "busy"}).to_string(),
+    )
+    .unwrap();
+    let busy_log = LogFacts {
+        open_call: true,
+        ..LogFacts::default()
+    };
+    let st = StatusReader::new(&s.dirs.claude, "s").read(busy_log);
+    assert_eq!(
+        (st.state, st.inferred),
+        (LiveState::NotRunning, false),
+        "its process is gone"
+    );
+}
+
+#[test]
+fn inference_when_claude_code_wrote_no_live_file() {
+    let facts = |open_question, open_call, answered| LogFacts {
+        open_question,
+        open_call,
+        answered,
+    };
+    assert_eq!(infer(facts(true, true, false)).state, LiveState::NeedsInput);
+    assert_eq!(infer(facts(false, true, false)).state, LiveState::Working);
+    assert_eq!(infer(facts(false, false, true)).state, LiveState::YourTurn);
+    assert_eq!(
+        infer(facts(false, false, false)).state,
+        LiveState::NotRunning
+    );
+    assert!(infer(facts(false, false, false)).inferred);
+}
+
+#[test]
+fn the_follower_infers_from_its_log() {
+    let s = setup();
+    let path = s.tmp.join("infer.jsonl");
+    let call = json!({"type": "assistant", "message": {"stop_reason": "tool_use",
+        "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "make"}}]}});
+    append(&path, format!("{call}\n").as_bytes());
+    let mut f = Follower::new(session_at(path.clone()), &s.dirs, Options::default());
+    let batch = f.poll();
+    assert_eq!(batch.status.unwrap().state, LiveState::Working);
+    assert_eq!(f.doing(), "$ make");
+    let result = json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}});
+    let answer = json!({"type": "assistant", "message": {"stop_reason": "end_turn", "content": [{"type": "text", "text": "Built."}]}});
+    append(&path, format!("{result}\n{answer}\n").as_bytes());
+    touch_wake(&s.dirs.app);
+    assert_eq!(f.poll().status.unwrap().state, LiveState::YourTurn);
+    assert_eq!(f.doing(), "");
+}
+
+fn touch_wake(app: &Path) {
+    let wake = app.join("wake");
+    std::fs::write(&wake, b"").unwrap();
+    set_mtime(&wake, now_secs() + 1.0); // a different time than any earlier touch
+}
+
+#[test]
+fn status_is_read_once_a_second_unless_woken() {
+    let s = setup();
+    let me = std::process::id();
+    s.live_file(json!({"pid": me, "sessionId": "s1", "status": "busy"}));
+    let mut f = Follower::new(s.session("mixed.jsonl"), &s.dirs, Options::default());
+    assert_eq!(f.poll().status.unwrap().state, LiveState::Working);
+    s.live_file(json!({"pid": me, "sessionId": "s1", "status": "idle"}));
+    for _ in 0..5 {
+        assert!(
+            f.poll().status.is_none(),
+            "within the second: not read again"
+        );
+    }
+    touch_wake(&s.dirs.app); // what the hook does on Notification and Stop
+    assert_eq!(f.poll().status.unwrap().state, LiveState::YourTurn);
+}
+
+#[test]
+fn skipped_counts_reach_the_caller() {
+    let s = setup();
+    let mut f = Follower::new(s.session("drift.jsonl"), &s.dirs, Options::default());
+    drain(&mut f);
+    assert!(f.adapter().skipped().total() > 0);
+}

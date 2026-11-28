@@ -10,7 +10,7 @@
 ## Next
 - [ ] P1 · PLAN 0.2 CI: workflows written and committed; the box stays open until a push is
   green on three OSes and a test tag produces four artefacts (needs `origin`).
-- [ ] P2 · PLAN 1.5 Follower.
+- [ ] P2 · PLAN 1.6 Derived state.
 
 ## Done at setup (2026-11-28, by the lead)
 - [x] Repository created; `PLAN.md`, `CLAUDE.md`, `.claude/settings.json`, `.gitignore`,

@@ -19,7 +19,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use serde_json::Value;
 
 use super::{Adapter, Skipped};
-use crate::model::{Compaction, ContextKind, CostState, Event, EventBody, Notice, SessionMeta};
+use crate::model::{
+    Compaction, ContextKind, CostState, Event, EventBody, Notice, SessionMeta, ToolCall,
+};
 use bounded::BoundedMap;
 use result::PendingCall;
 pub use result::{DATA_KEYS, RAW_DATA_KEY};
@@ -110,6 +112,11 @@ impl ClaudeAdapter {
             answered: BoundedMap::new(max),
             ..Self::default()
         }
+    }
+
+    /// The calls still waiting for their result, oldest first.
+    pub fn pending_calls(&self) -> Vec<&ToolCall> {
+        self.calls.values().into_iter().map(|p| &p.call).collect()
     }
 
     /// The ids of calls still waiting for their result, oldest first.

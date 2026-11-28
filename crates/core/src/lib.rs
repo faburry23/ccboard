@@ -3,7 +3,9 @@
 #![warn(missing_docs)]
 
 pub mod adapter;
+pub mod follow;
 pub mod model;
+pub mod paths;
 
 /// The version of this crate.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

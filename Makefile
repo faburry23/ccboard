@@ -26,9 +26,11 @@ fmt:
 build:
 	pnpm -C app tauri build
 
-# `ccboard measure` arrives with PLAN section 15; until then this says so.
+# PLAN section 15. Example: make measure MEASURE_ARGS="--find --seconds 600"
+MEASURE_ARGS ?= --find --seconds 60
 measure:
-	@echo "make measure: 'ccboard measure' is not built yet (PLAN section 15)"
+	cargo build --release -q -p ccboard
+	target/release/ccboard measure $(MEASURE_ARGS)
 
 clean:
 	cargo clean

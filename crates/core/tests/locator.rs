@@ -1,0 +1,268 @@
+//! The session locator, ported from the reference's tests, plus `/clear` and a session
+//! without the hook.
+
+mod common;
+
+use std::path::{Path, PathBuf};
+
+use ccboard_core::follow::locator::{Locator, Source, Target, encode_project, recent_projects};
+use ccboard_core::paths::{Dirs, now_secs};
+use common::{TempDir, set_mtime};
+use serde_json::json;
+
+struct Setup {
+    tmp: TempDir,
+    dirs: Dirs,
+}
+
+fn setup() -> Setup {
+    let tmp = TempDir::new();
+    let dirs = Dirs {
+        claude: tmp.join("claude"),
+        app: tmp.join("app"),
+    };
+    for d in ["claude/projects", "claude/sessions", "app/sessions"] {
+        std::fs::create_dir_all(tmp.join(d)).unwrap();
+    }
+    Setup { tmp, dirs }
+}
+
+impl Setup {
+    fn folder(&self, name: &str) -> PathBuf {
+        let p = self.tmp.join(name);
+        std::fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    fn log(&self, project: &Path, id: &str, mtime: Option<f64>) -> PathBuf {
+        let d = self
+            .dirs
+            .claude
+            .join("projects")
+            .join(encode_project(project));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join(format!("{id}.jsonl"));
+        std::fs::write(&p, "{\"type\":\"user\"}\n").unwrap();
+        if let Some(t) = mtime {
+            set_mtime(&p, t);
+        }
+        p
+    }
+
+    /// What the hook writes on SessionStart.
+    fn pointer(&self, project: &Path, log: &Path) {
+        let id = log.file_stem().unwrap().to_string_lossy();
+        let body =
+            json!({"transcript_path": log, "session_id": id, "cwd": project, "time": now_secs()});
+        let p = self.dirs.app.join("sessions").join(format!("{id}.json"));
+        std::fs::write(p, body.to_string()).unwrap();
+    }
+
+    fn locator(&self, target: Target) -> Locator {
+        // "now" a minute ago, so files made during the test count as newer than the lock
+        let past = now_secs() - 60.0;
+        Locator::with_clock(self.dirs.clone(), target, Box::new(move || past))
+    }
+}
+
+fn project(p: &Path) -> Target {
+    Target::Project(p.to_path_buf())
+}
+
+#[test]
+fn encoding_matches_claude_code() {
+    assert_eq!(
+        encode_project(Path::new("/Users/x/Desktop/claude_visual")),
+        "-Users-x-Desktop-claude-visual"
+    );
+    assert_eq!(
+        encode_project(Path::new("/Users/x/Library/Application Support/C")),
+        "-Users-x-Library-Application-Support-C"
+    );
+}
+
+#[test]
+fn nothing_found() {
+    let s = setup();
+    assert!(s.locator(project(&s.folder("proj"))).poll().is_none());
+}
+
+#[test]
+fn most_recently_active_file_wins_at_start_without_a_hook() {
+    let s = setup();
+    let a = s.folder("A");
+    let old = s.log(&a, "old", Some(now_secs() - 3600.0));
+    let new = s.log(&a, "new", Some(now_secs() - 60.0));
+    let found = s.locator(project(&a)).poll().unwrap();
+    assert_eq!((found.path, found.source), (new, Source::File));
+    assert!(old.exists());
+}
+
+#[test]
+fn other_projects_never_take_over() {
+    let s = setup();
+    let (a, b) = (s.folder("A"), s.folder("B"));
+    let sa = s.log(&a, "a1", Some(now_secs() - 60.0));
+    let mut loc = s.locator(project(&a));
+    assert_eq!(loc.poll().unwrap().path, sa);
+    let sb = s.log(&b, "b1", None);
+    s.pointer(&b, &sb);
+    assert_eq!(loc.poll().unwrap().path, sa);
+}
+
+#[test]
+fn switches_when_new_session_starts_in_same_project() {
+    let s = setup();
+    let a = s.folder("A");
+    let first = s.log(&a, "s1", Some(now_secs() - 120.0));
+    let mut loc = Locator::with_clock(s.dirs.clone(), project(&a), Box::new(|| 0.0));
+    assert_eq!(loc.poll().unwrap().path, first);
+    let second = s.log(&a, "s2", None);
+    assert_eq!(loc.poll().unwrap().path, second);
+}
+
+#[test]
+fn activity_in_old_session_does_not_flap() {
+    let s = setup();
+    let a = s.folder("A");
+    let s1 = s.log(&a, "s1", Some(now_secs() - 3600.0));
+    let s2 = s.log(&a, "s2", Some(now_secs() - 60.0));
+    let mut loc = Locator::new(s.dirs.clone(), project(&a));
+    assert_eq!(loc.poll().unwrap().path, s2);
+    set_mtime(&s1, now_secs()); // s1 gets a write
+    assert_eq!(loc.poll().unwrap().path, s2);
+}
+
+#[test]
+fn pointer_for_resumed_session_switches() {
+    let s = setup();
+    let a = s.folder("A");
+    let old = s.log(&a, "old", Some(now_secs() - 3600.0));
+    let cur = s.log(&a, "cur", Some(now_secs() - 10.0));
+    let mut loc = s.locator(project(&a));
+    assert_eq!(loc.poll().unwrap().path, cur);
+    s.pointer(&a, &old); // `claude --resume old` fired the hook
+    let found = loc.poll().unwrap();
+    assert_eq!((found.path, found.source), (old, Source::Pointer));
+}
+
+#[test]
+fn clear_starts_a_new_file_and_pointer() {
+    let s = setup();
+    let a = s.folder("A");
+    let first = s.log(&a, "before-clear", Some(now_secs() - 30.0));
+    s.pointer(&a, &first);
+    let mut loc = s.locator(project(&a));
+    assert_eq!(loc.poll().unwrap().path, first);
+    let fresh = s
+        .dirs
+        .claude
+        .join("projects")
+        .join(encode_project(&a))
+        .join("after-clear.jsonl");
+    s.pointer(&a, &fresh); // /clear: a new session id; its log does not exist yet
+    let found = loc.poll().unwrap();
+    assert_eq!(
+        (found.path, found.session_id.as_str()),
+        (fresh, "after-clear")
+    );
+}
+
+#[test]
+fn pointer_to_not_yet_created_log() {
+    let s = setup();
+    let a = s.folder("A");
+    let future = s
+        .dirs
+        .claude
+        .join("projects")
+        .join(encode_project(&a))
+        .join("fresh.jsonl");
+    s.pointer(&a, &future);
+    let found = s.locator(project(&a)).poll().unwrap();
+    assert_eq!((found.path, found.source), (future, Source::Pointer));
+}
+
+#[test]
+fn live_session_file() {
+    let s = setup();
+    let a = s.folder("A");
+    s.log(&a, "old", Some(now_secs() - 3600.0));
+    let live = json!({"pid": std::process::id(), "sessionId": "live1", "cwd": a,
+                      "startedAt": (now_secs() * 1000.0) as u64});
+    std::fs::write(s.dirs.claude.join("sessions/1.json"), live.to_string()).unwrap();
+    let found = s.locator(project(&a)).poll().unwrap();
+    assert_eq!(
+        (found.session_id.as_str(), found.source),
+        ("live1", Source::Live)
+    );
+}
+
+#[test]
+fn dead_live_session_is_ignored() {
+    let s = setup();
+    let a = s.folder("A");
+    let old = s.log(&a, "old", Some(now_secs() - 3600.0));
+    let dead = json!({"pid": 999_999_999u32, "sessionId": "dead", "cwd": a,
+                      "startedAt": (now_secs() * 1000.0) as u64});
+    std::fs::write(s.dirs.claude.join("sessions/1.json"), dead.to_string()).unwrap();
+    assert_eq!(s.locator(project(&a)).poll().unwrap().path, old);
+}
+
+#[test]
+fn subfolder_walks_up_to_project() {
+    let s = setup();
+    let a = s.folder("A");
+    let src = s.folder("A/src");
+    let log = s.log(&a, "s1", None);
+    let mut loc = s.locator(project(&src));
+    assert_eq!(loc.poll().unwrap().path, log);
+    assert_eq!(loc.project(), Some(a));
+}
+
+#[test]
+fn any_follows_the_newest_pointer() {
+    let s = setup();
+    let (a, b) = (s.folder("A"), s.folder("B"));
+    s.log(&a, "a1", None);
+    let sb = s.log(&b, "b1", Some(now_secs() - 600.0));
+    s.pointer(&b, &sb);
+    assert_eq!(s.locator(Target::Any).poll().unwrap().path, sb);
+}
+
+#[test]
+fn any_without_pointers_takes_the_newest_log() {
+    let s = setup();
+    let (a, b) = (s.folder("A"), s.folder("B"));
+    s.log(&a, "a1", Some(now_secs() - 600.0));
+    let sb = s.log(&b, "b1", Some(now_secs() - 5.0));
+    assert_eq!(s.locator(Target::Any).poll().unwrap().path, sb);
+}
+
+#[test]
+fn explicit_session_id() {
+    let s = setup();
+    let p = s.log(&s.folder("A"), "abc123", None);
+    let found = s.locator(Target::Explicit("abc123".into())).poll().unwrap();
+    assert_eq!((found.path, found.source), (p, Source::Explicit));
+}
+
+#[test]
+fn project_folder_under_another_name_is_found_by_cwd() {
+    let s = setup();
+    let proj = s.folder("work/app");
+    let d = s.dirs.claude.join("projects/named-some-other-way");
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::write(
+        d.join("s1.jsonl"),
+        format!("{}\n", json!({"type": "user", "cwd": proj})),
+    )
+    .unwrap();
+    let found = s.locator(project(&proj)).poll();
+    assert_eq!(found.map(|f| f.path), Some(d.join("s1.jsonl")));
+    assert!(s.locator(project(&s.folder("elsewhere"))).poll().is_none());
+    assert_eq!(
+        recent_projects(&s.dirs.claude, 3),
+        [proj.to_string_lossy().into_owned()]
+    );
+}
