@@ -17,7 +17,10 @@
 - [ ] P3 · PLAN 1.11: written and tested on fixtures; the box stays open for the owner's check:
   `ccboard query "SELECT turn, LENGTH(text) - LENGTH(REPLACE(text,'a','')) AS a_count FROM answers
   WHERE session_id = ? ORDER BY turn" --params <id>` on the imported archive.
-- [ ] P4 · PLAN 3.1 Transport and store.
+- [ ] P4 · PLAN 3.1: done except the look in a real browser (no browser was available to me): run
+  `pnpm -C app build`, `cargo run -p ccboard -- serve` in a project folder, open the URL; the page
+  should show the state and an event count that grows while Claude works.
+- [ ] P5 · PLAN 3.2 Layout and shell.
 
 ## Done at setup (2026-11-28, by the lead)
 - [x] Repository created; `PLAN.md`, `CLAUDE.md`, `.claude/settings.json`, `.gitignore`,

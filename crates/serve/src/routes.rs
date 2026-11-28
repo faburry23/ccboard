@@ -22,9 +22,10 @@ use serde_json::json;
 
 use crate::access::{LOGIN_HEADER, origin_ok, refuse, same};
 
-/// The board's built files.
+/// The board's built files: `app/dist` when the board was built, else the placeholder
+/// page in `board/` (build.rs decides).
 #[derive(RustEmbed)]
-#[folder = "board/"]
+#[folder = "$CCBOARD_BOARD_DIR"]
 struct Board;
 
 /// What every handler can reach.

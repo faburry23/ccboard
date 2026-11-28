@@ -1,0 +1,125 @@
+// The protocol's frames and events as the board sees them (PLAN Appendix A and B;
+// docs/PROTOCOL.md). Unknown frame types and fields are ignored.
+
+export type LiveState =
+  "working" | "your_turn" | "needs_approval" | "needs_input" | "not_running";
+
+/** One event: the common fields, `kind`, and the variant's own fields. */
+export interface BoardEvent {
+  kind: string;
+  turn: number;
+  seq: number;
+  ts?: string | null;
+  sidechain?: boolean;
+  uuid?: string | null;
+  [field: string]: unknown;
+}
+
+export interface SessionInfo {
+  id: string;
+  path: string;
+  cwd?: string | null;
+  project?: string | null;
+  title?: string | null;
+  started?: string | null;
+}
+
+export interface Status {
+  state: LiveState;
+  detail?: string | null;
+  since?: number | null;
+  doing: string;
+}
+
+export type DeltaOp =
+  | { op: "upsert"; key: string; value: unknown }
+  | { op: "remove"; key: string }
+  | { op: "set"; value: unknown };
+
+export type ServerFrame =
+  | {
+      type: "welcome";
+      v: number;
+      server: { version: string; pid: number; started: string };
+    }
+  | {
+      type: "session";
+      sub: string;
+      session: SessionInfo;
+      meta: Record<string, unknown>;
+      switched: boolean;
+    }
+  | { type: "none"; sub: string; project?: string | null; recent: string[] }
+  | {
+      type: "snapshot";
+      sub: string;
+      events: BoardEvent[];
+      more: boolean;
+      tail_seq: number;
+    }
+  | {
+      type: "events";
+      sub: string;
+      events: BoardEvent[];
+      replay: boolean;
+      history: boolean;
+    }
+  | {
+      type: "state";
+      sub: string;
+      slice: string;
+      snapshot?: unknown;
+      delta?: DeltaOp;
+    }
+  | ({ type: "status"; sub: string } & Status)
+  | {
+      type: "select";
+      sub: string;
+      turn: number;
+      call?: string | null;
+      file?: string | null;
+      origin: string;
+    }
+  | { type: "recorder"; sub: string; on: boolean; stopped?: string }
+  | { type: "system"; sub: string; sample: Record<string, unknown> }
+  | { type: "skipped"; sub: string; counts: Record<string, number> }
+  | { type: "notes"; sub: string; text: string }
+  | { type: "marks"; sub: string; turns: number[] }
+  | { type: "layouts"; names: string[] }
+  | { type: "layout"; name: string; tree: unknown }
+  | { type: "settings"; values: Record<string, unknown> }
+  | { type: "sessions"; rows: unknown[] }
+  | { type: "search"; hits: unknown[] }
+  | { type: "stats"; rows: unknown[] }
+  | {
+      type: "export";
+      session: string;
+      format: string;
+      name: string;
+      content: string;
+    }
+  | { type: "error"; code: string; message: string; sub?: string }
+  | { type: "pong" };
+
+export type ClientFrame = { type: string; [field: string]: unknown };
+
+/** The slices of the derived state (PLAN 7.3), in the order the server sends them. */
+export const SLICES = [
+  "turns",
+  "calls",
+  "files",
+  "diffs",
+  "tests",
+  "todos",
+  "cost",
+  "context",
+  "questions",
+  "background",
+  "errors",
+  "web",
+  "git",
+  "timing",
+  "findings",
+] as const;
+
+export type SliceName = (typeof SLICES)[number];

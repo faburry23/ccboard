@@ -1,0 +1,80 @@
+// The board's one store: the derived state's slices, a bounded ring of events, the
+// live status and session, the selection and the UI state. Frames change it only
+// through apply.ts; panes read it with hooks and never touch the transport.
+import { create } from "zustand";
+
+import type { BoardEvent, SessionInfo, SliceName, Status } from "./types";
+import type { SliceValue } from "./slices";
+
+/** Events kept in memory; older ones are fetched again through `history`. */
+export const EVENTS_MAX = 5000;
+
+export interface Selection {
+  turn: number;
+  call?: string | null;
+  file?: string | null;
+  /** Who made it: "here" or another client's id. */
+  origin: string;
+}
+
+export type Connection = "connecting" | "open" | "closed";
+
+export interface BoardState {
+  slices: Partial<Record<SliceName, SliceValue>>;
+  events: BoardEvent[];
+  /** The newest event's seq seen. */
+  tailSeq: number;
+  /** Still receiving the history. */
+  loading: boolean;
+  session: SessionInfo | null;
+  meta: Record<string, unknown>;
+  /** No session yet for the project (and recent folders that have one). */
+  none: { project?: string | null; recent: string[] } | null;
+  status: Status | null;
+  skipped: Record<string, number>;
+  recording: { on: boolean; stopped?: string } | null;
+  selection: Selection | null;
+  connection: Connection;
+  /** When the last frame arrived (ms since 1970). */
+  lastUpdate: number | null;
+  /** Bumped on a session switch: panes reset. */
+  generation: number;
+  notes: string;
+  marks: number[];
+  settings: Record<string, unknown>;
+  layouts: string[];
+  layout: { name: string; tree: unknown } | null;
+  system: Record<string, unknown> | null;
+  errors: { code: string; message: string }[];
+}
+
+export const initialState = (): BoardState => ({
+  slices: {},
+  events: [],
+  tailSeq: 0,
+  loading: false,
+  session: null,
+  meta: {},
+  none: null,
+  status: null,
+  skipped: {},
+  recording: null,
+  selection: null,
+  connection: "connecting",
+  lastUpdate: null,
+  generation: 0,
+  notes: "",
+  marks: [],
+  settings: {},
+  layouts: [],
+  layout: null,
+  system: null,
+  errors: [],
+});
+
+export const useBoard = create<BoardState>(() => initialState());
+
+/** Reset the store (tests, and a new connection to another server). */
+export function resetBoard(): void {
+  useBoard.setState(initialState(), true);
+}

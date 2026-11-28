@@ -1,0 +1,129 @@
+// What each frame does to the store. Pure: (state, frame) → the fields that change.
+import { EVENTS_MAX, type BoardState } from "./store";
+import { applyDelta, fromSnapshot } from "./slices";
+import {
+  SLICES,
+  type BoardEvent,
+  type ServerFrame,
+  type SliceName,
+} from "./types";
+
+const isSlice = (name: string): name is SliceName =>
+  (SLICES as readonly string[]).includes(name);
+
+function withEvents(events: BoardEvent[], more: BoardEvent[]): BoardEvent[] {
+  const all = events.concat(more);
+  return all.length > EVENTS_MAX ? all.slice(all.length - EVENTS_MAX) : all;
+}
+
+function tail(events: BoardEvent[], tailSeq: number): number {
+  return events.reduce((m, e) => Math.max(m, e.seq), tailSeq);
+}
+
+/** The changes one frame makes. `now` is ms since 1970 (for "last update"). */
+export function applyFrame(
+  s: BoardState,
+  f: ServerFrame,
+  now: number,
+): Partial<BoardState> {
+  const touched = { lastUpdate: now };
+  switch (f.type) {
+    case "session":
+      if (f.switched || s.session?.id !== f.session.id) {
+        return {
+          ...touched,
+          session: f.session,
+          meta: f.meta,
+          none: null,
+          slices: {},
+          events: [],
+          tailSeq: 0,
+          loading: true,
+          selection: null,
+          generation: s.generation + 1,
+        };
+      }
+      return {
+        ...touched,
+        session: f.session,
+        meta: f.meta,
+        none: null,
+        loading: true,
+        events: [],
+        tailSeq: 0,
+      };
+    case "none":
+      return {
+        ...touched,
+        none: { project: f.project, recent: f.recent },
+        session: null,
+        slices: {},
+        events: [],
+        loading: false,
+      };
+    case "snapshot":
+      return {
+        ...touched,
+        events: withEvents(s.events, f.events),
+        tailSeq: Math.max(f.tail_seq, tail(f.events, s.tailSeq)),
+        loading: f.more,
+      };
+    case "events":
+      if (f.history) return touched; // a history answer goes to the pane that asked
+      return {
+        ...touched,
+        events: withEvents(s.events, f.events),
+        tailSeq: tail(f.events, s.tailSeq),
+      };
+    case "state": {
+      if (!isSlice(f.slice)) return touched;
+      const next = f.delta
+        ? applyDelta(f.slice, s.slices[f.slice] ?? null, f.delta)
+        : fromSnapshot(f.slice, f.snapshot);
+      return { ...touched, slices: { ...s.slices, [f.slice]: next } };
+    }
+    case "status":
+      return {
+        ...touched,
+        status: {
+          state: f.state,
+          detail: f.detail,
+          since: f.since,
+          doing: f.doing,
+        },
+      };
+    case "select":
+      return {
+        ...touched,
+        selection: {
+          turn: f.turn,
+          call: f.call,
+          file: f.file,
+          origin: f.origin,
+        },
+      };
+    case "recorder":
+      return { ...touched, recording: { on: f.on, stopped: f.stopped } };
+    case "skipped":
+      return { ...touched, skipped: f.counts };
+    case "system":
+      return { ...touched, system: f.sample };
+    case "notes":
+      return { ...touched, notes: f.text };
+    case "marks":
+      return { ...touched, marks: f.turns };
+    case "settings":
+      return { ...touched, settings: f.values };
+    case "layouts":
+      return { ...touched, layouts: f.names };
+    case "layout":
+      return { ...touched, layout: { name: f.name, tree: f.tree } };
+    case "error":
+      return {
+        ...touched,
+        errors: [...s.errors.slice(-19), { code: f.code, message: f.message }],
+      };
+    default:
+      return touched; // welcome, pong, replies a screen asked for, unknown types
+  }
+}

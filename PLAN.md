@@ -1223,6 +1223,12 @@ One line per decision the plan did not make: date, step, decision, why.
   identity gate covers every route, health included, so a proxied request without a login
   learns nothing. Server tests use `tokio-tungstenite` and `futures-util` as dev-dependencies
   of `ccboard-serve` only.
+- 2026-11-28 · 3.1 · The server embeds `app/dist` when the board was built, else the placeholder
+  (`crates/serve/build.rs`, rust-embed's `interpolate-folder-path`). The board keeps keyed slices
+  as `{byKey, order, rest}` using a table of where each Rust snapshot holds its entries
+  (`app/src/store/slices.ts`); the errors slice now sends `set` (its counts change with every
+  entry). `ccboard dump-frames` is hidden; a CLI test fails when `tests/fixtures/frames/mixed.json`
+  is stale.
 
 ---
 

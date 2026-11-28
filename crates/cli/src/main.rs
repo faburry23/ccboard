@@ -2,6 +2,7 @@
 
 mod audit;
 mod follow;
+mod frames;
 mod hook;
 mod import;
 mod init;
@@ -75,6 +76,12 @@ enum Command {
     ImportCcview(import::Args),
     /// Sample CPU and memory of every ccboard process (and Claude Code) for a while.
     Measure(measure::Args),
+    /// The frames a board gets for a log, as JSON (for the board's tests).
+    #[command(hide = true)]
+    DumpFrames {
+        /// The log.
+        log: PathBuf,
+    },
     /// Follow a session and print one line of counts per batch (for measuring).
     #[command(hide = true)]
     Follow {
@@ -109,6 +116,7 @@ fn run(command: Command) -> anyhow::Result<u8> {
             measure::run(&a)?;
             0
         }
+        Command::DumpFrames { log } => frames::run(&log)?,
         Command::Follow { session, project } => {
             follow::run(session, project)?;
             0

@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap};
 use serde::Serialize;
 
 use super::status::{CallStatus, result_status};
-use super::{Delta, Slice, set, upsert};
+use super::{Delta, Slice, set};
 use crate::adapter::Skipped;
 use crate::model::{Event, EventBody, FindingKind, FindingLevel, ToolCall};
 
@@ -74,8 +74,9 @@ impl Errors {
             call_id,
         };
         *self.counts.entry(kind.to_string()).or_default() += 1;
-        self.entries.push(entry.clone());
-        vec![upsert(Self::NAME, self.entries.len() - 1, &entry)]
+        self.entries.push(entry);
+        // the whole slice: the counts change with every entry (errors are few)
+        vec![set(Self::NAME, &*self)]
     }
 
     fn result(&mut self, event: &Event, r: &crate::model::ToolResult) -> Vec<Delta> {
