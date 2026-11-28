@@ -19,6 +19,27 @@ pub struct Watch {
     pub watching: bool,
 }
 
+/// Watch each folder (not recursively) and send `()` into `tx` on every change. The
+/// watcher stops when it is dropped. The flag is true when every folder is watched.
+pub fn watch_into(
+    folders: &[&Path],
+    tx: std::sync::mpsc::Sender<()>,
+) -> (Option<RecommendedWatcher>, bool) {
+    let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+        if event.is_ok() {
+            let _ = tx.send(());
+        }
+    });
+    let Ok(mut watcher) = watcher else {
+        return (None, false);
+    };
+    let watched = folders
+        .iter()
+        .filter(|f| watcher.watch(f, RecursiveMode::NonRecursive).is_ok())
+        .count();
+    (Some(watcher), watched == folders.len())
+}
+
 impl Watch {
     /// Watches each folder (not recursively). A folder that does not exist yet is not
     /// watched, and `watching` is false.

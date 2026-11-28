@@ -835,7 +835,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   **Do:** `protocol/frames.rs`: Appendix B as serde types.
   **Test:** round trip; unknown types and fields ignored.
   **Done when:** tests pass; `docs/PROTOCOL.md` matches the code.
-- [ ] **2.2 Hub** (M)
+- [x] **2.2 Hub** (M)
   **Do:** `protocol/hub.rs`: one follower per followed session, reference-counted by
   subscriptions, closed 30 s after the last leaves; snapshot in chunks under 1 MB; one
   bounded queue per client (a client 1,000 frames behind is disconnected, the hub never
@@ -1206,6 +1206,16 @@ One line per decision the plan did not make: date, step, decision, why.
   `sessions{rows}`, `search{hits}`, `stats{rows}`, `export{session,format,name,content}`.
   `state.delta` is the slice's `{op, key?, value?}` from step 1.6. Both frame enums end in an
   `Unknown` variant so an unknown type is ignored, not an error.
+- 2026-11-28 · 2.2 · The hub has no network: `connect()` gives a client id and a bounded queue of
+  JSON text, `receive()` takes a frame, `tick()` polls; the server (2.3) moves text between
+  sockets and queues. A new follower catches up before the first greeting, so a subscription
+  always gets `session`, `snapshot` chunks, a snapshot of every slice, then live frames. Deltas
+  of one tick are coalesced to the newest per (slice, key). A turn no longer in memory is read
+  again from the log (instead of cached offsets). `replay` answers "not yet" until step 3.6. The
+  hub runs the recorder for each followed session when recording is on, and calls
+  `Shell::set_tray_state` when a status changes. A client silent for 60 s is dropped by the
+  hub. New dependency: `notify` is used directly for one shared wake channel (already in
+  section 4).
 
 ---
 

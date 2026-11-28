@@ -1,0 +1,842 @@
+//! The hub: one follower per followed session, shared by the subscriptions that want
+//! it, and a bounded outbound queue per client (PLAN 7.2, 8; port of the reference's
+//! `monitor/hub.py`, without a network: the server feeds it text and drains the queues).
+//!
+//! Deciding what to send happens under the hub's lock; sending is the server's job, one
+//! queue per client, so a slow client never stalls the others. A client 1,000 frames
+//! behind is dropped (its queue closes) and reconnects on its own.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, Sender, SyncSender, TrySendError, channel, sync_channel};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+use super::frames::{
+    ClientFrame, HistorySpec, ServerFrame, ServerInfo, SessionInfo, VERSION, WireDelta,
+    parse_client,
+};
+use crate::adapter::Adapter;
+use crate::follow::locator::recent_projects;
+use crate::follow::watch::watch_into;
+use crate::follow::{Follower, Locator, Options, Target};
+use crate::model::Event;
+use crate::paths::{Dirs, now_secs};
+use crate::shell::Shell;
+use crate::state::{Delta, SLICES};
+use crate::store::archive::Recorder;
+use crate::store::db::Connection;
+use crate::store::search::iso;
+
+/// Frames waiting for one client before it counts as dead.
+pub const QUEUE_MAX: usize = 1000;
+/// A snapshot or events frame stays under this many bytes of events.
+pub const CHUNK_BYTES: usize = 1 << 20;
+/// A follower nobody subscribes to is closed after this long.
+pub const IDLE_CLOSE: Duration = Duration::from_secs(30);
+/// The status is sent on change and at least this often.
+pub const STATUS_EVERY: Duration = Duration::from_secs(5);
+/// A client silent for this long is dropped.
+pub const SILENCE_MAX: Duration = Duration::from_secs(60);
+/// How often the locator looks for a newer session.
+pub const LOCATE_EVERY: Duration = Duration::from_secs(1);
+
+/// What the hub needs to know.
+pub struct HubConfig {
+    /// Claude Code's folder and this app's folder.
+    pub dirs: Dirs,
+    /// The folder a `project: null` subscription means.
+    pub project: PathBuf,
+    /// Archive and index the followed sessions.
+    pub record: bool,
+    /// Native actions.
+    pub shell: Arc<dyn Shell>,
+}
+
+/// One connected client.
+struct Client {
+    tx: SyncSender<String>,
+    subs: BTreeMap<String, String>,
+    system: bool,
+    last_seen: Instant,
+}
+
+/// One followed target (a project, a session, or "any") and its follower.
+struct Entry {
+    locator: Locator,
+    follower: Option<Follower>,
+    recorder: Option<Recorder>,
+    _watcher: Option<notify::RecommendedWatcher>,
+    last_status: Option<ServerFrame>,
+    status_sent: Option<Instant>,
+    next_locate: Option<Instant>,
+    empty_since: Option<Instant>,
+    skipped_sent: u64,
+    owner: bool,
+    project: Option<String>,
+}
+
+/// The hub. Share it with `Arc`; every method takes `&self`.
+pub struct Hub {
+    inner: Mutex<Inner>,
+    wake_tx: Sender<()>,
+    wake_rx: Mutex<Receiver<()>>,
+}
+
+pub(super) struct Inner {
+    pub(super) cfg: HubConfig,
+    clients: BTreeMap<u64, Client>,
+    next_id: u64,
+    entries: BTreeMap<String, Entry>,
+    pub(super) db: Option<Connection>,
+    started: String,
+    system: Option<sysinfo::System>,
+    wake_tx: Sender<()>,
+}
+
+impl Hub {
+    /// A hub with no clients yet.
+    pub fn new(cfg: HubConfig) -> Arc<Self> {
+        let (wake_tx, wake_rx) = channel();
+        let db = if cfg.record {
+            crate::store::db::open(&crate::store::db_path(&cfg.dirs.app)).ok()
+        } else {
+            None
+        };
+        let inner = Inner {
+            cfg,
+            clients: BTreeMap::new(),
+            next_id: 1,
+            entries: BTreeMap::new(),
+            db,
+            started: iso(now_secs()),
+            system: None,
+            wake_tx: wake_tx.clone(),
+        };
+        Arc::new(Self {
+            inner: Mutex::new(inner),
+            wake_tx,
+            wake_rx: Mutex::new(wake_rx),
+        })
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// A new client: its id and the queue of frames (JSON text) to send it. `welcome`
+    /// is already queued.
+    pub fn connect(&self) -> (u64, Receiver<String>) {
+        let (tx, rx) = sync_channel(QUEUE_MAX);
+        let mut inner = self.lock();
+        let id = inner.next_id;
+        inner.next_id += 1;
+        let client = Client {
+            tx,
+            subs: BTreeMap::new(),
+            system: false,
+            last_seen: Instant::now(),
+        };
+        inner.clients.insert(id, client);
+        let server = ServerInfo {
+            version: crate::VERSION.to_string(),
+            pid: std::process::id(),
+            started: inner.started.clone(),
+        };
+        inner.send(id, &ServerFrame::Welcome { v: VERSION, server });
+        (id, rx)
+    }
+
+    /// A client went away.
+    pub fn disconnect(&self, id: u64) {
+        self.lock().drop_client(id);
+    }
+
+    /// One frame from a client, as text. Unknown or bad frames are ignored.
+    pub fn receive(&self, id: u64, text: &str) {
+        let Some(frame) = parse_client(text) else {
+            return;
+        };
+        let mut inner = self.lock();
+        if let Some(c) = inner.clients.get_mut(&id) {
+            c.last_seen = Instant::now();
+        }
+        inner.handle(id, frame);
+    }
+
+    /// Follow what changed: poll every follower and send what is new.
+    pub fn tick(&self) {
+        self.tick_at(Instant::now());
+    }
+
+    /// [`Hub::tick`] with a given "now" (tests).
+    pub fn tick_at(&self, now: Instant) {
+        self.lock().tick(now);
+    }
+
+    /// Run until `stop` is dropped or sends: tick when a watched folder changes, and
+    /// at least once a second (status heartbeat, new sessions, silent clients).
+    pub fn run(&self, stop: &Receiver<()>) {
+        loop {
+            let woke = self
+                .wake_rx
+                .lock()
+                .map(|rx| rx.recv_timeout(Duration::from_secs(1)));
+            if let Ok(Ok(())) = &woke {
+                while self.wake_rx.lock().is_ok_and(|rx| rx.try_recv().is_ok()) {}
+            }
+            self.tick();
+            match stop.try_recv() {
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+                _ => return,
+            }
+        }
+    }
+
+    /// Wake the run loop (a frame arrived that needs a poll).
+    pub fn wake(&self) {
+        let _ = self.wake_tx.send(());
+    }
+
+    /// The number of followers alive (tests).
+    pub fn followers(&self) -> usize {
+        self.lock()
+            .entries
+            .values()
+            .filter(|e| e.follower.is_some())
+            .count()
+    }
+
+    /// The number of connected clients (tests).
+    pub fn clients(&self) -> usize {
+        self.lock().clients.len()
+    }
+}
+
+/// The entry key for a subscription target.
+fn key_of(target: &Target) -> String {
+    match target {
+        Target::Project(p) => format!("project:{}", p.display()),
+        Target::Any => "any".into(),
+        Target::Explicit(s) => format!("session:{s}"),
+    }
+}
+
+/// Events in groups whose JSON stays under [`CHUNK_BYTES`].
+pub fn chunks(events: &[Event]) -> Vec<Vec<Event>> {
+    let mut out: Vec<Vec<Event>> = vec![Vec::new()];
+    let mut size = 0;
+    for e in events {
+        let n = serde_json::to_string(e).map_or(0, |s| s.len());
+        if size + n > CHUNK_BYTES && !out.last().is_some_and(Vec::is_empty) {
+            out.push(Vec::new());
+            size = 0;
+        }
+        size += n;
+        out.last_mut().expect("never empty").push(e.clone());
+    }
+    out
+}
+
+impl Inner {
+    /// Queue a frame for a client; a full queue drops the client.
+    pub(super) fn send(&mut self, id: u64, frame: &ServerFrame) {
+        let Ok(text) = serde_json::to_string(frame) else {
+            return;
+        };
+        let full = match self.clients.get(&id) {
+            Some(c) => matches!(
+                c.tx.try_send(text),
+                Err(TrySendError::Full(_) | TrySendError::Disconnected(_))
+            ),
+            None => false,
+        };
+        if full {
+            self.drop_client(id);
+        }
+    }
+
+    /// Every (client, sub name) subscribed to an entry.
+    fn subscribers(&self, key: &str) -> Vec<(u64, String)> {
+        let mut out = Vec::new();
+        for (id, c) in &self.clients {
+            for (sub, k) in &c.subs {
+                if k == key {
+                    out.push((*id, sub.clone()));
+                }
+            }
+        }
+        out
+    }
+
+    /// Send a frame built for each subscriber of an entry (frames carry the sub name).
+    fn broadcast(&mut self, key: &str, skip: Option<u64>, make: impl Fn(&str) -> ServerFrame) {
+        for (id, sub) in self.subscribers(key) {
+            if Some(id) != skip {
+                let frame = make(&sub);
+                self.send(id, &frame);
+            }
+        }
+    }
+
+    fn drop_client(&mut self, id: u64) {
+        let Some(client) = self.clients.remove(&id) else {
+            return;
+        };
+        for key in client.subs.values() {
+            self.release(key);
+        }
+    }
+
+    /// A subscription to an entry ended.
+    fn release(&mut self, key: &str) {
+        let left = self.subscribers(key).len();
+        if let (0, Some(entry)) = (left, self.entries.get_mut(key)) {
+            entry.empty_since = Some(Instant::now());
+        }
+    }
+
+    fn handle(&mut self, id: u64, frame: ClientFrame) {
+        match frame {
+            ClientFrame::Ping => self.send(id, &ServerFrame::Pong),
+            ClientFrame::Subscribe {
+                sub,
+                project,
+                session,
+                any,
+                history,
+            } => self.subscribe(id, sub, project, session, any, history),
+            ClientFrame::Unsubscribe { sub } => {
+                let key = self.clients.get_mut(&id).and_then(|c| c.subs.remove(&sub));
+                if let Some(key) = key {
+                    self.release(&key);
+                }
+            }
+            ClientFrame::Select {
+                sub,
+                turn,
+                call,
+                file,
+            } => {
+                let Some(key) = self.key_for(id, &sub) else {
+                    return;
+                };
+                let origin = format!("c{id}");
+                self.broadcast(&key, Some(id), |s| ServerFrame::Select {
+                    sub: s.to_string(),
+                    turn,
+                    call: call.clone(),
+                    file: file.clone(),
+                    origin: origin.clone(),
+                });
+            }
+            ClientFrame::History { sub, turn } => self.history(id, &sub, turn),
+            ClientFrame::StateGet { sub, slice } => self.state_get(id, &sub, &slice),
+            ClientFrame::SystemOn { .. } | ClientFrame::SystemOff { .. } => {
+                let on = matches!(frame, ClientFrame::SystemOn { .. });
+                if let Some(c) = self.clients.get_mut(&id) {
+                    c.system = on;
+                }
+            }
+            other => self.request(id, other),
+        }
+    }
+
+    pub(super) fn key_for(&self, id: u64, sub: &str) -> Option<String> {
+        self.clients.get(&id)?.subs.get(sub).cloned()
+    }
+
+    /// The follower of a client's subscription.
+    pub(super) fn follower_for(&self, id: u64, sub: &str) -> Option<&Follower> {
+        let key = self.key_for(id, sub)?;
+        self.entries.get(&key)?.follower.as_ref()
+    }
+
+    fn subscribe(
+        &mut self,
+        id: u64,
+        sub: String,
+        project: Option<String>,
+        session: Option<String>,
+        any: Option<bool>,
+        history: HistorySpec,
+    ) {
+        let target = match (session, any, project) {
+            (Some(s), _, _) => Target::Explicit(s),
+            (None, Some(true), _) => Target::Any,
+            (None, _, Some(p)) => Target::Project(PathBuf::from(p)),
+            (None, _, None) => Target::Project(self.cfg.project.clone()),
+        };
+        let key = key_of(&target);
+        if !self.entries.contains_key(&key) {
+            let entry = self.new_entry(target);
+            self.entries.insert(key.clone(), entry);
+        }
+        let Some(client) = self.clients.get_mut(&id) else {
+            return;
+        };
+        if let Some(old) = client.subs.insert(sub.clone(), key.clone())
+            && old != key
+        {
+            self.release(&old);
+        }
+        let entry = self.entries.get_mut(&key).expect("just inserted");
+        entry.empty_since = None;
+        if entry.follower.is_none() {
+            self.locate(&key, Instant::now());
+        }
+        self.greet(id, &sub, &key, &history);
+    }
+
+    fn new_entry(&self, target: Target) -> Entry {
+        let project = match &target {
+            Target::Project(p) => Some(p.to_string_lossy().into_owned()),
+            _ => None,
+        };
+        Entry {
+            locator: Locator::new(self.cfg.dirs.clone(), target),
+            follower: None,
+            recorder: None,
+            _watcher: None,
+            last_status: None,
+            status_sent: None,
+            next_locate: None,
+            empty_since: None,
+            skipped_sent: 0,
+            owner: false,
+            project,
+        }
+    }
+
+    /// Look for the entry's session; start a new follower when it changed. True on a switch.
+    fn locate(&mut self, key: &str, now: Instant) -> bool {
+        let (cfg_dirs, record, wake) =
+            (self.cfg.dirs.clone(), self.cfg.record, self.wake_tx.clone());
+        let Some(entry) = self.entries.get_mut(key) else {
+            return false;
+        };
+        entry.next_locate = Some(now + LOCATE_EVERY);
+        let Some(session) = entry.locator.poll() else {
+            return false;
+        };
+        if entry
+            .follower
+            .as_ref()
+            .is_some_and(|f| f.session().path == session.path)
+        {
+            return false;
+        }
+        let had = entry.follower.is_some();
+        let log_dir = session.path.parent().map(PathBuf::from).unwrap_or_default();
+        let sessions_dir = cfg_dirs.claude.join("sessions");
+        let (watcher, _) = watch_into(
+            &[
+                log_dir.as_path(),
+                sessions_dir.as_path(),
+                cfg_dirs.app.as_path(),
+            ],
+            wake,
+        );
+        entry._watcher = watcher;
+        entry.recorder = record.then(|| {
+            Recorder::new(
+                &session.path,
+                &session.session_id,
+                &crate::store::archive_dir(&cfg_dirs.app),
+            )
+        });
+        let mut follower = Follower::new(session, &cfg_dirs, Options::default());
+        while follower.replaying() {
+            follower.poll(); // catch up before anyone is greeted
+        }
+        entry.follower = Some(follower);
+        entry.last_status = None;
+        entry.skipped_sent = 0;
+        had
+    }
+
+    /// Everything a new subscription needs, in order: the session, its history in
+    /// chunks, every slice, the status.
+    fn greet(&mut self, id: u64, sub: &str, key: &str, history: &HistorySpec) {
+        let Some(entry) = self.entries.get(key) else {
+            return;
+        };
+        let Some(f) = entry.follower.as_ref() else {
+            let frame = ServerFrame::NoSession {
+                sub: sub.into(),
+                project: entry.project.clone(),
+                recent: recent_projects(&self.cfg.dirs.claude, 3),
+            };
+            self.send(id, &frame);
+            return;
+        };
+        let frames = greeting(f, sub, history, false);
+        let status = entry.last_status.clone().map(|s| with_sub(s, sub));
+        for frame in frames.iter().chain(status.iter()) {
+            self.send(id, frame);
+        }
+    }
+
+    fn history(&mut self, id: u64, sub: &str, turn: u32) {
+        let Some(f) = self.follower_for(id, sub) else {
+            return;
+        };
+        let kept = f.events_of_turn(turn, None);
+        let kept = kept.map(|events| events.into_iter().filter(|e| e.turn == turn).collect());
+        let events = kept.unwrap_or_else(|| reread_turn(f, turn));
+        let frames: Vec<ServerFrame> = chunks(&events)
+            .into_iter()
+            .map(|events| ServerFrame::Events {
+                sub: sub.into(),
+                events,
+                replay: false,
+                history: true,
+            })
+            .collect();
+        for frame in &frames {
+            self.send(id, frame);
+        }
+    }
+
+    fn state_get(&mut self, id: u64, sub: &str, slice: &str) {
+        let Some(f) = self.follower_for(id, sub) else {
+            return;
+        };
+        let snapshot = f.state().snapshot(slice);
+        let frame = match snapshot {
+            Some(snapshot) => ServerFrame::State {
+                sub: sub.into(),
+                slice: slice.into(),
+                snapshot: Some(snapshot),
+                delta: None,
+            },
+            None => error("no_slice", &format!("no slice named {slice:?}"), Some(sub)),
+        };
+        self.send(id, &frame);
+    }
+
+    fn tick(&mut self, now: Instant) {
+        let silent: Vec<u64> = self
+            .clients
+            .iter()
+            .filter(|(_, c)| now.duration_since(c.last_seen) > SILENCE_MAX)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in silent {
+            self.drop_client(id);
+        }
+        let idle: Vec<String> = self
+            .entries
+            .iter()
+            .filter(|(_, e)| {
+                e.empty_since
+                    .is_some_and(|t| now.duration_since(t) > IDLE_CLOSE)
+            })
+            .map(|(k, _)| k.clone())
+            .collect();
+        for key in idle {
+            self.entries.remove(&key);
+        }
+        let keys: Vec<String> = self.entries.keys().cloned().collect();
+        for key in keys {
+            self.tick_entry(&key, now);
+        }
+        self.system_sample();
+    }
+
+    fn tick_entry(&mut self, key: &str, now: Instant) {
+        let due = self
+            .entries
+            .get(key)
+            .is_some_and(|e| e.next_locate.is_none_or(|t| now >= t));
+        let had = self.entries.get(key).is_some_and(|e| e.follower.is_some());
+        if due && self.locate(key, now)
+            || (!had && self.entries.get(key).is_some_and(|e| e.follower.is_some()))
+        {
+            self.switched(key);
+            return;
+        }
+        let db = self.db.take();
+        let entry = self.entries.get_mut(key).expect("key from the map");
+        let Some(f) = entry.follower.as_mut() else {
+            self.db = db;
+            return;
+        };
+        let batch = f.poll();
+        if let Some(r) = entry.recorder.as_mut() {
+            r.poll(db.as_ref());
+        }
+        self.db = db;
+        if batch.reset {
+            self.switched(key);
+            return;
+        }
+        self.send_batch(key, batch.events, batch.replay, batch.deltas);
+        self.send_status(key, now);
+        self.send_extras(key);
+    }
+
+    /// The entry's session changed (or its log was replaced): greet every subscriber again.
+    fn switched(&mut self, key: &str) {
+        let Some(f) = self.entries.get(key).and_then(|e| e.follower.as_ref()) else {
+            return;
+        };
+        let subs = self.subscribers(key);
+        let frames: Vec<(u64, Vec<ServerFrame>)> = subs
+            .iter()
+            .map(|(id, sub)| (*id, greeting(f, sub, &HistorySpec::default(), true)))
+            .collect();
+        for (id, frames) in frames {
+            for frame in &frames {
+                self.send(id, frame);
+            }
+        }
+    }
+
+    fn send_batch(&mut self, key: &str, events: Vec<Event>, replay: bool, deltas: Vec<Delta>) {
+        if !events.is_empty() {
+            for chunk in chunks(&events) {
+                self.broadcast(key, None, |sub| ServerFrame::Events {
+                    sub: sub.into(),
+                    events: chunk.clone(),
+                    replay,
+                    history: false,
+                });
+            }
+        }
+        for delta in coalesce(deltas) {
+            let slice = delta.slice.to_string();
+            let op = delta.op.clone();
+            self.broadcast(key, None, |sub| ServerFrame::State {
+                sub: sub.into(),
+                slice: slice.clone(),
+                snapshot: None,
+                delta: Some(WireDelta { op: op.clone() }),
+            });
+        }
+    }
+
+    fn send_status(&mut self, key: &str, now: Instant) {
+        let shell = self.cfg.shell.clone();
+        let Some(entry) = self.entries.get_mut(key) else {
+            return;
+        };
+        let Some(f) = entry.follower.as_ref() else {
+            return;
+        };
+        let live = f.live().cloned().unwrap_or_default();
+        let frame = ServerFrame::Status {
+            sub: String::new(),
+            state: live.state,
+            detail: live.detail,
+            since: live.since,
+            doing: f.doing(),
+        };
+        let changed = entry.last_status.as_ref() != Some(&frame);
+        let due = entry
+            .status_sent
+            .is_none_or(|t| now.duration_since(t) >= STATUS_EVERY);
+        if !changed && !due {
+            return;
+        }
+        if changed {
+            shell.set_tray_state(live.state);
+        }
+        entry.last_status = Some(frame.clone());
+        entry.status_sent = Some(now);
+        self.broadcast(key, None, |sub| with_sub(frame.clone(), sub));
+    }
+
+    /// The recorder's state and the drift counters, when they changed.
+    fn send_extras(&mut self, key: &str) {
+        let Some(entry) = self.entries.get_mut(key) else {
+            return;
+        };
+        let Some(f) = entry.follower.as_ref() else {
+            return;
+        };
+        let skipped = f.adapter().skipped();
+        let (total, counts) = (
+            skipped.total(),
+            skipped
+                .most_common()
+                .into_iter()
+                .collect::<BTreeMap<_, _>>(),
+        );
+        let recorder = entry
+            .recorder
+            .as_ref()
+            .map(|r| (r.owner, r.stopped.clone()));
+        let owner_changed = recorder.as_ref().is_some_and(|(on, _)| *on != entry.owner);
+        let skipped_changed = total != entry.skipped_sent;
+        entry.skipped_sent = total;
+        if let Some((on, _)) = &recorder {
+            entry.owner = *on;
+        }
+        if skipped_changed {
+            self.broadcast(key, None, |sub| ServerFrame::Skipped {
+                sub: sub.into(),
+                counts: counts.clone(),
+            });
+        }
+        if let (true, Some((on, stopped))) = (owner_changed, recorder) {
+            self.broadcast(key, None, |sub| ServerFrame::Recorder {
+                sub: sub.into(),
+                on,
+                stopped: stopped.clone(),
+            });
+        }
+    }
+
+    fn system_sample(&mut self) {
+        let wanted: Vec<(u64, Vec<String>)> = self
+            .clients
+            .iter()
+            .filter(|(_, c)| c.system)
+            .map(|(id, c)| (*id, c.subs.keys().cloned().collect()))
+            .collect();
+        if wanted.is_empty() {
+            self.system = None;
+            return;
+        }
+        let sample = super::system::sample(
+            self.system.get_or_insert_with(sysinfo::System::new),
+            &self.cfg.dirs.claude,
+        );
+        for (id, subs) in wanted {
+            for sub in subs {
+                self.send(
+                    id,
+                    &ServerFrame::System {
+                        sub,
+                        sample: sample.clone(),
+                    },
+                );
+            }
+        }
+    }
+}
+
+/// The frames that greet a subscription: session, history chunks, slices.
+fn greeting(f: &Follower, sub: &str, history: &HistorySpec, switched: bool) -> Vec<ServerFrame> {
+    let s = f.session();
+    let meta = f.adapter().meta().clone();
+    let info = SessionInfo {
+        id: s.session_id.clone(),
+        path: s.path.to_string_lossy().into_owned(),
+        cwd: meta.cwd.clone(),
+        project: meta.cwd.clone(),
+        title: meta.title.clone(),
+        started: meta.started.clone(),
+    };
+    let mut out = vec![ServerFrame::Session {
+        sub: sub.into(),
+        session: info,
+        meta,
+        switched,
+    }];
+    let all: Vec<Event> = f.history().cloned().collect();
+    let events: &[Event] = match history {
+        HistorySpec::Named(n) if n == "tail" => &[],
+        HistorySpec::Count(n) => &all[all.len().saturating_sub(*n as usize)..],
+        _ => &all,
+    };
+    let tail_seq = all.last().map_or(0, |e| e.seq);
+    let parts = chunks(events);
+    let last = parts.len() - 1;
+    for (i, events) in parts.into_iter().enumerate() {
+        out.push(ServerFrame::Snapshot {
+            sub: sub.into(),
+            events,
+            more: i < last,
+            tail_seq,
+        });
+    }
+    for slice in SLICES {
+        let snapshot = f.state().snapshot(slice);
+        out.push(ServerFrame::State {
+            sub: sub.into(),
+            slice: slice.into(),
+            snapshot,
+            delta: None,
+        });
+    }
+    out
+}
+
+/// A turn no longer in memory, read again from the log.
+fn reread_turn(f: &Follower, turn: u32) -> Vec<Event> {
+    let Ok(bytes) = std::fs::read(&f.session().path) else {
+        return Vec::new();
+    };
+    let mut adapter = crate::adapter::claude::ClaudeAdapter::new();
+    let mut out = Vec::new();
+    for line in bytes.split_inclusive(|b| *b == b'\n') {
+        for e in adapter.feed(line) {
+            if e.turn == turn {
+                out.push(e);
+            }
+        }
+        if adapter.meta().turns > turn {
+            break;
+        }
+    }
+    out
+}
+
+/// Keep only the last change per (slice, key): during a burst the board needs the
+/// newest value, not every step.
+fn coalesce(deltas: Vec<Delta>) -> Vec<Delta> {
+    let mut out: Vec<Delta> = Vec::new();
+    for d in deltas {
+        let id = |x: &Delta| (x.slice, op_key(&x.op));
+        let me = id(&d);
+        out.retain(|x| id(x) != me);
+        out.push(d);
+    }
+    out
+}
+
+fn op_key(op: &crate::state::Op) -> Option<String> {
+    match op {
+        crate::state::Op::Upsert { key, .. } | crate::state::Op::Remove { key } => {
+            Some(key.clone())
+        }
+        crate::state::Op::Set { .. } => None,
+    }
+}
+
+fn with_sub(frame: ServerFrame, sub: &str) -> ServerFrame {
+    match frame {
+        ServerFrame::Status {
+            state,
+            detail,
+            since,
+            doing,
+            ..
+        } => ServerFrame::Status {
+            sub: sub.into(),
+            state,
+            detail,
+            since,
+            doing,
+        },
+        other => other,
+    }
+}
+
+/// An `error` frame.
+pub fn error(code: &str, message: &str, sub: Option<&str>) -> ServerFrame {
+    ServerFrame::Error {
+        code: code.into(),
+        message: message.into(),
+        sub: sub.map(str::to_string),
+    }
+}
+
+/// A JSON value for any serializable reply.
+pub(super) fn value(v: &impl serde::Serialize) -> Value {
+    serde_json::to_value(v).unwrap_or(Value::Null)
+}

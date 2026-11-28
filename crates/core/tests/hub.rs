@@ -1,0 +1,496 @@
+//! The hub with fake clients: queues, slow clients, session switches, subscriptions
+//! without a session, select, history, state, requests, idle followers, status.
+
+mod common;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, TryRecvError};
+use std::time::{Duration, Instant};
+
+use ccboard_core::follow::locator::encode_project;
+use ccboard_core::paths::Dirs;
+use ccboard_core::protocol::frames::{ServerFrame, parse_server};
+use ccboard_core::protocol::hub::{Hub, HubConfig, QUEUE_MAX};
+use ccboard_core::shell::NoopShell;
+use common::{TempDir, append, fixtures};
+use serde_json::{Value, json};
+
+struct Setup {
+    _tmp: TempDir,
+    dirs: Dirs,
+    project: PathBuf,
+}
+
+fn setup() -> Setup {
+    let tmp = TempDir::new();
+    let dirs = Dirs {
+        claude: tmp.join("claude"),
+        app: tmp.join("app"),
+    };
+    let project = tmp.join("proj");
+    for d in [
+        dirs.claude.join("sessions"),
+        dirs.app.clone(),
+        project.clone(),
+    ] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    Setup {
+        _tmp: tmp,
+        dirs,
+        project,
+    }
+}
+
+impl Setup {
+    fn logs(&self) -> PathBuf {
+        let d = self
+            .dirs
+            .claude
+            .join("projects")
+            .join(encode_project(&self.project));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn log(&self, fixture: &str, id: &str) -> PathBuf {
+        let path = self.logs().join(format!("{id}.jsonl"));
+        // written, not copied: a copy can keep the original's creation time
+        std::fs::write(&path, std::fs::read(fixtures().join(fixture)).unwrap()).unwrap();
+        path
+    }
+
+    fn hub(&self, record: bool) -> Arc<Hub> {
+        Hub::new(HubConfig {
+            dirs: self.dirs.clone(),
+            project: self.project.clone(),
+            record,
+            shell: Arc::new(NoopShell),
+        })
+    }
+}
+
+/// Every frame waiting in a queue, parsed.
+fn drain(rx: &Receiver<String>) -> Vec<Value> {
+    let mut out = Vec::new();
+    while let Ok(text) = rx.try_recv() {
+        assert!(
+            parse_server(&text).is_some(),
+            "a frame the client can read: {text}"
+        );
+        out.push(serde_json::from_str(&text).unwrap());
+    }
+    out
+}
+
+fn types(frames: &[Value]) -> Vec<String> {
+    frames
+        .iter()
+        .map(|f| f["type"].as_str().unwrap().to_string())
+        .collect()
+}
+
+fn subscribe(hub: &Hub, id: u64, sub: &str) {
+    hub.receive(
+        id,
+        &json!({"type": "subscribe", "sub": sub, "project": null, "history": "all"}).to_string(),
+    );
+}
+
+#[test]
+fn a_new_client_gets_welcome_then_session_snapshot_slices_and_status() {
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick();
+    let frames = drain(&rx);
+    let t = types(&frames);
+    assert_eq!(&t[..3], ["welcome", "session", "snapshot"]);
+    assert_eq!(frames[1]["sub"], "main");
+    assert_eq!(frames[1]["session"]["id"], "s1");
+    assert!(
+        t.iter().filter(|x| *x == "state").count() >= 15,
+        "every slice"
+    );
+    assert!(t.contains(&"status".to_string()));
+    let events = frames[2]["events"].as_array().unwrap();
+    assert!(!events.is_empty() && frames[2]["more"] == false);
+    hub.receive(id, r#"{"type": "ping"}"#);
+    assert_eq!(types(&drain(&rx)), ["pong"]);
+}
+
+#[test]
+fn the_slow_client_is_dropped_and_the_fast_one_gets_every_frame() {
+    let s = setup();
+    let log = s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (fast, fast_rx) = hub.connect();
+    let (slow, slow_rx) = hub.connect();
+    subscribe(&hub, fast, "a");
+    subscribe(&hub, slow, "b");
+    let mut got = drain(&fast_rx).len();
+    let mut i = 0;
+    while hub.clients() == 2 {
+        i += 1;
+        let line = json!({"type": "user", "timestamp": "2026-11-24T11:00:00.000Z", "message": {"content": format!("prompt {i}")}});
+        append(&log, format!("{line}\n").as_bytes());
+        hub.tick();
+        let frames = drain(&fast_rx);
+        assert!(!frames.is_empty(), "the fast client hears about every line");
+        got += frames.len();
+        assert!(i < 10 * QUEUE_MAX, "the slow client was never dropped");
+    }
+    assert_eq!(hub.clients(), 1);
+    assert!(got > QUEUE_MAX);
+    let waiting = drain(&slow_rx).len();
+    assert_eq!(waiting, QUEUE_MAX, "the slow one had a full queue");
+    assert_eq!(
+        slow_rx.try_recv(),
+        Err(TryRecvError::Disconnected),
+        "and its queue is closed"
+    );
+}
+
+#[test]
+fn a_new_session_in_the_project_is_sent_as_a_switch() {
+    let s = setup();
+    s.log("mixed.jsonl", "first");
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    drain(&rx);
+    s.log("tasks.jsonl", "second");
+    hub.tick_at(Instant::now() + Duration::from_secs(2));
+    let frames = drain(&rx);
+    let session = frames
+        .iter()
+        .find(|f| f["type"] == "session")
+        .expect("a session frame");
+    assert_eq!(
+        (
+            session["session"]["id"].clone(),
+            session["switched"].clone()
+        ),
+        (json!("second"), json!(true))
+    );
+}
+
+#[test]
+fn a_project_without_a_session_gets_none_then_the_session_when_it_appears() {
+    let s = setup();
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    let frames = drain(&rx);
+    assert_eq!(types(&frames), ["welcome", "none"]);
+    assert_eq!(
+        frames[1]["project"],
+        json!(s.project.canonicalize().unwrap())
+    );
+    s.log("tasks.jsonl", "late");
+    hub.tick_at(Instant::now() + Duration::from_secs(2));
+    let frames = drain(&rx);
+    let session = frames
+        .iter()
+        .find(|f| f["type"] == "session")
+        .expect("a session frame");
+    assert_eq!(session["session"]["id"], "late");
+}
+
+#[test]
+fn select_goes_to_every_other_client_on_the_session() {
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (a, a_rx) = hub.connect();
+    let (b, b_rx) = hub.connect();
+    subscribe(&hub, a, "main");
+    subscribe(&hub, b, "other");
+    drain(&a_rx);
+    drain(&b_rx);
+    hub.receive(
+        a,
+        &json!({"type": "select", "sub": "main", "turn": 2, "file": "/x.py"}).to_string(),
+    );
+    assert!(drain(&a_rx).is_empty(), "not back to the sender");
+    let got = drain(&b_rx);
+    assert_eq!(types(&got), ["select"]);
+    assert_eq!(
+        (
+            got[0]["sub"].clone(),
+            got[0]["turn"].clone(),
+            got[0]["file"].clone()
+        ),
+        (json!("other"), json!(2), json!("/x.py"))
+    );
+}
+
+#[test]
+fn history_and_state_on_demand() {
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    drain(&rx);
+    hub.receive(
+        id,
+        &json!({"type": "history", "sub": "main", "turn": 2}).to_string(),
+    );
+    let frames = drain(&rx);
+    assert_eq!(frames[0]["history"], true);
+    assert!(
+        frames[0]["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|e| e["turn"] == 2)
+    );
+    hub.receive(
+        id,
+        &json!({"type": "state_get", "sub": "main", "slice": "turns"}).to_string(),
+    );
+    let frames = drain(&rx);
+    assert_eq!(frames[0]["snapshot"]["turns"]["1"]["commands"], 5);
+    hub.receive(
+        id,
+        &json!({"type": "state_get", "sub": "main", "slice": "nope"}).to_string(),
+    );
+    assert_eq!(drain(&rx)[0]["type"], "error");
+}
+
+#[test]
+fn history_tail_and_counts() {
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    hub.receive(
+        id,
+        &json!({"type": "subscribe", "sub": "t", "project": null, "history": "tail"}).to_string(),
+    );
+    let frames = drain(&rx);
+    let snap = frames.iter().find(|f| f["type"] == "snapshot").unwrap();
+    assert!(snap["events"].as_array().unwrap().is_empty());
+    assert!(snap["tail_seq"].as_u64().unwrap() > 0);
+    hub.receive(
+        id,
+        &json!({"type": "subscribe", "sub": "n", "project": null, "history": 3}).to_string(),
+    );
+    let frames = drain(&rx);
+    let snap = frames.iter().find(|f| f["type"] == "snapshot").unwrap();
+    assert_eq!(snap["events"].as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn a_big_history_comes_in_chunks_under_a_megabyte() {
+    let s = setup();
+    let path = s.logs().join("big.jsonl");
+    let out = "x".repeat(50_000);
+    for i in 0..60 {
+        let call = json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": format!("t{i}"), "name": "Bash", "input": {"command": "cat"}}]}});
+        let result = json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": format!("t{i}"), "content": out}]}});
+        append(&path, format!("{call}\n{result}\n").as_bytes());
+    }
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    let snaps: Vec<Value> = drain(&rx)
+        .into_iter()
+        .filter(|f| f["type"] == "snapshot")
+        .collect();
+    assert!(snaps.len() >= 3, "{} chunks", snaps.len());
+    assert!(snaps.iter().all(|f| f.to_string().len() < 1_100_000));
+    let mores: Vec<bool> = snaps.iter().map(|f| f["more"].as_bool().unwrap()).collect();
+    assert!(mores[..mores.len() - 1].iter().all(|m| *m) && !mores[mores.len() - 1]);
+    let total: usize = snaps
+        .iter()
+        .map(|f| f["events"].as_array().unwrap().len())
+        .sum();
+    assert_eq!(total, 120);
+}
+
+#[test]
+fn live_events_and_deltas() {
+    let s = setup();
+    let log = s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick();
+    drain(&rx);
+    let call = json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "live1", "name": "Bash", "input": {"command": "make test"}}]}});
+    append(&log, format!("{call}\n").as_bytes());
+    hub.tick();
+    let frames = drain(&rx);
+    let events = frames.iter().find(|f| f["type"] == "events").unwrap();
+    assert_eq!(
+        (
+            events["events"][0]["kind"].clone(),
+            events["replay"].clone()
+        ),
+        (json!("ToolCall"), json!(false))
+    );
+    let delta = frames
+        .iter()
+        .find(|f| f["type"] == "state" && f["slice"] == "calls")
+        .unwrap();
+    assert_eq!(
+        (delta["delta"]["op"].clone(), delta["delta"]["key"].clone()),
+        (json!("upsert"), json!("live1"))
+    );
+}
+
+#[test]
+fn status_on_change_and_every_five_seconds() {
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    let start = Instant::now();
+    hub.tick_at(start);
+    drain(&rx);
+    hub.tick_at(start + Duration::from_secs(1));
+    assert!(
+        !types(&drain(&rx)).contains(&"status".to_string()),
+        "no change, not due"
+    );
+    hub.tick_at(start + Duration::from_secs(6));
+    assert!(
+        types(&drain(&rx)).contains(&"status".to_string()),
+        "due again"
+    );
+}
+
+#[test]
+fn a_follower_is_closed_thirty_seconds_after_its_last_subscription() {
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (id, _rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    assert_eq!(hub.followers(), 1);
+    hub.receive(id, r#"{"type": "unsubscribe", "sub": "main"}"#);
+    hub.tick_at(Instant::now() + Duration::from_secs(10));
+    assert_eq!(hub.followers(), 1, "kept a while");
+    hub.tick_at(Instant::now() + Duration::from_secs(31));
+    assert_eq!(hub.followers(), 0);
+}
+
+#[test]
+fn a_silent_client_is_dropped_after_a_minute() {
+    let s = setup();
+    let hub = s.hub(false);
+    let (_id, rx) = hub.connect();
+    drain(&rx);
+    hub.tick_at(Instant::now() + Duration::from_secs(61));
+    assert_eq!(hub.clients(), 0);
+    assert_eq!(rx.try_recv(), Err(TryRecvError::Disconnected));
+}
+
+#[test]
+fn requests_read_and_write_the_store() {
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(true);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick();
+    drain(&rx);
+    let ask = |frame: Value| {
+        hub.receive(id, &frame.to_string());
+        drain(&rx)
+    };
+    let got = ask(json!({"type": "notes_set", "sub": "main", "text": "remember this"}));
+    assert_eq!(
+        (got[0]["type"].clone(), got[0]["text"].clone()),
+        (json!("notes"), json!("remember this"))
+    );
+    assert_eq!(
+        ask(json!({"type": "notes_get", "sub": "main"}))[0]["text"],
+        "remember this"
+    );
+    assert_eq!(
+        ask(json!({"type": "marks_set", "sub": "main", "turns": [3, 1]}))[0]["turns"],
+        json!([1, 3])
+    );
+    let tree = json!({"split": "right", "size": 0.5, "first": {"view": "commands"}, "second": {"view": "diffs"}});
+    assert_eq!(
+        ask(json!({"type": "layout_put", "name": "last", "tree": tree}))[0]["tree"],
+        tree
+    );
+    assert_eq!(
+        ask(json!({"type": "layouts_list"}))[0]["names"],
+        json!(["last"])
+    );
+    assert_eq!(
+        ask(json!({"type": "settings_put", "values": {"theme": "dark"}}))[0]["values"]["theme"],
+        "dark"
+    );
+    let sessions = ask(json!({"type": "sessions"}));
+    assert_eq!(
+        sessions[0]["rows"][0]["id"], "s1",
+        "the recorder archived and indexed it"
+    );
+    assert_eq!(
+        ask(json!({"type": "search", "query": "pytest"}))[0]["hits"][0]["kind"],
+        "commands"
+    );
+    let export = ask(json!({"type": "export", "session": "s1", "format": "md"}));
+    assert!(
+        export[0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("Fix the greeting")
+    );
+    assert_eq!(
+        ask(json!({"type": "teleport"})),
+        Vec::<Value>::new(),
+        "unknown frames are ignored"
+    );
+    assert_eq!(
+        ask(json!({"type": "shell", "action": "rm -rf"}))[0]["code"],
+        "bad_shell"
+    );
+}
+
+#[test]
+fn without_recording_requests_say_so() {
+    let s = setup();
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    drain(&rx);
+    hub.receive(id, r#"{"type": "layouts_list"}"#);
+    let got = drain(&rx);
+    assert_eq!(
+        (got[0]["type"].clone(), got[0]["code"].clone()),
+        (json!("error"), json!("no_store"))
+    );
+}
+
+#[test]
+fn system_samples_only_while_asked() {
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick();
+    assert!(!types(&drain(&rx)).contains(&"system".to_string()));
+    hub.receive(id, r#"{"type": "system_on", "sub": "main"}"#);
+    hub.tick();
+    let frames = drain(&rx);
+    let sample = frames
+        .iter()
+        .find(|f| f["type"] == "system")
+        .expect("a sample");
+    assert!(sample["sample"]["cpu_per_core"].is_array());
+    hub.receive(id, r#"{"type": "system_off", "sub": "main"}"#);
+    hub.tick();
+    assert!(!types(&drain(&rx)).contains(&"system".to_string()));
+    let _ = ServerFrame::Pong;
+}
