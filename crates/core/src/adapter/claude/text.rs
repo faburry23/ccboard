@@ -85,6 +85,16 @@ pub fn u64_of(value: &Value, key: &str) -> u64 {
     }
 }
 
+/// A string, number or boolean as text; `None` for anything else.
+pub fn value_str(value: &Value) -> Option<String> {
+    match value {
+        Value::String(s) => Some(s.clone()),
+        Value::Number(n) => Some(n.to_string()),
+        Value::Bool(b) => Some(b.to_string()),
+        _ => None,
+    }
+}
+
 /// The first `max` characters of `text`, cut on a character boundary.
 pub fn clip(text: &str, max: usize) -> String {
     text.chars().take(max).collect()

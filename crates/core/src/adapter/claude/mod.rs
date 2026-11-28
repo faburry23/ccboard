@@ -4,11 +4,14 @@
 //! stop parsing; the shapes that look like drift are counted in [`Skipped`].
 
 mod assistant;
+mod background;
 mod bounded;
+mod context;
 mod result;
 pub mod summary;
 mod text;
 mod time;
+mod todo;
 mod user;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -16,7 +19,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use serde_json::Value;
 
 use super::{Adapter, Skipped};
-use crate::model::{Compaction, CostState, Event, EventBody, Notice, SessionMeta};
+use crate::model::{Compaction, ContextKind, CostState, Event, EventBody, Notice, SessionMeta};
 use bounded::BoundedMap;
 use result::PendingCall;
 pub use result::{DATA_KEYS, RAW_DATA_KEY};
@@ -34,6 +37,8 @@ pub struct ClaudeAdapter {
     calls: BoundedMap<PendingCall>,
     /// Ids that already produced a result.
     answered: BoundedMap<()>,
+    /// The task tools' to-do list.
+    tasks: todo::Tasks,
 }
 
 /// The fields every event takes from its log line.
@@ -125,6 +130,10 @@ impl ClaudeAdapter {
             Some("user") => self.user(d),
             Some("attachment") => self.attachment(d),
             Some("cost-state") => vec![self.cost_state(d)],
+            Some("permission-mode") => {
+                self.state_line(d, ContextKind::Permission, "permissionMode")
+            }
+            Some("mode") => self.state_line(d, ContextKind::Mode, "mode"),
             Some("system") => self.system(d),
             _ => {
                 if d.get("message").is_some() {
@@ -170,6 +179,16 @@ impl ClaudeAdapter {
             ts: opt_str(d, "timestamp"),
             sidechain: truthy(d, "isSidechain"),
             uuid: opt_str(d, "uuid"),
+        }
+    }
+
+    fn state_line(&self, d: &Value, kind: ContextKind, key: &str) -> Vec<Event> {
+        match d.get(key).and_then(Value::as_str) {
+            Some(value) => {
+                let info = context::from_state_line(kind, value);
+                vec![self.envelope(d).event(EventBody::ContextInfo(info))]
+            }
+            None => Vec::new(),
         }
     }
 

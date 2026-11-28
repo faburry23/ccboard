@@ -755,7 +755,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   **Look at:** `docs/LOG_FORMAT.md` §5–6; `ref:src/ccview/parser.py`.
   **Test:** port the remaining parser tests.
   **Done when:** all ported parser tests pass.
-- [ ] **1.4 Adapter, part 3: to-dos, background tasks, context, usage** (M)
+- [x] **1.4 Adapter, part 3: to-dos, background tasks, context, usage** (M)
   **Do:** `TodoUpdate` from both mechanisms; `BackgroundStart`/`BackgroundEvent`;
   `ContextInfo`; `Usage`; `Compaction`.
   **Look at:** `docs/LOG_FORMAT.md` §7; `ref:tests/fixtures/tasks.jsonl`,
@@ -1146,6 +1146,9 @@ One line per decision the plan did not make: date, step, decision, why.
   function in the adapter (`time.rs`) instead of a date crate. `error_kind` is `ExitCode` for an
   `Exit code N` prefix, `Denied` for the two denial phrases, `BadCall` for `<tool_use_error>`,
   else `Other`.
+- 2026-11-28 · 1.4 · The hook's carry-over text is recognised by "Open to-dos carried over by
+  ccboard" (what step 1.10's hook will print) and by the previous tool's wording, for imported
+  archives. `ContextInfo.text` holds the model id for `Model`; the names are in `items`.
 
 ---
 

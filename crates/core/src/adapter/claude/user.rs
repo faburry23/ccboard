@@ -4,7 +4,7 @@
 use serde_json::Value;
 
 use super::text::{block_type, count_images, opt_str, tag, text_of, truthy};
-use super::{ClaudeAdapter, Envelope};
+use super::{ClaudeAdapter, Envelope, background, context, todo};
 use crate::model::{Event, EventBody, Notice, UserPrompt};
 
 /// Block types seen in user lines; anything else is counted as possible drift.
@@ -51,6 +51,17 @@ impl ClaudeAdapter {
                 }
                 self.classify(env, prompt, 0, true)
             }
+            (Some("hook_success"), _) => match a.get("content").and_then(Value::as_str) {
+                Some(text) if todo::is_carried(text) => {
+                    let update = todo::carried(text);
+                    vec![self.envelope(d).event(EventBody::TodoUpdate(update))]
+                }
+                _ => Vec::new(),
+            },
+            (Some(kind), _) => match context::from_attachment(kind, &a) {
+                Some(info) => vec![self.envelope(d).event(EventBody::ContextInfo(info))],
+                None => Vec::new(),
+            },
             _ => Vec::new(),
         }
     }
@@ -83,11 +94,12 @@ impl ClaudeAdapter {
         }
         if stripped.starts_with("<task-notification>") {
             let summary = tag(stripped, "summary").or_else(|| tag(stripped, "status"));
-            return vec![notice(
-                &env,
-                "task_notification",
-                summary.unwrap_or_default(),
-            )];
+            let summary = summary.unwrap_or_default();
+            let mut out = vec![notice(&env, "task_notification", summary.clone())];
+            if let Some(news) = background::from_notification(stripped, &summary) {
+                out.push(env.event(EventBody::BackgroundEvent(news)));
+            }
+            return out;
         }
         if stripped.starts_with("[Request interrupted by user") {
             let text = stripped.trim_matches(|c| c == '[' || c == ']');

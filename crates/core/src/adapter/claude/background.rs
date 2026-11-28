@@ -1,0 +1,133 @@
+//! Background tasks: Bash commands run or moved to the background, monitors, and the
+//! notifications about them.
+
+use serde_json::{Map, Value};
+
+use super::result::PendingCall;
+use super::text::{str_of, tag, truthy, value_str};
+use crate::model::{BackgroundEvent, BackgroundKind, BackgroundStart, EventBody};
+
+/// A background task starting (Bash in the background, a Monitor) or being stopped,
+/// implied by a successful result.
+pub fn from_result(
+    call: Option<&PendingCall>,
+    output: &str,
+    data: &Map<String, Value>,
+    result_ts: Option<&str>,
+) -> Option<EventBody> {
+    if let Some(task_id) = data
+        .get("backgroundTaskId")
+        .and_then(value_str)
+        .filter(|s| !s.is_empty())
+    {
+        return Some(bash_start(call, output, data, task_id, result_ts));
+    }
+    let call = call?;
+    let input = &call.call.input;
+    match call.call.name.as_str() {
+        "Monitor" => {
+            let task_id = data
+                .get("taskId")
+                .and_then(value_str)
+                .filter(|s| !s.is_empty())?;
+            let label = first_set(str_of(input, "description"), str_of(input, "command"));
+            Some(EventBody::BackgroundStart(BackgroundStart {
+                task_id,
+                tool_use_id: call.call.id.clone(),
+                kind: BackgroundKind::Monitor,
+                label: label.to_string(),
+                command: str_of(input, "command").to_string(),
+                output_path: None,
+                moved: false,
+                started: call.ts.clone(),
+            }))
+        }
+        "TaskStop" => {
+            let task_id = input
+                .get("task_id")
+                .and_then(value_str)
+                .filter(|s| !s.is_empty())?;
+            Some(EventBody::BackgroundEvent(BackgroundEvent {
+                task_id,
+                status: Some("stopped".into()),
+                text: "stopped by Claude".into(),
+                ..BackgroundEvent::default()
+            }))
+        }
+        _ => None,
+    }
+}
+
+fn bash_start(
+    call: Option<&PendingCall>,
+    output: &str,
+    data: &Map<String, Value>,
+    task_id: String,
+    result_ts: Option<&str>,
+) -> EventBody {
+    let input = call.map(|c| c.call.input.clone()).unwrap_or(Value::Null);
+    let command = str_of(&input, "command").to_string();
+    let first_line = command.trim().lines().next().unwrap_or("");
+    EventBody::BackgroundStart(BackgroundStart {
+        task_id,
+        tool_use_id: call.map(|c| c.call.id.clone()).unwrap_or_default(),
+        kind: BackgroundKind::Bash,
+        label: first_set(str_of(&input, "description"), first_line).to_string(),
+        output_path: output_file(output).map(Into::into),
+        moved: truthy(&Value::Object(data.clone()), "timedOutAfterMs"),
+        started: match call {
+            Some(c) => c.ts.clone(),
+            None => result_ts.map(str::to_string),
+        },
+        command,
+    })
+}
+
+/// The path in "Output is being written to: <path>.output".
+fn output_file(output: &str) -> Option<String> {
+    const MARK: &str = "Output is being written to: ";
+    let rest = &output[output.find(MARK)? + MARK.len()..];
+    let word: String = rest.chars().take_while(|c| !c.is_whitespace()).collect();
+    let end = word.find(".output")? + ".output".len();
+    Some(word[..end].to_string())
+}
+
+/// The background event in a `<task-notification>`, when it names a task.
+pub fn from_notification(text: &str, summary: &str) -> Option<BackgroundEvent> {
+    let task_id = tag(text, "task-id").filter(|s| !s.is_empty())?;
+    Some(BackgroundEvent {
+        task_id,
+        status: tag(text, "status").filter(|s| !s.is_empty()),
+        text: summary.to_string(),
+        event: tag(text, "event").unwrap_or_default(),
+        exit_code: exit_code_in(summary),
+        output_path: tag(text, "output-file")
+            .filter(|s| !s.is_empty())
+            .map(Into::into),
+    })
+}
+
+/// N in "... (exit code N)".
+fn exit_code_in(summary: &str) -> Option<i32> {
+    let rest = &summary[summary.find("exit code ")? + "exit code ".len()..];
+    let sign = usize::from(rest.starts_with('-'));
+    let digits = rest[sign..].bytes().take_while(u8::is_ascii_digit).count();
+    rest[..sign + digits].parse().ok()
+}
+
+fn first_set<'a>(first: &'a str, second: &'a str) -> &'a str {
+    if first.is_empty() { second } else { first }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn output_files_and_exit_codes() {
+        let text = "Command running in background with ID: bg1. Output is being written to: /tmp/bg1.output. You will";
+        assert_eq!(output_file(text).as_deref(), Some("/tmp/bg1.output"));
+        assert_eq!(exit_code_in("failed (exit code 1)"), Some(1));
+        assert_eq!(exit_code_in("completed"), None);
+    }
+}

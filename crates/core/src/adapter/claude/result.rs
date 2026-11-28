@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 
 use super::text::{clip, count_images, str_of, text_of, truthy};
 use super::time::duration_ms;
-use super::{ClaudeAdapter, Envelope};
+use super::{ClaudeAdapter, Envelope, background};
 use crate::model::{ErrorKind, Event, EventBody, Notice, ToolCall, ToolResult};
 
 /// The keys of `toolUseResult` the board reads. The rest (original files, old and new
@@ -82,14 +82,28 @@ impl ClaudeAdapter {
         Vec::new()
     }
 
-    /// Events a successful result implies (to-do lists, background tasks): step 1.4.
+    /// Events a successful result implies: a to-do list, a background task.
     fn after_result(
         &mut self,
-        _env: &Envelope,
-        _call: Option<&PendingCall>,
-        _result: &Event,
+        env: &Envelope,
+        call: Option<&PendingCall>,
+        result: &Event,
     ) -> Vec<Event> {
-        Vec::new()
+        let EventBody::ToolResult(r) = &result.body else {
+            return Vec::new();
+        };
+        if r.is_error {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        if let Some(update) = self.tasks.update(call, &r.content, &r.data) {
+            out.push(env.event(EventBody::TodoUpdate(update)));
+        }
+        let ts = env.ts.as_deref();
+        if let Some(body) = background::from_result(call, &r.content, &r.data, ts) {
+            out.push(env.event(body));
+        }
+        out
     }
 }
 

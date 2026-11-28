@@ -4,9 +4,9 @@ use serde_json::{Map, Value};
 
 use super::result::PendingCall;
 use super::summary::call_summary;
-use super::text::{block_type, str_of, truthy};
+use super::text::{block_type, str_of, truthy, u64_of};
 use super::{ClaudeAdapter, Envelope};
-use crate::model::{AssistantText, Event, EventBody, Thinking, ToolCall};
+use crate::model::{AssistantText, Event, EventBody, Thinking, ToolCall, Usage};
 
 /// Block types seen in real logs; anything else is counted as possible drift.
 const ASSISTANT_BLOCKS: [&str; 4] = ["text", "thinking", "redacted_thinking", "tool_use"];
@@ -26,6 +26,9 @@ impl ClaudeAdapter {
             _ => Vec::new(),
         };
         let mut out = Vec::new();
+        if let Some(usage) = usage(d, &message) {
+            out.push(env.event(EventBody::Usage(usage)));
+        }
         for block in blocks.iter().filter(|b| b.is_object()) {
             let text = AssistantText {
                 text: String::new(),
@@ -78,6 +81,24 @@ impl ClaudeAdapter {
             }
         }
     }
+}
+
+/// The message's token usage, counted once per API message (on its first line) and
+/// never for API-error lines.
+fn usage(d: &Value, message: &Value) -> Option<Usage> {
+    let usage = message.get("usage").filter(|u| u.is_object())?;
+    let first_line = matches!(d.get("apiBlockIndex"), None | Some(Value::Null))
+        || d.get("apiBlockIndex").and_then(Value::as_u64) == Some(0);
+    if !first_line || truthy(d, "isApiErrorMessage") {
+        return None;
+    }
+    Some(Usage {
+        input: u64_of(usage, "input_tokens"),
+        output: u64_of(usage, "output_tokens"),
+        cache_read: u64_of(usage, "cache_read_input_tokens"),
+        cache_create: u64_of(usage, "cache_creation_input_tokens"),
+        model: str_of(message, "model").to_string(),
+    })
 }
 
 fn tool_call(b: &Value) -> ToolCall {
