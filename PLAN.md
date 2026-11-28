@@ -730,7 +730,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
 
 ### Phase 1 — the core, usable from the terminal
 
-- [ ] **1.1 Event model** (S)
+- [x] **1.1 Event model** (S)
   **Do:** `crates/core/src/model.rs`: Appendix A as Rust enums and structs with serde.
   **Look at:** `ref:src/ccview/model.py`.
   **Test:** serde round trip for every variant; unknown fields ignored.
@@ -1132,6 +1132,10 @@ One line per decision the plan did not make: date, step, decision, why.
 - 2026-11-28 · 0.3 · The markdown link check is `scripts/check-links.mjs` (Node, no new
   dependency): relative links and `#anchors` only; external links are not fetched, so lint
   stays offline.
+- 2026-11-28 · 1.1 · A variant's own `kind` field (`Notice`, `ContextInfo`, `BackgroundStart`,
+  `Finding`) is written `<variant>_kind` on the wire (`notice_kind`, ...): the event's `kind` is
+  the variant name. Fields the reference has beyond Appendix A are kept; `FindingLevel` adds
+  `Info`, which the reference's claims watcher uses. Timestamps stay strings (no date crate).
 
 ---
 
