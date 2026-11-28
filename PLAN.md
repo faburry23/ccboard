@@ -787,7 +787,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   **Look at:** `ref:src/ccview/watch/*.py` and the three test files.
   **Test:** port every test case.
   **Done when:** ported tests pass, including quoted text not being a command.
-- [ ] **1.8 Store** (L)
+- [x] **1.8 Store** (L)
   **Do:** `store/`: schema of 7.5 with migrations (a `schema_version` table), the
   recorder, the indexer, FTS, search, sessions, stats, history, approvals, notes,
   bookmarks, layouts, settings, retention, `reindex`.
@@ -1175,6 +1175,14 @@ One line per decision the plan did not make: date, step, decision, why.
   that tokenizer instead (no dependency added). The secret rules live in `export/redact.rs`
   already, as in the reference; Rust's regex has no look-around, so the long-token rule is a
   hand-written scan.
+- 2026-11-28 · 1.8 · Search covers commands, changed file paths, prompts, answers and notes (the
+  five FTS tables of 7.5); tool output is not indexed (the reference's grep left it out by
+  default too). Approvals are a table in the database instead of the reference's jsonl file.
+  Statistics group by the UTC day: the standard library has no time zones and the plan lists
+  no date crate. The recorder takes a per-session lock file with the standard library's
+  `File::try_lock` (no `filelock`-style crate), re-indexes the archive when it takes over, and
+  writes rows after every poll that archived lines. `rusqlite` 0.37 with `bundled` (FTS5 is
+  compiled in; there is no separate `fts5` feature).
 
 ---
 

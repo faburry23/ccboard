@@ -1,0 +1,562 @@
+//! The store: schema, recorder, indexer, search, stats, history, notes, bookmarks,
+//! layouts, settings, approvals, retention and reindex. Ported from the reference's
+//! index, grep, stats, history, recorder, marks, approvals and clean tests.
+
+mod common;
+
+use std::path::PathBuf;
+use std::time::Instant;
+
+use ccboard_core::adapter::claude::time::parse_ms;
+use ccboard_core::paths::now_secs;
+use ccboard_core::store::archive::{Recorder, clean_archive};
+use ccboard_core::store::search::{SearchOptions, history, search, sessions, stats};
+use ccboard_core::store::{db, index, layouts, notes, settings};
+use common::{TempDir, fixtures, set_mtime};
+use rusqlite::Connection;
+use serde_json::json;
+
+const MIXED: &str = "11111111-2222-4333-8444-555555555555";
+const TASKS: &str = "ce36fae0-cb8e-4c38-8587-9a4e4098ea4e";
+
+struct Store {
+    _tmp: TempDir,
+    archive: PathBuf,
+    conn: Connection,
+}
+
+fn store() -> Store {
+    let tmp = TempDir::new();
+    let archive = tmp.join("archive");
+    std::fs::create_dir_all(&archive).unwrap();
+    let conn = db::open(&tmp.join("ccboard.sqlite")).unwrap();
+    Store {
+        _tmp: tmp,
+        archive,
+        conn,
+    }
+}
+
+impl Store {
+    fn add(&self, fixture: &str, id: &str) -> PathBuf {
+        let path = self.archive.join(format!("{id}.jsonl"));
+        std::fs::copy(fixtures().join(fixture), &path).unwrap();
+        path
+    }
+
+    fn add_text(&self, id: &str, text: &str) -> PathBuf {
+        let path = self.archive.join(format!("{id}.jsonl"));
+        std::fs::write(&path, text).unwrap();
+        path
+    }
+
+    fn count(&self, sql: &str) -> i64 {
+        self.conn.query_row(sql, [], |r| r.get(0)).unwrap()
+    }
+}
+
+fn opts() -> SearchOptions {
+    SearchOptions::default()
+}
+
+fn kinds(list: &[&str]) -> SearchOptions {
+    SearchOptions {
+        kinds: list.iter().map(|k| k.to_string()).collect(),
+        ..opts()
+    }
+}
+
+#[test]
+fn schema_has_a_version_and_survives_a_reopen() {
+    let tmp = TempDir::new();
+    let path = tmp.join("x.sqlite");
+    let conn = db::open(&path).unwrap();
+    assert_eq!(db::version(&conn).unwrap(), db::SCHEMA_VERSION);
+    assert!(db::quick_check(&conn));
+    drop(conn);
+    let conn = db::open(&path).unwrap();
+    assert_eq!(
+        db::version(&conn).unwrap(),
+        db::SCHEMA_VERSION,
+        "no migration runs twice"
+    );
+}
+
+#[test]
+fn index_and_search_by_kind() {
+    let s = store();
+    s.add("mixed.jsonl", MIXED);
+    s.add("tasks.jsonl", TASKS);
+    assert_eq!(index::ensure(&s.conn, &s.archive).unwrap(), 2);
+    let hits = search(&s.conn, "pytest", &opts()).unwrap();
+    let found: Vec<(&str, &str, i64)> = hits
+        .iter()
+        .map(|h| (h.session_id.as_str(), h.kind.as_str(), h.turn))
+        .collect();
+    assert_eq!(found, [(MIXED, "commands", 1)]);
+    let hits = search(&s.conn, "echo one", &opts()).unwrap();
+    let mut found: Vec<(&str, &str)> = hits
+        .iter()
+        .map(|h| (h.session_id.as_str(), h.kind.as_str()))
+        .collect();
+    found.sort();
+    found.dedup();
+    assert_eq!(
+        found,
+        [(TASKS, "answers"), (TASKS, "commands"), (TASKS, "prompts")]
+    );
+    let prompts = search(&s.conn, "echo one", &kinds(&["prompts"])).unwrap();
+    assert!(prompts.iter().all(|h| h.kind == "prompts") && !prompts.is_empty());
+    let mut files: Vec<String> = search(&s.conn, "hello.py", &kinds(&["files"]))
+        .unwrap()
+        .into_iter()
+        .map(|h| h.line)
+        .collect();
+    files.sort();
+    assert_eq!(
+        files,
+        [
+            "/Users/dev/demo/hello.py",
+            "/Users/dev/demo/hello.py",
+            "/Users/dev/demo/test_hello.py"
+        ]
+    ); // edit, sed, create
+    assert_eq!(
+        search(&s.conn, r"rm -rf \w+", &opts()).unwrap()[0].line,
+        "rm -rf build",
+        "a regex"
+    );
+    assert!(search(&s.conn, "PYTEST", &opts()).unwrap().is_empty());
+    let ignore = SearchOptions {
+        ignore_case: true,
+        ..opts()
+    };
+    assert!(!search(&s.conn, "PYTEST", &ignore).unwrap().is_empty());
+}
+
+#[test]
+fn a_second_run_does_not_reparse_and_a_grown_archive_is_reindexed() {
+    let s = store();
+    s.add("mixed.jsonl", MIXED);
+    let tasks = s.add("tasks.jsonl", TASKS);
+    index::ensure(&s.conn, &s.archive).unwrap();
+    assert_eq!(index::ensure(&s.conn, &s.archive).unwrap(), 0);
+    common::append(&tasks, b"{\"type\": \"user\", \"message\": {\"role\": \"user\", \"content\": \"one more prompt about zebras\"}}\n");
+    assert_eq!(index::ensure(&s.conn, &s.archive).unwrap(), 1);
+    let hits = search(&s.conn, "zebras", &opts()).unwrap();
+    assert_eq!(
+        hits.iter().map(|h| h.kind.as_str()).collect::<Vec<_>>(),
+        ["prompts"]
+    );
+    let commands = s.count(&format!(
+        "SELECT count(*) FROM fts_commands WHERE session_id = '{TASKS}'"
+    ));
+    let listed = search(
+        &s.conn,
+        "echo",
+        &SearchOptions {
+            limit: 999,
+            ..kinds(&["commands"])
+        },
+    )
+    .unwrap()
+    .len();
+    assert_eq!(commands as usize, listed, "no duplicate rows");
+}
+
+#[test]
+fn the_recorder_archives_and_indexes() {
+    let s = store();
+    let log = s._tmp.join("live.jsonl");
+    std::fs::copy(fixtures().join("mixed.jsonl"), &log).unwrap();
+    let mut r = Recorder::new(&log, "live-session", &s.archive);
+    assert!(r.poll(Some(&s.conn)) > 0);
+    assert!(r.owner);
+    assert_eq!(
+        std::fs::read(r.archive()).unwrap(),
+        std::fs::read(&log).unwrap(),
+        "a byte-for-byte mirror"
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM fts_commands WHERE session_id = 'live-session'"),
+        6
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM prompts WHERE session_id = 'live-session'"),
+        3
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM turns WHERE session_id = 'live-session'"),
+        3
+    );
+    let (turns, project): (i64, String) = s
+        .conn
+        .query_row(
+            "SELECT turns, project FROM sessions WHERE id = 'live-session'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!((turns, project.as_str()), (3, "/Users/dev/demo"));
+    common::append(&log, b"{\"type\": \"user\", \"timestamp\": \"2026-11-24T11:00:00.000Z\", \"message\": {\"content\": \"and the docs\"}}\n");
+    assert!(r.poll(Some(&s.conn)) > 0);
+    assert_eq!(
+        s.count("SELECT count(*) FROM prompts WHERE session_id = 'live-session'"),
+        4
+    );
+    assert!(s.archive.join("live-session.meta.json").exists());
+}
+
+#[test]
+fn only_one_recorder_records_and_a_replaced_log_stops_it() {
+    let s = store();
+    let log = s._tmp.join("live.jsonl");
+    std::fs::copy(fixtures().join("mixed.jsonl"), &log).unwrap();
+    let mut first = Recorder::new(&log, "one", &s.archive);
+    let mut second = Recorder::new(&log, "one", &s.archive);
+    assert!(first.poll(None) > 0);
+    assert_eq!(second.poll(None), 0);
+    assert!(!second.owner);
+    std::fs::write(&log, b"{}\n").unwrap(); // shorter: replaced or truncated
+    assert_eq!(first.poll(None), 0);
+    assert!(first.stopped.is_some());
+    assert_eq!(
+        std::fs::read(first.archive()).unwrap(),
+        std::fs::read(fixtures().join("mixed.jsonl")).unwrap(),
+        "the archive stays"
+    );
+}
+
+#[test]
+fn tool_results_are_copied_but_never_read() {
+    let s = store();
+    let dir = s._tmp.join("project-logs");
+    std::fs::create_dir_all(dir.join("sess/tool-results")).unwrap();
+    std::fs::write(dir.join("sess/tool-results/b1.txt"), b"big output").unwrap();
+    let log = dir.join("sess.jsonl");
+    std::fs::copy(fixtures().join("tasks.jsonl"), &log).unwrap();
+    Recorder::new(&log, "sess", &s.archive).poll(None);
+    assert_eq!(
+        std::fs::read(s.archive.join("sess/tool-results/b1.txt")).unwrap(),
+        b"big output"
+    );
+}
+
+fn two_days(s: &Store) {
+    s.add("mixed.jsonl", "aaaaaaaa-mixed"); // 2026-11-24, 3 turns, cost-state
+    let tasks = std::fs::read_to_string(fixtures().join("tasks.jsonl")).unwrap();
+    let tasks = tasks
+        .replace("2026-11-24", "2026-11-26")
+        .replace("/Users/dev/ccview-fixture", "/Users/dev/demo");
+    s.add_text("bbbbbbbb-tasks", &tasks);
+    index::ensure(&s.conn, &s.archive).unwrap();
+}
+
+#[test]
+fn stats_per_day_and_project() {
+    let s = store();
+    two_days(&s);
+    let now = parse_ms("2026-11-26T12:00:00Z").unwrap() as f64 / 1000.0;
+    let rows = stats(&s.conn, Some(7.0), None, now).unwrap();
+    let days: Vec<(&str, u64, u64)> = rows
+        .iter()
+        .map(|r| (r.day.as_str(), r.sessions, r.turns))
+        .collect();
+    assert_eq!(days, [("2026-11-26", 1, 1), ("2026-11-24", 1, 3)]);
+    let mixed = &rows[1];
+    assert_eq!(
+        (mixed.project.as_str(), mixed.commands, mixed.failed),
+        ("/Users/dev/demo", 6, 1)
+    );
+    assert_eq!((mixed.test_turns, mixed.test_green), (1, 1));
+    assert_eq!(
+        mixed.top_files[0],
+        ("/Users/dev/demo/hello.py".to_string(), 2)
+    );
+    assert!(mixed.cost > 0.0 && mixed.working > 0.0 && mixed.waiting > 0.0);
+    assert_eq!(mixed.pass_rate, Some(1.0));
+    let recent: Vec<String> = stats(&s.conn, Some(1.0), None, now)
+        .unwrap()
+        .into_iter()
+        .map(|r| r.day)
+        .collect();
+    assert_eq!(recent, ["2026-11-26"]);
+    assert!(
+        stats(&s.conn, None, Some("/Users/other"), now)
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn history_newest_first_with_the_turns_prompt() {
+    let s = store();
+    let old = std::fs::read_to_string(fixtures().join("mixed.jsonl")).unwrap();
+    s.add_text("aaaaaaaa-1111", &old.replace("2026-11-24", "2026-11-20"));
+    s.add_text("bbbbbbbb-2222", &old);
+    index::ensure(&s.conn, &s.archive).unwrap();
+    let hello = "/Users/dev/demo/hello.py";
+    let found = history(&s.conn, Some(hello), None, None, 100).unwrap();
+    let order: Vec<(&str, i64)> = found.iter().map(|c| (&c.session_id[..8], c.turn)).collect();
+    assert_eq!(
+        order,
+        [
+            ("bbbbbbbb", 3),
+            ("bbbbbbbb", 1),
+            ("aaaaaaaa", 3),
+            ("aaaaaaaa", 1)
+        ]
+    );
+    assert_eq!(found[1].prompt, "Fix the greeting and run the tests");
+    assert_eq!((found[1].added, found[1].removed), (1, 1));
+    let without = history(&s.conn, Some(hello), None, Some("bbbbbbbb-2222"), 100).unwrap();
+    assert_eq!(without[0].session_id, "aaaaaaaa-1111");
+    assert_eq!(
+        history(&s.conn, None, Some("/Users/dev/demo"), None, 100)
+            .unwrap()
+            .len(),
+        6
+    );
+}
+
+#[test]
+fn sessions_list_filters() {
+    let s = store();
+    s.add("mixed.jsonl", MIXED);
+    s.add("tasks.jsonl", TASKS);
+    index::ensure(&s.conn, &s.archive).unwrap();
+    assert_eq!(sessions(&s.conn, None, 50).unwrap().len(), 2);
+    let greeting = sessions(&s.conn, Some("greeting"), 50).unwrap();
+    assert_eq!(
+        greeting.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+        [MIXED]
+    );
+    assert_eq!(greeting[0].turns, 3);
+}
+
+#[test]
+fn notes_and_bookmarks_are_kept_and_searchable() {
+    let s = store();
+    notes::notes_set(&s.conn, "s1", "remember the zebra migration").unwrap();
+    assert_eq!(
+        notes::notes_get(&s.conn, "s1").unwrap(),
+        "remember the zebra migration"
+    );
+    assert_eq!(notes::notes_get(&s.conn, "nope").unwrap(), "");
+    assert_eq!(search(&s.conn, "zebra", &opts()).unwrap()[0].kind, "notes");
+    assert!(notes::toggle_mark(&s.conn, "s1", 3, None, "  fix   the bug ").unwrap());
+    assert!(notes::toggle_mark(&s.conn, "s1", 1, Some(7), "line").unwrap());
+    let marks = notes::marks(&s.conn, "s1").unwrap();
+    assert_eq!(
+        marks.iter().map(|m| (m.turn, m.line)).collect::<Vec<_>>(),
+        [(1, Some(7)), (3, None)]
+    );
+    assert_eq!(marks[1].label, "fix the bug");
+    assert_eq!(notes::next_mark(&marks, Some(1)).unwrap().turn, 3);
+    assert_eq!(
+        notes::next_mark(&marks, Some(3)).unwrap().turn,
+        1,
+        "wraps around"
+    );
+    assert!(
+        !notes::toggle_mark(&s.conn, "s1", 3, None, "").unwrap(),
+        "again removes it"
+    );
+    notes::set_marks(&s.conn, "s1", &[2, 5]).unwrap();
+    let turns: Vec<i64> = notes::marks(&s.conn, "s1")
+        .unwrap()
+        .iter()
+        .map(|m| m.turn)
+        .collect();
+    assert_eq!(turns, [1, 2, 5]);
+}
+
+#[test]
+fn layouts_and_settings() {
+    let s = store();
+    let tree = json!({"split": "right", "size": 0.6, "first": {"view": "commands"}, "second": {"view": "diffs"}});
+    layouts::put(&s.conn, "last", &tree).unwrap();
+    assert_eq!(layouts::list(&s.conn).unwrap(), ["last"]);
+    assert_eq!(layouts::get(&s.conn, "last").unwrap(), Some(tree));
+    assert!(layouts::delete(&s.conn, "last").unwrap());
+    assert_eq!(layouts::get(&s.conn, "last").unwrap(), None);
+    let values = [
+        ("theme".to_string(), json!("dark")),
+        ("follow_again_seconds".to_string(), json!(30)),
+    ]
+    .into();
+    settings::put(&s.conn, &values).unwrap();
+    assert_eq!(settings::get_all(&s.conn).unwrap(), values);
+    settings::put(&s.conn, &[("theme".to_string(), json!(null))].into()).unwrap();
+    assert!(
+        !settings::get_all(&s.conn).unwrap().contains_key("theme"),
+        "null goes back to the default"
+    );
+}
+
+#[test]
+fn approvals_become_allow_rules() {
+    let s = store();
+    let now = now_secs();
+    for (cmd, age) in [
+        ("uv run pytest -q tests", 1.0),
+        ("uv run pytest", 2.0),
+        ("git push origin main", 3.0),
+        ("FOO=1 make build", 4.0),
+        ("ls -la", 9.0 * 86400.0),
+    ] {
+        settings::record_approval(&s.conn, Some("/p"), cmd, now - age).unwrap();
+    }
+    // ties keep the order first seen, oldest first
+    let rules: Vec<(String, u64)> = settings::suggest(&s.conn, Some(7.0), now)
+        .unwrap()
+        .into_iter()
+        .map(|x| (x.rule, x.count))
+        .collect();
+    assert_eq!(
+        rules,
+        [
+            ("Bash(uv run pytest:*)".to_string(), 2),
+            ("Bash(make build:*)".to_string(), 1),
+            ("Bash(git push:*)".to_string(), 1),
+        ]
+    );
+    assert_eq!(
+        settings::prefix("python3 -m pytest -x"),
+        "python3 -m pytest"
+    );
+    assert_eq!(settings::prefix("npm test && npm run lint"), "npm test");
+}
+
+#[test]
+fn retention_removes_only_what_it_should() {
+    let s = store();
+    let tasks = s.add("tasks.jsonl", TASKS);
+    s.add("mixed.jsonl", MIXED);
+    index::ensure(&s.conn, &s.archive).unwrap();
+    notes::notes_set(&s.conn, TASKS, "keep me").unwrap();
+    set_mtime(&tasks, now_secs() - 40.0 * 86400.0); // no meta: the mtime is its age
+    let dry = clean_archive(
+        &s.archive,
+        Some(&s.conn),
+        Some(30.0),
+        None,
+        true,
+        now_secs(),
+    );
+    assert_eq!(
+        dry.iter()
+            .map(|a| a.session_id.as_str())
+            .collect::<Vec<_>>(),
+        [TASKS]
+    );
+    assert!(tasks.exists(), "a dry run removes nothing");
+    let gone = clean_archive(
+        &s.archive,
+        Some(&s.conn),
+        Some(30.0),
+        None,
+        false,
+        now_secs(),
+    );
+    assert_eq!(gone.len(), 1);
+    assert!(
+        !tasks.exists() && s.archive.join(format!("{MIXED}.jsonl")).exists(),
+        "the recent one stays"
+    );
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM fts_commands WHERE session_id = '{TASKS}'"
+        )),
+        0
+    );
+    assert_eq!(
+        notes::notes_get(&s.conn, TASKS).unwrap(),
+        "keep me",
+        "notes stay"
+    );
+    let all = clean_archive(
+        &s.archive,
+        Some(&s.conn),
+        None,
+        Some(0.0),
+        false,
+        now_secs(),
+    );
+    assert!(
+        all.is_empty(),
+        "nothing updated in the last 24 hours goes, even over the size limit"
+    );
+}
+
+#[test]
+fn reindex_rebuilds_the_same_rows() {
+    let s = store();
+    s.add("mixed.jsonl", MIXED);
+    s.add("claims.jsonl", "claims");
+    index::ensure(&s.conn, &s.archive).unwrap();
+    let dump = |conn: &Connection| -> Vec<String> {
+        let mut out = Vec::new();
+        for table in [
+            "sessions",
+            "turns",
+            "prompts",
+            "answers",
+            "calls",
+            "files",
+            "file_versions",
+            "tests",
+            "findings",
+        ] {
+            let mut stmt = conn
+                .prepare(&format!("SELECT * FROM {table} ORDER BY 1, 2, 3"))
+                .unwrap();
+            let n = stmt.column_count();
+            let rows = stmt
+                .query_map([], |r| {
+                    Ok((0..n)
+                        .map(|i| format!("{:?}", r.get_ref(i).unwrap()))
+                        .collect::<Vec<_>>()
+                        .join("|"))
+                })
+                .unwrap();
+            out.extend(rows.map(|r| format!("{table}:{}", r.unwrap())));
+        }
+        out
+    };
+    let before = dump(&s.conn);
+    assert!(
+        before.iter().any(|r| r.starts_with("findings:")),
+        "the watchers' findings are indexed"
+    );
+    assert_eq!(index::reindex(&s.conn, &s.archive).unwrap(), 2);
+    assert_eq!(dump(&s.conn), before);
+}
+
+#[test]
+fn search_over_a_hundred_sessions_is_fast() {
+    let s = store();
+    let mixed = std::fs::read_to_string(fixtures().join("mixed.jsonl")).unwrap();
+    for i in 0..100 {
+        let id = format!("{i:08}-0000-4000-8000-000000000000");
+        s.add_text(
+            &id,
+            &mixed.replace("11111111-2222-4333-8444-555555555555", &id),
+        );
+    }
+    index::ensure(&s.conn, &s.archive).unwrap();
+    let start = Instant::now();
+    let hits = search(
+        &s.conn,
+        "pytest",
+        &SearchOptions {
+            limit: 50,
+            ..opts()
+        },
+    )
+    .unwrap();
+    let took = start.elapsed();
+    assert_eq!(hits.len(), 50);
+    println!("search over 100 sessions: {took:?}");
+    assert!(took.as_millis() < 100, "search took {took:?}");
+}

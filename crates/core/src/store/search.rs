@@ -1,0 +1,469 @@
+//! Queries: full-text search, the sessions list, statistics, and the sessions that
+//! touched a file (ports of the reference's `grep.py`, `sessions.py`, `stats.py`,
+//! `history.py`).
+
+use std::collections::BTreeMap;
+
+use regex::{Regex, RegexBuilder};
+use rusqlite::{Connection, params_from_iter, types::Value as Sql};
+use serde::Serialize;
+
+use crate::adapter::claude::time::parse_ms;
+use crate::state::timing::WAIT_CAP_MS;
+
+/// What can be searched, and the FTS table behind each.
+pub const KINDS: [(&str, &str); 5] = [
+    ("commands", "fts_commands"),
+    ("files", "fts_paths"),
+    ("prompts", "fts_prompts"),
+    ("answers", "fts_answers"),
+    ("notes", "fts_notes"),
+];
+
+const REGEX_CHARS: &str = ".^$*+?{}[]\\|()";
+
+/// One search hit.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Hit {
+    /// When the session started.
+    pub started: Option<String>,
+    /// The session.
+    pub session_id: String,
+    /// The session's folder.
+    pub project: Option<String>,
+    /// The turn.
+    pub turn: i64,
+    /// `commands`, `files`, `prompts`, `answers` or `notes`.
+    pub kind: String,
+    /// The matching line, on one line.
+    pub line: String,
+}
+
+/// How to search.
+#[derive(Debug, Clone)]
+pub struct SearchOptions {
+    /// Which kinds (default: all).
+    pub kinds: Vec<String>,
+    /// Only sessions in this folder or below.
+    pub project: Option<String>,
+    /// Only sessions updated in the last this many days.
+    pub since_days: Option<f64>,
+    /// Ignore case.
+    pub ignore_case: bool,
+    /// At most this many hits.
+    pub limit: usize,
+    /// "Now" in seconds since 1970 (tests).
+    pub now: f64,
+}
+
+impl Default for SearchOptions {
+    fn default() -> Self {
+        Self {
+            kinds: KINDS.iter().map(|(k, _)| k.to_string()).collect(),
+            project: None,
+            since_days: None,
+            ignore_case: false,
+            limit: 50,
+            now: crate::paths::now_secs(),
+        }
+    }
+}
+
+/// Plain words as an FTS5 phrase list (each word quoted, so punctuation is literal).
+fn fts_query(pattern: &str) -> String {
+    let words = Regex::new(r"\w+").unwrap();
+    let quoted: Vec<String> = words
+        .find_iter(pattern)
+        .map(|w| format!("\"{}\"", w.as_str().replace('"', "\"\"")))
+        .collect();
+    quoted.join(" ")
+}
+
+/// An ISO 8601 UTC time `secs` seconds since 1970.
+pub fn iso(secs: f64) -> String {
+    let ms = (secs * 1000.0) as i64;
+    let days = ms.div_euclid(86_400_000);
+    let rest = ms.rem_euclid(86_400_000);
+    let (y, m, d) = civil_from_days(days);
+    let (h, min, s, milli) = (
+        rest / 3_600_000,
+        rest / 60_000 % 60,
+        rest / 1000 % 60,
+        rest % 1000,
+    );
+    format!("{y:04}-{m:02}-{d:02}T{h:02}:{min:02}:{s:02}.{milli:03}Z")
+}
+
+fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
+}
+
+fn session_filters(
+    opts_project: Option<&str>,
+    since_days: Option<f64>,
+    now: f64,
+    where_: &mut Vec<String>,
+    args: &mut Vec<Sql>,
+) {
+    if let Some(project) = opts_project {
+        where_.push("(s.project = ? OR s.project LIKE ?)".into());
+        args.push(Sql::Text(project.to_string()));
+        args.push(Sql::Text(format!("{}/%", project.trim_end_matches('/'))));
+    }
+    if let Some(days) = since_days {
+        where_.push("s.last_update >= ?".into());
+        args.push(Sql::Text(iso(now - days * 86_400.0)));
+    }
+}
+
+/// Search every indexed session; newest sessions first.
+pub fn search(
+    conn: &Connection,
+    pattern: &str,
+    opts: &SearchOptions,
+) -> rusqlite::Result<Vec<Hit>> {
+    let regex = pattern.chars().any(|c| REGEX_CHARS.contains(c));
+    let source = if regex {
+        pattern.to_string()
+    } else {
+        regex::escape(pattern)
+    };
+    let Ok(rx) = RegexBuilder::new(&source)
+        .case_insensitive(opts.ignore_case)
+        .build()
+    else {
+        return Ok(Vec::new());
+    };
+    let words = if regex {
+        String::new()
+    } else {
+        fts_query(pattern)
+    };
+    let mut hits = Vec::new();
+    let mut rows = Vec::new();
+    for (kind, table) in KINDS
+        .iter()
+        .filter(|(k, _)| opts.kinds.iter().any(|x| x == k))
+    {
+        let mut where_ = Vec::new();
+        let mut args: Vec<Sql> = Vec::new();
+        if !words.is_empty() {
+            where_.push("e.text MATCH ?".to_string());
+            args.push(Sql::Text(words.clone()));
+        }
+        session_filters(
+            opts.project.as_deref(),
+            opts.since_days,
+            opts.now,
+            &mut where_,
+            &mut args,
+        );
+        let filter = if where_.is_empty() {
+            String::new()
+        } else {
+            format!("WHERE {}", where_.join(" AND "))
+        };
+        let sql = format!(
+            "SELECT s.started, e.session_id, s.project, e.turn, e.seq, e.text FROM {table} e
+             LEFT JOIN sessions s ON s.id = e.session_id {filter}"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let found = stmt.query_map(params_from_iter(args), |r| {
+            Ok((
+                r.get::<_, Option<String>>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, i64>(3)?,
+                r.get::<_, i64>(4)?,
+                r.get::<_, String>(5)?,
+                kind.to_string(),
+            ))
+        })?;
+        rows.extend(found.collect::<Result<Vec<_>, _>>()?);
+    }
+    rows.sort_by(|a, b| b.0.cmp(&a.0).then(b.4.cmp(&a.4)));
+    for (started, session_id, project, turn, _, text, kind) in rows {
+        let Some(line) = text.lines().find(|l| rx.is_match(l)) else {
+            continue;
+        };
+        let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
+        hits.push(Hit {
+            started,
+            session_id,
+            project,
+            turn,
+            kind,
+            line,
+        });
+        if hits.len() >= opts.limit {
+            break;
+        }
+    }
+    Ok(hits)
+}
+
+/// One row of the sessions list.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SessionRow {
+    /// The session id.
+    pub id: String,
+    /// When it started.
+    pub started: Option<String>,
+    /// Its last line's time.
+    pub last_update: Option<String>,
+    /// Its folder.
+    pub project: Option<String>,
+    /// Its title.
+    pub title: Option<String>,
+    /// Turns.
+    pub turns: i64,
+    /// Claude Code's saved total cost.
+    pub cost: Option<f64>,
+    /// Bytes of the archived log.
+    pub size: i64,
+}
+
+/// Indexed sessions, newest first; `query` filters on title, project and id.
+pub fn sessions(
+    conn: &Connection,
+    query: Option<&str>,
+    limit: usize,
+) -> rusqlite::Result<Vec<SessionRow>> {
+    let like = format!("%{}%", query.unwrap_or(""));
+    let mut stmt = conn.prepare(
+        "SELECT id, started, last_update, project, title, turns, cost, size FROM sessions
+         WHERE coalesce(title, '') LIKE ?1 OR coalesce(project, '') LIKE ?1 OR id LIKE ?1
+         ORDER BY started DESC LIMIT ?2",
+    )?;
+    let rows = stmt.query_map(rusqlite::params![like, limit as i64], |r| {
+        Ok(SessionRow {
+            id: r.get(0)?,
+            started: r.get(1)?,
+            last_update: r.get(2)?,
+            project: r.get(3)?,
+            title: r.get(4)?,
+            turns: r.get(5)?,
+            cost: r.get(6)?,
+            size: r.get(7)?,
+        })
+    })?;
+    rows.collect()
+}
+
+/// One day and project of statistics.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct StatsRow {
+    /// The day (UTC), `YYYY-MM-DD`.
+    pub day: String,
+    /// The folder.
+    pub project: String,
+    /// Sessions.
+    pub sessions: u64,
+    /// Turns.
+    pub turns: u64,
+    /// Cost in US dollars (Claude Code's saved totals).
+    pub cost: f64,
+    /// Seconds Claude worked (the sum of turn durations).
+    pub working: f64,
+    /// Seconds Claude waited for the user (gaps to the next prompt, each capped at 30 minutes).
+    pub waiting: f64,
+    /// Bash commands.
+    pub commands: u64,
+    /// Failed commands.
+    pub failed: u64,
+    /// Other tool calls.
+    pub tools: u64,
+    /// Edits.
+    pub edits: u64,
+    /// Turns that ran tests.
+    pub test_turns: u64,
+    /// Turns whose last test run passed.
+    pub test_green: u64,
+    /// The most changed files: (path, changes).
+    pub top_files: Vec<(String, u64)>,
+    /// Share of test turns that passed.
+    pub pass_rate: Option<f64>,
+}
+
+type SessionKey = (String, Option<String>, Option<String>, Option<f64>);
+type TurnRow = (
+    Option<String>,
+    Option<i64>,
+    Option<i64>,
+    Option<i64>,
+    Option<i64>,
+    Option<bool>,
+    Option<i64>,
+);
+
+/// Statistics per day and project, newest first.
+pub fn stats(
+    conn: &Connection,
+    days: Option<f64>,
+    project: Option<&str>,
+    now: f64,
+) -> rusqlite::Result<Vec<StatsRow>> {
+    let mut where_ = Vec::new();
+    let mut args: Vec<Sql> = Vec::new();
+    session_filters(project, days, now, &mut where_, &mut args);
+    let filter = if where_.is_empty() {
+        String::new()
+    } else {
+        format!("WHERE {}", where_.join(" AND "))
+    };
+    let mut stmt = conn.prepare(&format!(
+        "SELECT s.id, s.project, s.started, s.cost FROM sessions s {filter}"
+    ))?;
+    let sessions: Vec<SessionKey> = stmt
+        .query_map(params_from_iter(args), |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })?
+        .collect::<Result<_, _>>()?;
+    let mut rows: BTreeMap<(String, String), StatsRow> = BTreeMap::new();
+    let mut files: BTreeMap<(String, String), BTreeMap<String, u64>> = BTreeMap::new();
+    for (id, proj, started, cost) in sessions {
+        let key = (
+            started
+                .as_deref()
+                .map_or("?".into(), |s| s.chars().take(10).collect()),
+            proj.unwrap_or_else(|| "?".into()),
+        );
+        let r = rows.entry(key.clone()).or_insert_with(|| StatsRow {
+            day: key.0.clone(),
+            project: key.1.clone(),
+            ..StatsRow::default()
+        });
+        r.sessions += 1;
+        r.cost += cost.unwrap_or(0.0);
+        let mut stmt = conn.prepare("SELECT started, duration_ms, commands, failed, edits, tests_ok, tools FROM turns WHERE session_id = ?1 ORDER BY turn")?;
+        let turns: Vec<TurnRow> = stmt
+            .query_map([&id], |t| {
+                Ok((
+                    t.get(0)?,
+                    t.get(1)?,
+                    t.get(2)?,
+                    t.get(3)?,
+                    t.get(4)?,
+                    t.get(5)?,
+                    t.get(6)?,
+                ))
+            })?
+            .collect::<Result<_, _>>()?;
+        add_turns(r, &turns);
+        let mut stmt = conn.prepare(
+            "SELECT path, count(*) FROM file_versions WHERE session_id = ?1 GROUP BY path",
+        )?;
+        let counts = files.entry(key).or_default();
+        for row in stmt.query_map([&id], |f| Ok((f.get::<_, String>(0)?, f.get::<_, i64>(1)?)))? {
+            let (path, n) = row?;
+            *counts.entry(path).or_default() += n as u64;
+        }
+    }
+    for (key, r) in rows.iter_mut() {
+        let mut top: Vec<(String, u64)> =
+            files.remove(key).unwrap_or_default().into_iter().collect();
+        top.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        r.top_files = top.into_iter().take(5).collect();
+        r.pass_rate = (r.test_turns > 0).then(|| r.test_green as f64 / r.test_turns as f64);
+    }
+    Ok(rows.into_values().rev().collect())
+}
+
+fn add_turns(r: &mut StatsRow, turns: &[TurnRow]) {
+    for (i, (start, dur, cmds, failed, edits, tests_ok, tools)) in turns.iter().enumerate() {
+        r.turns += 1;
+        r.working += dur.unwrap_or(0) as f64 / 1000.0;
+        r.commands += cmds.unwrap_or(0) as u64;
+        r.failed += failed.unwrap_or(0) as u64;
+        r.edits += edits.unwrap_or(0) as u64;
+        r.tools += tools.unwrap_or(0) as u64;
+        if let Some(ok) = tests_ok {
+            r.test_turns += 1;
+            r.test_green += u64::from(*ok);
+        }
+        let next = turns
+            .get(i + 1)
+            .and_then(|t| t.0.as_deref())
+            .and_then(parse_ms);
+        if let (Some(a), Some(b)) = (start.as_deref().and_then(parse_ms), next) {
+            let gap = (b - a - dur.unwrap_or(0)).max(0) as u64;
+            r.waiting += gap.min(WAIT_CAP_MS) as f64 / 1000.0;
+        }
+    }
+}
+
+/// One earlier change of a file.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Change {
+    /// The session.
+    pub session_id: String,
+    /// Its folder.
+    pub project: Option<String>,
+    /// When the session started.
+    pub started: Option<String>,
+    /// The turn.
+    pub turn: i64,
+    /// The log line of the change.
+    pub seq: i64,
+    /// The file.
+    pub path: String,
+    /// The call that changed it.
+    pub call_id: String,
+    /// Lines added.
+    pub added: i64,
+    /// Lines removed.
+    pub removed: i64,
+    /// The first line of the turn's prompt.
+    pub prompt: String,
+}
+
+/// Changes of `path` (or of any file under `project`) in indexed sessions, newest first.
+pub fn history(
+    conn: &Connection,
+    path: Option<&str>,
+    project: Option<&str>,
+    exclude: Option<&str>,
+    limit: usize,
+) -> rusqlite::Result<Vec<Change>> {
+    let (cond, arg) = match (path, project) {
+        (Some(p), _) => ("v.path = ?1", crate::state::turns::normalize(p)),
+        (None, Some(p)) => ("v.path LIKE ?1", format!("{}/%", p.trim_end_matches('/'))),
+        _ => return Ok(Vec::new()),
+    };
+    let sql = format!(
+        "SELECT v.session_id, s.project, s.started, v.turn, v.seq, v.path, v.call_id, v.added, v.removed, t.prompt
+         FROM file_versions v JOIN sessions s ON s.id = v.session_id
+         LEFT JOIN turns t ON t.session_id = v.session_id AND t.turn = v.turn
+         WHERE {cond} AND v.session_id != ?2 ORDER BY s.started DESC, v.seq DESC LIMIT ?3"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(
+        rusqlite::params![arg, exclude.unwrap_or(""), limit as i64],
+        |r| {
+            let prompt: Option<String> = r.get(9)?;
+            Ok(Change {
+                session_id: r.get(0)?,
+                project: r.get(1)?,
+                started: r.get(2)?,
+                turn: r.get(3)?,
+                seq: r.get(4)?,
+                path: r.get(5)?,
+                call_id: r.get(6)?,
+                added: r.get(7)?,
+                removed: r.get(8)?,
+                prompt: prompt
+                    .map(|p| crate::state::first_line(&p))
+                    .unwrap_or_default(),
+            })
+        },
+    )?;
+    rows.collect()
+}
