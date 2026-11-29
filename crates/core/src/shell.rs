@@ -35,6 +35,25 @@ pub enum PageOp {
     CloseAll,
 }
 
+/// One of the four notification events, for a webhook (step 6.2): the state only, never
+/// anything from the session. The server posts it; the core has no network code.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Alert {
+    /// `approval`, `question`, `finished` or `finding`.
+    pub event: &'static str,
+    /// The session's id.
+    pub session: String,
+    /// The turn it is about.
+    pub turn: u32,
+    /// Claude's state: `needs_approval`, `needs_input`, `your_turn`, `working`...
+    pub state: String,
+    /// For a finding, `danger` or `secret`; else none.
+    pub kind: Option<&'static str>,
+    /// Where to post it: the `webhook_url` setting.
+    #[serde(skip)]
+    pub url: String,
+}
+
 /// What the host can do that a web page cannot.
 pub trait Shell: Send + Sync {
     /// Show a system notification; clicking it opens the board on that session and turn.
@@ -48,6 +67,9 @@ pub trait Shell: Send + Sync {
     /// A web page pane's webview (`id`: letters, digits, `-` and `_`). Hosts without
     /// webviews do nothing.
     fn page(&self, _id: &str, _op: PageOp) {}
+    /// A notification event while the `webhook_url` setting is set. Hosts without network
+    /// code do nothing.
+    fn alert(&self, _alert: &Alert) {}
 }
 
 /// A shell that does nothing (the browser downloads exports itself).

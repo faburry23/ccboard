@@ -23,6 +23,16 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// The webhook's name for it (step 6.2).
+    pub fn event(self) -> &'static str {
+        match self {
+            Kind::Approval => "approval",
+            Kind::Question => "question",
+            Kind::Finished => "finished",
+            Kind::Finding => "finding",
+        }
+    }
+
     /// The setting that turns this kind off.
     pub fn setting(self) -> &'static str {
         match self {
@@ -45,6 +55,8 @@ pub struct Notice {
     pub body: String,
     /// The turn it is about.
     pub turn: u32,
+    /// For a finding: `danger` or `secret`.
+    pub finding: Option<&'static str>,
 }
 
 fn notice(kind: Kind, title: &str, body: &str, turn: u32) -> Notice {
@@ -53,6 +65,14 @@ fn notice(kind: Kind, title: &str, body: &str, turn: u32) -> Notice {
         title: title.into(),
         body: body.into(),
         turn,
+        finding: None,
+    }
+}
+
+fn found(what: &'static str, body: &str, turn: u32) -> Notice {
+    Notice {
+        finding: Some(what),
+        ..notice(Kind::Finding, "ccboard found something", body, turn)
     }
 }
 
@@ -137,12 +157,7 @@ impl Notifier {
                 EventBody::ToolResult(r) => {
                     if let Some(i) = self.held.iter().position(|(id, _)| *id == r.tool_use_id) {
                         let (_, turn) = self.held.remove(i);
-                        out.push(notice(
-                            Kind::Finding,
-                            "ccboard found something",
-                            DANGER,
-                            turn,
-                        ));
+                        out.push(found("danger", DANGER, turn));
                     }
                 }
                 EventBody::Finding(f) if f.text != "awaiting your approval" => {
@@ -151,12 +166,7 @@ impl Notifier {
                         (FindingKind::Danger, FindingLevel::Danger) => {
                             if call.is_empty() {
                                 if self.once(format!("danger:{}", e.seq)) {
-                                    out.push(notice(
-                                        Kind::Finding,
-                                        "ccboard found something",
-                                        DANGER,
-                                        e.turn,
-                                    ));
+                                    out.push(found("danger", DANGER, e.turn));
                                 }
                             } else if self.once(format!("danger:{call}")) {
                                 self.held.push((call, e.turn));
@@ -169,9 +179,8 @@ impl Notifier {
                                 call
                             };
                             if self.once(format!("secret:{key}")) {
-                                out.push(notice(
-                                    Kind::Finding,
-                                    "ccboard found something",
+                                out.push(found(
+                                    "secret",
                                     "A secret in the log (errors pane)",
                                     e.turn,
                                 ));

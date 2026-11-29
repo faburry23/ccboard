@@ -1,0 +1,68 @@
+//! The webhook (step 6.2): while the `webhook_url` setting is set, each notification event
+//! (approval, question, finished, finding) is posted there as JSON with the state only:
+//! `{"event","session","turn","state","kind"}`, never anything from the session. Posts go
+//! out from one background thread, so the hub never waits for the network; a slow or
+//! failing endpoint loses its posts (5 s each, at most 64 waiting), nothing else.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::mpsc::{SyncSender, sync_channel};
+use std::time::Duration;
+
+use ccboard_core::follow::LiveState;
+use ccboard_core::shell::{Alert, PageOp, Shell};
+
+/// The JSON body of an alert.
+pub fn payload(alert: &Alert) -> String {
+    serde_json::to_string(alert).unwrap_or_default()
+}
+
+/// A Shell that posts alerts and hands everything else to the host's own Shell.
+pub struct WebhookShell {
+    inner: Arc<dyn Shell>,
+    queue: SyncSender<(String, String)>,
+}
+
+impl WebhookShell {
+    /// Wrap the host's Shell; starts the posting thread.
+    pub fn new(inner: Arc<dyn Shell>) -> Self {
+        let (queue, rx) = sync_channel::<(String, String)>(64);
+        std::thread::spawn(move || {
+            let agent = ureq::Agent::config_builder()
+                .timeout_global(Some(Duration::from_secs(5)))
+                .build()
+                .new_agent();
+            while let Ok((url, body)) = rx.recv() {
+                let _ = agent
+                    .post(&url)
+                    .header("Content-Type", "application/json")
+                    .header("User-Agent", "ccboard")
+                    .send(body);
+            }
+        });
+        Self { inner, queue }
+    }
+}
+
+impl Shell for WebhookShell {
+    fn notify(&self, title: &str, body: &str, session: &str, turn: u32) {
+        self.inner.notify(title, body, session, turn);
+    }
+    fn open_url(&self, url: &str) {
+        self.inner.open_url(url);
+    }
+    fn set_tray_state(&self, state: LiveState) {
+        self.inner.set_tray_state(state);
+    }
+    fn save_file(&self, name: &str, content: &[u8]) -> std::io::Result<Option<PathBuf>> {
+        self.inner.save_file(name, content)
+    }
+    fn page(&self, id: &str, op: PageOp) {
+        self.inner.page(id, op);
+    }
+    fn alert(&self, alert: &Alert) {
+        // a full queue (a stuck endpoint) drops the post
+        let _ = self.queue.try_send((alert.url.clone(), payload(alert)));
+        self.inner.alert(alert);
+    }
+}

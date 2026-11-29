@@ -29,6 +29,7 @@ export const DEFAULTS: Record<string, unknown> = {
   "notify.question": true,
   "notify.finished": true,
   "notify.finding": true,
+  webhook_url: "",
   launch_at_login: false,
   recording: true,
   archive_days: 90,
@@ -210,6 +211,27 @@ function Settings() {
           <tr>
             <th>Notify: a finding</th>
             <td>{toggle("notify.finding")}</td>
+          </tr>
+          <tr>
+            <th>Webhook URL</th>
+            <td>
+              <input
+                type="url"
+                aria-label="webhook_url"
+                placeholder="https://… (empty: none)"
+                defaultValue={String(setting(values, "webhook_url") ?? "")}
+                onBlur={(e) => {
+                  const url = e.target.value.trim();
+                  if (url === "" || /^https?:\/\//.test(url))
+                    set("webhook_url", url);
+                }}
+              />
+              <span className="dim">
+                {" "}
+                the same four events, posted as JSON: the state only, never the
+                session's content
+              </span>
+            </td>
           </tr>
           <tr>
             <th>Launch at login (desktop app)</th>

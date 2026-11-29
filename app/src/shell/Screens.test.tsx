@@ -78,6 +78,21 @@ test("settings: the theme applies at once and is saved", () => {
   });
 });
 
+test("settings: the webhook URL is saved when it is http or https (step 6.2)", () => {
+  const { sent } = board();
+  key(",");
+  const box = screen.getByLabelText("webhook_url");
+  fireEvent.change(box, { target: { value: "ftp://nope" } });
+  fireEvent.blur(box);
+  expect(sent.some((f) => f.type === "settings_put")).toBe(false);
+  fireEvent.change(box, { target: { value: " https://ntfy.sh/mine " } });
+  fireEvent.blur(box);
+  expect(sent.filter((f) => f.type === "settings_put").pop()).toEqual({
+    type: "settings_put",
+    values: { webhook_url: "https://ntfy.sh/mine" },
+  });
+});
+
 test("sessions: the table filters through the server; a row opens a replay", () => {
   const { t, sent } = board();
   key("s");

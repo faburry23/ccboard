@@ -836,6 +836,7 @@ fn a_change_from_an_archived_session_is_rebuilt_for_the_history_pane() {
 struct Notes(
     Mutex<Vec<(String, String, String)>>,
     Mutex<Vec<(String, ccboard_core::shell::PageOp)>>,
+    Mutex<Vec<ccboard_core::shell::Alert>>,
 );
 
 impl Shell for Notes {
@@ -852,6 +853,9 @@ impl Shell for Notes {
     }
     fn page(&self, id: &str, op: ccboard_core::shell::PageOp) {
         self.1.lock().unwrap().push((id.into(), op));
+    }
+    fn alert(&self, alert: &ccboard_core::shell::Alert) {
+        self.2.lock().unwrap().push(alert.clone());
     }
 }
 
@@ -929,6 +933,12 @@ fn notifications_once_per_event_with_no_session_content() {
         common::set_mtime(&wake, ccboard_core::paths::now_secs() + 5.0);
     };
     let (id, rx) = hub.connect();
+    // a webhook too (step 6.2): the same events, the state only
+    hub.receive(
+        id,
+        &json!({"type": "settings_put", "values": {"webhook_url": "https://hooks.example.com/x"}})
+            .to_string(),
+    );
     live("busy", None);
     subscribe(&hub, id, "main");
     hub.tick();
@@ -983,4 +993,26 @@ fn notifications_once_per_event_with_no_session_content() {
     live("idle", None);
     hub.tick();
     assert_eq!(notes.0.lock().unwrap().len(), 2, "notify.finished is off");
+    let alerts: Vec<(&str, String, Option<&str>)> = notes
+        .2
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|a| (a.event, a.state.clone(), a.kind))
+        .collect();
+    assert_eq!(
+        alerts,
+        [
+            ("approval", "needs_approval".to_string(), None),
+            ("finished", "your_turn".into(), None),
+        ]
+    );
+    assert!(
+        notes
+            .2
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|a| a.session == "s1" && a.url == "https://hooks.example.com/x")
+    );
 }

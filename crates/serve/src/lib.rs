@@ -9,6 +9,7 @@
 pub mod access;
 mod routes;
 pub mod tailscale;
+pub mod webhook;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -101,7 +102,8 @@ pub fn start(cfg: ServeConfig) -> anyhow::Result<Running> {
         dirs: cfg.dirs.clone(),
         project: cfg.project.clone(),
         record: cfg.record,
-        shell: cfg.shell.clone(),
+        // the webhook lives here: the core has no network code
+        shell: Arc::new(webhook::WebhookShell::new(cfg.shell.clone())),
     });
     let (hub_stop, hub_stop_rx) = channel();
     let driver = hub.clone();

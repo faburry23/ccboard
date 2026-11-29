@@ -985,7 +985,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   change. Invalid files produce one errors-pane entry and a CLI warning, never a crash.
   **Test:** a user rule flags a command the built-in rules do not; a malformed file
   produces one error entry.
-- [ ] **6.2 Webhook** (S)
+- [x] **6.2 Webhook** (S)
   **Do:** in `ccboard-serve` (not core): when `webhook_url` is set, POST
   `{"event":"approval|question|finished|finding","session":"<id>","turn":N,"state":"...","kind":"..."}`
   for the same four events as notifications. State only, never content.
@@ -1376,6 +1376,14 @@ One line per decision the plan did not make: date, step, decision, why.
   rule wins. A file that cannot be used gives no user rules and one message: the errors slice's
   `rules` field (shown like the drift entry) and a warning on stderr from `ccboard serve`. The
   archive's indexer keeps the built-in rules only.
+- 2026-11-30 · 6.2 · Owner: ureq 3 with rustls (no default features), in `ccboard-serve` only.
+  The hub reads the `webhook_url` setting (http or https; set in the settings screen) and hands
+  each notification event to the Shell's new `alert` method, before the `notify.*` settings
+  (those turn off the system notifications only). The server wraps the host's Shell in
+  `WebhookShell`, which posts from one background thread (5 s each, 64 queued at most, a full
+  queue drops) so the hub never waits on the network. `state` is the state the event means
+  (needs_approval, needs_input, your_turn), and for a finding Claude's current state; `kind` is
+  `danger` or `secret` for a finding, else null.
 
 ## Appendix A — events
 

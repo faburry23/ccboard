@@ -46,6 +46,14 @@ written.
   your own tailnet can open the board. Requests must carry a Tailscale login, and
   `--allow LOGIN` limits which logins are accepted.
 
+## What it sends
+
+- Only when you set a webhook URL in the settings (`webhook_url`): the server posts
+  `{"event", "session", "turn", "state", "kind"}` to it for the four notification events
+  (approval, question, finished, finding). Nothing else of the session; the session field
+  is the session's id. The posts come from the server (`ccboard-serve`), never from the
+  core.
+
 ## What never happens
 
 - ccboard never sends input to Claude Code, never runs `claude`, and never controls it.

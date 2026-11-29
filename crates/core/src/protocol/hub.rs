@@ -944,7 +944,36 @@ impl Inner {
             .as_ref()
             .and_then(|c| crate::store::settings::get_all(c).ok())
             .unwrap_or_default();
+        let webhook = settings
+            .get("webhook_url")
+            .and_then(|v| v.as_str())
+            .filter(|u| u.starts_with("https://") || u.starts_with("http://"));
+        let state = entry
+            .follower
+            .as_ref()
+            .and_then(|f| f.live())
+            .map(|l| serde_json::to_value(l.state).ok())
+            .and_then(|v| v.and_then(|v| v.as_str().map(str::to_string)));
         for n in notices {
+            // the webhook gets every event (step 6.2); the notify.* settings are the
+            // system notifications' own
+            if let Some(url) = webhook {
+                self.cfg.shell.alert(&crate::shell::Alert {
+                    event: n.kind.event(),
+                    session: entry.notifier.0.clone(),
+                    turn: n.turn,
+                    state: match n.kind {
+                        super::notify::Kind::Approval => "needs_approval".into(),
+                        super::notify::Kind::Question => "needs_input".into(),
+                        super::notify::Kind::Finished => "your_turn".into(),
+                        super::notify::Kind::Finding => {
+                            state.clone().unwrap_or_else(|| "working".into())
+                        }
+                    },
+                    kind: n.finding,
+                    url: url.to_string(),
+                });
+            }
             if settings.get(n.kind.setting()) == Some(&Value::Bool(false)) {
                 continue;
             }
