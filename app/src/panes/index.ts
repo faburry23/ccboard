@@ -12,4 +12,5 @@ import "./web";
 import "./tasks";
 import "./git";
 import "./timeline";
+import "./context";
 import "./messages";

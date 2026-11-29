@@ -598,3 +598,10 @@ a {
   color: var(--fg-muted);
   font-size: 0.9em;
 }
+.ctx-section {
+  margin-top: 8px;
+}
+.ctx-row {
+  padding-left: 12px;
+  overflow-wrap: anywhere;
+}
