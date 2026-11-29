@@ -92,11 +92,19 @@ pub fn run() {
             // hidden in the tray (a notification's click brings the app to the front)
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => tray::show(app, None),
+            // Cmd+Q, the app menu's Quit and the tray's Quit all end here, on the main
+            // thread: never wait long for the server, or the app hangs while quitting
+            // (issues.md 1)
             RunEvent::Exit => {
                 if let Some(server) = app.try_state::<Server>()
                     && let Some(running) = server.0.lock().ok().and_then(|mut s| s.take())
                 {
-                    running.stop();
+                    let (done, stopped) = std::sync::mpsc::channel();
+                    std::thread::spawn(move || {
+                        running.stop();
+                        let _ = done.send(());
+                    });
+                    let _ = stopped.recv_timeout(std::time::Duration::from_secs(2));
                 }
             }
             _ => {}

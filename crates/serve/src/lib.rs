@@ -125,6 +125,10 @@ pub fn start(cfg: ServeConfig) -> anyhow::Result<Running> {
                 })
                 .await;
         });
+        // open boards' socket tasks, and the blocking relays that wait on the hub for
+        // them, would keep a plain drop waiting forever: the desktop app stops the server
+        // on its main thread when it quits, and froze there (issues.md 1)
+        runtime.shutdown_timeout(std::time::Duration::from_millis(500));
     });
     let info = cfg.dirs.app.join("server.json");
     let _ = std::fs::create_dir_all(&cfg.dirs.app);

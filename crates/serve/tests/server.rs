@@ -274,3 +274,40 @@ fn export_needs_the_token() {
         404
     );
 }
+
+#[test]
+fn stopping_returns_while_a_board_is_still_connected() {
+    // the desktop app stops the server on the main thread when it quits; a board
+    // connected at that moment must not keep it waiting (issues.md 1)
+    let mut s = server(&[]);
+    let token = s.token();
+    let port = s.port();
+    let (connected, is_connected) = std::sync::mpsc::channel();
+    let client = std::thread::spawn(move || {
+        rt().block_on(async {
+            let mut ws = ws_connect(port, None).await.unwrap();
+            ws.send(Message::text(format!(
+                r#"{{"type": "hello", "v": 1, "token": "{token}", "client": "test"}}"#
+            )))
+            .await
+            .unwrap();
+            let _ = ws.next().await; // the welcome
+            let _ = connected.send(());
+            while let Some(Ok(_)) = ws.next().await {} // stay connected until the server goes
+        })
+    });
+    is_connected
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .unwrap();
+    let running = s.running.take().unwrap();
+    let (done, wait) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        running.stop();
+        let _ = done.send(());
+    });
+    assert!(
+        wait.recv_timeout(std::time::Duration::from_secs(5)).is_ok(),
+        "stop() still waiting after 5 s with a board connected"
+    );
+    let _ = client.join();
+}
