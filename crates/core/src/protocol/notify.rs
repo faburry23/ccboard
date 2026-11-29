@@ -297,6 +297,14 @@ mod tests {
     }
 
     #[test]
+    fn unverified_claims_do_not_notify() {
+        // additions.md 9.5: frequent and not urgent; they stay in the errors pane
+        let mut n = Notifier::default();
+        let claim = finding(FindingKind::Claim, FindingLevel::Danger, "tests pass", "c9");
+        assert!(n.events(&[claim, result("c9")]).is_empty());
+    }
+
+    #[test]
     fn findings_never_carry_session_content() {
         let mut n = Notifier::default();
         let got = n.events(&[

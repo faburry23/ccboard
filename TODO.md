@@ -48,7 +48,7 @@
   an older turn says so. (Closes the history-on-demand question above.)
 - [x] 9.3 Keyboard resize `Ctrl+Alt+arrows`, 5 % a step, fixed keys.
 - [x] 9.4 Right-click on a pane title opens the pane menu for that pane.
-- [ ] 9.5 Claims do not notify: PLAN 3.7 wording, Decisions-log line (no code).
+- [x] 9.5 Claims do not notify: PLAN 3.7 wording, Decisions-log line (no code).
 - [ ] 9.6 Presets stay rows-first; write the "build from the middle" guidance in PARITY and the
   menu's help (no code).
 - [x] `docs/LOG_FORMAT.md` line 311: dropped "the iPad monitor a note in the title".

@@ -226,7 +226,8 @@ fixes the review of 2026-11-26 asked for):
   Launch at login, Quit.
 - Closing the window keeps the app in the tray. Clicking the icon reopens the window.
 - Notifications (each one can be turned off): Claude needs your approval; Claude asks
-  a question; Claude finished (your turn); a finding (danger, secret, unverified claim).
+  a question; Claude finished (your turn); a finding (danger, secret). Unverified claims do
+  not notify (additions.md 9.5): they stay in the errors pane and colour its edge.
   The text is the state and the pane name, **never the content** of the session.
   Clicking a notification brings the board to the front on that session (additions.md 2.2).
 
@@ -1309,7 +1310,7 @@ One line per decision the plan did not make: date, step, decision, why.
   result yet is held: a permission prompt for that call sends the one approval notification
   ("· a dangerous command"); a call that runs without a prompt sends the finding when its
   result arrives. `notify.finding` covers danger and secret findings (additions.md 2.2's list);
-  unverified claims send none until the owner says otherwise. The app skips a notification
+  unverified claims send none (owner, additions.md 9.5). The app skips a notification
   while its window is visible, focused and not minimised. A click brings the app to the front
   (macOS); the Dock's reopen shows a window hidden in the tray. The window's address carries
   `app=1`: links (web pane, Markdown in messages) and exports then go through the `shell` frame
@@ -1342,6 +1343,9 @@ One line per decision the plan did not make: date, step, decision, why.
   reference's `action_resize`): the nearest split above it on that axis moves, kept between
   0.1 and 0.9 (a divider drag keeps 0.05–0.95); Right and Down grow it, Left and Up shrink it.
   Ignored while zoomed. Fixed keys, like `Alt+arrows`.
+- 2026-11-29 · additions 9.5 · Owner: unverified claims do not notify and there is no
+  `notify.claim` setting: claims are frequent and not urgent; a banner each time would drown
+  the useful ones. They stay in the errors pane and colour its edge.
 
 ## Appendix A — events
 
