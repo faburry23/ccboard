@@ -16,6 +16,7 @@ import type { PaneManifest, PaneProps } from "../types";
 export const SAVE_AFTER_MS = 1000;
 
 const manifest: PaneManifest = {
+  timeline: false,
   id: "notes",
   title: "Notes",
   kind: "passive",

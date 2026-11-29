@@ -40,6 +40,7 @@ const MARK: Record<string, string> = {
 };
 
 const manifest: PaneManifest = {
+  timeline: false,
   id: "todos",
   title: "To-dos",
   kind: "passive",

@@ -23,6 +23,7 @@ interface Questions {
 }
 
 const manifest: PaneManifest = {
+  timeline: false,
   id: "questions",
   title: "Questions",
   kind: "passive",

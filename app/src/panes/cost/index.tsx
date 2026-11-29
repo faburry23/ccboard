@@ -41,6 +41,7 @@ export const AUTOCOMPACT_SHARE = 0.92;
 export const RECENT_TURNS = 25;
 
 const manifest: PaneManifest = {
+  timeline: false,
   id: "cost",
   title: "Cost",
   kind: "passive",

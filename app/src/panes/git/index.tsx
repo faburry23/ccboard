@@ -32,6 +32,7 @@ interface Git {
 export const DIRTY_SHOWN = 80;
 
 const manifest: PaneManifest = {
+  timeline: false,
   id: "git",
   title: "Git",
   kind: "passive",

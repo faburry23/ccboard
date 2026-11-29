@@ -15,6 +15,9 @@ export interface PaneManifest {
   tileThreshold: { w: number; h: number };
   keys: KeyDef[];
   maxEntries?: number;
+  /** False for a pane that shows one current state (cost, to-dos, questions...): a selection
+   * made elsewhere never pauses it (the reference's TIMELINE = False). Default true. */
+  timeline?: boolean;
 }
 
 export interface PaneProps {

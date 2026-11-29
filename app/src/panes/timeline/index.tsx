@@ -7,6 +7,7 @@ import { useMemo } from "react";
 import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { useJump } from "../../lib/jump";
+import { TileMark, tileTurn } from "../../lib/tileTurn";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { definePane } from "../definePane";
@@ -63,12 +64,21 @@ function Bar({ t, scale }: { t: TurnTiming; scale: number }) {
   );
 }
 
-function Tile() {
+function Tile(props: PaneProps) {
   const timing = useTiming();
-  const cur = timing[timing.length - 1];
+  const selected = tileTurn(props);
+  const cur =
+    timing.find((t) => t.turn === selected) ?? timing[timing.length - 1];
   if (!cur) return <div className="dim">No turns yet</div>;
   return (
-    <div className="timeline-tile">
+    <div
+      className="timeline-tile"
+      onClick={() => {
+        props.select({ turn: cur.turn });
+        props.pause();
+      }}
+    >
+      {selected != null ? <TileMark turn={selected} /> : null}
       <div>
         <strong>turn {cur.turn}</strong>{" "}
         <span className="dim">{duration(span(cur))}</span>

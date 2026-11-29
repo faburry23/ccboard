@@ -17,6 +17,7 @@ export interface Sample {
 }
 
 const manifest: PaneManifest = {
+  timeline: false,
   id: "system",
   title: "System",
   kind: "passive",

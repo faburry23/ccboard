@@ -27,6 +27,7 @@ export const SKILLS_SHOWN = 40;
 const LOOSE = ["auto", "bypassPermissions"];
 
 const manifest: PaneManifest = {
+  timeline: false,
   id: "context",
   title: "Context",
   kind: "passive",

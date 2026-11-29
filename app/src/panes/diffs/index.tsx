@@ -9,6 +9,7 @@ import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { isSelected, useJump } from "../../lib/jump";
+import { TileMark, tileTurn } from "../../lib/tileTurn";
 import { notify } from "../../lib/notice";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
@@ -90,9 +91,10 @@ function Counters() {
   return files.size ? <span>{files.size} files</span> : null;
 }
 
-function Tile() {
+function Tile(props: PaneProps) {
   const diffs = useDiffs();
-  const turn = diffs.length ? diffs[diffs.length - 1].turn : 0;
+  const selected = tileTurn(props);
+  const turn = selected ?? (diffs.length ? diffs[diffs.length - 1].turn : 0);
   // per file this turn: its +/−, and whether an edit of it is still running
   const files = new Map<
     string,
@@ -107,12 +109,37 @@ function Tile() {
         running: cur.running || d.running,
       });
     }
-  if (files.size === 0) return <div className="dim">No file changes yet</div>;
+  const pick = (path: string) => () => {
+    const d = [...diffs]
+      .reverse()
+      .find((x) => x.turn === turn && x.files.some((f) => f.path === path));
+    if (d) props.select({ turn, seq: d.seq, call: d.call_id, file: path });
+    props.pause();
+  };
+  if (files.size === 0)
+    return (
+      <div className="diffs-tile">
+        {selected != null ? <TileMark turn={selected} /> : null}
+        <div className="dim">
+          {selected != null
+            ? "No file changes in this turn"
+            : "No file changes yet"}
+        </div>
+      </div>
+    );
   return (
     <div className="diffs-tile">
-      <div className="dim">turn {turn}</div>
+      {selected != null ? (
+        <TileMark turn={selected} />
+      ) : (
+        <div className="dim">turn {turn}</div>
+      )}
       {[...files].slice(-6).map(([path, f]) => (
-        <div key={path} className={f.running ? "status-running" : ""}>
+        <div
+          key={path}
+          className={f.running ? "status-running" : ""}
+          onClick={pick(path)}
+        >
           {f.running ? "◐ " : ""}
           {shortPath(path, 2)} <span className="diff-plus">+{f.added}</span>{" "}
           <span className="diff-minus">−{f.removed}</span>

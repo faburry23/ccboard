@@ -14,7 +14,7 @@ import { copied, notify } from "../lib/notice";
 import { hint } from "../lib/keys";
 import { LeafContext, PANE_KEY } from "../lib/paneKeys";
 import { PANES } from "../panes/registry";
-import { PaneFrame } from "../shell/PaneFrame";
+import { PaneFrame, modeFor } from "../shell/PaneFrame";
 import { useBoardApi } from "../shell/context";
 import { useBoard, type Selection } from "../store/store";
 import { toggleZoom, useUi } from "../store/ui";
@@ -76,10 +76,13 @@ function Leaf({
     return () => el.removeEventListener(PANE_KEY, relay);
   }, [ref, target]);
   const me = `leaf:${path}`;
+  const timeline = PANES[view]?.manifest.timeline !== false;
+  const tile = modeFor(view, size) === "tile";
   useEffect(() => {
-    // a selection made elsewhere: this pane shows it, so it stops following
-    if (selection && selection.origin !== me) pause();
-  }, [selection, me, pause]);
+    // a selection made elsewhere: this pane shows it, so it stops following; a pane that
+    // shows one current state has nothing to show for it and keeps following
+    if (selection && selection.origin !== me && timeline) pause();
+  }, [selection, me, pause, timeline]);
   useEffect(() => {
     const on = (e: Event) => (e as CustomEvent).detail === "follow" && follow();
     target.addEventListener(PANE_KEY, on);
@@ -147,7 +150,7 @@ function Leaf({
             }}
           />
         ) : null}
-        {!following ? (
+        {!following && !tile ? (
           <button type="button" className="paused-marker" onClick={follow}>
             ⏸ paused · following again in {left} s · click or press{" "}
             {hint("follow", useUi.getState().keys)}

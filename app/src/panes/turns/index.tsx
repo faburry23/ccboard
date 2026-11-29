@@ -7,6 +7,7 @@ import { useMemo } from "react";
 import { duration, parseTs } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { useJump } from "../../lib/jump";
+import { TileMark, tileTurn } from "../../lib/tileTurn";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { useBoard } from "../../store/store";
@@ -91,14 +92,22 @@ function Line({
   );
 }
 
-function Tile() {
+function Tile(props: PaneProps) {
   const turns = useTurns();
   const marks = useBoard((s) => s.marks);
+  const selected = tileTurn(props);
   if (turns.length === 0) return <div className="dim">No turns yet</div>;
-  const cur = turns[turns.length - 1];
+  const at = turns.findIndex((t) => t.turn === selected);
+  const i = at >= 0 ? at : turns.length - 1;
+  const cur = turns[i];
+  const pick = (t: Turn) => () => {
+    props.select({ turn: t.turn });
+    props.pause();
+  };
   return (
     <div className="turns-tile">
-      <div className="turn-now">
+      {selected != null ? <TileMark turn={selected} /> : null}
+      <div className="turn-now" onClick={pick(cur)}>
         <strong>turn {cur.turn}</strong>
         {cur.duration_ms ? (
           <span className="dim"> · {duration(cur.duration_ms)}</span>
@@ -109,10 +118,11 @@ function Tile() {
           </span>
         ))}
       </div>
-      {turns.slice(-4, -1).map((t) => (
+      {turns.slice(Math.max(0, i - 3), i).map((t) => (
         <Line
           key={t.turn}
           t={t}
+          onSelect={pick(t)}
           marked={marks.includes(t.turn)}
           selected={false}
         />

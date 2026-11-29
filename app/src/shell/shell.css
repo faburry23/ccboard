@@ -773,3 +773,15 @@ a {
   background: color-mix(in srgb, var(--accent) 30%, transparent) !important;
   outline: 1px solid var(--accent);
 }
+.tile-mark {
+  font-size: 0.75em;
+  color: var(--state-input);
+}
+.commands-tile > div,
+.messages-tile > div,
+.diffs-tile > div,
+.turns-tile > div,
+.recap-tile .recap-card,
+.timeline-tile {
+  cursor: pointer;
+}

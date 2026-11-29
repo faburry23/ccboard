@@ -26,6 +26,7 @@ export interface Change {
 }
 
 const manifest: PaneManifest = {
+  timeline: false,
   id: "history",
   title: "History",
   kind: "passive",

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Markdown from "react-markdown";
 
 import { useNewDivider } from "../../lib/follow";
+import { TileMark, tileTurn } from "../../lib/tileTurn";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { landing, useJump } from "../../lib/jump";
@@ -116,20 +117,32 @@ function useUnread(answers: Row[], looking: boolean): number {
 }
 
 function Tile(props: PaneProps) {
-  const all = useRows(false).filter(isMessage);
+  const turn = tileTurn(props);
+  const every = useRows(false).filter(isMessage);
+  const all = turn == null ? every : every.filter((r) => r.turn === turn);
   const prompt = [...all].reverse().find((r) => r.kind === "prompt");
   const answers = all.filter((r) => r.kind === "answer");
   const answer = answers[answers.length - 1];
-  const unread = useUnread(answers, props.focused);
+  const unread = useUnread(
+    every.filter((r) => r.kind === "answer"),
+    props.focused,
+  );
+  const pick = (r: Row) => () => {
+    props.select({ turn: r.turn, seq: r.seq });
+    props.pause();
+  };
   return (
     <div className="messages-tile">
+      {turn != null ? <TileMark turn={turn} /> : null}
       {prompt ? (
-        <div className="prompt-line">› {oneLine(prompt.text)}</div>
+        <div className="prompt-line" onClick={pick(prompt)}>
+          › {oneLine(prompt.text)}
+        </div>
       ) : (
         <div className="dim">No prompt yet</div>
       )}
       {answer ? (
-        <div className="answer-lines">
+        <div className="answer-lines" onClick={pick(answer)}>
           {String(answer.text ?? "")
             .trim()
             .split("\n")

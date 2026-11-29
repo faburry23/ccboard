@@ -19,7 +19,7 @@
 ## From additions.md (owner's answers of 2026-11-29; do these before 4.2)
 - [x] Selection and zoom (additions 1.1–1.3, 1.5): no click-zoom; `seq`/`src` in selections;
   each pane's landing rule; `g`; the notices; the 1.5 s flash. Checked in Chrome.
-- [ ] Tiles follow the selection, and a click in a tile selects (additions 1.4).
+- [x] Tiles follow the selection, and a click in a tile selects (additions 1.4). Checked in Chrome.
 - [ ] History on demand (additions 3): "⟲ history from turn N" rebuild, detached panes, back to
   live on End/f/click.
 - [ ] Following details (additions 4): filter keeps a pane paused; scroll-down-to-bottom follows;

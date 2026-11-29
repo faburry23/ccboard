@@ -7,6 +7,7 @@ import { useMemo } from "react";
 import { duration, parseTs } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { useJump } from "../../lib/jump";
+import { TileMark, tileTurn } from "../../lib/tileTurn";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { useBoard } from "../../store/store";
@@ -188,17 +189,24 @@ function useCards() {
   return { turns, flags, root };
 }
 
-function Tile() {
+function Tile(props: PaneProps) {
   const { turns, flags, root } = useCards();
-  const last = turns[turns.length - 1];
+  const selected = tileTurn(props);
+  const last =
+    turns.find((t) => t.turn === selected) ?? turns[turns.length - 1];
   if (!last) return <div className="dim">No turns yet</div>;
   return (
     <div className="recap-tile">
+      {selected != null ? <TileMark turn={selected} /> : null}
       <Card
         t={last}
         flags={flags.get(last.turn) ?? []}
         root={root}
         selected={false}
+        onSelect={() => {
+          props.select({ turn: last.turn });
+          props.pause();
+        }}
       />
     </div>
   );
