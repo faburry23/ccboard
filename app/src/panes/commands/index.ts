@@ -6,7 +6,6 @@ import { definePane } from "../definePane";
 import { FAILED, useCalls, type Call } from "./data";
 import { Full } from "./Full";
 import { manifest } from "./manifest";
-import { Tile } from "./Tile";
 
 /** "3 ✗": failed commands. */
 function Counters() {
@@ -24,4 +23,4 @@ function alert(s: BoardState): boolean {
   );
 }
 
-export default definePane({ manifest, Tile, Full, Counters, alert });
+export default definePane({ manifest, Full, Counters, alert });

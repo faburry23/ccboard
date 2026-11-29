@@ -1,7 +1,7 @@
 // Errors (Appendix D; the reference's errors pane): everything that needed or needs the
-// user, in one place. Tile: counts by kind and the newest one on a line. Full: the
-// "log format" drift entry, then one block per problem under a bar per turn (three
-// detail lines, Enter or a double-click for all); a click selects the turn.
+// user, in one place. At any size (additions 9.1): the "log format" drift entry, then
+// one block per problem under a bar per turn (three detail lines, Enter or a double-
+// click for all); a click selects the turn.
 import { useCallback, useMemo, useState } from "react";
 
 import { DEFAULT_KEYS } from "../../lib/keys";
@@ -55,7 +55,7 @@ const manifest: PaneManifest = {
   title: "Errors",
   kind: "passive",
   slices: ["errors"],
-  tileThreshold: { w: 380, h: 220 },
+  tile: false,
   keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
 };
 
@@ -82,28 +82,6 @@ function Counters() {
   const e = useErrors();
   const n = (e?.entries ?? EMPTY).length;
   return n ? <span className="status-error">{n}</span> : null;
-}
-
-function Tile() {
-  const e = useErrors();
-  const entries = e?.entries ?? EMPTY;
-  const newest = entries[entries.length - 1];
-  return (
-    <div className="errors-tile">
-      <div>
-        <Counts counts={e?.counts ?? {}} />
-      </div>
-      {e?.drift ? (
-        <div className="status-input">⚠ log format · {e.drift}</div>
-      ) : null}
-      {newest ? (
-        <div className="errors-newest">
-          {label(newest.kind)} <span className="dim">turn {newest.turn}</span>{" "}
-          {newest.title.split(/\s+/).join(" ").slice(0, 160)}
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
 function Block({
@@ -242,4 +220,4 @@ function alert(s: BoardState): boolean {
   );
 }
 
-export default definePane({ manifest, Tile, Full, Counters, alert });
+export default definePane({ manifest, Full, Counters, alert });

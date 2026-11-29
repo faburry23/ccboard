@@ -101,6 +101,18 @@ const quiet = (name: string, threshold = { w: 300, h: 200 }) => ({
   ),
 });
 
+test("a list pane (tile: false) is its full view at any size (additions 9.1)", () => {
+  register({
+    manifest: {
+      ...quiet("commands").manifest,
+      tileThreshold: undefined,
+      tile: false,
+    },
+    Full: quiet("commands").Full,
+  });
+  expect(modeFor("commands", { w: 10, h: 10 })).toBe("full");
+});
+
 test("tile or full by the leaf's size", () => {
   register(quiet("commands"));
   expect(modeFor("commands", { w: 299, h: 500 })).toBe("tile");

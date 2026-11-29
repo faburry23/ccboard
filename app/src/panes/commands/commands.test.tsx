@@ -34,16 +34,19 @@ afterEach(() => {
 
 const one = () => useUi.setState({ tree: { view: "commands" }, focused: "" });
 
-test("the tile: the last commands with glyph and duration; the title's counter", () => {
+test("at tile size: the full list, failures only works; the title's counter", () => {
   one();
   render(<Shell sizes={{ "": { w: 300, h: 150 } }} />);
-  const tile = document.querySelector(".commands-tile")!;
-  const lines = Array.from(tile.children).map((e) => e.textContent);
-  expect(lines).toEqual([
-    "⊘ $ rm -rf build 400ms",
-    "✓ $ cat big.log 200ms",
-    "✓ $ sed -i '' 's/hello/hi/' hello.py 300ms",
-  ]);
+  expect(document.querySelector(".pane")?.getAttribute("data-mode")).toBe(
+    "full",
+  );
+  expect(document.querySelectorAll("[data-call]").length).toBeGreaterThan(3);
+  act(() => paneAction("failures_only", ""));
+  expect(
+    Array.from(document.querySelectorAll("[data-call]")).every((e) =>
+      /status-(error|denied|interrupted)/.test(e.className + e.innerHTML),
+    ),
+  ).toBe(true);
   expect(document.querySelector(".pane-counters")?.textContent).toBe("2 ✗");
 });
 

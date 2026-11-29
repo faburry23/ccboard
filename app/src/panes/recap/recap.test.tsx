@@ -8,13 +8,12 @@ import { FULL, TILE, reset, showPane, texts } from "../../test/board";
 
 afterEach(reset);
 
-test("tile: the last turn's card", () => {
+test("at tile size: the full view, a card per turn", () => {
   showPane("recap", TILE);
-  const card = document.querySelector(".recap-tile .recap-card")!;
-  expect(card.textContent).toContain("turn 3");
-  expect(card.textContent).toContain("also update the README");
-  expect(card.textContent).toContain("$1");
-  expect(card.textContent).toContain("✎ hello.py +1 −1");
+  expect(document.querySelector(".pane")?.getAttribute("data-mode")).toBe(
+    "full",
+  );
+  expect(texts(".recap-card strong")).toEqual(["turn 1", "turn 2", "turn 3"]);
 });
 
 test("full: a card per turn with counts, files, tests and flags; click selects", () => {

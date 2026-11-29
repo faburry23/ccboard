@@ -11,8 +11,11 @@ export interface PaneManifest {
   kind: "passive" | "active";
   /** The store slices the pane reads. */
   slices: (SliceName | "status" | "events" | "session" | "system")[];
-  /** Show the tile when the leaf is smaller than this (CSS px). */
-  tileThreshold: { w: number; h: number };
+  /** Show the tile when the leaf is smaller than this (CSS px). State panes only. */
+  tileThreshold?: { w: number; h: number };
+  /** False for a list pane: it shows its full view at every size and has no tile
+   * (additions.md 9.1). */
+  tile?: false;
   keys: KeyDef[];
   maxEntries?: number;
   /** False for a pane that shows one current state (cost, to-dos, questions...): a selection
@@ -40,7 +43,8 @@ export interface PaneProps {
 
 export interface PaneModule {
   manifest: PaneManifest;
-  Tile: ComponentType<PaneProps>;
+  /** The glance view of a state pane; absent when the manifest says `tile: false`. */
+  Tile?: ComponentType<PaneProps>;
   Full: ComponentType<PaneProps>;
   /** Counters shown in the frame's title row ("3 ✗"). */
   Counters?: ComponentType;

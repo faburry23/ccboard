@@ -7,16 +7,14 @@ import { FULL, TILE, reset, showPane, texts } from "../../test/board";
 
 afterEach(reset);
 
-test("tile: the last run as a bar, its counts and the trend", () => {
+test("at tile size: the full view, the head; the title's counter", () => {
   showPane("tests", TILE, claims as ServerFrame[]);
-  const tile = document.querySelector(".tests-tile")!;
-  expect(tile.textContent).toContain("8 passed");
-  expect(texts(".tests-tile .trend span").length).toBe(2);
-  expect(
-    Array.from(document.querySelectorAll(".tests-tile .trend span")).map(
-      (e) => e.className,
-    ),
-  ).toEqual(["status-error", "diff-plus"]);
+  expect(document.querySelector(".pane")?.getAttribute("data-mode")).toBe(
+    "full",
+  );
+  expect(document.querySelector(".tests-head")?.textContent).toContain(
+    "last: 8 passed · 2 runs, 1 green",
+  );
   expect(document.querySelector(".pane-counters")?.textContent).toBe("8 ✓");
 });
 

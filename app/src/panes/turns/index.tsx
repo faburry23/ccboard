@@ -1,13 +1,11 @@
-// Turns (Appendix D; the reference's turns pane). Tile: the current turn's number and
-// duration, its counts `$ ✎ ✗`, the last three turns one line each. Full: one line per
-// turn (number, bookmark star, start time, counts, duration, prompt); a click selects
-// the turn in every pane.
+// Turns (Appendix D; the reference's turns pane). At any size (additions 9.1): one line
+// per turn (number, bookmark star, start time, counts, duration, prompt); a click
+// selects the turn in every pane.
 import { useMemo } from "react";
 
 import { duration, parseTs } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { useJump } from "../../lib/jump";
-import { TileMark, tileTurn } from "../../lib/tileTurn";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { useBoard } from "../../store/store";
@@ -34,7 +32,7 @@ const manifest: PaneManifest = {
   title: "Turns",
   kind: "passive",
   slices: ["turns"],
-  tileThreshold: { w: 360, h: 220 },
+  tile: false,
   keys: [],
 };
 
@@ -92,45 +90,6 @@ function Line({
   );
 }
 
-function Tile(props: PaneProps) {
-  const turns = useTurns();
-  const marks = useBoard((s) => s.marks);
-  const selected = tileTurn(props);
-  if (turns.length === 0) return <div className="dim">No turns yet</div>;
-  const at = turns.findIndex((t) => t.turn === selected);
-  const i = at >= 0 ? at : turns.length - 1;
-  const cur = turns[i];
-  const pick = (t: Turn) => () => {
-    props.select({ turn: t.turn });
-    props.pause();
-  };
-  return (
-    <div className="turns-tile">
-      {selected != null ? <TileMark turn={selected} /> : null}
-      <div className="turn-now" onClick={pick(cur)}>
-        <strong>turn {cur.turn}</strong>
-        {cur.duration_ms ? (
-          <span className="dim"> · {duration(cur.duration_ms)}</span>
-        ) : null}{" "}
-        {counts(cur).map((c) => (
-          <span key={c.text} className={c.cls}>
-            {c.text}{" "}
-          </span>
-        ))}
-      </div>
-      {turns.slice(Math.max(0, i - 3), i).map((t) => (
-        <Line
-          key={t.turn}
-          t={t}
-          onSelect={pick(t)}
-          marked={marks.includes(t.turn)}
-          selected={false}
-        />
-      ))}
-    </div>
-  );
-}
-
 function Full(props: PaneProps) {
   const turns = useTurns();
   const marks = useBoard((s) => s.marks);
@@ -175,4 +134,4 @@ function Full(props: PaneProps) {
   );
 }
 
-export default definePane({ manifest, Tile, Full });
+export default definePane({ manifest, Full });

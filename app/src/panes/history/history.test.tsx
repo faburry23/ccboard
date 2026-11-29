@@ -66,8 +66,11 @@ function board(size: { w: number; h: number }) {
   return { t, sent };
 }
 
-test("tile: asks for the newest changed file's history; count and newest", () => {
-  const { t, sent } = board(TILE);
+test("at tile size: the full view asks for the newest changed file's history", () => {
+  const { sent } = board(TILE);
+  expect(document.querySelector(".pane")?.getAttribute("data-mode")).toBe(
+    "full",
+  );
   const ask = sent.find((f) => f.type === "file_history");
   expect(ask).toEqual({
     type: "file_history",
@@ -75,13 +78,6 @@ test("tile: asks for the newest changed file's history; count and newest", () =>
     path: "/Users/dev/demo/hello.py",
     limit: 50,
   });
-  act(() => t.push(reply("/Users/dev/demo/hello.py")));
-  expect(document.querySelector(".history-tile")?.textContent).toContain(
-    "2 changes in 2 sessions",
-  );
-  expect(document.querySelector(".history-tile")?.textContent).toContain(
-    "newest 2026-11-20 · Rename the greeting",
-  );
 });
 
 test("full: a selected file is asked for; the table", () => {

@@ -1,7 +1,7 @@
 // History (Appendix D): the other sessions that changed the selected file, from the
-// database (file_history; needs recording on). Tile: how many changes and the newest.
-// Full: a table of them, newest session first: when, project, turn, +/−, the prompt.
-// The file is the one selected in another pane (files, diffs), else the newest changed.
+// database (file_history; needs recording on). At any size (additions 9.1): a table of
+// them, newest session first: when, project, turn, +/−, the prompt. The file is the one
+// selected in another pane (files, diffs), else the newest changed.
 import { useEffect, useMemo, useState } from "react";
 
 import { parseTs } from "../../lib/format";
@@ -34,7 +34,7 @@ const manifest: PaneManifest = {
   title: "History",
   kind: "passive",
   slices: ["files", "session"],
-  tileThreshold: { w: 420, h: 220 },
+  tile: false,
   keys: DEFAULT_KEYS.filter((k) => k.id === "expand"),
 };
 
@@ -64,42 +64,12 @@ function useHistory(file: string | null, visible: boolean): Change[] | null {
   return reply && reply.path === file ? (reply.rows as Change[]) : null;
 }
 
-const name = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const day = (ts: string | null) => {
   const t = parseTs(ts);
   return t == null ? "" : new Date(t).toISOString().slice(0, 10);
 };
 const projectName = (p: string | null) =>
   (p ?? "").split("/").filter(Boolean).pop() ?? "";
-
-function Tile(props: PaneProps) {
-  const file = useFile();
-  const rows = useHistory(file, props.visible);
-  if (!file) return <div className="dim">No file selected or changed yet</div>;
-  return (
-    <div className="history-tile">
-      <div>
-        <strong>{name(file)}</strong>
-      </div>
-      {rows == null ? (
-        <div className="dim">looking…</div>
-      ) : rows.length === 0 ? (
-        <div className="dim">no other session changed it</div>
-      ) : (
-        <>
-          <div>
-            {rows.length} change{rows.length === 1 ? "" : "s"} in{" "}
-            {new Set(rows.map((r) => r.session_id)).size} session
-            {new Set(rows.map((r) => r.session_id)).size === 1 ? "" : "s"}
-          </div>
-          <div className="dim">
-            newest {day(rows[0].started)} · {rows[0].prompt.slice(0, 80)}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
 
 function Full(props: PaneProps) {
   const file = useFile();
@@ -187,4 +157,4 @@ function Full(props: PaneProps) {
   );
 }
 
-export default definePane({ manifest, Tile, Full });
+export default definePane({ manifest, Full });

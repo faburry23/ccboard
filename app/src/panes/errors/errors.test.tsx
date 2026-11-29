@@ -9,15 +9,15 @@ import { DRIFT_HINT } from ".";
 
 afterEach(reset);
 
-test("tile: counts by kind, the drift, the newest problem", () => {
+test("at tile size: the full view, the drift entry and the turn bars", () => {
   showPane("errors", TILE);
-  const tile = document.querySelector(".errors-tile")!.textContent!;
-  expect(tile).toContain("⊘ denied 1");
-  expect(tile).toContain("✗ failed 1");
-  expect(tile).toContain("⚠ log format · 3 unknown shapes in this log");
-  expect(document.querySelector(".errors-newest")?.textContent).toBe(
-    "⟲ compacted turn 2 conversation compacted (auto)",
+  expect(document.querySelector(".pane")?.getAttribute("data-mode")).toBe(
+    "full",
   );
+  expect(document.querySelector(".format-note")?.textContent).toContain(
+    DRIFT_HINT,
+  );
+  expect(texts(".turn-bar")).toEqual(["turn 1", "turn 2"]);
   expect(document.querySelector(".pane-counters")?.textContent).toBe("5");
 });
 

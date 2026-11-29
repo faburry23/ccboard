@@ -1,6 +1,6 @@
-// To-dos (Appendix D; the reference's todos pane). Tile: done/total as a bar and the
-// item in progress. Full: the checklist (finished items on d), by priority or by number
-// (o), the turn each item last changed in; a click selects that turn.
+// To-dos (Appendix D; the reference's todos pane). At any size (additions 9.1): the
+// checklist (finished items on d), by priority or by number (o), the turn each item last
+// changed in; a click selects that turn.
 import { useEffect, useMemo, useState } from "react";
 
 import { FLASH_MS } from "../../lib/jump";
@@ -45,7 +45,7 @@ const manifest: PaneManifest = {
   title: "To-dos",
   kind: "passive",
   slices: ["todos"],
-  tileThreshold: { w: 360, h: 220 },
+  tile: false,
   keys: DEFAULT_KEYS.filter(
     (k) => k.id === "toggle_done" || k.id === "todo_sort",
   ),
@@ -78,28 +78,6 @@ function Counters() {
     <span>
       {t.done}/{t.items.length}
     </span>
-  );
-}
-
-function Tile() {
-  const t = useWhole<Todos>("todos");
-  if (!t || t.items.length === 0)
-    return <div className="dim">No to-do list yet</div>;
-  const share = t.done / t.items.length;
-  const now = t.items.find((i) => i.status === "in_progress");
-  return (
-    <div className="todos-tile">
-      <div className="bar" aria-label={`${t.done} of ${t.items.length} done`}>
-        <div className="bar-done" style={{ width: `${share * 100}%` }} />
-      </div>
-      <div>
-        {t.done}/{t.items.length} done
-      </div>
-      {now ? <div className="todo-now">◐ {text(now)}</div> : null}
-      {t.carried ? (
-        <div className="dim">carried over from the previous session</div>
-      ) : null}
-    </div>
   );
 }
 
@@ -190,4 +168,4 @@ function Full(props: PaneProps) {
   );
 }
 
-export default definePane({ manifest, Tile, Full, Counters });
+export default definePane({ manifest, Full, Counters });

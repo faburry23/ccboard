@@ -2,7 +2,7 @@ import { act, fireEvent } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { useBoard } from "../../store/store";
-import { FULL, TILE, reset, showPane, texts } from "../../test/board";
+import { FULL, TILE, reset, showPane } from "../../test/board";
 
 afterEach(reset);
 
@@ -11,13 +11,14 @@ const counts = (sel: string) =>
     .map((e) => (e.textContent ?? "").trim())
     .filter(Boolean);
 
-test("tile: the current turn with its counts, the turns before it", () => {
+test("at tile size: the full view; a click on a turn selects it", () => {
   showPane("turns", TILE);
-  expect(document.querySelector(".turn-now")?.textContent).toContain("turn 3");
-  expect(counts(".turn-now")).toEqual(["$1"]);
-  expect(
-    texts(".turns-tile .turn-line").map((t) => t.trim().split(" ")[0]),
-  ).toEqual(["1", "2"]);
+  expect(document.querySelector(".pane")?.getAttribute("data-mode")).toBe(
+    "full",
+  );
+  expect(counts('.turn-line[data-turn="1"]')).toEqual(["$5", "✎2", "✗2"]);
+  fireEvent.click(document.querySelector('.turn-line[data-turn="2"]')!);
+  expect(useBoard.getState().selection?.turn).toBe(2);
 });
 
 test("full: one line per turn with the reference's counts; bookmarks; click selects", () => {

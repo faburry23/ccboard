@@ -54,9 +54,9 @@ export function modeFor(
 ): "tile" | "full" {
   const m = PANES[view]?.manifest;
   if (!m) return "tile";
-  return size.w < m.tileThreshold.w || size.h < m.tileThreshold.h
-    ? "tile"
-    : "full";
+  const t = m.tileThreshold;
+  if (m.tile === false || !t) return "full"; // a list pane: its list at any size
+  return size.w < t.w || size.h < t.h ? "tile" : "full";
 }
 
 export function PaneFrame({
@@ -71,7 +71,7 @@ export function PaneFrame({
   const module = PANES[view];
   const mode = modeFor(view, size);
   const title = module ? module.manifest.title : `unknown pane: ${view}`;
-  const View = module ? (mode === "tile" ? module.Tile : module.Full) : null;
+  const View = module ? (mode === "tile" && module.Tile) || module.Full : null;
   return (
     <section
       className={`pane edge-${edge}${pane.focused ? " focused" : ""}`}

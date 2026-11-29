@@ -41,18 +41,16 @@ const running = (lines: number): ServerFrame => ({
   },
 });
 
-test("tile: the files changed in the newest turn with +/−, a running edit marked", () => {
-  const t = showPane("diffs", TILE);
-  expect(texts(".diffs-tile > div")).toEqual([
-    "turn 3",
-    "…/demo/hello.py +1 −1",
+test("at tile size: the full view, diffs under turn bars (additions 9.1)", () => {
+  showPane("diffs", TILE);
+  expect(document.querySelector(".pane")?.getAttribute("data-mode")).toBe(
+    "full",
+  );
+  expect(texts(".turn-bar")).toEqual([
+    "turn 1 Fix the greeting and run the tests",
+    "turn 3 also update the README",
   ]);
   expect(document.querySelector(".pane-counters")?.textContent).toBe("2 files");
-  act(() => t.push(running(3)));
-  expect(texts(".diffs-tile > div")).toEqual([
-    "turn 4",
-    "◐ …/app/big.py +3 −0",
-  ]);
 });
 
 test("full: unified diffs by line under turn bars, expand, running and user marks", () => {

@@ -1,5 +1,5 @@
-// Recap (Appendix D; the reference's recap pane, "while you were away"). Tile: the last
-// turn's card. Full: one card per turn, newest at the bottom: the prompt, start time and
+// Recap (Appendix D; the reference's recap pane, "while you were away"). At any size
+// (additions 9.1): one card per turn, newest at the bottom: the prompt, start time and
 // duration, commands and failures, files touched with +/−, the last test run, output
 // tokens and cost, questions, and the watchers' flags. A click selects the turn.
 import { useMemo } from "react";
@@ -7,7 +7,6 @@ import { useMemo } from "react";
 import { duration, parseTs } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { useJump } from "../../lib/jump";
-import { TileMark, tileTurn } from "../../lib/tileTurn";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { useBoard } from "../../store/store";
@@ -51,7 +50,7 @@ const manifest: PaneManifest = {
   title: "Recap",
   kind: "passive",
   slices: ["turns", "findings", "session"],
-  tileThreshold: { w: 420, h: 240 },
+  tile: false,
   keys: [],
 };
 
@@ -189,29 +188,6 @@ function useCards() {
   return { turns, flags, root };
 }
 
-function Tile(props: PaneProps) {
-  const { turns, flags, root } = useCards();
-  const selected = tileTurn(props);
-  const last =
-    turns.find((t) => t.turn === selected) ?? turns[turns.length - 1];
-  if (!last) return <div className="dim">No turns yet</div>;
-  return (
-    <div className="recap-tile">
-      {selected != null ? <TileMark turn={selected} /> : null}
-      <Card
-        t={last}
-        flags={flags.get(last.turn) ?? []}
-        root={root}
-        selected={false}
-        onSelect={() => {
-          props.select({ turn: last.turn });
-          props.pause();
-        }}
-      />
-    </div>
-  );
-}
-
 function Full(props: PaneProps) {
   const { turns, flags, root } = useCards();
   const filter = props.filter.toLowerCase();
@@ -260,4 +236,4 @@ function Full(props: PaneProps) {
   );
 }
 
-export default definePane({ manifest, Tile, Full });
+export default definePane({ manifest, Full });

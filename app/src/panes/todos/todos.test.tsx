@@ -50,14 +50,12 @@ const list = (carried = false): ServerFrame => ({
   },
 });
 
-test("tile: done/total as a bar and the item in progress", () => {
-  showPane("todos", TILE);
-  expect(document.querySelector(".todos-tile")?.textContent).toContain(
-    "0/1 done",
+test("at tile size: the full view, the checklist", () => {
+  showPane("todos", TILE, [list()]);
+  expect(document.querySelector(".pane")?.getAttribute("data-mode")).toBe(
+    "full",
   );
-  expect(document.querySelector(".todo-now")?.textContent).toBe(
-    "◐ Shipping it",
-  );
+  expect(texts(".todo .todo-text")).toEqual(["Rendering", "Write docs"]);
 });
 
 test("full: the checklist by priority, finished on d, number order on o", () => {

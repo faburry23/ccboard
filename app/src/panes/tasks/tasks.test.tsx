@@ -8,12 +8,14 @@ import { FULL, TILE, reset, showPane, texts } from "../../test/board";
 
 afterEach(reset);
 
-test("tile: the running count and the newest running task", () => {
+test("at tile size: the full view, the running task; the title's counter", () => {
   showPane("tasks", TILE, web as ServerFrame[]);
-  const tile = document.querySelector(".tasks-tile")!.textContent!;
-  expect(tile).toContain("1 running · 1 finished");
-  expect(tile).toContain("◐ running");
-  expect(tile).toContain("watch the server monitor");
+  expect(document.querySelector(".pane")?.getAttribute("data-mode")).toBe(
+    "full",
+  );
+  expect(document.querySelector('[data-task="mon1"]')?.textContent).toContain(
+    "- server listening on 8080",
+  );
   expect(document.querySelector(".pane-counters")?.textContent).toBe("1 ◐");
 });
 

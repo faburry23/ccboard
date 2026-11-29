@@ -292,18 +292,11 @@
 .md code {
   font-family: var(--font-mono);
 }
-.answer-lines {
-  white-space: pre-wrap;
-}
-.unread {
-  color: var(--accent);
-}
 .badge {
   background: var(--panel-2);
   padding: 0 4px;
   border-radius: 3px;
 }
-.diffs-tile .status-running,
 .diff-head .status-running {
   color: var(--state-working);
 }
@@ -598,12 +591,6 @@ a {
   background: var(--panel-2);
   outline: 1px dashed var(--border);
 }
-.timeline-tile .tl-bar {
-  flex: none;
-  display: flex;
-  width: 100%;
-  margin: 4px 0;
-}
 .tl-legend {
   color: var(--fg-muted);
   font-size: 0.9em;
@@ -771,18 +758,6 @@ a {
   /* above the selected turn's own background */
   background: color-mix(in srgb, var(--accent) 30%, transparent) !important;
   outline: 1px solid var(--accent);
-}
-.tile-mark {
-  font-size: 0.75em;
-  color: var(--state-input);
-}
-.commands-tile > div,
-.messages-tile > div,
-.diffs-tile > div,
-.turns-tile > div,
-.recap-tile .recap-card,
-.timeline-tile {
-  cursor: pointer;
 }
 .history-note {
   display: block;

@@ -1,7 +1,7 @@
-// Tests (Appendix D; the reference's tests view). Tile: the last run as a pass/fail bar
-// and the trend of recent runs. Full: the head (last run, runs, green ones, the trend,
-// the newest unverified claim), then one block per run under a bar per turn: framework,
-// counts, duration, command, failing tests (five, Enter for all and the output's tail).
+// Tests (Appendix D; the reference's tests view). At any size (additions 9.1): the head
+// (last run, runs, green ones, the trend, the newest unverified claim), then one block
+// per run under a bar per turn: framework, counts, duration, command, failing tests
+// (five, Enter for all and the output's tail).
 import { useCallback, useMemo, useState } from "react";
 
 import { duration } from "../../lib/format";
@@ -47,7 +47,7 @@ const manifest: PaneManifest = {
   title: "Tests",
   kind: "passive",
   slices: ["tests", "findings", "turns", "events"],
-  tileThreshold: { w: 380, h: 220 },
+  tile: false,
   keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
 };
 
@@ -78,31 +78,6 @@ function Counters() {
         <span className="status-error"> {last.failed + last.errors} ✗</span>
       ) : null}
     </span>
-  );
-}
-
-function Tile() {
-  const runs = useRuns().filter(finished);
-  const last = runs[runs.length - 1];
-  if (!last) return <div className="dim">No finished test runs yet</div>;
-  const total = last.passed + last.failed + last.errors;
-  const share = total ? last.passed / total : last.ok ? 1 : 0;
-  return (
-    <div className="tests-tile">
-      <div className="bar bar-bad">
-        <div className="bar-done" style={{ width: `${share * 100}%` }} />
-      </div>
-      <div>
-        <span className="diff-plus">{last.passed} passed</span>
-        {last.failed + last.errors ? (
-          <span className="status-error">
-            , {last.failed + last.errors} failed
-          </span>
-        ) : null}{" "}
-        <span className="dim">{last.framework}</span>
-      </div>
-      <Trend runs={runs} />
-    </div>
   );
 }
 
@@ -302,4 +277,4 @@ function Full(props: PaneProps) {
   );
 }
 
-export default definePane({ manifest, Tile, Full, Counters });
+export default definePane({ manifest, Full, Counters });

@@ -129,7 +129,7 @@ test("to-dos: the items that changed in the selected turn flash", () => {
   expect(pane("todos").querySelector(".todo")?.className).toContain("flash");
 });
 
-test("tiles follow the selection, and a click in a tile selects", () => {
+test("small list panes are their full view: a click on a turn selects it (additions 9.1)", () => {
   const t = new FakeTransport(frames as ServerFrame[]);
   attach(t);
   t.connect();
@@ -144,19 +144,9 @@ test("tiles follow the selection, and a click in a tile selects", () => {
   });
   const TILE = { w: 300, h: 150 };
   render(<Shell sizes={{ f: TILE, s: TILE }} />);
-  const tileText = () =>
-    pane("commands").querySelector(".commands-tile")!.textContent!;
-  expect(tileText()).toContain("sed -i");
-  // a click on turn 1 in the turns tile: the commands tile shows turn 1's commands
+  expect(pane("commands").getAttribute("data-mode")).toBe("full");
   fireEvent.click(pane("turns").querySelector('.turn-line[data-turn="1"]')!);
   expect(useBoard.getState().selection?.turn).toBe(1);
-  expect(tileText()).toContain("turn 1 · f for live");
-  expect(tileText()).toContain("python -m pytest -q");
-  expect(tileText()).not.toContain("sed -i");
-  // f: every pane follows again, the tile shows the newest
-  act(() => paneAction("follow", "f"));
-  expect(tileText()).not.toContain("for live");
-  expect(tileText()).toContain("sed -i");
 });
 
 test("a pane that shows one current state keeps following; a tile shows no paused marker", () => {

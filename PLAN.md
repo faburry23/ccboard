@@ -120,9 +120,10 @@ If a step seems to need one of these, stop and ask the owner.
   the last 5 s, red when the pane holds a danger finding or something that needs the
   user. An alarm (a finding, an approval prompt) pulses the edge three times. Nothing
   ever moves or rearranges by itself.
-- **Tile or full view.** A pane shows its tile when its leaf is small (below the
-  pane's declared threshold) and its full view when the leaf is large. The user does
-  not choose; the size does.
+- **Tile or full view.** List panes always show their list (their full view, at any
+  size; additions.md 9.1). State panes (cost, context, system, git, questions, notes)
+  show a tile when their leaf is small (below the pane's declared threshold) and their
+  full view when it is large. The user does not choose; the size does.
 - **Zoom.** Press `z` or double-click a title row: that pane fills the board as a full
   view. A click never zooms: it selects (additions.md section 1). Press `Esc` or `z`: back, with the board exactly as it was. The
   other panes kept updating while zoomed.
@@ -527,7 +528,8 @@ export interface PaneManifest {
   title: string;                   // "Commands"
   kind: "passive" | "active";
   slices: SliceName[];             // which store slices the pane reads, e.g. ["calls", "status"]
-  tileThreshold: { w: number; h: number }; // show the tile when the leaf is smaller (CSS px)
+  tileThreshold?: { w: number; h: number }; // state panes: show the tile when the leaf is smaller (CSS px)
+  tile?: false;                    // list panes: no tile, the full view at any size (additions 9.1)
   keys: KeyDef[];                  // id, default, what, scope: "pane" | "entries"
   maxEntries?: number;             // default 2000
 }
@@ -557,7 +559,7 @@ Rules for a pane:
   clashes and show hints with the current key.
 - A pane that throws is caught by `PaneFrame`'s error boundary: the frame shows
   "failed · reload" and the other panes keep running. The error goes to the debug log.
-- A pane has a test that renders its tile and its full view from a fixture and checks
+- A pane has a test that renders its tile (a list pane: its full view at tile size) and its full view from a fixture and checks
   the key facts (counts, first line, status glyph).
 - User panes (phase 8) get the same `PaneProps` through a bridge into a sandboxed
   iframe, plus `query(sql, params)` for read-only SQL. Built-in panes never need
@@ -1324,6 +1326,11 @@ One line per decision the plan did not make: date, step, decision, why.
   `all`; corrected there. Keyboard resize (`ctrl+alt+arrows`) is left for the owner.
 
 ---
+- 2026-11-29 · additions 9.1 · Owner: list panes (commands, diffs, messages, turns, errors,
+  tests, web, recap, timeline, tasks, todos, files, history) show their full view at every
+  size and have no tile (`tile: false` in the manifest); in a 4 × 3 layout every leaf was a
+  tile and no keys or scrolling worked. State panes keep their tile. `lib/tileTurn.tsx` and the
+  list panes' tiles are gone; additions 1.4 now applies to no pane.
 
 ## Appendix A — events
 
@@ -1432,28 +1439,29 @@ text colour on every surface has contrast of at least 4.5:1.
 
 The full view follows the reference pane (`ref:src/ccview/ui/<name>.py` and the row in
 `ref:README.md` "Single views"). The tile is new. Keep the tile to the lines listed.
+List panes have no tile (additions.md 9.1): they show the full view at any size.
 
 | pane | tile (3–8 lines, no scrolling) | full view |
 |---|---|---|
-| commands | the running command with elapsed time; the last 3 commands with a status glyph and duration | every command: first 3 lines, last 5 of output, status, duration, risk mark; expand; failures only; progress notes above the commands they introduce |
+| commands | none (full view at any size) | every command: first 3 lines, last 5 of output, status, duration, risk mark; expand; failures only; progress notes above the commands they introduce |
 | questions | the first open question and its option count, or "Nothing waiting" | every question with options; the permission prompt and its detail; past answers |
-| messages | the last prompt (1 line), the last answer (3 lines), unread count | prompts and answers as Markdown; progress notes toggle |
-| diffs | files changed this turn with +/−; a running edit marked | unified diffs per file, colour by line, running state, `userModified` mark |
-| turns | the current turn number and duration; counts `$ ✎ ✗`; the last 3 turns, one line each | one line per turn; bookmarks starred; click selects |
-| todos | done/total as a bar; the in-progress item | the checklist; finished toggle; sort |
-| recap | the last turn's card: prompt, duration, commands and failures, files, last test run, flags | one card per turn |
-| errors | counts by kind; the newest error in one line | everything that needed the user; the "log format" drift entry |
-| files | changed and only-read counts; the last 3 touched files | tree with marks; preview; changes view; versions list; copy `@path` |
+| messages | none (full view at any size) | prompts and answers as Markdown; progress notes toggle |
+| diffs | none (full view at any size) | unified diffs per file, colour by line, running state, `userModified` mark |
+| turns | none (full view at any size) | one line per turn; bookmarks starred; click selects |
+| todos | none (full view at any size) | the checklist; finished toggle; sort |
+| recap | none (full view at any size) | one card per turn |
+| errors | none (full view at any size) | everything that needed the user; the "log format" drift entry |
+| files | none (full view at any size) | tree with marks; preview; changes view; versions list; copy `@path` |
 | cost | total cost; context gauge with forecast | per-model table; tokens per turn sparkline; API vs wall time; lines added/removed |
-| tests | last run as a pass/fail bar; trend sparkline | failing test names; per-run detail |
-| tasks | running count; the newest running task with elapsed | all tasks; output live; finished and failed toggles |
-| web | the last fetch: host, status, duration; count | every fetch and search with links |
+| tests | none (full view at any size) | failing test names; per-run detail |
+| tasks | none (full view at any size) | all tasks; output live; finished and failed toggles |
+| web | none (full view at any size) | every fetch and search with links |
 | git | branch; uncommitted count (Claude-changed marked); commits this session | file list; commits |
-| timeline | the current turn's bar | one bar per turn: thinking, tool time by kind, gap |
+| timeline | none (full view at any size) | one bar per turn: thinking, tool time by kind, gap |
 | context | model, mode, MCP count, skills used | full lists |
 | system | CPU and memory gauges; Claude's CPU and RSS | per core, swap, load, sparklines |
 | notes | the last entry's first line; bookmark count | editor; timestamped entries; bookmarks |
-| history | sessions that touched the selected file: count and newest | table; a row opens the diff |
+| history | none (full view at any size) | table; a row opens the diff |
 | plot | the series' current value and a sparkline | full chart with axes and hover |
 | runner, snake | name, high score, "play while you wait" when working | the game (zoomed) |
 | web pane | page title, "pinned"; unloaded while hidden | the page |

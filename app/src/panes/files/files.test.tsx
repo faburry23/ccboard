@@ -7,7 +7,7 @@ import { Shell, paneAction } from "../../shell/Shell";
 import { useBoard } from "../../store/store";
 import type { ClientFrame, ServerFrame } from "../../store/types";
 import { useUi } from "../../store/ui";
-import { FULL, TILE, reset, showPane, texts } from "../../test/board";
+import { FULL, TILE, reset, texts } from "../../test/board";
 import { attach } from "../../transport/connect";
 import { FakeTransport } from "../../transport/fake";
 
@@ -39,7 +39,7 @@ const file = (
   note,
 });
 
-function board() {
+function board(size = FULL) {
   const sent: ClientFrame[] = [];
   const copied: string[] = [];
   const t = new FakeTransport(frames as ServerFrame[]);
@@ -54,19 +54,18 @@ function board() {
         history: async () => [],
       }}
     >
-      <Shell sizes={{ "": FULL }} />
+      <Shell sizes={{ "": size }} />
     </BoardContext.Provider>,
   );
   return { t, sent, copied };
 }
 
-test("tile: changed and only-read counts, the last files touched with marks", () => {
-  showPane("files", TILE);
-  expect(texts(".files-tile > div")).toEqual([
-    "2 changed · 0 only read",
-    "✎1 $1 hello.py",
-    "✎1 + test_hello.py",
-  ]);
+test("at tile size: the full view asks for the project tree", () => {
+  const { sent } = board(TILE);
+  expect(document.querySelector(".pane")?.getAttribute("data-mode")).toBe(
+    "full",
+  );
+  expect(sent.map((f) => f.type)).toContain("project_files");
 });
 
 test("full: the project tree with marks; t shows touched files only", () => {

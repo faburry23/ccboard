@@ -8,13 +8,16 @@ import { FULL, TILE, reset, showPane, texts } from "../../test/board";
 
 afterEach(reset);
 
-test("tile: the last fetch with host, status and duration; the count", () => {
+test("at tile size: the full view, the fetch with its link; the count", () => {
   showPane("web", TILE, web as ServerFrame[]);
-  expect(texts(".web-tile > div")).toEqual([
-    "example.com",
-    "HTTP 200 · 17.8KB · 640ms",
-    "1 fetch · 1 search",
-  ]);
+  expect(document.querySelector(".pane")?.getAttribute("data-mode")).toBe(
+    "full",
+  );
+  expect(
+    document
+      .querySelector('[data-call="toolu_fetch1"] a')
+      ?.getAttribute("href"),
+  ).toBe("https://example.com/docs/start");
   expect(document.querySelector(".pane-counters")?.textContent).toBe("2");
 });
 

@@ -1,7 +1,7 @@
-// Web (Appendix D; the reference's web pane): every WebFetch and WebSearch. Tile: the
-// last fetch (host, status, duration) and the count. Full: one block per call under a bar
-// per turn: the URL or the query, the HTTP status, size and duration, or the search's
-// results as links (five, Enter for all); a click selects the turn.
+// Web (Appendix D; the reference's web pane): every WebFetch and WebSearch. At any size
+// (additions 9.1): one block per call under a bar per turn: the URL or the query, the
+// HTTP status, size and duration, or the search's results as links (five, Enter for
+// all); a click selects the turn.
 import { useCallback, useMemo, useState } from "react";
 
 import { duration, size } from "../../lib/format";
@@ -39,7 +39,7 @@ const manifest: PaneManifest = {
   title: "Web",
   kind: "passive",
   slices: ["web"],
-  tileThreshold: { w: 380, h: 200 },
+  tile: false,
   keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
 };
 
@@ -69,36 +69,9 @@ function outcome(w: WebEntry): { text: string; cls: string } {
   };
 }
 
-const plural = (n: number, one: string, many: string) =>
-  `${n} ${n === 1 ? one : many}`;
-
 function Counters() {
   const n = useWeb().length;
   return n ? <span>{n}</span> : null;
-}
-
-function Tile() {
-  const all = useWeb();
-  const fetches = all.filter((w) => w.tool === "WebFetch");
-  const last = fetches[fetches.length - 1] ?? all[all.length - 1];
-  if (!last) return <div className="dim">No web calls yet</div>;
-  const o = outcome(last);
-  return (
-    <div className="web-tile">
-      <div>
-        <strong>
-          {last.tool === "WebFetch"
-            ? (last.host ?? last.target)
-            : `“${last.target}”`}
-        </strong>
-      </div>
-      <div className={o.cls}>{o.text}</div>
-      <div className="dim">
-        {plural(fetches.length, "fetch", "fetches")} ·{" "}
-        {plural(all.length - fetches.length, "search", "searches")}
-      </div>
-    </div>
-  );
 }
 
 function Block({
@@ -232,4 +205,4 @@ function Full(props: PaneProps) {
   );
 }
 
-export default definePane({ manifest, Tile, Full, Counters });
+export default definePane({ manifest, Full, Counters });

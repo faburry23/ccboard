@@ -6,7 +6,7 @@ export const manifest: PaneManifest = {
   title: "Commands",
   kind: "passive",
   slices: ["calls", "status", "events"],
-  tileThreshold: { w: 420, h: 260 },
+  tile: false,
   keys: DEFAULT_KEYS.filter(
     (k) => k.id === "failures_only" || k.id === "expand" || k.id === "sync",
   ),

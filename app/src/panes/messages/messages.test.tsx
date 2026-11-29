@@ -1,50 +1,20 @@
 import { act } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
-import { render } from "@testing-library/react";
-
-import frames from "../../../../tests/fixtures/frames/mixed.json";
-import { Shell, paneAction } from "../../shell/Shell";
-import type { ServerFrame } from "../../store/types";
-import { attach } from "../../transport/connect";
-import { FakeTransport } from "../../transport/fake";
-import { useUi } from "../../store/ui";
+import { paneAction } from "../../shell/Shell";
 import { FULL, TILE, reset, showPane, texts } from "../../test/board";
 
 afterEach(reset);
 
-test("tile: the last prompt, the last answer and the unread count", () => {
-  const t = showPane("messages", TILE);
-  expect(document.querySelector(".prompt-line")?.textContent).toBe(
-    "› also update the README",
+test("at tile size: the full view; n toggles notes (additions 9.1)", () => {
+  showPane("messages", TILE);
+  expect(document.querySelector(".pane")?.getAttribute("data-mode")).toBe(
+    "full",
   );
-  expect(document.querySelector(".answer-lines")?.textContent).toBe(
-    "Login expired · Please run /login",
-  );
-  expect(document.querySelector(".unread")).toBeNull(); // a focused pane is being looked at
-  act(() => useUi.setState({ focused: "elsewhere" }));
-  expect(document.querySelector(".unread")).toBeNull(); // the loaded history is not unread
-  act(() =>
-    t.push({
-      type: "events",
-      sub: "main",
-      replay: false,
-      history: false,
-      events: [
-        {
-          kind: "AssistantText",
-          turn: 3,
-          seq: 500,
-          text: "README **updated**.\nline 2\nline 3\nline 4",
-          final: true,
-        },
-      ],
-    }),
-  );
-  expect(document.querySelector(".answer-lines")?.textContent).toBe(
-    "README **updated**.\nline 2\nline 3",
-  );
-  expect(document.querySelector(".unread")?.textContent).toBe("● 1 unread");
+  expect(texts(".message.you .who")[0].split(" turn")[0]).toBe("You");
+  expect(texts(".message.note .md")).toEqual([]);
+  act(() => paneAction("notes_toggle", ""));
+  expect(texts(".message.note .md")).toContain("Let me fix the greeting.");
 });
 
 test("full: prompts and answers as Markdown, notes on n, no raw HTML", () => {
@@ -128,15 +98,4 @@ test("full: a long prompt collapses to 12 lines; Enter expands it", () => {
   expect(prompt()).toContain("more lines · Enter to expand");
   act(() => paneAction("expand", ""));
   expect(prompt()).toContain("line 20");
-});
-
-test("tile: answers in the history the board loads with are not unread", () => {
-  // the pane is on screen, not focused, before the history arrives
-  const t = new FakeTransport(frames as ServerFrame[]);
-  attach(t);
-  useUi.setState({ tree: { view: "messages" }, focused: "elsewhere" });
-  render(<Shell sizes={{ "": TILE }} />);
-  act(() => t.connect());
-  expect(document.querySelector(".answer-lines")).toBeTruthy();
-  expect(document.querySelector(".unread")).toBeNull();
 });

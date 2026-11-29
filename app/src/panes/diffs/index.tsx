@@ -1,7 +1,7 @@
-// Diffs (Appendix D; the reference's diffs pane). Tile: the files changed this turn with
-// +/−, a running edit marked. Full: every change as a unified diff, coloured by line,
-// under a bar per turn; collapsed blocks show the first 24 lines (8 for further files),
-// Enter or a double-click expands; running, not applied, and "you changed this file".
+// Diffs (Appendix D; the reference's diffs pane). At any size (additions 9.1): every
+// change as a unified diff, coloured by line, under a bar per turn; collapsed blocks
+// show the first 24 lines (8 for further files), Enter or a double-click expands;
+// running, not applied, and "you changed this file".
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { duration } from "../../lib/format";
@@ -9,7 +9,6 @@ import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { isSelected, useJump } from "../../lib/jump";
-import { TileMark, tileTurn } from "../../lib/tileTurn";
 import { TurnBar, usePreview } from "../../lib/TurnBar";
 import { notify } from "../../lib/notice";
 import { useEntries } from "../../lib/slice";
@@ -63,7 +62,7 @@ const manifest: PaneManifest = {
   title: "Diffs",
   kind: "passive",
   slices: ["diffs", "calls", "turns"],
-  tileThreshold: { w: 420, h: 260 },
+  tile: false,
   keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
 };
 
@@ -90,64 +89,6 @@ function Counters() {
     diffs.filter((d) => !d.failed).flatMap((d) => d.files.map((f) => f.path)),
   );
   return files.size ? <span>{files.size} files</span> : null;
-}
-
-function Tile(props: PaneProps) {
-  const diffs = useDiffs();
-  const selected = tileTurn(props);
-  const turn = selected ?? (diffs.length ? diffs[diffs.length - 1].turn : 0);
-  // per file this turn: its +/−, and whether an edit of it is still running
-  const files = new Map<
-    string,
-    { added: number; removed: number; running: boolean }
-  >();
-  for (const d of diffs.filter((x) => x.turn === turn && !x.failed))
-    for (const f of d.files) {
-      const cur = files.get(f.path) ?? { added: 0, removed: 0, running: false };
-      files.set(f.path, {
-        added: cur.added + f.added,
-        removed: cur.removed + f.removed,
-        running: cur.running || d.running,
-      });
-    }
-  const pick = (path: string) => () => {
-    const d = [...diffs]
-      .reverse()
-      .find((x) => x.turn === turn && x.files.some((f) => f.path === path));
-    if (d) props.select({ turn, seq: d.seq, call: d.call_id, file: path });
-    props.pause();
-  };
-  if (files.size === 0)
-    return (
-      <div className="diffs-tile">
-        {selected != null ? <TileMark turn={selected} /> : null}
-        <div className="dim">
-          {selected != null
-            ? "No file changes in this turn"
-            : "No file changes yet"}
-        </div>
-      </div>
-    );
-  return (
-    <div className="diffs-tile">
-      {selected != null ? (
-        <TileMark turn={selected} />
-      ) : (
-        <div className="dim">turn {turn}</div>
-      )}
-      {[...files].slice(-6).map(([path, f]) => (
-        <div
-          key={path}
-          className={f.running ? "status-running" : ""}
-          onClick={pick(path)}
-        >
-          {f.running ? "◐ " : ""}
-          {shortPath(path, 2)} <span className="diff-plus">+{f.added}</span>{" "}
-          <span className="diff-minus">−{f.removed}</span>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 /** One file's rows; `budget` lines at most (null: all). Returns the rows and what is left. */
@@ -448,4 +389,4 @@ function Full(props: PaneProps) {
   );
 }
 
-export default definePane({ manifest, Tile, Full, Counters });
+export default definePane({ manifest, Full, Counters });

@@ -6,19 +6,12 @@ import { FULL, TILE, reset, showPane, texts } from "../../test/board";
 
 afterEach(reset);
 
-const widths = (sel: string) =>
-  Array.from(document.querySelectorAll<HTMLElement>(`${sel} .tl-seg`)).map(
-    (e) =>
-      `${e.className.replace("tl-seg tl-", "")} ${Math.round(parseFloat(e.style.width))}%`,
-  );
-
-test("tile: the current turn's bar", () => {
+test("at tile size: the full view, one row per turn", () => {
   showPane("timeline", TILE);
-  expect(document.querySelector(".timeline-tile")?.textContent).toContain(
-    "turn 3",
+  expect(document.querySelector(".pane")?.getAttribute("data-mode")).toBe(
+    "full",
   );
-  // turn 3: 3.3 s working (bash 0.3, model 3.0), no wait
-  expect(widths(".timeline-tile")).toEqual(["model 91%", "bash 9%"]);
+  expect(texts(".tl-row .tl-d")).toEqual(["13.0s", "8.0s", "3.3s"]);
 });
 
 test("full: totals, a legend, one bar per turn scaled to the longest; click selects", () => {

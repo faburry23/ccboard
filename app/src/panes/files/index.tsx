@@ -1,9 +1,9 @@
 // Files (Appendix D; the reference's files pane): the project tree, marked with what
 // Claude did to each file this session: ✎N edited N times, + created, $N changed by
-// commands, r read. Tile: changed and only-read counts, the last three files touched.
-// Full: the tree (t: touched files only) and, for the selected file, a preview read from
-// the project folder, or (v) its changes this session, or (h) its versions; y copies
-// @path, Y the full path. The server lists and reads the folder only while asked.
+// commands, r read. At any size (additions 9.1): the tree (t: touched files only) and,
+// for the selected file, a preview read from the project folder, or (v) its changes this
+// session, or (h) its versions; y copies @path, Y the full path. The server lists and
+// reads the folder only while asked.
 import { useEffect, useMemo, useState } from "react";
 
 import { DEFAULT_KEYS, hint } from "../../lib/keys";
@@ -43,7 +43,7 @@ const manifest: PaneManifest = {
   title: "Files",
   kind: "passive",
   slices: ["files", "diffs", "session"],
-  tileThreshold: { w: 420, h: 260 },
+  tile: false,
   keys: DEFAULT_KEYS.filter((k) =>
     ["files_touched", "files_history"].includes(k.id),
   ),
@@ -71,27 +71,6 @@ function Counters() {
   const files = useFiles();
   const n = files.filter(changed).length;
   return n ? <span>{n} changed</span> : null;
-}
-
-function Tile() {
-  const files = useFiles();
-  const root = useBoard((s) => s.session?.cwd ?? "");
-  if (files.length === 0)
-    return <div className="dim">No files touched yet</div>;
-  const n = files.filter(changed).length;
-  const last = [...files].sort((a, b) => b.last_seq - a.last_seq).slice(0, 3);
-  return (
-    <div className="files-tile">
-      <div>
-        {n} changed · {files.length - n} only read
-      </div>
-      {last.map((f) => (
-        <div key={f.path}>
-          <span className="c-edit">{marks(f)}</span> {rel(f.path, root)}
-        </div>
-      ))}
-    </div>
-  );
 }
 
 function Changes({ path }: { path: string }) {
@@ -416,4 +395,4 @@ function Full(props: PaneProps) {
   );
 }
 
-export default definePane({ manifest, Tile, Full, Counters });
+export default definePane({ manifest, Full, Counters });

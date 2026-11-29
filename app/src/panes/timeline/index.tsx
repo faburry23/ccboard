@@ -1,13 +1,12 @@
-// Timeline (Appendix D; the reference's timeline pane): where each turn's time went.
-// Tile: the current turn's bar. Full: the totals (Claude, you, turns, time per kind) and
-// one bar per turn, scaled to the longest: Claude thinking and writing, tools by kind,
-// then the gap until your next prompt; a click selects the turn.
+// Timeline (Appendix D; the reference's timeline pane): where each turn's time went. At
+// any size (additions 9.1): the totals (Claude, you, turns, time per kind) and one bar
+// per turn, scaled to the longest: Claude thinking and writing, tools by kind, then the
+// gap until your next prompt; a click selects the turn.
 import { useMemo } from "react";
 
 import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { useJump } from "../../lib/jump";
-import { TileMark, tileTurn } from "../../lib/tileTurn";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { definePane } from "../definePane";
@@ -29,7 +28,7 @@ const manifest: PaneManifest = {
   title: "Timeline",
   kind: "passive",
   slices: ["timing", "turns"],
-  tileThreshold: { w: 380, h: 160 },
+  tile: false,
   keys: [],
 };
 
@@ -61,31 +60,6 @@ function Bar({ t, scale }: { t: TurnTiming; scale: number }) {
         <span className="tl-seg tl-wait" style={{ width: `${wait}%` }} />
       ) : null}
     </span>
-  );
-}
-
-function Tile(props: PaneProps) {
-  const timing = useTiming();
-  const selected = tileTurn(props);
-  const cur =
-    timing.find((t) => t.turn === selected) ?? timing[timing.length - 1];
-  if (!cur) return <div className="dim">No turns yet</div>;
-  return (
-    <div
-      className="timeline-tile"
-      onClick={() => {
-        props.select({ turn: cur.turn });
-        props.pause();
-      }}
-    >
-      {selected != null ? <TileMark turn={selected} /> : null}
-      <div>
-        <strong>turn {cur.turn}</strong>{" "}
-        <span className="dim">{duration(span(cur))}</span>
-      </div>
-      <Bar t={cur} scale={Math.max(span(cur) + cur.waiting_ms, 1)} />
-      <Legend t={[cur]} />
-    </div>
   );
 }
 
@@ -163,4 +137,4 @@ function Full(props: PaneProps) {
   );
 }
 
-export default definePane({ manifest, Tile, Full });
+export default definePane({ manifest, Full });

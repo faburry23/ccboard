@@ -1,6 +1,5 @@
-// Messages (Appendix D): prompts and answers. Tile: the last prompt on one line, the
-// last answer's first three lines, the unread count. Full: prompts and answers as
-// Markdown (no raw HTML), progress notes on n.
+// Messages (Appendix D): prompts and answers. At any size (additions 9.1): prompts and
+// answers as Markdown (no raw HTML), progress notes on n.
 import {
   type ReactNode,
   useCallback,
@@ -11,7 +10,6 @@ import {
 import Markdown from "react-markdown";
 
 import { useNewDivider } from "../../lib/follow";
-import { TileMark, tileTurn } from "../../lib/tileTurn";
 import { DEFAULT_KEYS, hint } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { landing, useJump } from "../../lib/jump";
@@ -29,7 +27,7 @@ const manifest: PaneManifest = {
   title: "Messages",
   kind: "passive",
   slices: ["events"],
-  tileThreshold: { w: 420, h: 260 },
+  tile: false,
   keys: DEFAULT_KEYS.filter(
     (k) => k.id === "notes_toggle" || k.id === "expand" || k.id === "sync",
   ),
@@ -110,70 +108,6 @@ export function rows(events: BoardEvent[], notes: boolean): Row[] {
       );
   }
   return out;
-}
-
-const isMessage = (r: Row) => r.kind === "prompt" || r.kind === "answer";
-
-function useRows(notes: boolean): Row[] {
-  const events = useBoard((s) => s.events);
-  return useMemo(() => rows(events, notes), [events, notes]);
-}
-
-const oneLine = (t: unknown) =>
-  String(t ?? "")
-    .split(/\s+/)
-    .join(" ")
-    .trim();
-
-/** Answers that arrived since the pane was last looked at (focused or full). */
-function useUnread(answers: Row[], looking: boolean): number {
-  // the history the board loads with is not unread: count from the end of it
-  const loading = useBoard((s) => s.loading || s.session == null);
-  const [seen, setSeen] = useState<number | null>(null);
-  const newest = answers.length ? answers[answers.length - 1].seq : 0;
-  useEffect(() => {
-    if (looking || (seen == null && !loading)) setSeen(newest);
-  }, [looking, newest, seen, loading]);
-  return seen == null ? 0 : answers.filter((a) => a.seq > seen).length;
-}
-
-function Tile(props: PaneProps) {
-  const turn = tileTurn(props);
-  const every = useRows(false).filter(isMessage);
-  const all = turn == null ? every : every.filter((r) => r.turn === turn);
-  const prompt = [...all].reverse().find((r) => r.kind === "prompt");
-  const answers = all.filter((r) => r.kind === "answer");
-  const answer = answers[answers.length - 1];
-  const unread = useUnread(
-    every.filter((r) => r.kind === "answer"),
-    props.focused,
-  );
-  const pick = (r: Row) => () => {
-    props.select({ turn: r.turn, seq: r.seq });
-    props.pause();
-  };
-  return (
-    <div className="messages-tile">
-      {turn != null ? <TileMark turn={turn} /> : null}
-      {prompt ? (
-        <div className="prompt-line" onClick={pick(prompt)}>
-          › {oneLine(prompt.text)}
-        </div>
-      ) : (
-        <div className="dim">No prompt yet</div>
-      )}
-      {answer ? (
-        <div className="answer-lines" onClick={pick(answer)}>
-          {String(answer.text ?? "")
-            .trim()
-            .split("\n")
-            .slice(0, 3)
-            .join("\n")}
-        </div>
-      ) : null}
-      {unread > 0 ? <div className="unread">● {unread} unread</div> : null}
-    </div>
-  );
 }
 
 function Message({
@@ -376,4 +310,4 @@ function Full(props: PaneProps) {
   );
 }
 
-export default definePane({ manifest, Tile, Full });
+export default definePane({ manifest, Full });

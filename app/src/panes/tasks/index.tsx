@@ -1,7 +1,7 @@
-// Tasks (Appendix D; the reference's tasks pane): background commands and monitors.
-// Tile: how many run, and the newest running one with its elapsed time. Full: the
-// running ones; finished on d, failed on x; per task its state, time, label, command,
-// and the newest event or the summary Claude Code wrote; a click selects its turn.
+// Tasks (Appendix D; the reference's tasks pane): background commands and monitors. At
+// any size (additions 9.1): the running ones; finished on d, failed on x; per task its
+// state, time, label, command, and the newest event or the summary Claude Code wrote; a
+// click selects its turn.
 import { useEffect, useMemo, useState } from "react";
 
 import { duration, parseTs } from "../../lib/format";
@@ -45,7 +45,7 @@ const manifest: PaneManifest = {
   title: "Tasks",
   kind: "passive",
   slices: ["background", "status"],
-  tileThreshold: { w: 380, h: 200 },
+  tile: false,
   keys: DEFAULT_KEYS.filter(
     (k) => k.id === "toggle_done" || k.id === "failures_only",
   ),
@@ -110,22 +110,6 @@ function Head({ t, now }: { t: Task; now: number }) {
 function Counters() {
   const running = useTasks().filter((t) => state(t) === "running").length;
   return running ? <span className="c-running">{running} ◐</span> : null;
-}
-
-function Tile() {
-  const tasks = useTasks();
-  const now = useNow();
-  const running = tasks.filter((t) => state(t) === "running");
-  const newest = running[running.length - 1];
-  if (tasks.length === 0) return <div className="dim">No background tasks</div>;
-  return (
-    <div className="tasks-tile">
-      <div>
-        {running.length} running · {tasks.length - running.length} finished
-      </div>
-      {newest ? <Head t={newest} now={now} /> : null}
-    </div>
-  );
 }
 
 function Full(props: PaneProps) {
@@ -272,4 +256,4 @@ function Full(props: PaneProps) {
   );
 }
 
-export default definePane({ manifest, Tile, Full, Counters });
+export default definePane({ manifest, Full, Counters });
