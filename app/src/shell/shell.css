@@ -522,3 +522,12 @@ a {
 .tasks-summary {
   margin-bottom: 4px;
 }
+.git-sub {
+  margin-top: 8px;
+}
+.git-row {
+  font-family: var(--font-mono);
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
