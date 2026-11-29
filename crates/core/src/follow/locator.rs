@@ -307,7 +307,8 @@ impl Locator {
             let hit = subdirs(&projects)
                 .into_iter()
                 .map(|d| d.join(format!("{name}.jsonl")))
-                .find(|p| p.exists());
+                .find(|p| p.exists())
+                .or_else(|| self.by_prefix(&projects, name));
             if let Some(hit) = hit {
                 path = hit;
             }
@@ -318,6 +319,24 @@ impl Locator {
             started: birth(&path),
             active: mtime(&path),
             path,
+        }
+    }
+
+    /// The one log whose id starts with `prefix` (the short ids `ccboard sessions` shows);
+    /// None when no log or several logs match.
+    fn by_prefix(&self, projects: &Path, prefix: &str) -> Option<PathBuf> {
+        if prefix.is_empty() {
+            return None;
+        }
+        let hits: Vec<PathBuf> = subdirs(projects)
+            .into_iter()
+            .flat_map(|d| std::fs::read_dir(d).into_iter().flatten().flatten())
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e == "jsonl") && stem(p).starts_with(prefix))
+            .collect();
+        match &hits[..] {
+            [one] => Some(one.clone()),
+            _ => None,
         }
     }
 

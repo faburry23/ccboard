@@ -244,7 +244,13 @@ fn explicit_session_id() {
     let s = setup();
     let p = s.log(&s.folder("A"), "abc123", None);
     let found = s.locator(Target::Explicit("abc123".into())).poll().unwrap();
-    assert_eq!((found.path, found.source), (p, Source::Explicit));
+    assert_eq!((found.path, found.source), (p.clone(), Source::Explicit));
+    // the short id `ccboard sessions` shows is enough when one log starts with it
+    let short = s.locator(Target::Explicit("abc1".into())).poll().unwrap();
+    assert_eq!(short.path, p);
+    s.log(&s.folder("B"), "abc999", None);
+    let both = s.locator(Target::Explicit("abc".into())).poll().unwrap();
+    assert_ne!(both.path, p, "two logs start with abc: no guess");
 }
 
 #[test]

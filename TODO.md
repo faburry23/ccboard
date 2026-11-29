@@ -2,29 +2,23 @@
 
 `PLAN.md` is the roadmap. This file is the short status. Priorities: 1 = next.
 
-## Waiting for the owner (nothing here blocks phase 3; keep working)
-- [ ] Run the 1.10 and 1.11 checks below (they read your real sessions, which only you may do).
-- [ ] Chrome's task manager on the board, idle (3.2 below).
-- [ ] Confirm the name `ccboard` (default in use) and the licence (MIT by default).
-- [ ] Create the GitHub repository and add it as `origin` (needed by CI, PLAN 0.2; until
-  then CI simply does not run, and 0.2 is written and committed anyway).
+## Waiting for the owner (nothing here blocks the next phase; keep working)
+- [ ] PLAN 3.7: ten minutes of the `twelve` layout in Chrome on a live Claude Code session with
+  `make measure MEASURE_ARGS="--find --seconds 600"` (it prints only at the end), numbers into
+  docs/MEASURE.md.
+- [ ] PLAN 0.2 CI: needs a GitHub repository as `origin` (set aside by the owner for now).
+- [ ] Confirm the name `ccboard` and the licence (MIT by default; set aside by the owner for now).
+- [ ] `ccboard query --params` binds values as written, so a session needs its full id there
+  (`WHERE session_id LIKE ? || '%'` works with the short one). Owner to choose how to make the
+  short id work here (question asked 2026-11-28).
 
-## Open boxes from earlier steps
-- [ ] PLAN 0.2 CI: workflows written and committed; the box stays open until a push is green on
-  three OSes and a test tag produces four artefacts (needs `origin`).
-- [ ] PLAN 1.10 CLI: written and tested on fixtures; open for two checks on the owner's machine:
-  `ccboard status --short` during a live Claude Code session, and `ccboard grep <a word you
-  remember>` on a session ccboard recorded (clean slate: nothing is imported from the previous
-  tool, so the plan's "imported archive" means ccboard's own).
-- [ ] PLAN 1.11: written and tested on fixtures; open for the owner's check:
-  `ccboard query "SELECT turn, LENGTH(text) - LENGTH(REPLACE(text,'a','')) AS a_count FROM answers
-  WHERE session_id = ? ORDER BY turn" --params <id>` on a session ccboard recorded.
-- [ ] PLAN 3.1: checked in Chrome on 2026-11-28 against `ccboard serve` on a made-up session
-  (status, events, live lines, reconnect message). Left for the owner: the same with a real
-  Claude Code session (`pnpm -C app build`, `cargo run -p ccboard -- serve` in a project folder).
-- [ ] PLAN 3.2: Chrome's task manager at 0 % CPU once idle: the board makes 0 DOM changes in 20 s
-  idle, but the tab's process showed 0.6-0.9 % CPU with the Chrome extension's scripts in it, so
-  only your task manager can settle it. (The colours are settled: Appendix C, 2026-11-28.)
+## Checked by the owner on 2026-11-28
+- [x] 1.10: `ccboard status --short` gave YOUR TURN (exit 1) and WORKING (exit 0) on a live
+  session; `ccboard grep cat` found a prompt, a command and an answer in a session ccboard
+  recorded.
+- [x] 1.11: the letter-count query returned one row per answered turn on that session.
+- [x] 3.1: the board followed a live Claude Code session in Chrome.
+- [x] 3.2: the board idle in an Incognito tab: 0 % CPU, 59 MB in Chrome's task manager.
 
 ## Gaps found by the audit of 2026-11-28 (not yet fixed)
 - [ ] 3.3: rebuilding a pane from an older turn's history ("⟲ history from turn N · End for
@@ -45,9 +39,7 @@
 - [ ] 3.6: the recording and archive-limit settings are stored but nothing reads them yet (the
   server takes `--no-record`, `ccboard clean` its own flags); notifications and launch at login
   act in phase 4.
-- [ ] P1 · 3.7: parity done (docs/PARITY.md). Open: ten minutes of the `twelve` layout in Chrome on
-  a live Claude Code session with `make measure` (owner: it reads your real session), numbers into
-  docs/MEASURE.md.
+- [ ] 3.7: parity done (docs/PARITY.md); the measurement is above, with the owner.
 
 ## Later phases (PLAN section 14)
 - Phase 4, the desktop app: 4.1 window, server, tray · 4.2 notifications, open URL, save ·

@@ -803,7 +803,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   **Test:** port; expected outputs for fixtures under `tests/expected/`.
   **Done when:** outputs match the reference's for the same fixtures (whitespace
   differences allowed; document them).
-- [ ] **1.10 CLI** (M)
+- [x] **1.10 CLI** (M)
   **Do:** `crates/cli`: `status [--short]` (exit codes as the reference), `sessions`,
   `grep`, `stats`, `history`, `approvals`, `export`, `clean`, `reindex`, `ps`,
   `hook [--carry-over]`, `init`, `audit`, `import-ccview` (copies the reference's
@@ -814,7 +814,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   and prints nothing.
   **Done when:** `ccboard status --short` prints the real state on the owner's
   machine; `ccboard grep <word>` finds it in the owner's imported archive.
-- [ ] **1.11 Read-only SQL and the schema document** (M)
+- [x] **1.11 Read-only SQL and the schema document** (M)
   **Do:** `ccboard query "<sql>" [--limit N] [--json] [--params a,b]`: opens the
   database **read-only** (`?mode=ro`), refuses any statement that is not read-only
   (rusqlite `Statement::readonly()`), wraps the query as `SELECT * FROM (<sql>) LIMIT
@@ -864,7 +864,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
 
 ### Phase 3 — the board
 
-- [ ] **3.1 Transport and store** (M)
+- [x] **3.1 Transport and store** (M)
   **Do:** `transport/ws.ts` (token from URL to `sessionStorage`, hello, subscribe,
   reconnect with backoff, "last update N s ago"); Zustand store with every slice and
   `store/apply.ts`; a `FakeTransport` that replays a frames fixture for tests
@@ -872,7 +872,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   test helper in `crates/cli`, `ccboard dump-frames <log>`).
   **Test:** apply every frame type; reconnect after a closed socket.
   **Done when:** a page shows the raw status and event count from a live session.
-- [ ] **3.2 Layout and shell** (L)
+- [x] **3.2 Layout and shell** (L)
   **Do:** layout tree (9.3), `Split`, `Leaf`, dividers, presets, `last` saving; `Strip`;
   `PaneFrame` with edge colour rules, title, counters, unread dot, tile/full switch by
   threshold, error boundary; zoom and back; focus model (one focused pane, visible
@@ -1282,6 +1282,8 @@ One line per decision the plan did not make: date, step, decision, why.
   hue that reaches it on every surface (Appendix C updated); the contrast test now requires all.
 - 2026-11-28 · 3.2 · Owner: layouts follow 9.3's rule (`size` is the first child's share); nothing
   is imported from the previous tool's layouts, so they need no conversion.
+- 2026-11-28 · 1.10 · Owner: a session may be named by the start of its id (the 8 characters
+  `ccboard sessions` shows) wherever a command takes a session, when exactly one log starts so.
 
 ---
 
