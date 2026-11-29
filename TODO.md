@@ -130,8 +130,11 @@
   - [x] 5.2 Plot pane (checked in Chrome).
 - Phase 6, alerts: [x] 6.1 user rules (`<app dir>/rules.toml`, format in the Decisions log) · [x] 6.2 webhook (settings → Webhook URL).
 - Phase 7, other devices and systems: 7.1 browser on another device · 7.2 Linux · 7.3 Windows.
-- Phase 8, user panes: [x] 8.1 package and sandbox (docs/USER_PANES.md) · 8.2 SDK and dev loop ·
-  8.3 example panes.
+- Phase 8, user panes: [x] 8.1 package and sandbox (docs/USER_PANES.md)
+  - [ ] 8.2 SDK and dev loop: built (sdk/pane-sdk, `ccboard pane dev`, the tutorial in
+    docs/USER_PANES.md). Left for the owner: build a pane from the tutorial without reading
+    the app's code.
+  - [ ] 8.3 example panes.
 
 ## Done at setup (2026-11-28, by the lead)
 - [x] Repository created; `PLAN.md`, `CLAUDE.md`, `.claude/settings.json`, `.gitignore`,

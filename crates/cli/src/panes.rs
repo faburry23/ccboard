@@ -25,6 +25,85 @@ pub enum Panes {
         /// Its id.
         id: String,
     },
+    /// Write a pane: serve it from its folder (what it asks for allowed), open the board
+    /// with it, and reload it whenever a file changes. Ctrl+C stops.
+    Dev {
+        /// The folder with manifest.json.
+        folder: PathBuf,
+        /// The port (default: a free one).
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+        /// Print the address instead of opening the browser.
+        #[arg(long)]
+        no_open: bool,
+    },
+}
+
+/// The folder's files with their times and sizes, to see a change.
+fn stamp(folder: &std::path::Path) -> Vec<(PathBuf, std::time::SystemTime, u64)> {
+    let mut out = Vec::new();
+    let mut stack = vec![folder.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let name = entry.file_name();
+            if name.to_string_lossy().starts_with('.') || name == "node_modules" {
+                continue;
+            }
+            let Ok(meta) = entry.metadata() else { continue };
+            if meta.is_dir() {
+                stack.push(entry.path());
+            } else if let Ok(t) = meta.modified() {
+                out.push((entry.path(), t, meta.len()));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+fn dev(folder: &std::path::Path, port: u16, no_open: bool) -> anyhow::Result<u8> {
+    use ccboard_serve::{ServeConfig, start};
+    let folder = folder.canonicalize()?;
+    let m = panes::read_manifest(&folder)?;
+    let running = start(ServeConfig {
+        dirs: Dirs::from_env(),
+        project: std::env::current_dir()?,
+        record: true,
+        port,
+        allow: Vec::new(),
+        shell: std::sync::Arc::new(ccboard_core::shell::NoopShell),
+    })?;
+    running.hub.set_dev_pane(Some(folder.clone()));
+    let url = format!("{}&pane={}", running.url(), m.id);
+    println!("{url}");
+    println!(
+        "serving {} from {} · it reloads when a file changes · Ctrl+C stops",
+        m.id,
+        folder.display()
+    );
+    if !no_open {
+        let opener = if cfg!(target_os = "macos") {
+            "open"
+        } else {
+            "xdg-open"
+        };
+        let _ = std::process::Command::new(opener).arg(&url).spawn();
+    }
+    let mut seen = stamp(&folder);
+    loop {
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let now = stamp(&folder);
+        if now != seen {
+            seen = now;
+            match panes::read_manifest(&folder) {
+                Ok(_) => {
+                    running.hub.pane_changed(&m.id);
+                    println!("reloaded {}", m.id);
+                }
+                Err(e) => eprintln!("{e}"),
+            }
+        }
+    }
 }
 
 fn ask(question: &str) -> bool {
@@ -104,6 +183,11 @@ pub fn run(cmd: &Panes) -> anyhow::Result<u8> {
             panes::remove(&app, id)?;
             println!("removed {id}");
         }
+        Panes::Dev {
+            folder,
+            port,
+            no_open,
+        } => return dev(folder, *port, *no_open),
     }
     Ok(0)
 }

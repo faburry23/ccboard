@@ -9,6 +9,7 @@ dev:
 test:
 	cargo test --workspace
 	pnpm -C app test
+	pnpm -C sdk/pane-sdk test
 
 lint:
 	cargo fmt --all --check
@@ -17,6 +18,7 @@ lint:
 	@if cargo tree -p ccboard-core -e normal | grep -E "$(NETWORK_CRATES)"; then \
 		echo "ccboard-core depends on a network crate"; exit 1; fi
 	pnpm -C app lint
+	pnpm -C sdk/pane-sdk lint
 	node scripts/check-links.mjs
 
 fmt:

@@ -137,6 +137,7 @@ export type ServerFrame =
     }
   | { type: "stats"; rows: unknown[] }
   | { type: "panes"; panes: UserPaneInfo[] }
+  | { type: "pane_reload"; id: string }
   | {
       type: "query";
       pane: string;

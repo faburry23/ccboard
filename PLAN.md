@@ -1398,6 +1398,19 @@ One line per decision the plan did not make: date, step, decision, why.
   under `pane:<id>`, 64 KB at most (checked on the board and the server). Checked in Chrome:
   a test pane installed with `ccboard panes install` showed live counts in full and tile mode
   (the iframe kept across the switch), and its `fetch` to example.com was blocked.
+- 2026-11-30 · 8.2 · `sdk/pane-sdk` is its own pnpm package (its own lockfile; `make test` and
+  `make lint` run it), plain TypeScript with no runtime dependencies, built by `tsc` into one
+  ES module a pane copies into its folder (a pane may load only its own files). `render(pane,
+  {tile, full}, root)` is plain DOM; React users render from those functions. `ccboard pane
+  dev <folder>` (alias of `ccboard panes dev`) starts the server, serves that folder as the
+  pane (what it asks for allowed), opens the board with `?pane=<id>` (that pane alone; the
+  saved layout is neither read nor overwritten), and polls the folder every 0.4 s: a change
+  sends `pane_reload` to every board. Pane files carry `Access-Control-Allow-Origin: *`: a
+  sandboxed page has an opaque origin, so its module scripts are cross-origin requests and
+  load only with it (the files are the pane's own code). The tutorial's three files are the
+  SDK's test files; a test checks the document holds them word for word and runs them.
+  Checked in Chrome: `ccboard pane dev` on the tutorial showed the bars per turn, and
+  changing the letter in main.js reloaded the pane with the new counts.
 
 ## Appendix A — events
 

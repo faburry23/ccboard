@@ -580,6 +580,11 @@ pub enum ServerFrame {
         /// The panes.
         panes: Value,
     },
+    /// A file of the pane being developed changed (`ccboard pane dev`): reload it.
+    PaneReload {
+        /// The pane.
+        id: String,
+    },
     /// The answer to a pane's `query`.
     Query {
         /// The pane.
@@ -689,7 +694,7 @@ pub const CLIENT_TYPES: [&str; 33] = [
 ];
 
 /// The `type` names of every server frame.
-pub const SERVER_TYPES: [&str; 30] = [
+pub const SERVER_TYPES: [&str; 31] = [
     "welcome",
     "session",
     "none",
@@ -716,6 +721,7 @@ pub const SERVER_TYPES: [&str; 30] = [
     "file_history",
     "stats",
     "panes",
+    "pane_reload",
     "query",
     "export",
     "error",

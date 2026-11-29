@@ -141,6 +141,14 @@ export function applyFrame(
       return { ...touched, settings: f.values };
     case "panes":
       return { ...touched, userPanes: f.panes };
+    case "pane_reload":
+      return {
+        ...touched,
+        paneReloads: {
+          ...s.paneReloads,
+          [f.id]: (s.paneReloads[f.id] ?? 0) + 1,
+        },
+      };
     case "query":
       return {
         ...touched,

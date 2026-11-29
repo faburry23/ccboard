@@ -75,8 +75,8 @@ enum Command {
     Audit,
     /// Copy the previous tool's archive, notes, bookmarks, layouts and keys (asks first).
     ImportCcview(import::Args),
-    /// Install, list and remove your own panes.
-    #[command(subcommand)]
+    /// Install, list and remove your own panes; `dev` while you write one.
+    #[command(subcommand, alias = "pane")]
     Panes(panes::Panes),
     /// Sample CPU and memory of every ccboard process (and Claude Code) for a while.
     Measure(measure::Args),

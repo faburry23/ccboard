@@ -105,6 +105,8 @@ pub(super) struct Inner {
     next_id: u64,
     entries: BTreeMap<String, Entry>,
     pub(super) db: Option<Connection>,
+    /// The folder `ccboard pane dev` serves a pane from (step 8.2).
+    pub(super) dev_pane: Option<std::path::PathBuf>,
     started: String,
     system: Option<sysinfo::System>,
     wake_tx: Sender<()>,
@@ -125,6 +127,7 @@ impl Hub {
             next_id: 1,
             entries: BTreeMap::new(),
             db,
+            dev_pane: None,
             started: iso(now_secs()),
             system: None,
             wake_tx: wake_tx.clone(),
@@ -230,6 +233,27 @@ impl Hub {
                 let s = f.session();
                 entry.recorder = Some(Recorder::new(&s.path, &s.session_id, &archive));
             }
+        }
+    }
+
+    /// Serve a pane from this folder as it is, with what it asks for allowed
+    /// (`ccboard pane dev`, step 8.2).
+    pub fn set_dev_pane(&self, folder: Option<std::path::PathBuf>) {
+        self.lock().dev_pane = folder;
+    }
+
+    /// The folder of the pane being developed.
+    pub fn dev_pane(&self) -> Option<std::path::PathBuf> {
+        self.lock().dev_pane.clone()
+    }
+
+    /// A file of the pane being developed changed: every board reloads it.
+    pub fn pane_changed(&self, id: &str) {
+        let mut inner = self.lock();
+        let ids: Vec<u64> = inner.clients.keys().copied().collect();
+        let frame = ServerFrame::PaneReload { id: id.to_string() };
+        for c in ids {
+            inner.send(c, &frame);
         }
     }
 
@@ -501,7 +525,15 @@ impl Inner {
                 }
             }
             ClientFrame::Panes => {
-                let panes = crate::panes::list(&self.cfg.dirs.app);
+                let mut panes = crate::panes::list(&self.cfg.dirs.app);
+                if let Some(dev) = self
+                    .dev_pane
+                    .as_deref()
+                    .and_then(|f| crate::panes::dev(f).ok())
+                {
+                    panes.retain(|p| p.manifest.id != dev.manifest.id);
+                    panes.push(dev);
+                }
                 let frame = ServerFrame::Panes {
                     panes: value(&panes),
                 };

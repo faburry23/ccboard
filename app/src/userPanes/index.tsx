@@ -268,6 +268,15 @@ function makeView(info: UserPaneInfo) {
   return function UserPaneView(props: PaneProps) {
     const frame = useRef<HTMLIFrameElement>(null);
     const { failed, reload, key } = useBridge(info, props, frame);
+    // `ccboard pane dev`: a file changed
+    const reloads = useBoard((s) => s.paneReloads[id] ?? 0);
+    const seen = useRef(reloads);
+    useEffect(() => {
+      if (reloads !== seen.current) {
+        seen.current = reloads;
+        reload();
+      }
+    }, [reloads, reload]);
     if (!props.visible && info.manifest.kind === "active") return null;
     return (
       <div className="user-pane">

@@ -103,6 +103,8 @@ export interface BoardState {
   userPanes: UserPaneInfo[];
   /** Answers to user panes' `query`, by "<pane>:<req>". */
   queryReplies: Record<string, { result: unknown; error?: string }>;
+  /** How many times each user pane was asked to reload (`ccboard pane dev`). */
+  paneReloads: Record<string, number>;
   layout: { name: string; tree: unknown } | null;
   system: Record<string, unknown> | null;
   /** The newest system samples, oldest first (for sparklines). */
@@ -134,6 +136,7 @@ export const initialState = (): BoardState => ({
   fileHistory: null,
   userPanes: [],
   queryReplies: {},
+  paneReloads: {},
   fileChange: null,
   taskOutput: {},
   project: null,

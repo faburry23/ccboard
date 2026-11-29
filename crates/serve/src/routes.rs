@@ -136,14 +136,22 @@ async fn pane_file(
     State(s): State<AppState>,
     Path((id, path)): Path<(String, String)>,
 ) -> Response {
-    let Some(pane) = ccboard_core::panes::get(&s.dirs.app, &id) else {
-        return (StatusCode::NOT_FOUND, "not found\n").into_response();
+    let not_found = || (StatusCode::NOT_FOUND, "not found\n").into_response();
+    // the pane `ccboard pane dev` serves from its own folder comes first
+    let dev = s
+        .hub
+        .dev_pane()
+        .and_then(|f| Some((ccboard_core::panes::dev(&f).ok()?, f)))
+        .filter(|(p, _)| p.manifest.id == id);
+    let (pane, full) = match dev {
+        Some((pane, folder)) => (pane, ccboard_core::panes::file_in(&folder, &path)),
+        None => match ccboard_core::panes::get(&s.dirs.app, &id) {
+            Some(pane) => (pane, ccboard_core::panes::file(&s.dirs.app, &id, &path)),
+            None => return not_found(),
+        },
     };
-    let Some(full) = ccboard_core::panes::file(&s.dirs.app, &id, &path) else {
-        return (StatusCode::NOT_FOUND, "not found\n").into_response();
-    };
-    let Ok(data) = std::fs::read(&full) else {
-        return (StatusCode::NOT_FOUND, "not found\n").into_response();
+    let Some(data) = full.and_then(|f| std::fs::read(f).ok()) else {
+        return not_found();
     };
     let csp = ccboard_core::panes::csp(&pane.accepted);
     let mut response = no_store(([(header::CONTENT_TYPE, mime(&path))], data).into_response());
@@ -154,6 +162,12 @@ async fn pane_file(
     h.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
+    );
+    // the sandboxed page has an opaque origin, so its module scripts are cross-origin
+    // requests: they load only with this (the files are the pane's own code)
+    h.insert(
+        header::ACCESS_CONTROL_ALLOW_ORIGIN,
+        HeaderValue::from_static("*"),
     );
     response
 }

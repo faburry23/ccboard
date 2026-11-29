@@ -1,0 +1,9 @@
+{
+  "id": "letter-count",
+  "title": "Letter count",
+  "kind": "passive",
+  "slices": ["events"],
+  "version": "1.0.0",
+  "tileThreshold": { "w": 300, "h": 160 },
+  "permissions": { "query": false, "network": [] }
+}

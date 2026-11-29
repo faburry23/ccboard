@@ -99,6 +99,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `file_history` | `sub`, `path`, `rows[]` | reply to `file_history`, newest session first |
 | `stats` | `rows[]` | reply to `stats` |
 | `panes` | `panes: [{manifest, accepted}]` | reply to `panes` |
+| `pane_reload` | `id` | a file of the pane `ccboard pane dev` serves changed: reload it |
 | `query` | `pane`, `req`, `result` (`{columns, rows}` or null), `error?` | reply to `query`; refused unless the pane's install accepted the database |
 | `export` | `session`, `format`, `name`, `content` | reply to `export` |
 | `error` | `code`, `message`, `sub?` | non-fatal |

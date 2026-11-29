@@ -289,6 +289,9 @@ fn every_server_frame() -> Vec<ServerFrame> {
         },
         ServerFrame::Stats { rows: json!([]) },
         ServerFrame::Panes { panes: json!([]) },
+        ServerFrame::PaneReload {
+            id: "letters".into(),
+        },
         ServerFrame::Query {
             pane: "letters".into(),
             req: 2,

@@ -1074,3 +1074,30 @@ fn user_panes_are_listed_and_query_needs_the_accepted_permission() {
         ask(json!({"type": "settings_put", "values": {"pane:trusted": {"x": "y".repeat(70_000)}}}));
     assert_eq!(big[0]["code"], "too_big");
 }
+
+#[test]
+fn a_pane_in_development_is_listed_and_reloaded() {
+    let s = setup();
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    drain(&rx);
+    let folder = s.project.join("dev-pane");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("index.html"), "<p>x</p>").unwrap();
+    std::fs::write(
+        folder.join("manifest.json"),
+        json!({"id": "mine", "title": "Mine", "permissions": {"query": true}}).to_string(),
+    )
+    .unwrap();
+    hub.set_dev_pane(Some(folder.clone()));
+    assert_eq!(hub.dev_pane(), Some(folder));
+    hub.receive(id, &json!({"type": "panes"}).to_string());
+    let listed = drain(&rx);
+    assert_eq!(listed[0]["panes"][0]["manifest"]["id"], "mine");
+    assert_eq!(
+        listed[0]["panes"][0]["accepted"]["query"], true,
+        "what it asks for is allowed while it is being written"
+    );
+    hub.pane_changed("mine");
+    assert_eq!(drain(&rx), [json!({"type": "pane_reload", "id": "mine"})]);
+}

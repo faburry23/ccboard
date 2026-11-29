@@ -290,12 +290,31 @@ pub fn remove(app: &Path, id: &str) -> Result<(), PaneError> {
 /// The file `path` of an installed pane, when it is one of its files (not the install
 /// record, nothing hidden, nothing outside its folder).
 pub fn file(app: &Path, id: &str, path: &str) -> Option<PathBuf> {
-    if !good_id(id) || !good_path(path) || path == INSTALL {
+    if !good_id(id) {
         return None;
     }
-    let root = dir(app).join(id).canonicalize().ok()?;
+    file_in(&dir(app).join(id), path)
+}
+
+/// The file `path` inside a pane's folder, by the same rules.
+pub fn file_in(folder: &Path, path: &str) -> Option<PathBuf> {
+    if !good_path(path) || path == INSTALL {
+        return None;
+    }
+    let root = folder.canonicalize().ok()?;
     let full = root.join(path).canonicalize().ok()?;
     (full.starts_with(&root) && full.is_file()).then_some(full)
+}
+
+/// A pane served from its own folder while it is being written (`ccboard pane dev`):
+/// what it asks for is allowed.
+pub fn dev(folder: &Path) -> Result<Installed, PaneError> {
+    let manifest = read_manifest(folder)?;
+    let accepted = Accepted {
+        query: manifest.permissions.query,
+        network: manifest.permissions.network.clone(),
+    };
+    Ok(Installed { manifest, accepted })
 }
 
 /// The Content-Security-Policy an installed pane's files are served with: its own files

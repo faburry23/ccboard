@@ -174,3 +174,18 @@ test("a pane that stops answering shows failed · reload", () => {
     vi.useRealTimers();
   }
 });
+
+test("ccboard pane dev: the board shows that pane alone and reloads it on a change", () => {
+  window.history.replaceState(null, "", "/?pane=letters");
+  try {
+    const { t, sent, iframe } = board(info());
+    act(() => t.connect()); // a connection: the pane alone, the saved layout left alone
+    expect(useUi.getState().tree).toEqual({ view: "letters" });
+    expect(sent.some((f) => f.type === "layout_get")).toBe(false);
+    act(() => t.push({ type: "pane_reload", id: "letters" }));
+    const now = document.querySelector(".user-pane iframe");
+    expect(now).not.toBe(iframe); // a new iframe: the page loaded again
+  } finally {
+    window.history.replaceState(null, "", "/");
+  }
+});

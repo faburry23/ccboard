@@ -12,6 +12,7 @@ import { entries } from "../store/slices";
 import { useBoard } from "../store/store";
 import type { ClientFrame } from "../store/types";
 import { closePane, setLayout, toggleZoom, useUi } from "../store/ui";
+import { devPane } from "../transport/live";
 import { registerUserPanes } from "../userPanes";
 import { useBoardApi } from "./context";
 import { PaneMenu } from "./PaneMenu";
@@ -219,7 +220,9 @@ export function Shell({
   useEffect(() => {
     if (connection !== "open") return;
     setLayoutRead(false);
-    api.send({ type: "layout_get", name: "last" });
+    const dev = devPane();
+    if (dev) useUi.setState({ tree: { view: dev }, focused: "" });
+    else api.send({ type: "layout_get", name: "last" });
     api.send({ type: "settings_get" });
     // a new connection subscribes to the live session again
     useBoard.setState({ replaying: null });
@@ -271,7 +274,7 @@ export function Shell({
     } else notify(`no layout named ${pending}`);
   }, [layout]);
   useEffect(() => {
-    if (!layoutRead) return;
+    if (!layoutRead || devPane()) return;
     const t = setTimeout(
       () => api.send({ type: "layout_put", name: "last", tree }),
       500,

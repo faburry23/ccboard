@@ -1,9 +1,128 @@
 # Your own panes
 
+Contents: [the tutorial](#tutorial-a-letter-counter) (a pane in under one hundred
+lines), [the folder](#the-folder), [install](#install), [what the page may
+do](#what-the-page-may-do), [the SDK](#the-sdk), [the bridge](#the-bridge)
+(the messages under the SDK).
+
 A user pane is a folder: a `manifest.json` and the static files of a web page. ccboard
 copies it in, serves it to the board under a strict Content-Security-Policy, and runs it
 in a sandboxed iframe. The pane gets the board's data through messages, never the board
 itself.
+
+## Tutorial: a letter counter
+
+A pane that counts how often Claude writes the letter "a": the total when the pane is
+small, a bar per turn when it is large; a click on a bar selects that turn on the whole
+board. Three files and a copy of the SDK.
+
+**1.** Make a folder `letter-count` and build the SDK into it once:
+
+```
+pnpm -C sdk/pane-sdk install && pnpm -C sdk/pane-sdk build
+cp sdk/pane-sdk/dist/index.js letter-count/pane-sdk.js
+```
+
+**2.** `letter-count/manifest.json`: what the pane is and what it reads (`events`: Claude's
+answers arrive as `AssistantText` events).
+
+```json
+{
+  "id": "letter-count",
+  "title": "Letter count",
+  "kind": "passive",
+  "slices": ["events"],
+  "version": "1.0.0",
+  "tileThreshold": { "w": 300, "h": 160 },
+  "permissions": { "query": false, "network": [] }
+}
+```
+
+**3.** `letter-count/index.html`: the page. It paints its own background.
+
+```html
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  body { font: 13px system-ui, sans-serif; color: #c9d1d9; background: #0e1116; margin: 8px; }
+  .row { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .bar { height: 10px; background: #39c5cf; }
+  .total { font-size: 22px; font-weight: 600; }
+</style>
+<div id="root">waiting for the board…</div>
+<script type="module" src="main.js"></script>
+```
+
+**4.** `letter-count/main.js`: connect, count, draw.
+
+```js
+// Letter count: how many times Claude wrote the letter "a", per turn.
+import { connect, render } from "./pane-sdk.js";
+
+const LETTER = "a";
+
+/** How many LETTERs a text has. */
+const count = (text) =>
+  (String(text ?? "").toLowerCase().match(new RegExp(LETTER, "g")) ?? []).length;
+
+/** [turn, letters] for every turn Claude answered in, oldest first. */
+export function perTurn(events) {
+  const turns = new Map();
+  for (const e of events)
+    if (e.kind === "AssistantText")
+      turns.set(e.turn, (turns.get(e.turn) ?? 0) + count(e.text));
+  return [...turns.entries()].sort((a, b) => a[0] - b[0]);
+}
+
+/** Small: the total. */
+function tile(el, pane) {
+  const total = perTurn(pane.events).reduce((n, [, c]) => n + c, 0);
+  el.innerHTML = `<div class="total"></div>`;
+  el.firstChild.textContent = `${total} × "${LETTER}"`;
+}
+
+/** Large: one bar per turn; a click selects that turn on the whole board. */
+function full(el, pane) {
+  const rows = perTurn(pane.events);
+  const max = Math.max(1, ...rows.map(([, c]) => c));
+  el.replaceChildren(
+    ...rows.map(([turn, c]) => {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.onclick = () => pane.select({ turn });
+      const bar = document.createElement("span");
+      bar.className = "bar";
+      bar.style.width = `${(70 * c) / max}%`;
+      row.append(`turn ${turn}`, bar, `${c}`);
+      return row;
+    }),
+  );
+}
+
+/** Connect to the board and draw; `channel` is for tests. */
+export async function start(root, channel) {
+  const pane = await connect(channel);
+  return render(pane, { tile, full }, root);
+}
+
+if (typeof document !== "undefined" && document.getElementById("root"))
+  start(document.getElementById("root"));
+```
+
+**5.** Run it while you work on it:
+
+```
+ccboard pane dev ./letter-count
+```
+
+The board opens with your pane alone; save a file and it reloads. Make the window
+small to see the tile. Ctrl+C stops.
+
+**6.** Install it for good: `ccboard panes install ./letter-count`, then on the board
+`Ctrl+p` → Change pane to… → `letter-count`.
+
+This file's three code blocks are the SDK's test files (`sdk/pane-sdk/test/tutorial/`): a
+test checks they are the same here, and runs them against a fake board.
 
 ## The folder
 
@@ -59,6 +178,39 @@ The page is served from `/panes/<id>/` with this policy: its own scripts and sty
 else; it may be framed only by the board. The iframe has `sandbox="allow-scripts"` and
 no `allow-same-origin`: the page cannot read the board, its storage or its token. It
 paints its own background.
+
+## The SDK
+
+`sdk/pane-sdk`. Build it (`pnpm build`) and copy `dist/index.js` into your pane's folder,
+or bundle it with your own tools; a pane may load only its own files.
+
+```ts
+import { connect, render } from "./pane-sdk.js";
+
+const pane = await connect();     // hello, then the board's init; pings answered for you
+pane.id; pane.props;              // {mode, visible, focused, zoomed, selection, filter, following}
+pane.slices.turns;                // the slices the manifest lists, as they are now
+pane.events; pane.status; pane.session;
+
+pane.onProps((props) => ...);     // each returns a function that unsubscribes
+pane.onSlice("turns", (turns) => ...);
+pane.onEvents((fresh) => ...);    // new events only; pane.events has them all
+pane.onStatus((status) => ...);
+pane.onChange(() => ...);         // after any of those
+
+pane.select({ turn: 3 });         // select in every pane
+pane.copy("text");
+await pane.history(2);            // an older turn's events
+await pane.query("SELECT ...", ["param"], 50); // {columns, rows}; needs permissions.query
+await pane.settings.get("key"); await pane.settings.all(); await pane.settings.set("key", value);
+
+const stop = render(pane, { tile(el, pane) {...}, full(el, pane) {...} }, root);
+```
+
+`render` calls `tile` or `full` by the board's `mode`, again after every change (once per
+burst of messages), and empties the element when the mode changes. With React, call
+`createRoot(el).render(...)` from these. The types (`Props`, `Selection`, `BoardEvent`,
+`Status`, `Rows`, `Channel`) are exported; `connect(channel)` takes a fake channel in tests.
 
 ## The bridge
 

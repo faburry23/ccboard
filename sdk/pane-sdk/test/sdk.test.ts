@@ -1,0 +1,103 @@
+import { expect, test } from "vitest";
+
+import { connect, render } from "../src/index";
+import { fakeBoard, tick } from "./fake";
+
+test("connect says hello, resolves on init, answers pings", async () => {
+  const board = fakeBoard();
+  const waiting = connect(board.channel);
+  expect(board.sent).toEqual([{ ccboard: 1, type: "hello" }]);
+  board.init();
+  const pane = await waiting;
+  expect(pane.id).toBe("letter-count");
+  expect(pane.props.mode).toBe("full");
+  expect(pane.slices.turns).toEqual({ entries: [{ turn: 1 }] });
+  expect(pane.status?.state).toBe("working");
+  board.say({ type: "ping" });
+  expect(board.sent.at(-1)).toEqual({ ccboard: 1, type: "pong" });
+});
+
+test("props, slices, events and status reach their callbacks; messages of others do not", async () => {
+  const board = fakeBoard();
+  const waiting = connect(board.channel);
+  board.init();
+  const pane = await waiting;
+  const seen: string[] = [];
+  pane.onProps((p) => seen.push(`props ${p.mode}`));
+  pane.onSlice<{ entries: unknown[] }>("turns", (t) => seen.push(`turns ${t.entries.length}`));
+  pane.onEvents((e) => seen.push(`events ${e.length}`));
+  const off = pane.onStatus((s) => seen.push(`status ${s?.state}`));
+  board.say({ type: "props", props: { ...pane.props, mode: "tile" } });
+  board.say({ type: "slice", name: "turns", value: { entries: [1, 2] } });
+  board.say({ type: "slice", name: "cost", value: {} });
+  board.say({ type: "events", events: [{ kind: "UserPrompt", turn: 2, seq: 9 }] });
+  board.say({ type: "status", status: { state: "your_turn", doing: "" } });
+  off();
+  board.say({ type: "status", status: { state: "working", doing: "" } });
+  board.say({ type: "props" }); // no props: ignored
+  expect(seen).toEqual([
+    "props tile",
+    "turns 2",
+    "events 1",
+    "status your_turn",
+  ]);
+  expect(pane.events.length).toBe(1);
+  expect(pane.slices.cost).toEqual({});
+});
+
+test("calls: select and copy are sent; history, query and settings wait for the reply", async () => {
+  const board = fakeBoard();
+  const waiting = connect(board.channel);
+  board.init();
+  const pane = await waiting;
+  pane.select({ turn: 3 });
+  pane.copy("hi");
+  expect(board.sent.slice(1)).toEqual([
+    { ccboard: 1, type: "select", sel: { turn: 3 } },
+    { ccboard: 1, type: "copy", text: "hi" },
+  ]);
+  const rows = pane.query("SELECT 1", [], 5);
+  const q = board.sent.at(-1)!;
+  expect(q).toMatchObject({ type: "query", sql: "SELECT 1", limit: 5 });
+  board.say({ type: "reply", req: q.req, value: { columns: ["1"], rows: [[1]] } });
+  expect(await rows).toEqual({ columns: ["1"], rows: [[1]] });
+  const refused = pane.query("SELECT 2");
+  board.say({ type: "reply", req: board.sent.at(-1)!.req, error: "no permission" });
+  await expect(refused).rejects.toThrow("no permission");
+  const saved = pane.settings.set("color", "red");
+  board.say({ type: "reply", req: board.sent.at(-1)!.req, value: true });
+  await saved;
+  expect(board.sent.at(-1)).toMatchObject({ type: "settings.set", key: "color", value: "red" });
+  const color = pane.settings.get<string>("color");
+  board.say({ type: "reply", req: board.sent.at(-1)!.req, value: "red" });
+  expect(await color).toBe("red");
+});
+
+test("render draws the view for the mode, again after a change, once per burst", async () => {
+  const board = fakeBoard();
+  const waiting = connect(board.channel);
+  board.init();
+  const pane = await waiting;
+  const root = document.createElement("div");
+  let draws = 0;
+  const stop = render(
+    pane,
+    {
+      tile: (el) => void (el.textContent = `tile ${++draws}`),
+      full: (el) => void (el.textContent = `full ${++draws}`),
+    },
+    root,
+  );
+  expect(root.textContent).toBe("full 1");
+  for (let i = 0; i < 5; i++)
+    board.say({ type: "events", events: [{ kind: "x", turn: 1, seq: i }] });
+  await tick();
+  expect(root.textContent).toBe("full 2");
+  board.say({ type: "props", props: { ...pane.props, mode: "tile" } });
+  await tick();
+  expect(root.textContent).toBe("tile 3");
+  stop();
+  board.say({ type: "events", events: [] });
+  await tick();
+  expect(draws).toBe(3);
+});
