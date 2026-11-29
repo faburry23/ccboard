@@ -113,11 +113,15 @@ impl SecretsWatch {
                     }
                 }
                 EventBody::ToolResult(r) if !r.content.is_empty() => {
-                    let end = r
-                        .content
-                        .char_indices()
-                        .nth(OUTPUT_MAX)
-                        .map_or(r.content.len(), |(i, _)| i);
+                    // A text of at most OUTPUT_MAX bytes has at most that many characters
+                    let end = if r.content.len() <= OUTPUT_MAX {
+                        r.content.len()
+                    } else {
+                        r.content
+                            .char_indices()
+                            .nth(OUTPUT_MAX)
+                            .map_or(r.content.len(), |(i, _)| i)
+                    };
                     let text = &r.content[..end];
                     let call = self.calls.remove(&r.tool_use_id);
                     // Read output is the file; Write and Edit echo what the call already had

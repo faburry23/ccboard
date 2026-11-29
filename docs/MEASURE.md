@@ -9,9 +9,6 @@ Measured on the owner's Mac (Apple silicon), averaged over 60 s unless stated.
 
 | What | Budget |
 |---|---|
-| Same replay with the derived state (step 1.6, on top of 86f8c56) | first batch 0.15 s, complete 0.53 s | complete under 2 s |
-| Search over 100 archived fixture sessions (step 1.8, `store::search`, debug build) | 2.9 ms (0.6 ms release) | under 100 ms |
-| `ccboard hook` (release), 30 runs each, SessionStart and Stop | median 5.8 ms and 5.5 ms; the very first run of a new binary 242 ms (macOS checks it once) | under 50 ms |
 | One follower on a quiet log (CLI) | 0.0 % CPU, under 30 MB RSS |
 | Desktop app, `twelve` layout, Claude idle | under 0.5 % CPU, under 150 MB RSS (all of the app's processes) |
 | Desktop app, Claude working | under 5 % CPU |
@@ -44,3 +41,24 @@ How: `cargo test --release -p ccboard-core --test replay_speed -- --ignored --no
 `ccboard follow --session <copy of mixed.jsonl>` with `CLAUDE_CONFIG_DIR` and `CCBOARD_DIR`
 pointing at empty folders, then `make measure MEASURE_ARGS="<pid> --seconds 60"`. Claude was
 not involved.
+
+### 2026-11-28 · steps 1.6, 1.8, 1.10 · Apple M1, macOS 27.0.1
+
+(Recorded by those steps; moved here from the budgets table, where they had been pasted.)
+
+| What | Measured | Budget |
+|---|---|---|
+| Same replay with the derived state (step 1.6, on top of 86f8c56) | first batch 0.15 s, complete 0.53 s | complete under 2 s |
+| Search over 100 archived fixture sessions (step 1.8, `store::search`, debug build) | 2.9 ms (0.6 ms release) | under 100 ms |
+| `ccboard hook` (release), 30 runs each, SessionStart and Stop | median 5.8 ms and 5.5 ms; the very first run of a new binary 242 ms (macOS checks it once) | under 50 ms |
+
+### 2026-11-28 · audit after 3.4 · on top of 28ad5cb · Apple M1, macOS 27.0.1
+
+| What | Measured | Budget |
+|---|---|---|
+| Replay of the 228 MB / 30,000-line log (release), before the fix | first batch 0.80 s, complete 2.57–2.66 s (3 runs) | complete under 2 s (step 1.5) |
+| Same at 515ea62 (1.6) and 5d0861e (1.7) | 0.84 s and 2.66 s: the watchers of 1.7 made it slower | |
+| Same after the fix (secret rules: literal prefilters, byte token scan) | first batch 0.50 s, complete 1.66–1.72 s (3 runs) | complete under 2 s |
+
+How: `cargo test --release -p ccboard-core --test replay_speed -- --ignored --nocapture`. The
+machine was also busy (load average about 3.8), so these are slower than the 1.5/1.6 rows.

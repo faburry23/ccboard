@@ -66,6 +66,24 @@ pub static SECRET_RULES: LazyLock<Vec<(&'static str, Regex, usize)>> = LazyLock:
     ]
 });
 
+/// Words a rule's match must contain. These two rules start with a case-insensitive
+/// `\b` the regex engine cannot search fast; the literal check skips most texts first.
+static PREFILTER: LazyLock<HashMap<&'static str, Regex>> = LazyLock::new(|| {
+    HashMap::from([
+        ("bearer-token", Regex::new(r"(?i)bearer").unwrap()),
+        (
+            "secret-assignment",
+            Regex::new(r"(?i)password|passwd|secret|token|api_?key|private_key|credential")
+                .unwrap(),
+        ),
+    ])
+});
+
+/// Whether `rule` can match `text` at all.
+fn may_match(rule: &str, text: &str) -> bool {
+    PREFILTER.get(rule).is_none_or(|p| p.is_match(text))
+}
+
 static HEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9a-fA-F\-]+$").unwrap());
 
 /// Characters of a token (the reference's `[A-Za-z0-9+_\-]`; "/" splits paths).
@@ -76,18 +94,24 @@ fn token_char(c: char) -> bool {
 /// Long tokens: 32 or more token characters, then up to two "=", not touching other
 /// token characters on either side.
 pub fn tokens(text: &str) -> Vec<(usize, usize)> {
+    // Token characters are ASCII, so bytes give the same offsets as characters, faster
+    static TABLE: LazyLock<[bool; 256]> =
+        LazyLock::new(|| std::array::from_fn(|b| token_char(b as u8 as char)));
+    let bytes = text.as_bytes();
+    let is_token = |i: usize| i < bytes.len() && TABLE[bytes[i] as usize];
     let mut out = Vec::new();
-    let mut chars = text.char_indices().peekable();
-    while let Some((start, c)) = chars.next() {
-        if !token_char(c) {
+    let mut i = 0;
+    while i < bytes.len() {
+        if !is_token(i) {
+            i += 1;
             continue;
         }
-        let mut end = start + c.len_utf8();
-        while let Some(&(i, c)) = chars.peek().filter(|(_, c)| token_char(*c)) {
-            end = i + c.len_utf8();
-            chars.next();
+        let start = i;
+        while is_token(i) {
+            i += 1;
         }
-        if text[start..end].len() < 32 {
+        let end = i;
+        if end - start < 32 {
             continue;
         }
         let pads = text[end..]
@@ -149,6 +173,9 @@ pub struct SecretSpan {
 pub fn find(text: &str, random_tokens: bool) -> Vec<SecretSpan> {
     let mut out = Vec::new();
     for (name, pattern, group) in SECRET_RULES.iter() {
+        if !may_match(name, text) {
+            continue;
+        }
         for m in pattern.captures_iter(text) {
             if let Some(g) = m.get(*group) {
                 out.push(SecretSpan {
@@ -212,6 +239,23 @@ mod tests {
         assert!(find("0123456789abcdef0123456789abcdef01234567", true).is_empty());
         assert!(find("-Users-dev-Desktop-some-long-project-folder-name-x", true).is_empty());
         assert_eq!(tokens(&format!("{token}==")), [(0, token.len() + 2)]);
+        // Byte offsets stay right next to multi-byte characters
+        let text = format!("é{token}ü");
+        assert_eq!(tokens(&text), [(2, 2 + token.len())]);
+    }
+
+    #[test]
+    fn the_prefilters_keep_every_match() {
+        let bearer = "Authorization: BEARER abcdefghijklmnopqrstuvwxyz";
+        assert_eq!(find(bearer, false)[0].rule, "bearer-token");
+        assert_eq!(
+            find("export Api_Key=hunter22\n", false)[0].rule,
+            "secret-assignment"
+        );
+        assert_eq!(
+            find("DB_CREDENTIALS: abcd", false)[0].rule,
+            "secret-assignment"
+        );
     }
 }
 
@@ -332,6 +376,9 @@ fn replace_checked(
 pub fn redact(text: &str, who: &Identity, report: &mut Report) -> String {
     let mut text = text.to_string();
     for (name, pattern, group) in SECRET_RULES.iter() {
+        if !may_match(name, &text) {
+            continue;
+        }
         let source = text.clone();
         text = pattern
             .replace_all(&source, |c: &regex::Captures| {
