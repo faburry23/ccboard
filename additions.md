@@ -323,3 +323,154 @@ The owner removed the iPad and Apple Watch work from the plan. What is left:
 - A session may be named by the start of its id wherever a command takes one.
 - Files pane: click = select the file's last change everywhere; double-click or `Y` =
   copy the full path; `y` = copy `@path`.
+
+---
+
+## 9. Owner decisions of 2026-11-29, evening (after using the built app)
+
+The owner ran the desktop app on a live session and asked for these. Each item says
+what to build, where, how to test it, and when it is done. One commit per item, in this
+order. Where this section disagrees with an earlier section, this section wins.
+
+### 9.1 List panes show their list at any size (no tile for them)
+
+**Why.** In a 4 × 3 layout every leaf is about 330 × 240 px, below every pane's tile
+threshold, so the owner saw only tiles: three lines, no scrolling, no keys (`n` in
+messages did nothing, commands could not be scrolled, a turn could not be picked in
+turns). The reference had no tiles: every pane was its list at any size. Tiles came from
+PLAN 3.2 and Appendix D, not from the owner.
+
+**Decision (owner: "option 1").** Two kinds of pane:
+- **List panes** show their **full view at every size**: `commands`, `diffs`, `messages`,
+  `turns`, `errors`, `tests`, `web`, `recap`, `timeline`, `tasks`, `todos`, `files`,
+  `history`. Their tile components go away (delete the `Tile` code and the tile tests of
+  these panes; nothing else may import them). Their keys, scrolling, filter, following and
+  the turn bars work in a small leaf exactly as in a large one, because it is the same view.
+- **State panes keep their glance tile** below the threshold: `cost`, `context`, `system`,
+  `git`, `questions`, `notes`. Nothing changes for them.
+
+**How.**
+- `PaneManifest` gets `tile?: false` ("this pane has no tile"). `modeFor()` in
+  `shell/PaneFrame.tsx` returns `"full"` for such a pane whatever the size. `definePane`
+  accepts a module without `Tile` when the manifest says `tile: false`.
+- Keep `tileThreshold` in the manifest of the state panes only; remove it from the list
+  panes (or leave it unused: either is fine, but do not leave a `Tile` export behind).
+- `lib/tileTurn.tsx` (`tileTurn`, `TileMark`) is used only by list-pane tiles; delete it
+  when nothing imports it. Section 1.4 ("tiles follow the selection") then applies to the
+  state panes only, which are not timeline panes, so in practice to nothing; leave 1.4 as
+  history.
+- The title row, counters, edge colour, paused marker and unread dot do not change.
+- Type size: the full view's body size (13 px; compact 12 px). The 16 px tile size stays
+  for the state panes' tiles.
+- The strip, the layout presets and the thresholds in PLAN Appendix D's "tile" column: amend
+  PLAN 3.2's "Tile or full view" paragraph ("list panes always show their list; state panes
+  show a tile when small") and mark the list panes' tile cells "none (full view at any
+  size)". One Decisions-log line.
+
+**Tests.** Every list pane's test that rendered the tile (`showPane(x, TILE)`) now expects
+the full view at `TILE` size (the same assertions as its full-view test for the first
+entries), and a pane key works at `TILE` size (`paneAction("notes_toggle")` in messages,
+`paneAction("failures_only")` in commands). `linking.test.tsx` "tiles follow the
+selection" is rewritten for a state pane or dropped. `make lint && make test` green.
+
+**Done when.** In the `twelve` preset in a 1300 × 750 window (Chrome or the app) the
+commands pane scrolls, `n` toggles notes in messages after a click in it, and a turn can be
+clicked in the turns pane without zooming.
+
+### 9.2 History on demand in the slice panes: accept the 5,000 limit, say so
+
+**Decision (owner accepted the suggestion).** No new frame. The slices (`calls`, `diffs`,
+`findings`…) keep the newest 5,000 entries (`MAX_ENTRIES` in `crates/core/src/state`), and
+the list panes show all of them, so a jump lands on any turn inside that window. Only a
+session with more than 5,000 commands, or 5,000 file changes, loses its oldest. Messages
+keeps the real history on demand it already has (section 3), because the event ring is
+much smaller.
+
+**How.**
+- The core already knows when a slice drops entries: `Keyed::push` returns the dropped
+  keys and the slice emits `removed` deltas. Add a `dropped: u64` counter to each capped
+  list slice's snapshot (the number of entries ever dropped since the session started; a
+  `removed` delta also carries the new total). The board stores it with the slice.
+- A list pane whose slice has `dropped > 0` shows one line at the top, like messages:
+  "N older entries not shown (the export has everything)".
+- A jump (`[`, `]`, `B`, a click elsewhere) to a turn older than the pane's oldest entry
+  shows the notice "turn N is older than this pane keeps (the export has everything)" and
+  the pane stays where it is (it does not scroll to the top).
+- `docs/PROTOCOL.md`: the field in the slice snapshot and in `removed`. One Decisions-log
+  line with the number 5,000 and the reason.
+
+**Tests.** A core test that pushes `MAX_ENTRIES + 3` calls and reads `dropped == 3` in
+the snapshot and in the last delta; a board test that feeds a snapshot with `dropped: 3`
+and sees the line; a jump to a too-old turn shows the notice. Keep the existing
+`MAX_ENTRIES`; do not lower it for the test (build the entries in a loop).
+
+**Done when.** Tests green; the line appears only when something was dropped.
+
+### 9.3 Keyboard resize: `Ctrl+Alt+arrows`, 5 % a step
+
+**Decision (owner: yes).** Port the reference's `action_resize` (`app.py`) and
+`resize()` (`workspace.py`), adapted to this tree, where `size` is the **first** child's
+share (PLAN 9.3; the reference's was the second's).
+
+**How.**
+- Four fixed board keys (not reassignable, shown in the keys editor like `Alt+arrows`):
+  `resize_left` `Ctrl+Alt+ArrowLeft`, `resize_right` `Ctrl+Alt+ArrowRight`, `resize_up`
+  `Ctrl+Alt+ArrowUp`, `resize_down` `Ctrl+Alt+ArrowDown`. PLAN 3.4 rule 5 already reserves
+  arrows with modifiers, so no clash rule changes; add the four rows to the 3.4 table.
+- `layout/tree.ts`: `resizeLeaf(tree, path, axis: "right" | "down", delta): LayoutNode`.
+  Walk up from the leaf to the nearest ancestor split whose `split` equals `axis`. If the
+  leaf is under that split's `first`, the first share grows by `delta`; if under `second`,
+  it shrinks by `delta` (so the focused pane grows). Clamp to 0.1–0.9. No such split: return
+  the tree unchanged.
+- Right and Down grow the focused pane (`delta = +0.05`); Left and Up shrink it
+  (`delta = −0.05`). `axis` is `"right"` for Left/Right, `"down"` for Up/Down.
+- The change goes through `useUi.setState({ tree })` like a divider drag, so `last` is
+  saved by the existing 500 ms effect. Zoomed: ignore the key (nothing to resize).
+- A notice is not needed; the pane visibly moves.
+
+**Tests.** `tree.test.ts`: on `PRESETS.two` (commands | diffs, size 0.5), `resizeLeaf(t,
+"f", "right", 0.05)` gives 0.55 and `resizeLeaf(t, "s", "right", 0.05)` gives 0.45; the
+clamp at 0.9; a leaf with no split on that axis returns the same tree. A Shell test:
+`Ctrl+Alt+ArrowRight` with `f` focused changes the root size.
+
+**Done when.** Holding `Ctrl+Alt+→` widens the focused pane in 5 % steps and the new
+layout is still there after a reload.
+
+### 9.4 Right-click on a pane's title row opens the pane menu for that pane
+
+**Decision (owner: yes).** The reference was a terminal and had no mouse way to the menu;
+on the desktop nothing tells the user `Ctrl+p` exists.
+
+**How.** `shell/PaneFrame.tsx`: the `<header className="pane-title">` gets
+`onContextMenu`: `preventDefault()` (no browser menu), focus that leaf
+(`useUi.setState({ focused: path })`, passed from `Leaf` like `onFocus`), then open the
+menu (`useUi.setState({ menu: true })`). The menu then acts on that pane. Nothing else
+changes: no new button, no "⋯". Add to the menu's first-step placeholder: "Pane menu
+(type to filter · Ctrl+p · right-click a title)". PARITY.md `ctrl+p` row: "also a
+right-click on a pane's title".
+
+**Tests.** `PaneMenu.test.tsx`: `fireEvent.contextMenu` on the second pane's title opens
+the dialog and `useUi.getState().focused` is that pane's path; "Change pane to…" then
+changes that pane, not the first.
+
+**Done when.** A right-click on any pane title opens the menu for that pane; the browser's
+own context menu does not appear.
+
+### 9.5 Unverified claims do not notify
+
+**Decision (owner: no).** The claims watcher's findings ("Claude says the tests pass but
+no test ran") stay in the errors pane and colour the pane edge; no system notification,
+no `notify.claim` setting. PLAN 3.7's list becomes "a finding (danger, secret)"; section
+2.2 above already says so. Remove the open question from TODO.md. One Decisions-log line
+("claims are frequent and not urgent; a banner each time would drown the useful ones").
+No code change beyond the PLAN wording: `protocol/notify.rs` already sends none.
+
+### 9.6 Presets stay rows-first; how to get per-column dividers
+
+**Decision (owner: leave the presets as they are).** A divider belongs to one split and
+spans it; in the rows-first presets the horizontal divider spans the whole row. The owner
+got the layout wanted by closing panes and building outwards from the middle pane with
+the pane menu (Add pane left/right makes columns; Add pane up/down inside a column makes
+a divider that spans that column only). Write this in `docs/PARITY.md` under the layout
+row and in the pane menu's "Add pane…" help: "left/right make a column; up/down split
+inside it". No code change.

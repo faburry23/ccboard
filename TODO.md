@@ -22,8 +22,8 @@
 - [x] Tiles follow the selection, and a click in a tile selects (additions 1.4). Checked in Chrome.
 - [x] History on demand (additions 3) in messages: an older turn loaded and shown detached, the
   bar, back to live on End/f/click; "older entries not shown" when the event ring dropped turns.
-- [ ] History on demand in the other timeline panes: question for the owner (they read slices
-  that keep 5,000 entries, not events; see the commit of this change).
+- [x] History on demand in the other timeline panes: owner, 2026-11-29: keep the 5,000-entry
+  limit and say so (additions.md 9.2).
 - [x] Following details (additions 4): filter keeps a pane paused; the divider also when the
   window is in the background; strip shows "⏸ N panes paused · f". (Scrolling to the bottom
   already followed again.)
@@ -41,12 +41,16 @@
   prompt", sticky while scrolling, a click selects the turn. The selected entry is visible in dark
   and light (owner, 2026-11-29: "almost invisible").
 - [x] "Expand all / collapse all" button above the commands and diffs lists (owner, 2026-11-29).
-- [ ] Owner question: keyboard resize (reference `ctrl+alt+arrows`, 5 % steps)? PLAN 3.4
-  reserves arrows with modifiers; dividers are dragged today.
-- [ ] Owner question: should the pane menu also open with the mouse (a button or a right-click
-  on the pane title)? The reference is keyboard only.
-- [ ] Owner question: should an unverified claim notify too? PLAN 3.7 lists it; additions 2.2
-  names danger and secret only, so claims send none for now.
+- Owner decisions of 2026-11-29 evening are in additions.md section 9; build them in this
+  order, one commit each:
+- [ ] 9.1 List panes show their full view at any size (no tile); state panes keep their tile.
+- [ ] 9.2 Slice panes: the 5,000-entry limit stays; "N older entries not shown" line; a jump to
+  an older turn says so. (Closes the history-on-demand question above.)
+- [ ] 9.3 Keyboard resize `Ctrl+Alt+arrows`, 5 % a step, fixed keys.
+- [ ] 9.4 Right-click on a pane title opens the pane menu for that pane.
+- [ ] 9.5 Claims do not notify: PLAN 3.7 wording, Decisions-log line (no code).
+- [ ] 9.6 Presets stay rows-first; write the "build from the middle" guidance in PARITY and the
+  menu's help (no code).
 - [x] `docs/LOG_FORMAT.md` line 311: dropped "the iPad monitor a note in the title".
 - Other devices (7.1): set aside by the owner, 2026-11-29. Nothing to build.
 
