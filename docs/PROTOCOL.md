@@ -53,7 +53,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `file_history` | `sub`, `path`, `limit?` | other sessions that changed a file (history pane) |
 | `stats` | `since?`, `project?` | |
 | `export` | `session`, `format`, `redact: bool`, `full: bool` | |
-| `replay` | `session`, `speed: number` | open an archived session as a subscription |
+| `replay` | `sub?` ("main"), `session`, `speed: number` (0 = at once) | point the subscription at an archived session, played back at that speed |
 | `system_on` / `system_off` | `sub` | system samples |
 | `shell` | `action: "notify"\|"open_url"\|"save"`, `args` | native actions through the Shell trait |
 | `ping` | | every 20 s |

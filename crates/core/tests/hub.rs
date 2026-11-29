@@ -13,7 +13,7 @@ use ccboard_core::paths::Dirs;
 use ccboard_core::protocol::frames::{ServerFrame, parse_server};
 use ccboard_core::protocol::hub::{Hub, HubConfig, QUEUE_MAX};
 use ccboard_core::shell::NoopShell;
-use common::{TempDir, append, fixtures};
+use common::{TempDir, append, fixtures, wait_until};
 use serde_json::{Value, json};
 
 struct Setup {
@@ -568,4 +568,48 @@ fn git_is_read_for_a_new_session_and_after_tool_results_only() {
             .len(),
         2
     );
+}
+
+#[test]
+fn an_archived_session_replays_at_its_pace_times_the_speed() {
+    let s = setup();
+    // mixed.jsonl spans 26 s of log time; at 100x that is about a quarter of a second
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(true);
+    let (live, live_rx) = hub.connect();
+    subscribe(&hub, live, "main");
+    hub.tick(); // the recorder archives s1
+    let live_frames = drain(&live_rx);
+    let snapshot = live_frames
+        .iter()
+        .find(|f| f["type"] == "snapshot")
+        .unwrap();
+    let all = snapshot["events"].as_array().unwrap().len();
+    let (id, rx) = hub.connect();
+    drain(&rx); // welcome
+    hub.receive(id, r#"{"type": "replay", "session": "../s1", "speed": 1}"#);
+    assert_eq!(drain(&rx)[0]["code"], "no_archive");
+    hub.receive(id, r#"{"type": "replay", "session": "s1", "speed": 100}"#);
+    let greeting = drain(&rx);
+    assert_eq!(greeting[0]["type"], "session");
+    assert_eq!(greeting[0]["sub"], "main");
+    let first = greeting[1]["events"].as_array().unwrap().len();
+    assert!(first < all, "only the first lines at once ({first})");
+    let mut seen = first;
+    wait_until(
+        || {
+            hub.tick();
+            for f in drain(&rx) {
+                if f["type"] == "events" {
+                    seen += f["events"].as_array().unwrap().len();
+                }
+            }
+            seen >= all
+        },
+        Duration::from_secs(5),
+        "the rest of the replay",
+    );
+    // the live client is not moved, and the replay is not archived again
+    hub.tick();
+    assert!(drain(&live_rx).iter().all(|f| f["type"] != "session"));
 }

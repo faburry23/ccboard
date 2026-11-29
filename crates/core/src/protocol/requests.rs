@@ -126,11 +126,6 @@ impl Inner {
                 full,
             } => self.export(&session, &format, redact, full),
             ClientFrame::Shell { action, args } => self.shell(&action, &args),
-            ClientFrame::Replay { .. } => error(
-                "not_yet",
-                "replaying an archived session arrives with step 3.6",
-                None,
-            ),
             _ => return None,
         })
     }

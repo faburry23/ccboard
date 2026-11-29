@@ -196,6 +196,9 @@ pub enum ClientFrame {
     },
     /// Open an archived session as a subscription, replayed at a speed.
     Replay {
+        /// The subscription to point at it ("main" when left out).
+        #[serde(default = "main_sub")]
+        sub: String,
         /// The session id.
         session: String,
         /// Times the original pace (0 = as fast as possible).
@@ -479,6 +482,10 @@ pub fn parse_client(text: &str) -> Option<ClientFrame> {
     let value: Value = serde_json::from_str(text).ok()?;
     value.get("type")?.as_str()?;
     serde_json::from_value(value).ok()
+}
+
+fn main_sub() -> String {
+    "main".into()
 }
 
 /// The `type` names of every client frame.

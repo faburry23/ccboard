@@ -1,8 +1,10 @@
 //! Follow an append-only file from a byte offset, returning complete raw lines.
 
+use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 /// The most bytes one `poll` reads, so a huge log is replayed in steps.
 pub const CHUNK: usize = 4 * 1024 * 1024;
@@ -24,6 +26,22 @@ pub struct Tailer {
     chunk: usize,
     buf: Vec<u8>,
     file_id: Option<u64>,
+    pace: Option<Pace>,
+}
+
+/// An archived log played back at its own pace times `speed` (PLAN 3.6, replay).
+#[derive(Debug)]
+struct Pace {
+    /// Lines not yet given out, with their time (ms since the first line's).
+    lines: VecDeque<(i64, Vec<u8>)>,
+    started: Instant,
+    speed: f64,
+}
+
+/// The log time of a raw line (its `timestamp`), when it has one.
+fn line_ms(line: &[u8]) -> Option<i64> {
+    let v: serde_json::Value = serde_json::from_slice(line).ok()?;
+    crate::adapter::claude::time::parse_ms(v.get("timestamp")?.as_str()?)
 }
 
 impl Tailer {
@@ -42,7 +60,34 @@ impl Tailer {
             chunk: chunk.max(1),
             buf: Vec::new(),
             file_id: None,
+            pace: None,
         }
+    }
+
+    /// A tailer that gives out a finished log's lines as they happened, `speed` times
+    /// faster (0 = all at once). A line without a time goes out with the one before.
+    pub fn paced(path: &Path, speed: f64) -> Self {
+        let mut t = Self::new(path, 0);
+        let data = std::fs::read(path).unwrap_or_default();
+        let mut first: Option<i64> = None;
+        let mut last = 0;
+        let lines = data
+            .split_inclusive(|b| *b == b'\n')
+            .filter(|l| l.ends_with(b"\n"))
+            .map(|l| {
+                if let Some(ms) = line_ms(l) {
+                    let start = *first.get_or_insert(ms);
+                    last = last.max(ms - start);
+                }
+                (last, l.to_vec())
+            })
+            .collect();
+        t.pace = Some(Pace {
+            lines,
+            started: Instant::now(),
+            speed,
+        });
+        t
     }
 
     /// The file being followed.
@@ -52,6 +97,9 @@ impl Tailer {
 
     /// The new complete lines since the last poll.
     pub fn poll(&mut self) -> Vec<Vec<u8>> {
+        if let Some(pace) = self.pace.as_mut() {
+            return pace.due(&mut self.offset);
+        }
         self.reset = false;
         let Ok(meta) = std::fs::metadata(&self.path) else {
             return Vec::new();
@@ -106,6 +154,23 @@ impl Tailer {
         self.offset = 0;
         self.buf.clear();
         self.reset = true;
+    }
+}
+
+impl Pace {
+    /// The lines whose time has come.
+    fn due(&mut self, offset: &mut u64) -> Vec<Vec<u8>> {
+        let now = self.started.elapsed().as_secs_f64() * 1000.0 * self.speed;
+        let mut out = Vec::new();
+        while let Some((ms, _)) = self.lines.front() {
+            if self.speed > 0.0 && (*ms as f64) > now {
+                break;
+            }
+            let (_, line) = self.lines.pop_front().expect("front exists");
+            *offset += line.len() as u64;
+            out.push(line);
+        }
+        out
     }
 }
 

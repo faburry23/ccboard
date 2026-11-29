@@ -1266,6 +1266,10 @@ One line per decision the plan did not make: date, step, decision, why.
   rows}` (store::search::history, the session's own changes left out) for the history pane, which
   asks through the shell's BoardApi like notes. A row does not open the diff yet: that needs the
   archived session (replay, step 3.6).
+- 2026-11-28 · 3.6 · `replay {sub?, session, speed}` points the client's subscription (default
+  `main`) at `<app dir>/archive/<session>.jsonl` through its own entry, so each client keeps its
+  own pace; the tailer gives out the archived lines at their log times divided by `speed` (0 = at
+  once); a replay is never recorded again. Subscribing again returns to the live session.
 
 ---
 

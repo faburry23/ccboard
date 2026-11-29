@@ -84,6 +84,7 @@ fn every_client_frame() -> Vec<ClientFrame> {
             full: false,
         },
         ClientFrame::Replay {
+            sub: sub(),
             session: "s".into(),
             speed: 10.0,
         },

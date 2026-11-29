@@ -20,6 +20,7 @@ use super::frames::{
 };
 use crate::adapter::Adapter;
 use crate::follow::locator::recent_projects;
+use crate::follow::tailer::Tailer;
 use crate::follow::watch::watch_into;
 use crate::follow::{Follower, Locator, Options, Target};
 use crate::model::{Event, EventBody};
@@ -78,6 +79,8 @@ struct Entry {
     project: Option<String>,
     /// The git slice needs reading (a new session, or a tool result since).
     git_due: bool,
+    /// A replay of an archived log at this speed (PLAN 3.6); never recorded again.
+    pace: Option<f64>,
     git_at: Option<Instant>,
 }
 
@@ -338,6 +341,11 @@ impl Inner {
                     origin: origin.clone(),
                 });
             }
+            ClientFrame::Replay {
+                sub,
+                session,
+                speed,
+            } => self.replay(id, sub, &session, speed),
             ClientFrame::History { sub, turn } => self.history(id, &sub, turn),
             ClientFrame::StateGet { sub, slice } => self.state_get(id, &sub, &slice),
             ClientFrame::SystemOn { .. } | ClientFrame::SystemOff { .. } => {
@@ -396,6 +404,32 @@ impl Inner {
         self.greet(id, &sub, &key, &history);
     }
 
+    /// Point a client's subscription at an archived session played back at `speed`
+    /// (0 = at once). Its own entry: another client's replay keeps its own pace.
+    fn replay(&mut self, id: u64, sub: String, session: &str, speed: f64) {
+        let path = crate::store::archive_dir(&self.cfg.dirs.app).join(format!("{session}.jsonl"));
+        let safe = !session.is_empty() && !session.contains(['/', '\\']) && !session.contains("..");
+        if !safe || !path.is_file() {
+            let e = error("no_archive", "no archived session with that id", Some(&sub));
+            self.send(id, &e);
+            return;
+        }
+        let key = format!("replay:{id}:{session}");
+        let mut entry = self.new_entry(Target::Explicit(path.to_string_lossy().into_owned()));
+        entry.pace = Some(speed.max(0.0));
+        self.entries.insert(key.clone(), entry);
+        let Some(client) = self.clients.get_mut(&id) else {
+            return;
+        };
+        if let Some(old) = client.subs.insert(sub.clone(), key.clone())
+            && old != key
+        {
+            self.release(&old);
+        }
+        self.locate(&key, Instant::now());
+        self.greet(id, &sub, &key, &HistorySpec::default());
+    }
+
     fn new_entry(&self, target: Target) -> Entry {
         let project = match &target {
             Target::Project(p) => Some(p.to_string_lossy().into_owned()),
@@ -415,6 +449,7 @@ impl Inner {
             project,
             git_due: true,
             git_at: None,
+            pace: None,
         }
     }
 
@@ -448,14 +483,20 @@ impl Inner {
             wake,
         );
         entry._watcher = watcher;
-        entry.recorder = record.then(|| {
+        let pace = entry.pace;
+        entry.recorder = (record && pace.is_none()).then(|| {
             Recorder::new(
                 &session.path,
                 &session.session_id,
                 &crate::store::archive_dir(&cfg_dirs.app),
             )
         });
-        let mut follower = Follower::new(session, &cfg_dirs, Options::default());
+        let mut follower = match pace {
+            Some(speed) => Follower::with_tailer(session, &cfg_dirs, Options::default(), |p, _| {
+                Tailer::paced(p, speed)
+            }),
+            None => Follower::new(session, &cfg_dirs, Options::default()),
+        };
         while follower.replaying() {
             follower.poll(); // catch up before anyone is greeted
         }
