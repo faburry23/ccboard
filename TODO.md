@@ -6,6 +6,11 @@
 - [ ] Run the 1.10 and 1.11 checks below (they read your real sessions, which only you may do).
 - [ ] Choose text colours that reach 4.5:1 (3.2 below).
 - [ ] Chrome's task manager on the board, idle (3.2 below).
+- [ ] Layout `size`: PLAN 9.3 says "the first child's share" and "the reference's format,
+  unchanged, so saved layouts keep working", but the reference reads `size` as the share of the
+  **second** child, or a whole number of terminal cells for it (`ref:src/ccview/ui/workspace.py`
+  lines 5-6, 45, 347-356). A layout you saved with the previous tool opens with its sizes
+  mirrored, and a cell count is clamped to 95 %. Which one should the board follow?
 - [ ] Confirm the name `ccboard` (default in use) and the licence (MIT by default).
 - [ ] Create the GitHub repository and add it as `origin` (needed by CI, PLAN 0.2; until
   then CI simply does not run, and 0.2 is written and committed anyway).

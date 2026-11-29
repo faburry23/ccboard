@@ -22,7 +22,30 @@ export type Path = string;
 
 export const isSplit = (n: LayoutNode): n is SplitNode => "split" in n;
 
-/** A tree from JSON, or null when it is not one. Sizes are kept between 0.05 and 0.95. */
+/** `ccview todos --bell` (a layout saved by the previous tool) → its view and flags. */
+function fromCommand(run: string): LeafNode | null {
+  const words = run.trim().split(/\s+/);
+  if (words.length < 2 || words[0] !== "ccview") return null;
+  const flags: Record<string, string> = {
+    "--bell": "bell",
+    "--tail": "tail",
+    "--no-status": "no_status",
+  };
+  const args: Record<string, unknown> = {};
+  for (let i = 2; i < words.length; i++) {
+    if (words[i] === "--idle" && i + 1 < words.length) {
+      const n = Number(words[++i]);
+      if (Number.isFinite(n)) args.idle = n;
+    } else if (flags[words[i]]) args[flags[words[i]]] = true;
+  }
+  return Object.keys(args).length
+    ? { view: words[1], args }
+    : { view: words[1] };
+}
+
+/** A tree from JSON, or null when it is not one. Sizes are kept between 0.05 and 0.95.
+ * Leaves saved by the previous tool are converted: `{"run": "ccview <view> ..."}` becomes
+ * that view; a `{"claude": true}` leaf (its terminal) is dropped with its split. */
 export function parse(raw: unknown): LayoutNode | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
@@ -33,10 +56,11 @@ export function parse(raw: unknown): LayoutNode | null {
         : undefined;
     return args ? { view: o.view, args } : { view: o.view };
   }
+  if (typeof o.run === "string") return fromCommand(o.run);
   if (o.split !== "right" && o.split !== "down") return null;
   const first = parse(o.first);
   const second = parse(o.second);
-  if (!first || !second) return null;
+  if (!first || !second) return first ?? second;
   const size =
     typeof o.size === "number" && Number.isFinite(o.size)
       ? Math.min(0.95, Math.max(0.05, o.size))

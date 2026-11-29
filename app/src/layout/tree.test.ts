@@ -28,7 +28,8 @@ test("bad trees are refused and sizes are kept sane", () => {
   expect(
     parse({ split: "sideways", first: { view: "a" }, second: { view: "b" } }),
   ).toBeNull();
-  expect(parse({ split: "down", first: { view: "a" } })).toBeNull();
+  // a split with one usable side is that side (as the previous tool did)
+  expect(parse({ split: "down", first: { view: "a" } })).toEqual({ view: "a" });
   expect(parse(null)).toBeNull();
   expect(
     parse({
@@ -69,4 +70,21 @@ test("focus moves to the neighbour", () => {
   expect(neighbour(t, path("commands"), "down")).toBe(path("messages"));
   expect(neighbour(t, path("cost"), "up")).toBe(path("todos"));
   expect(neighbour(t, path("commands"), "left")).toBe(path("commands"));
+});
+
+test("leaves saved by the previous tool are converted", () => {
+  expect(
+    parse({ run: "ccview commands --tail --idle 7 --no-status --project x" }),
+  ).toEqual({
+    view: "commands",
+    args: { tail: true, idle: 7, no_status: true },
+  });
+  expect(parse({ run: "htop" })).toBeNull();
+  expect(
+    parse({
+      split: "right",
+      first: { claude: true },
+      second: { view: "diffs" },
+    }),
+  ).toEqual({ view: "diffs" });
 });
