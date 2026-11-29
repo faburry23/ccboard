@@ -16,4 +16,5 @@ import "./context";
 import "./system";
 import "./notes";
 import "./files";
+import "./history";
 import "./messages";

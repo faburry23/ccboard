@@ -440,6 +440,21 @@ fn requests_read_and_write_the_store() {
         ask(json!({"type": "search", "query": "pytest"}))[0]["hits"][0]["kind"],
         "commands"
     );
+    // the session's own changes are left out: only other sessions are history
+    let history =
+        ask(json!({"type": "file_history", "sub": "main", "path": "/Users/dev/demo/hello.py"}));
+    assert_eq!(
+        (
+            history[0]["type"].clone(),
+            history[0]["path"].clone(),
+            history[0]["rows"].clone()
+        ),
+        (
+            json!("file_history"),
+            json!("/Users/dev/demo/hello.py"),
+            json!([])
+        )
+    );
     let export = ask(json!({"type": "export", "session": "s1", "format": "md"}));
     assert!(
         export[0]["content"]

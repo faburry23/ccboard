@@ -902,7 +902,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   **Done when:** each pane's test renders tile and full from a fixture and checks the
   key facts; `make lint test` green after each pane (one commit per pane is allowed
   inside this step; name them `3.4 Pane: diffs`).
-- [ ] **3.5 Panes, set two** (L)
+- [x] **3.5 Panes, set two** (L)
   **Do:** **files**, **cost** (instruments on canvas: context gauge with forecast,
   tokens per turn sparkline), **tests** (trend sparkline), **tasks**, **web**, **git**,
   **timeline**, **context**, **system**, **notes** (editor, autosave through
@@ -1262,6 +1262,10 @@ One line per decision the plan did not make: date, step, decision, why.
   project, and has no preview, until the owner decides whether the app may read project files
   (TODO.md). So `t` switches between every touched file and changed files only, `h` between a
   file's changes (the diffs slice) and its versions; `v` (file or changes) waits for the preview.
+- 2026-11-28 · 3.5 · New frames `file_history {sub, path, limit?}` → `file_history {sub, path,
+  rows}` (store::search::history, the session's own changes left out) for the history pane, which
+  asks through the shell's BoardApi like notes. A row does not open the diff yet: that needs the
+  archived session (replay, step 3.6).
 
 ---
 

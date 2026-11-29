@@ -6,7 +6,7 @@ use super::hub::{Inner, error, value};
 use crate::export::redact::{Identity, Report, redact};
 use crate::export::{Options, Transcript, default_name, render};
 use crate::paths::now_secs;
-use crate::store::search::{SearchOptions, search, sessions, stats};
+use crate::store::search::{SearchOptions, history, search, sessions, stats};
 use crate::store::{archive_dir, layouts, notes, settings};
 
 impl Inner {
@@ -98,6 +98,22 @@ impl Inner {
                 };
                 ServerFrame::Search {
                     hits: value(&search(self.db.as_ref()?, &query, &opts).ok()?),
+                }
+            }
+            ClientFrame::FileHistory { sub, path, limit } => {
+                let own = sub_session(self, &sub);
+                let rows = history(
+                    self.db.as_ref()?,
+                    Some(&path),
+                    None,
+                    own.as_deref(),
+                    limit.unwrap_or(50).min(500),
+                )
+                .ok()?;
+                ServerFrame::FileHistory {
+                    sub,
+                    path,
+                    rows: value(&rows),
                 }
             }
             ClientFrame::Stats { since, project } => ServerFrame::Stats {

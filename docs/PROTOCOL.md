@@ -50,6 +50,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `settings_get` / `settings_put` | `values?` | includes changed keys |
 | `sessions` | `query?` | archived sessions |
 | `search` | `query`, `limit` | full-text search |
+| `file_history` | `sub`, `path`, `limit?` | other sessions that changed a file (history pane) |
 | `stats` | `since?`, `project?` | |
 | `export` | `session`, `format`, `redact: bool`, `full: bool` | |
 | `replay` | `session`, `speed: number` | open an archived session as a subscription |
@@ -79,6 +80,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `settings` | `values` | reply to `settings_get` and `settings_put` |
 | `sessions` | `rows[]` | reply to `sessions` |
 | `search` | `hits[]` | reply to `search` |
+| `file_history` | `sub`, `path`, `rows[]` | reply to `file_history`, newest session first |
 | `stats` | `rows[]` | reply to `stats` |
 | `export` | `session`, `format`, `name`, `content` | reply to `export` |
 | `error` | `code`, `message`, `sub?` | non-fatal |

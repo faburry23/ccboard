@@ -131,6 +131,8 @@ export function applyFrame(
       return { ...touched, marks: f.turns };
     case "settings":
       return { ...touched, settings: f.values };
+    case "file_history":
+      return { ...touched, fileHistory: { path: f.path, rows: f.rows } };
     case "layouts":
       return { ...touched, layouts: f.names };
     case "layout":

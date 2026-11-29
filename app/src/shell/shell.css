@@ -670,3 +670,16 @@ a {
 .file-change {
   margin: 4px 0;
 }
+.history-table {
+  border-collapse: collapse;
+  margin-top: 6px;
+}
+.history-table th,
+.history-table td {
+  padding: 0 8px 0 0;
+  text-align: left;
+  font-weight: normal;
+}
+.history-table th {
+  color: var(--fg-muted);
+}

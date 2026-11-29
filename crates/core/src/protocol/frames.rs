@@ -162,6 +162,16 @@ pub enum ClientFrame {
         #[serde(default)]
         limit: Option<usize>,
     },
+    /// Other sessions that changed a file (the history pane).
+    FileHistory {
+        /// The subscription (its own session is left out).
+        sub: String,
+        /// The file's path.
+        path: String,
+        /// At most this many changes.
+        #[serde(default)]
+        limit: Option<usize>,
+    },
     /// Statistics.
     Stats {
         /// Days back.
@@ -415,6 +425,15 @@ pub enum ServerFrame {
         /// The hits.
         hits: Value,
     },
+    /// Reply to `file_history`: the changes, newest session first.
+    FileHistory {
+        /// The subscription.
+        sub: String,
+        /// The file's path.
+        path: String,
+        /// The changes.
+        rows: Value,
+    },
     /// Statistics rows.
     Stats {
         /// The rows.
@@ -463,7 +482,7 @@ pub fn parse_client(text: &str) -> Option<ClientFrame> {
 }
 
 /// The `type` names of every client frame.
-pub const CLIENT_TYPES: [&str; 25] = [
+pub const CLIENT_TYPES: [&str; 26] = [
     "hello",
     "subscribe",
     "unsubscribe",
@@ -482,6 +501,7 @@ pub const CLIENT_TYPES: [&str; 25] = [
     "settings_put",
     "sessions",
     "search",
+    "file_history",
     "stats",
     "export",
     "replay",
@@ -492,8 +512,28 @@ pub const CLIENT_TYPES: [&str; 25] = [
 ];
 
 /// The `type` names of every server frame.
-pub const SERVER_TYPES: [&str; 22] = [
-    "welcome", "session", "none", "snapshot", "events", "state", "status", "select", "recorder",
-    "system", "skipped", "notes", "marks", "layouts", "layout", "settings", "sessions", "search",
-    "stats", "export", "error", "pong",
+pub const SERVER_TYPES: [&str; 23] = [
+    "welcome",
+    "session",
+    "none",
+    "snapshot",
+    "events",
+    "state",
+    "status",
+    "select",
+    "recorder",
+    "system",
+    "skipped",
+    "notes",
+    "marks",
+    "layouts",
+    "layout",
+    "settings",
+    "sessions",
+    "search",
+    "file_history",
+    "stats",
+    "export",
+    "error",
+    "pong",
 ];

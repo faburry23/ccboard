@@ -49,6 +49,8 @@ export interface BoardState {
   marks: number[];
   settings: Record<string, unknown>;
   layouts: string[];
+  /** The newest `file_history` reply. */
+  fileHistory: { path: string; rows: unknown[] } | null;
   layout: { name: string; tree: unknown } | null;
   system: Record<string, unknown> | null;
   /** The newest system samples, oldest first (for sparklines). */
@@ -76,6 +78,7 @@ export const initialState = (): BoardState => ({
   marks: [],
   settings: {},
   layouts: [],
+  fileHistory: null,
   layout: null,
   system: null,
   systemHistory: [],

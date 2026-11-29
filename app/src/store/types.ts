@@ -90,6 +90,7 @@ export type ServerFrame =
   | { type: "settings"; values: Record<string, unknown> }
   | { type: "sessions"; rows: unknown[] }
   | { type: "search"; hits: unknown[] }
+  | { type: "file_history"; sub: string; path: string; rows: unknown[] }
   | { type: "stats"; rows: unknown[] }
   | {
       type: "export";

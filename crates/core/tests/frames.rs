@@ -68,6 +68,11 @@ fn every_client_frame() -> Vec<ClientFrame> {
             query: "pytest".into(),
             limit: Some(10),
         },
+        ClientFrame::FileHistory {
+            sub: sub(),
+            path: "/p/a.py".into(),
+            limit: Some(5),
+        },
         ClientFrame::Stats {
             since: Some(7.0),
             project: None,
@@ -203,6 +208,11 @@ fn every_server_frame() -> Vec<ServerFrame> {
         },
         ServerFrame::Sessions { rows: json!([]) },
         ServerFrame::Search { hits: json!([]) },
+        ServerFrame::FileHistory {
+            sub: sub(),
+            path: "/p/a.py".into(),
+            rows: json!([]),
+        },
         ServerFrame::Stats { rows: json!([]) },
         ServerFrame::Export {
             session: "s".into(),
