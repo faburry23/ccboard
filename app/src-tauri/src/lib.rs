@@ -1,8 +1,121 @@
-//! The desktop shell. Step 4.1 adds the server, the tray and the window wiring.
+//! The desktop app (PLAN section 10, step 4.1): it starts the ccboard server inside its
+//! own process on 127.0.0.1 with a random token, opens its window on the board the
+//! server serves, keeps a tray icon that follows Claude's state, remembers the window,
+//! runs once, and can start at login. The board never uses Tauri IPC (PLAN 4.1).
+
+mod shell;
+mod tray;
+
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
+
+use ccboard_core::paths::Dirs;
+use ccboard_core::store::{db, db_path, settings};
+use ccboard_serve::{Running, ServeConfig};
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_autostart::MacosLauncher;
+
+/// The board's address for the window: the server's page with the token, following the
+/// newest live session (the app has no project folder of its own).
+pub fn board_url(addr: SocketAddr, token: &str) -> String {
+    format!("http://{addr}/?token={token}&follow=any")
+}
+
+/// Whether recording is on: the saved setting (PLAN 12), on by default.
+fn recording(dirs: &Dirs) -> bool {
+    db::open(&db_path(&dirs.app))
+        .ok()
+        .and_then(|c| settings::get_all(&c).ok())
+        .and_then(|s| s.get("recording").and_then(|v| v.as_bool()))
+        .unwrap_or(true)
+}
+
+/// The server, kept for as long as the app runs.
+struct Server(Mutex<Option<Running>>);
+
+fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let dirs = Dirs::from_env();
+    let home = std::env::home_dir().unwrap_or_default();
+    let running = ccboard_serve::start(ServeConfig {
+        dirs: dirs.clone(),
+        project: home,
+        record: recording(&dirs),
+        port: 0,
+        allow: Vec::new(),
+        shell: Arc::new(shell::AppShell::new(app.handle().clone())),
+    })?;
+    let url = board_url(running.addr, &running.token);
+    WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse()?))
+        .title("ccboard")
+        .inner_size(1280.0, 800.0)
+        .min_inner_size(480.0, 320.0)
+        .build()?;
+    tray::create(app.handle(), running.hub.clone(), dirs)?;
+    app.manage(Server(Mutex::new(Some(running))));
+    Ok(())
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        // one instance: a second launch shows the first one's window
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            tray::show(app, None)
+        }))
+        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            None,
+        ))
+        .setup(setup)
+        .on_window_event(|window, event| {
+            // closing the window keeps the app in the tray
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("the app starts")
+        .run(|app, event| match event {
+            // no window left open is not a reason to quit: the tray stays
+            RunEvent::ExitRequested {
+                api, code: None, ..
+            } => api.prevent_exit(),
+            RunEvent::Exit => {
+                if let Some(server) = app.try_state::<Server>()
+                    && let Some(running) = server.0.lock().ok().and_then(|mut s| s.take())
+                {
+                    running.stop();
+                }
+            }
+            _ => {}
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_window_opens_the_server_page_with_a_fresh_token() {
+        let token = ccboard_serve::new_token();
+        assert_eq!(token.len(), 64, "32 random bytes as hex");
+        assert!(token.bytes().all(|b| b.is_ascii_hexdigit()));
+        assert_ne!(token, ccboard_serve::new_token());
+        let url = board_url("127.0.0.1:51234".parse().unwrap(), &token);
+        assert_eq!(
+            url,
+            format!("http://127.0.0.1:51234/?token={token}&follow=any")
+        );
+    }
+
+    #[test]
+    fn every_state_has_a_tray_icon() {
+        use ccboard_core::follow::LiveState::*;
+        for state in [Working, YourTurn, NeedsApproval, NeedsInput, NotRunning] {
+            assert_eq!(tray::icon(state).width(), 44);
+            assert!(tray::tooltip(state).starts_with("ccboard · "));
+        }
+    }
 }

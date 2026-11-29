@@ -210,6 +210,24 @@ export function Shell({
         e.preventDefault();
       }
     };
+    // the desktop app's tray opens a screen by the address's #fragment (#sessions)
+    const onHash = () => {
+      const screen = window.location.hash.slice(1);
+      if (
+        screen === "sessions" ||
+        screen === "settings" ||
+        screen === "export"
+      ) {
+        useUi.setState({ screen });
+        history.replaceState(
+          null,
+          "",
+          window.location.pathname + window.location.search,
+        );
+      }
+    };
+    onHash();
+    window.addEventListener("hashchange", onHash);
     const onVisibility = () =>
       useUi.setState({ windowVisible: document.visibilityState !== "hidden" });
     window.addEventListener("keydown", onKey);
@@ -217,6 +235,7 @@ export function Shell({
     return () => {
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("hashchange", onHash);
     };
   }, [api]);
   return (

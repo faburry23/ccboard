@@ -403,3 +403,13 @@ test("End makes the focused pane follow again", () => {
   act(() => void fireEvent.keyDown(window, { key: "End" }));
   expect(got).toEqual(["follow"]);
 });
+
+test("#sessions in the address opens the sessions screen (the tray's menu)", () => {
+  render(<Shell />);
+  act(() => {
+    window.location.hash = "sessions";
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  expect(useUi.getState().screen).toBe("sessions");
+  expect(window.location.hash).toBe("");
+});

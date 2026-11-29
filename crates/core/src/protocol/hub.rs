@@ -204,6 +204,35 @@ impl Hub {
         }
     }
 
+    /// Turn recording (the archive and the index) on or off for every session followed now
+    /// and later (the tray's "Recording" item). Replays are never recorded.
+    pub fn set_recording(&self, on: bool) {
+        let mut inner = self.lock();
+        inner.cfg.record = on;
+        if on && inner.db.is_none() {
+            inner.db = crate::store::db::open(&crate::store::db_path(&inner.cfg.dirs.app)).ok();
+        }
+        let archive = crate::store::archive_dir(&inner.cfg.dirs.app);
+        for entry in inner.entries.values_mut() {
+            if !on {
+                entry.recorder = None;
+                continue;
+            }
+            if entry.recorder.is_some() || entry.pace.is_some() {
+                continue;
+            }
+            if let Some(f) = entry.follower.as_ref() {
+                let s = f.session();
+                entry.recorder = Some(Recorder::new(&s.path, &s.session_id, &archive));
+            }
+        }
+    }
+
+    /// Whether the hub records.
+    pub fn recording(&self) -> bool {
+        self.lock().cfg.record
+    }
+
     /// Wake the run loop (a frame arrived that needs a poll).
     pub fn wake(&self) {
         let _ = self.wake_tx.send(());

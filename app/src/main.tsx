@@ -5,12 +5,13 @@ import App from "./App";
 import { BoardContext, type BoardApi } from "./shell/context";
 import type { BoardEvent } from "./store/types";
 import { attach } from "./transport/connect";
+import { liveSubscribe } from "./transport/live";
 import { WsTransport, takeToken, wsUrl } from "./transport/ws";
 
 const transport = new WsTransport({
   url: wsUrl(),
   token: takeToken(),
-  subscribe: { type: "subscribe", sub: "main", project: null, history: "all" },
+  subscribe: liveSubscribe(),
 });
 attach(transport);
 transport.connect();

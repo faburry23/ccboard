@@ -655,3 +655,25 @@ fn the_project_folder_is_listed_and_read_inside_only() {
     assert_eq!(out[0]["content"], Value::Null);
     assert_eq!(out[0]["note"], "outside the project folder: not read");
 }
+
+#[test]
+fn recording_can_be_switched_while_running() {
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick();
+    drain(&rx);
+    let archived = s.dirs.app.join("archive/s1.jsonl");
+    assert!(!archived.exists());
+    hub.set_recording(true);
+    assert!(hub.recording());
+    hub.tick();
+    assert!(
+        archived.exists(),
+        "the followed session is archived once recording is on"
+    );
+    hub.set_recording(false);
+    assert!(!hub.recording());
+}

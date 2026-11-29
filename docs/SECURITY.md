@@ -27,6 +27,8 @@ If `CLAUDE_CONFIG_DIR` is set, ccboard reads under that folder instead of `~/.cl
 | `<app dir>/wake` | when the hook runs | touched so the board refreshes at once |
 | `<app dir>/debug.log` | only when `CCBOARD_DEBUG=1` | debug messages |
 | `<app dir>/server.json` | while a server runs | its port and process id, for `ccboard audit` |
+| `~/Library/Application Support/com.felipeburry.ccboard/.window-state.json` (macOS; the platform's config folder elsewhere) | desktop app, when it quits | the window's position and size |
+| `~/Library/LaunchAgents/ccboard.plist` (macOS; the platform's equivalent elsewhere) | desktop app, only when you tick "Launch at login" (removed when you untick it) | starts the app when you log in |
 
 `<app dir>` is `~/Library/Application Support/ccboard` on macOS, the platform's data
 directory on Linux and Windows, or `$CCBOARD_DIR` when that is set. Nothing else is

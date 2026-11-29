@@ -15,6 +15,7 @@ import { money, parseTs, size } from "../lib/format";
 import type { ThemeChoice } from "../lib/theme";
 import { useBoard } from "../store/store";
 import { useUi } from "../store/ui";
+import { liveSubscribe } from "../transport/live";
 import { useBoardApi } from "./context";
 
 /** PLAN section 12: the settings and their defaults. */
@@ -463,12 +464,7 @@ export function ReplayBar() {
       <button
         type="button"
         onClick={() => {
-          api.send({
-            type: "subscribe",
-            sub: "main",
-            project: null,
-            history: "all",
-          });
+          api.send(liveSubscribe());
           useBoard.setState({ replaying: null });
         }}
       >

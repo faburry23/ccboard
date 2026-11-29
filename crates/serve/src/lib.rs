@@ -41,6 +41,8 @@ pub struct Running {
     pub addr: SocketAddr,
     /// The token clients must send in `hello`.
     pub token: String,
+    /// The hub (the desktop app switches recording through it).
+    pub hub: Arc<Hub>,
     info: PathBuf,
     stop: Option<tokio::sync::oneshot::Sender<()>>,
     hub_stop: Option<Sender<()>>,
@@ -103,6 +105,7 @@ pub fn start(cfg: ServeConfig) -> anyhow::Result<Running> {
     });
     let (hub_stop, hub_stop_rx) = channel();
     let driver = hub.clone();
+    let shared = hub.clone();
     std::thread::spawn(move || driver.run(&hub_stop_rx));
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -132,6 +135,7 @@ pub fn start(cfg: ServeConfig) -> anyhow::Result<Running> {
     Ok(Running {
         addr,
         token,
+        hub: shared,
         info,
         stop: Some(stop),
         hub_stop: Some(hub_stop),

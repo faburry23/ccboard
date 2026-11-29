@@ -1,0 +1,17 @@
+// What "live" means for this page. In a browser tab: the session of the server's project
+// folder. In the desktop app, which has no folder of its own, the window's address says
+// `follow=any`: the newest live session anywhere (Decisions log, step 4.1).
+import type { ClientFrame } from "../store/types";
+
+export function liveSubscribe(loc: Location = window.location): ClientFrame {
+  const any = new URL(loc.href).searchParams.get("follow") === "any";
+  return any
+    ? {
+        type: "subscribe",
+        sub: "main",
+        project: null,
+        any: true,
+        history: "all",
+      }
+    : { type: "subscribe", sub: "main", project: null, history: "all" };
+}

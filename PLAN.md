@@ -619,6 +619,7 @@ What `app/src-tauri` does, and nothing more:
 | `<app dir>/sessions/<id>.json` | write (hook) | pointer files |
 | `<app dir>/wake` | write (hook) | wake file |
 | `<app dir>/debug.log` | write when `CCBOARD_DEBUG=1` | |
+| app config folder `.window-state.json`; a login item | write (desktop app) | window position and size (10.5); the login item only while "Launch at login" is on |
 | `127.0.0.1:<random port>` | listen | the server; `--tailscale` adds `tailscale serve` on top (phase 7) |
 
 `<app dir>` is `directories::ProjectDirs::from("", "", "ccboard").data_dir()`
@@ -1284,6 +1285,14 @@ One line per decision the plan did not make: date, step, decision, why.
   is imported from the previous tool's layouts, so they need no conversion.
 - 2026-11-28 · 1.10 · Owner: a session may be named by the start of its id (the 8 characters
   `ccboard sessions` shows) wherever a command takes a session, when exactly one log starts so.
+- 2026-11-28 · 4.1 · The desktop app has no project folder, so its window opens
+  `/?token=<token>&follow=any`: the board subscribes with `any: true` (the newest live session);
+  a browser tab from `ccboard serve` still follows the server's folder. The tray's Sessions item
+  shows the window and sets `#sessions`, which opens that screen (no IPC). Recording switches at
+  once through `Hub::set_recording` and is saved as the `recording` setting, which the app reads
+  at start. Tray icons are coloured dots drawn by `scripts/tray-icons.py` (a ring when not
+  running). The window-state and autostart plugins' files are listed in section 11 and
+  docs/SECURITY.md.
 
 ---
 
