@@ -27,7 +27,7 @@ pane or a key here, or a reason why not. Checked 2026-11-28.
 | questions | questions pane | |
 | recap | recap pane | |
 | history | history pane | a row (click or Enter) shows that change's diff under the list |
-| all | layout presets | `one`, `two`, `four`, `eight`, `twelve`, `default` and the saved layouts, from the pane menu (`Ctrl+p` → Load layout…), replace a combined view |
+| all | layout presets | `one`, `two`, `four`, `eight`, `twelve`, `default` and the saved layouts, from the pane menu (`Ctrl+p` → Load layout…), replace a combined view. The presets are rows first, so a horizontal divider spans its whole row. For a divider that spans one column only, build from the middle pane with Add pane…: left/right make a column; up/down split inside it (additions.md 9.6) |
 
 ## Keys
 

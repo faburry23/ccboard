@@ -230,7 +230,7 @@ export function PaneMenu() {
     const items: Item[] = [
       {
         label: "Add pane…",
-        help: "split the focused pane: pick a side, then a view",
+        help: "split the focused pane: left/right make a column; up/down split inside it",
         run: () => setStep({ kind: "side" }),
       },
       {

@@ -49,7 +49,7 @@
 - [x] 9.3 Keyboard resize `Ctrl+Alt+arrows`, 5 % a step, fixed keys.
 - [x] 9.4 Right-click on a pane title opens the pane menu for that pane.
 - [x] 9.5 Claims do not notify: PLAN 3.7 wording, Decisions-log line (no code).
-- [ ] 9.6 Presets stay rows-first; write the "build from the middle" guidance in PARITY and the
+- [x] 9.6 Presets stay rows-first; write the "build from the middle" guidance in PARITY and the
   menu's help (no code).
 - [x] `docs/LOG_FORMAT.md` line 311: dropped "the iPad monitor a note in the title".
 - Other devices (7.1): set aside by the owner, 2026-11-29. Nothing to build.
