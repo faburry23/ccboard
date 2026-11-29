@@ -988,8 +988,13 @@ fn notifications_once_per_event_with_no_session_content() {
         id,
         &json!({"type": "settings_put", "values": {"notify.finished": false}}).to_string(),
     );
+    // a new turn, so a "finished" would be due (one per turn)
+    let prompt = json!({"type": "user", "message": {"content": "one more thing"}});
+    append(&log, format!("{prompt}\n").as_bytes());
     live("busy", None);
     hub.tick();
+    let answer = json!({"type": "assistant", "message": {"stop_reason": "end_turn", "content": [{"type": "text", "text": "Done."}]}});
+    append(&log, format!("{answer}\n").as_bytes());
     live("idle", None);
     hub.tick();
     assert_eq!(notes.0.lock().unwrap().len(), 2, "notify.finished is off");
@@ -1005,6 +1010,7 @@ fn notifications_once_per_event_with_no_session_content() {
         [
             ("approval", "needs_approval".to_string(), None),
             ("finished", "your_turn".into(), None),
+            ("finished", "your_turn".into(), None), // the webhook still gets it
         ]
     );
     assert!(

@@ -66,7 +66,7 @@
 - [ ] The replay-speed test is opt-in (`--ignored`, release); a slowdown can land unnoticed.
   Run it whenever the adapter, watchers or state change.
 
-- [ ] Test gap (found 2026-11-30): `notifications_once_per_event_with_no_session_content` in
+- [x] Test gap (found 2026-11-30, fixed the same day): `notifications_once_per_event_with_no_session_content` in
   crates/core/tests/hub.rs checks "notify.finished is off" by going busy → idle in the same
   turn, which sends no second "finished" anyway (one per turn), so it would pass with the
   setting ignored. Needs a new turn before that check.
