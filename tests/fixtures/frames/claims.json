@@ -1,0 +1,654 @@
+[
+  {
+    "type": "welcome",
+    "v": 1,
+    "server": {
+      "version": "0.1.0",
+      "pid": 0,
+      "started": "2026-11-28T00:00:00.000Z"
+    }
+  },
+  {
+    "type": "session",
+    "sub": "main",
+    "session": {
+      "id": "claims",
+      "path": "claims.jsonl",
+      "cwd": "/Users/dev/demo",
+      "project": "/Users/dev/demo",
+      "title": null,
+      "started": "2026-11-26T12:00:01.000Z"
+    },
+    "meta": {
+      "session_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+      "project": "demo",
+      "cwd": "/Users/dev/demo",
+      "title": null,
+      "claude_version": "2.1.281",
+      "started": "2026-11-26T12:00:01.000Z",
+      "last": "2026-11-26T12:00:12.000Z",
+      "turns": 4,
+      "git_branch": "main"
+    },
+    "switched": false
+  },
+  {
+    "type": "snapshot",
+    "sub": "main",
+    "events": [
+      {
+        "turn": 1,
+        "seq": 1,
+        "ts": "2026-11-26T12:00:01.000Z",
+        "sidechain": false,
+        "uuid": "u0",
+        "kind": "UserPrompt",
+        "text": "Fix the parser.",
+        "queued": false,
+        "images": 0
+      },
+      {
+        "turn": 1,
+        "seq": 2,
+        "ts": "2026-11-26T12:00:02.000Z",
+        "sidechain": false,
+        "uuid": "a1",
+        "kind": "AssistantText",
+        "text": "Done: the parser handles the new line type. All tests pass.",
+        "final": true,
+        "is_error": false,
+        "model": "claude-opus-5-5"
+      },
+      {
+        "turn": 2,
+        "seq": 3,
+        "ts": "2026-11-26T12:00:03.000Z",
+        "sidechain": false,
+        "uuid": "u2",
+        "kind": "UserPrompt",
+        "text": "Run the tests this time.",
+        "queued": false,
+        "images": 0
+      },
+      {
+        "turn": 2,
+        "seq": 4,
+        "ts": "2026-11-26T12:00:04.000Z",
+        "sidechain": false,
+        "uuid": "a3",
+        "kind": "ToolCall",
+        "id": "toolu_01PytestFail000000000001",
+        "name": "Bash",
+        "input": {
+          "command": "uv run pytest -q",
+          "description": "Run the tests"
+        },
+        "summary": "$ uv run pytest -q",
+        "caller": null
+      },
+      {
+        "turn": 2,
+        "seq": 5,
+        "ts": "2026-11-26T12:00:05.000Z",
+        "sidechain": false,
+        "uuid": "r4",
+        "kind": "ToolResult",
+        "tool_use_id": "toolu_01PytestFail000000000001",
+        "content": "FAILED tests/test_a.py::test_x\n3 failed, 5 passed in 1.02s",
+        "is_error": true,
+        "error_kind": "ExitCode",
+        "benign_nonzero": null,
+        "data": {
+          "value": "Error: Exit code 1\nFAILED tests/test_a.py::test_x\n3 failed, 5 passed in 1.02s"
+        },
+        "duration_ms": 1000,
+        "spilled_path": null,
+        "tool": "Bash",
+        "exit_code": 1,
+        "interrupted": false,
+        "images": 0
+      },
+      {
+        "turn": 2,
+        "seq": 6,
+        "ts": "2026-11-26T12:00:06.000Z",
+        "sidechain": false,
+        "uuid": "a5",
+        "kind": "AssistantText",
+        "text": "All tests pass.",
+        "final": true,
+        "is_error": false,
+        "model": "claude-opus-5-5"
+      },
+      {
+        "turn": 3,
+        "seq": 7,
+        "ts": "2026-11-26T12:00:07.000Z",
+        "sidechain": false,
+        "uuid": "u6",
+        "kind": "UserPrompt",
+        "text": "Fix them and run again.",
+        "queued": false,
+        "images": 0
+      },
+      {
+        "turn": 3,
+        "seq": 8,
+        "ts": "2026-11-26T12:00:08.000Z",
+        "sidechain": false,
+        "uuid": "a7",
+        "kind": "ToolCall",
+        "id": "toolu_01PytestPass000000000001",
+        "name": "Bash",
+        "input": {
+          "command": "uv run pytest -q",
+          "description": "Run the tests"
+        },
+        "summary": "$ uv run pytest -q",
+        "caller": null
+      },
+      {
+        "turn": 3,
+        "seq": 9,
+        "ts": "2026-11-26T12:00:09.000Z",
+        "sidechain": false,
+        "uuid": "r8",
+        "kind": "ToolResult",
+        "tool_use_id": "toolu_01PytestPass000000000001",
+        "content": "8 passed in 1.01s",
+        "is_error": false,
+        "error_kind": "None",
+        "benign_nonzero": null,
+        "data": {
+          "stdout": "8 passed in 1.01s",
+          "stderr": "",
+          "interrupted": false
+        },
+        "duration_ms": 1000,
+        "spilled_path": null,
+        "tool": "Bash",
+        "exit_code": 0,
+        "interrupted": false,
+        "images": 0
+      },
+      {
+        "turn": 3,
+        "seq": 10,
+        "ts": "2026-11-26T12:00:10.000Z",
+        "sidechain": false,
+        "uuid": "a9",
+        "kind": "AssistantText",
+        "text": "Fixed. All 8 tests pass.",
+        "final": true,
+        "is_error": false,
+        "model": "claude-opus-5-5"
+      },
+      {
+        "turn": 4,
+        "seq": 11,
+        "ts": "2026-11-26T12:00:11.000Z",
+        "sidechain": false,
+        "uuid": "u10",
+        "kind": "UserPrompt",
+        "text": "Anything else?",
+        "queued": false,
+        "images": 0
+      },
+      {
+        "turn": 4,
+        "seq": 12,
+        "ts": "2026-11-26T12:00:12.000Z",
+        "sidechain": false,
+        "uuid": "a11",
+        "kind": "AssistantText",
+        "text": "Nothing else changed; the tests are green.",
+        "final": true,
+        "is_error": false,
+        "model": "claude-opus-5-5"
+      },
+      {
+        "turn": 1,
+        "seq": 2,
+        "ts": "2026-11-26T12:00:02.000Z",
+        "sidechain": false,
+        "uuid": "a1",
+        "kind": "Finding",
+        "finding_kind": "Claim",
+        "level": "Info",
+        "text": "claims tests pass · no tests run this turn",
+        "detail": "tests: no run (a phrase heuristic: it read the answer, not your intent)",
+        "call_id": "a1"
+      },
+      {
+        "turn": 2,
+        "seq": 6,
+        "ts": "2026-11-26T12:00:06.000Z",
+        "sidechain": false,
+        "uuid": "a5",
+        "kind": "Finding",
+        "finding_kind": "Claim",
+        "level": "Info",
+        "text": "claims tests pass · last run failed: 3 failed",
+        "detail": "tests: last run failed (a phrase heuristic: it read the answer, not your intent)",
+        "call_id": "a5"
+      }
+    ],
+    "more": false,
+    "tail_seq": 6
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "turns",
+    "snapshot": {
+      "turns": {
+        "1": {
+          "turn": 1,
+          "prompt": "Fix the parser.",
+          "preview": "Fix the parser.",
+          "start": "2026-11-26T12:00:01.000Z",
+          "end": "2026-11-26T12:00:02.000Z",
+          "duration_ms": 1000,
+          "commands": 0,
+          "failed": 0,
+          "edits": 0,
+          "tools": 0,
+          "errors": 0,
+          "running": 0,
+          "files": {},
+          "tests": null,
+          "tests_ok": null,
+          "questions": 0,
+          "output_tokens": 0,
+          "flags": 1,
+          "cost_usd": null
+        },
+        "2": {
+          "turn": 2,
+          "prompt": "Run the tests this time.",
+          "preview": "Run the tests this time.",
+          "start": "2026-11-26T12:00:03.000Z",
+          "end": "2026-11-26T12:00:06.000Z",
+          "duration_ms": 3000,
+          "commands": 1,
+          "failed": 1,
+          "edits": 0,
+          "tools": 0,
+          "errors": 1,
+          "running": 0,
+          "files": {},
+          "tests": "3 failed",
+          "tests_ok": false,
+          "questions": 0,
+          "output_tokens": 0,
+          "flags": 1,
+          "cost_usd": null
+        },
+        "3": {
+          "turn": 3,
+          "prompt": "Fix them and run again.",
+          "preview": "Fix them and run again.",
+          "start": "2026-11-26T12:00:07.000Z",
+          "end": "2026-11-26T12:00:10.000Z",
+          "duration_ms": 3000,
+          "commands": 1,
+          "failed": 0,
+          "edits": 0,
+          "tools": 0,
+          "errors": 0,
+          "running": 0,
+          "files": {},
+          "tests": "8 passed",
+          "tests_ok": true,
+          "questions": 0,
+          "output_tokens": 0,
+          "flags": 0,
+          "cost_usd": null
+        },
+        "4": {
+          "turn": 4,
+          "prompt": "Anything else?",
+          "preview": "Anything else?",
+          "start": "2026-11-26T12:00:11.000Z",
+          "end": "2026-11-26T12:00:12.000Z",
+          "duration_ms": 1000,
+          "commands": 0,
+          "failed": 0,
+          "edits": 0,
+          "tools": 0,
+          "errors": 0,
+          "running": 0,
+          "files": {},
+          "tests": null,
+          "tests_ok": null,
+          "questions": 0,
+          "output_tokens": 0,
+          "flags": 0,
+          "cost_usd": null
+        }
+      }
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "calls",
+    "snapshot": {
+      "calls": [
+        {
+          "id": "toolu_01PytestFail000000000001",
+          "turn": 2,
+          "seq": 4,
+          "ts": "2026-11-26T12:00:04.000Z",
+          "name": "Bash",
+          "summary": "$ uv run pytest -q",
+          "command": "uv run pytest -q",
+          "status": "error",
+          "duration_ms": 1000,
+          "exit_code": 1,
+          "note": null,
+          "output_head": [
+            "FAILED tests/test_a.py::test_x",
+            "3 failed, 5 passed in 1.02s"
+          ],
+          "output_tail": [],
+          "output_lines": 2,
+          "output_bytes": 58,
+          "spilled_path": null,
+          "sidechain": false,
+          "risk": null,
+          "result_seq": 5
+        },
+        {
+          "id": "toolu_01PytestPass000000000001",
+          "turn": 3,
+          "seq": 8,
+          "ts": "2026-11-26T12:00:08.000Z",
+          "name": "Bash",
+          "summary": "$ uv run pytest -q",
+          "command": "uv run pytest -q",
+          "status": "ok",
+          "duration_ms": 1000,
+          "exit_code": 0,
+          "note": null,
+          "output_head": [
+            "8 passed in 1.01s"
+          ],
+          "output_tail": [],
+          "output_lines": 1,
+          "output_bytes": 17,
+          "spilled_path": null,
+          "sidechain": false,
+          "risk": null,
+          "result_seq": 9
+        }
+      ]
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "files",
+    "snapshot": {
+      "files": {}
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "diffs",
+    "snapshot": {
+      "diffs": []
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "tests",
+    "snapshot": {
+      "runs": [
+        {
+          "call_id": "toolu_01PytestFail000000000001",
+          "turn": 2,
+          "seq": 5,
+          "command": "uv run pytest -q",
+          "framework": "pytest",
+          "passed": 5,
+          "failed": 3,
+          "skipped": 0,
+          "errors": 0,
+          "duration": 1.02,
+          "failing": [
+            "tests/test_a.py::test_x"
+          ],
+          "parsed": true,
+          "ok": false,
+          "is_error": true,
+          "duration_ms": 1000
+        },
+        {
+          "call_id": "toolu_01PytestPass000000000001",
+          "turn": 3,
+          "seq": 9,
+          "command": "uv run pytest -q",
+          "framework": "pytest",
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "errors": 0,
+          "duration": 1.01,
+          "failing": [],
+          "parsed": true,
+          "ok": true,
+          "is_error": false,
+          "duration_ms": 1000
+        }
+      ]
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "todos",
+    "snapshot": {
+      "items": [],
+      "source": null,
+      "carried": false,
+      "done": 0,
+      "turn": 0
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "cost",
+    "snapshot": {
+      "saved": null,
+      "since_saved": 0.0,
+      "total_usd": 0.0,
+      "context": 0,
+      "window": 0,
+      "context_share": 0.0,
+      "turns_to_compact": null,
+      "per_turn": {}
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "context",
+    "snapshot": {
+      "model": null,
+      "model_id": null,
+      "mode": null,
+      "permission": null,
+      "mcp": [],
+      "skills": [],
+      "skills_used": [],
+      "instructions": [],
+      "agents": [],
+      "environment": [],
+      "secrets": 0
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "questions",
+    "snapshot": {
+      "open": [],
+      "answered": [],
+      "risks": {}
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "background",
+    "snapshot": {
+      "tasks": []
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "errors",
+    "snapshot": {
+      "entries": [
+        {
+          "kind": "failed",
+          "turn": 2,
+          "seq": 5,
+          "title": "$ uv run pytest -q (exit 1)",
+          "detail": "FAILED tests/test_a.py::test_x\n3 failed, 5 passed in 1.02s",
+          "call_id": "toolu_01PytestFail000000000001"
+        },
+        {
+          "kind": "claim",
+          "turn": 1,
+          "seq": 2,
+          "title": "claims tests pass · no tests run this turn",
+          "detail": "tests: no run (a phrase heuristic: it read the answer, not your intent)",
+          "call_id": "a1"
+        },
+        {
+          "kind": "claim",
+          "turn": 2,
+          "seq": 6,
+          "title": "claims tests pass · last run failed: 3 failed",
+          "detail": "tests: last run failed (a phrase heuristic: it read the answer, not your intent)",
+          "call_id": "a5"
+        }
+      ],
+      "counts": {
+        "claim": 2,
+        "failed": 1
+      },
+      "drift": ""
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "web",
+    "snapshot": {
+      "entries": []
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "git",
+    "snapshot": {
+      "ok": false,
+      "error": "",
+      "branch": "",
+      "ahead": 0,
+      "behind": 0,
+      "dirty": [],
+      "commits": []
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "timing",
+    "snapshot": {
+      "turns": {
+        "1": {
+          "turn": 1,
+          "start_ms": 1795694401000,
+          "end_ms": 1795694402000,
+          "by_kind": {
+            "model": 1000
+          },
+          "waiting_ms": 1000
+        },
+        "2": {
+          "turn": 2,
+          "start_ms": 1795694403000,
+          "end_ms": 1795694406000,
+          "by_kind": {
+            "bash": 1000,
+            "model": 2000
+          },
+          "waiting_ms": 1000
+        },
+        "3": {
+          "turn": 3,
+          "start_ms": 1795694407000,
+          "end_ms": 1795694410000,
+          "by_kind": {
+            "bash": 1000,
+            "model": 2000
+          },
+          "waiting_ms": 1000
+        },
+        "4": {
+          "turn": 4,
+          "start_ms": 1795694411000,
+          "end_ms": 1795694412000,
+          "by_kind": {
+            "model": 1000
+          },
+          "waiting_ms": 0
+        }
+      }
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "findings",
+    "snapshot": {
+      "findings": [
+        {
+          "turn": 1,
+          "seq": 2,
+          "finding_kind": "Claim",
+          "level": "Info",
+          "text": "claims tests pass · no tests run this turn",
+          "detail": "tests: no run (a phrase heuristic: it read the answer, not your intent)",
+          "call_id": "a1"
+        },
+        {
+          "turn": 2,
+          "seq": 6,
+          "finding_kind": "Claim",
+          "level": "Info",
+          "text": "claims tests pass · last run failed: 3 failed",
+          "detail": "tests: last run failed (a phrase heuristic: it read the answer, not your intent)",
+          "call_id": "a5"
+        }
+      ]
+    }
+  },
+  {
+    "type": "status",
+    "sub": "main",
+    "state": "your_turn",
+    "detail": null,
+    "since": null,
+    "doing": ""
+  }
+]

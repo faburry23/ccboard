@@ -6,4 +6,5 @@ import "./turns";
 import "./todos";
 import "./recap";
 import "./errors";
+import "./tests";
 import "./messages";

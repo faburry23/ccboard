@@ -417,3 +417,28 @@
   padding-left: 6px;
   border-left: 2px solid var(--state-input);
 }
+.bar.bar-bad {
+  background: var(--diff-del);
+}
+.trend {
+  letter-spacing: 1px;
+  font-size: 0.8em;
+}
+.run-block {
+  margin: 4px 0;
+  padding-left: 6px;
+  border-left: 2px solid var(--state-input);
+  cursor: pointer;
+}
+.run-block.ok {
+  border-left-color: var(--state-yours);
+}
+.run-block.bad {
+  border-left-color: var(--find-danger);
+}
+.run-block.selected {
+  background: var(--panel-2);
+}
+.tests-head {
+  margin-bottom: 4px;
+}

@@ -471,8 +471,8 @@ fn query_is_read_only_and_answers_the_letter_count() {
 
 #[test]
 fn the_boards_frame_fixtures_are_current() {
-    // mixed: most event kinds; risky: findings (danger, secret, claim) for the panes
-    for name in ["mixed", "risky"] {
+    // mixed: most event kinds; risky: a danger finding; claims: test runs and claims
+    for name in ["mixed", "risky", "claims"] {
         let env = Env::new();
         let (out, code) = stdout(env.cmd().args([
             "dump-frames",

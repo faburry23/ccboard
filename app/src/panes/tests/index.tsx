@@ -1,0 +1,297 @@
+// Tests (Appendix D; the reference's tests view). Tile: the last run as a pass/fail bar
+// and the trend of recent runs. Full: the head (last run, runs, green ones, the trend,
+// the newest unverified claim), then one block per run under a bar per turn: framework,
+// counts, duration, command, failing tests (five, Enter for all and the output's tail).
+import { useCallback, useMemo, useState } from "react";
+
+import { duration } from "../../lib/format";
+import { useNewDivider } from "../../lib/follow";
+import { DEFAULT_KEYS } from "../../lib/keys";
+import { usePaneKey } from "../../lib/paneKeys";
+import { useReveal } from "../../lib/reveal";
+import { useEntries } from "../../lib/slice";
+import { VirtualList } from "../../lib/VirtualList";
+import { definePane } from "../definePane";
+import type { PaneManifest, PaneProps } from "../types";
+import { fullOutput } from "../commands/data";
+
+export interface Run {
+  call_id: string;
+  turn: number;
+  seq: number;
+  command: string;
+  framework: string;
+  passed: number;
+  failed: number;
+  skipped: number;
+  errors: number;
+  duration?: number | null;
+  failing: string[];
+  parsed: boolean;
+  ok: boolean;
+  is_error: boolean;
+  duration_ms?: number | null;
+}
+interface Claim {
+  turn: number;
+  finding_kind: string;
+  text: string;
+}
+
+/** Runs shown in the trend. */
+export const TREND = 30;
+const FAILING_SHOWN = 5;
+
+const manifest: PaneManifest = {
+  id: "tests",
+  title: "Tests",
+  kind: "passive",
+  slices: ["tests", "findings", "turns", "events"],
+  tileThreshold: { w: 380, h: 220 },
+  keys: DEFAULT_KEYS.filter((k) => k.id === "expand"),
+};
+
+const useRuns = () => useEntries<Run>("tests");
+/** A run with counts: one the parser understood. */
+const finished = (r: Run) => r.parsed;
+const bad = (r: Run) => (r.parsed && !r.ok) || r.is_error;
+
+function Trend({ runs }: { runs: Run[] }) {
+  return (
+    <span className="trend" aria-label="recent runs">
+      {runs.slice(-TREND).map((r) => (
+        <span key={r.call_id} className={r.ok ? "diff-plus" : "status-error"}>
+          █
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function Counters() {
+  const last = useRuns().filter(finished).pop();
+  if (!last) return null;
+  return (
+    <span>
+      <span className="diff-plus">{last.passed} ✓</span>
+      {last.failed + last.errors ? (
+        <span className="status-error"> {last.failed + last.errors} ✗</span>
+      ) : null}
+    </span>
+  );
+}
+
+function Tile() {
+  const runs = useRuns().filter(finished);
+  const last = runs[runs.length - 1];
+  if (!last) return <div className="dim">No finished test runs yet</div>;
+  const total = last.passed + last.failed + last.errors;
+  const share = total ? last.passed / total : last.ok ? 1 : 0;
+  return (
+    <div className="tests-tile">
+      <div className="bar bar-bad">
+        <div className="bar-done" style={{ width: `${share * 100}%` }} />
+      </div>
+      <div>
+        <span className="diff-plus">{last.passed} passed</span>
+        {last.failed + last.errors ? (
+          <span className="status-error">
+            , {last.failed + last.errors} failed
+          </span>
+        ) : null}{" "}
+        <span className="dim">{last.framework}</span>
+      </div>
+      <Trend runs={runs} />
+    </div>
+  );
+}
+
+function Head({ runs, claim }: { runs: Run[]; claim: Claim | null }) {
+  const done = runs.filter(finished);
+  const last = done[done.length - 1];
+  return (
+    <div className="tests-head">
+      {last ? (
+        <>
+          <div>
+            <span className="diff-plus">last: {last.passed} passed</span>
+            {last.failed + last.errors ? (
+              <span className="status-error">
+                , {last.failed + last.errors} failed
+              </span>
+            ) : null}
+            <span className="dim">
+              {" "}
+              · {done.length} runs, {done.filter((r) => r.ok).length} green
+            </span>
+          </div>
+          <Trend runs={done} />
+        </>
+      ) : (
+        <div className="dim">no finished test runs yet</div>
+      )}
+      {claim ? (
+        <div className="status-input">
+          last claim: unverified · {claim.text} (heuristic)
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Block({
+  r,
+  open,
+  selected,
+  onSelect,
+  onToggle,
+}: {
+  r: Run;
+  open: boolean;
+  selected: boolean;
+  onSelect(): void;
+  onToggle(): void;
+}) {
+  const running = !r.parsed && !r.is_error && r.duration_ms == null;
+  const cls = bad(r) ? " bad" : r.parsed ? " ok" : "";
+  const names = open ? r.failing : r.failing.slice(0, FAILING_SHOWN);
+  const tail = open
+    ? (fullOutput(r.call_id) ?? "")
+        .replace(/\n+$/, "")
+        .split("\n")
+        .slice(-30)
+        .join("\n")
+    : "";
+  return (
+    <div
+      className={`run-block${cls}${selected ? " selected" : ""}`}
+      data-call={r.call_id}
+      onClick={onSelect}
+      onDoubleClick={onToggle}
+    >
+      <div>
+        <strong>{r.framework}</strong>{" "}
+        {running ? (
+          <span className="c-running">◐ running</span>
+        ) : r.parsed ? (
+          <>
+            <span className="diff-plus">{r.passed} passed</span>
+            {r.failed ? (
+              <span className="status-error"> {r.failed} failed</span>
+            ) : null}
+            {r.errors ? (
+              <span className="status-error"> {r.errors} errors</span>
+            ) : null}
+            {r.skipped ? (
+              <span className="dim"> {r.skipped} skipped</span>
+            ) : null}
+            {r.duration ? (
+              <span className="dim"> {duration(r.duration * 1000)}</span>
+            ) : null}
+          </>
+        ) : r.is_error ? (
+          <span className="status-error">✗ error</span>
+        ) : (
+          <span className="dim">finished (no summary found)</span>
+        )}
+      </div>
+      <div className="dim">
+        $ {r.command.trim().split("\n")[0].slice(0, 150)}
+      </div>
+      {names.map((n) => (
+        <div key={n} className="status-error">
+          ✗ {n}
+        </div>
+      ))}
+      {!open && r.failing.length > FAILING_SHOWN ? (
+        <div className="dim">
+          … {r.failing.length - FAILING_SHOWN} more · Enter
+        </div>
+      ) : null}
+      {tail ? <pre className="call-output">{tail}</pre> : null}
+    </div>
+  );
+}
+
+function useClaim(): Claim | null {
+  const findings = useEntries<Claim>("findings");
+  const turns = useEntries<{ turn: number }>("turns");
+  const current = turns.reduce((m, t) => Math.max(m, t.turn), 0);
+  const claim = [...findings].reverse().find((f) => f.finding_kind === "Claim");
+  return claim && claim.turn === current ? claim : null;
+}
+
+function Full(props: PaneProps) {
+  const runs = useRuns();
+  const claim = useClaim();
+  const [open, setOpen] = useState<Map<number, boolean>>(new Map());
+  const [cursor, setCursor] = useState<string | null>(null);
+  const filter = props.filter.toLowerCase();
+  const shown = useMemo(
+    () =>
+      filter
+        ? runs.filter((r) =>
+            [r.framework, r.command, ...r.failing]
+              .join("\n")
+              .toLowerCase()
+              .includes(filter),
+          )
+        : runs,
+    [runs, filter],
+  );
+  const divider = useNewDivider(shown.length, props.following);
+  const { reveal, mine } = useReveal(shown, props.selection);
+  const current =
+    shown.find((r) => r.call_id === cursor) ?? shown[shown.length - 1];
+  const toggle = useCallback(
+    (r: Run) => {
+      setOpen((m) => new Map(m).set(r.seq, !m.get(r.seq)));
+      props.pause();
+    },
+    [props],
+  );
+  usePaneKey("expand", () => current && toggle(current));
+  usePaneKey("copy", () => current && props.copy(current.command));
+  usePaneKey(
+    "copy_more",
+    () => current && props.copy(fullOutput(current.call_id) ?? ""),
+  );
+  return (
+    <div className="tests-full">
+      <Head runs={runs} claim={claim} />
+      <VirtualList
+        items={shown}
+        keyOf={(r) => r.call_id}
+        following={props.following}
+        dividerAt={divider}
+        reveal={reveal}
+        onScrollUp={props.pause}
+        onBottom={props.follow}
+        estimate={60}
+        render={(r, i) => (
+          <>
+            {i === 0 || shown[i - 1].turn !== r.turn ? (
+              <div className="turn-bar">
+                <strong>turn {r.turn}</strong>
+              </div>
+            ) : null}
+            <Block
+              r={r}
+              open={!!open.get(r.seq)}
+              selected={props.selection?.turn === r.turn}
+              onToggle={() => toggle(r)}
+              onSelect={() => {
+                setCursor(r.call_id);
+                mine(r.turn);
+                props.select({ turn: r.turn, call: r.call_id });
+                props.pause();
+              }}
+            />
+          </>
+        )}
+      />
+    </div>
+  );
+}
+
+export default definePane({ manifest, Tile, Full, Counters });
