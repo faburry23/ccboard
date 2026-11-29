@@ -2,33 +2,59 @@
 
 `PLAN.md` is the roadmap. This file is the short status. Priorities: 1 = next.
 
-## Waiting for the owner (nothing here blocks phases 0 to 3; keep working)
+## Waiting for the owner (nothing here blocks phase 3; keep working)
 - [ ] Run the 1.10 and 1.11 checks below (they read your real sessions, which only you may do).
 - [ ] Choose text colours that reach 4.5:1 (3.2 below).
+- [ ] Chrome's task manager on the board, idle (3.2 below).
 - [ ] Confirm the name `ccboard` (default in use) and the licence (MIT by default).
 - [ ] Create the GitHub repository and add it as `origin` (needed by CI, PLAN 0.2; until
   then CI simply does not run, and 0.2 is written and committed anyway).
 
-## Next
-- [ ] P1 · PLAN 0.2 CI: workflows written and committed; the box stays open until a push is
-  green on three OSes and a test tag produces four artefacts (needs `origin`).
-- [ ] P2 · PLAN 1.10 CLI: written and tested on fixtures; the box stays open for two checks on
-  the owner's machine: `ccboard status --short` during a live Claude Code session, and
-  `ccboard import-ccview` then `ccboard grep <a word you remember>`.
-- [ ] P3 · PLAN 1.11: written and tested on fixtures; the box stays open for the owner's check:
+## Open boxes from earlier steps
+- [ ] PLAN 0.2 CI: workflows written and committed; the box stays open until a push is green on
+  three OSes and a test tag produces four artefacts (needs `origin`).
+- [ ] PLAN 1.10 CLI: written and tested on fixtures; open for two checks on the owner's machine:
+  `ccboard status --short` during a live Claude Code session, and `ccboard import-ccview` then
+  `ccboard grep <a word you remember>`.
+- [ ] PLAN 1.11: written and tested on fixtures; open for the owner's check:
   `ccboard query "SELECT turn, LENGTH(text) - LENGTH(REPLACE(text,'a','')) AS a_count FROM answers
   WHERE session_id = ? ORDER BY turn" --params <id>` on the imported archive.
-- [ ] P4 · PLAN 3.1: done except the look in a real browser (no browser was available to me): run
-  `pnpm -C app build`, `cargo run -p ccboard -- serve` in a project folder, open the URL; the page
-  should show the state and an event count that grows while Claude works.
-- [ ] P5 · PLAN 3.2: built and tested; the box stays open for two things only the owner can settle:
-  (1) Appendix C asks every text colour to reach 4.5:1 on every surface, but these do not as
-  written: dark `--fg-dim` (3.4), `--state-idle` (4.0); light `--fg-dim` (3.4), `--state-yours`
-  (3.0), `--state-approval` (4.1), `--state-input` (3.0), `--state-idle` (2.9), `--find-claim`
-  (3.4), `--accent` (3.6). Pick new values (or say these are not used as text), and I change the
-  table, the CSS and the test. (2) Chrome's task manager at 0 % CPU once the fixture stops (no
-  browser connection here).
-- [ ] P6 · PLAN 3.4 Panes, set one.
+- [ ] PLAN 3.1: checked in Chrome on 2026-11-28 against `ccboard serve` on a made-up session
+  (status, events, live lines, reconnect message). Left for the owner: the same with a real
+  Claude Code session (`pnpm -C app build`, `cargo run -p ccboard -- serve` in a project folder).
+- [ ] PLAN 3.2: (1) Appendix C asks every text colour to reach 4.5:1 on every surface; these do
+  not as written: dark `--fg-dim` (3.4), `--state-idle` (4.0); light `--fg-dim` (3.4),
+  `--state-yours` (3.0), `--state-approval` (4.1), `--state-input` (3.0), `--state-idle` (2.9),
+  `--find-claim` (3.4), `--accent` (3.6). Pick new values (or say these are not used as text).
+  (2) Chrome's task manager at 0 % CPU once idle: the board makes 0 DOM changes in 20 s idle, but
+  the tab's process showed 0.6-0.9 % CPU with the Chrome extension's scripts in it, so only your
+  task manager can settle it.
+
+## Gaps found by the audit of 2026-11-28 (not yet fixed)
+- [ ] 3.3: rebuilding a pane from an older turn's history ("⟲ history from turn N · End for
+  live", section 3.3). The API exists; no pane uses it yet.
+- [ ] 3.2: the strip shows one session; several sessions as rows need the hub to report them.
+- [ ] Core: the findings slice is not capped (the other list slices keep 5,000) and keys its
+  entries by index.
+- [ ] Core: an inferred status (no live file) has no `since`, so the strip shows no time.
+- [ ] The replay-speed test is opt-in (`--ignored`, release); a slowdown can land unnoticed.
+  Run it whenever the adapter, watchers or state change.
+
+## Next: the rest of phase 3 (PLAN section 14)
+- [ ] P1 · 3.4 Panes, set one: done questions, messages; next **diffs**, then turns, todos,
+  recap, errors (one commit per pane).
+- [ ] P2 · 3.5 Panes, set two: files, cost, tests, tasks, web, git, timeline, context, system,
+  notes, history.
+- [ ] P3 · 3.6 Settings, sessions, export screens.
+- [ ] P4 · 3.7 Parity check and first measurement (needs a live session for 10 minutes: owner).
+
+## Later phases (PLAN section 14)
+- Phase 4, the desktop app: 4.1 window, server, tray · 4.2 notifications, open URL, save ·
+  4.3 web panes (spike first) · 4.4 release build and updater · 4.5 all-day measurement.
+- Phase 5, active panes: 5.1 games · 5.2 plot pane.
+- Phase 6, alerts: 6.1 user rules · 6.2 webhook.
+- Phase 7, other devices and systems: 7.1 browser on another device · 7.2 Linux · 7.3 Windows.
+- Phase 8, user panes: 8.1 package and sandbox · 8.2 SDK and dev loop · 8.3 example panes.
 
 ## Done at setup (2026-11-28, by the lead)
 - [x] Repository created; `PLAN.md`, `CLAUDE.md`, `.claude/settings.json`, `.gitignore`,
