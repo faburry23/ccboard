@@ -102,7 +102,11 @@ export function Full(props: PaneProps) {
   );
   const notes = useMemo(() => notesBefore(shown.map((c) => c.seq)), [shown]);
   const divider = useNewDivider(shown.length, props.following);
-  const { reveal, mine } = useReveal(shown, props.selection);
+  const { reveal, mine } = useReveal(
+    shown,
+    props.selection,
+    (c, sel) => !!sel.call && c.id === sel.call,
+  );
   const current = shown.find((c) => c.id === cursor) ?? shown[shown.length - 1];
   const toggle = useCallback(
     (c: Call) => {
@@ -141,7 +145,11 @@ export function Full(props: PaneProps) {
             c={c}
             open={!!open.get(c.seq)}
             note={notes.get(c.seq)}
-            selected={props.selection?.turn === c.turn}
+            selected={
+              props.selection?.call
+                ? props.selection.call === c.id
+                : props.selection?.turn === c.turn
+            }
             onToggle={() => toggle(c)}
             onSelect={() => {
               setCursor(c.id);

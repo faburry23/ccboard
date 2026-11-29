@@ -1,4 +1,6 @@
 import { act, fireEvent } from "@testing-library/react";
+
+import { useBoard } from "../../store/store";
 import { afterEach, expect, test } from "vitest";
 
 import { FULL, TILE, reset, showPane, texts } from "../../test/board";
@@ -80,4 +82,22 @@ test("full: unified diffs by line under turn bars, expand, running and user mark
   expect(big().textContent).toContain("… 6 more lines · Enter to expand");
   fireEvent.doubleClick(big());
   expect(big().querySelectorAll(".dl").length).toBe(30);
+});
+
+test("a file selected elsewhere highlights every change of that file", () => {
+  showPane("diffs", FULL);
+  act(() =>
+    useBoard.setState({
+      selection: {
+        turn: 3,
+        file: "/Users/dev/demo/hello.py",
+        call: "toolu_sed",
+        origin: "leaf:x",
+      },
+    }),
+  );
+  const selected = Array.from(
+    document.querySelectorAll(".diff-block.selected"),
+  ).map((e) => e.getAttribute("data-call"));
+  expect(selected).toEqual(["toolu_edit1", "toolu_sed"]);
 });

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import frames from "../../../../tests/fixtures/frames/mixed.json";
 import { leaves } from "../../layout/tree";
 import { Shell, paneAction } from "../../shell/Shell";
-import { resetBoard } from "../../store/store";
+import { resetBoard, useBoard } from "../../store/store";
 import type { ServerFrame } from "../../store/types";
 import { resetUi, useUi } from "../../store/ui";
 import { attach } from "../../transport/connect";
@@ -153,4 +153,19 @@ test("the filter box opens with / and Escape clears it", () => {
   expect(screen.queryByLabelText("filter")).toBeNull();
   expect(document.querySelectorAll("[data-call]").length).toBe(10);
   expect(leaves(useUi.getState().tree).length).toBe(1);
+});
+
+test("a selection with a call highlights that command only", () => {
+  one();
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  act(() =>
+    useBoard.setState({
+      selection: { turn: 3, call: "toolu_sed", origin: "leaf:x" },
+    }),
+  );
+  expect(
+    Array.from(document.querySelectorAll(".call.selected")).map((e) =>
+      e.getAttribute("data-call"),
+    ),
+  ).toEqual(["toolu_sed"]);
 });

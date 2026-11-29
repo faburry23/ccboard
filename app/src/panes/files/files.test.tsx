@@ -41,6 +41,7 @@ const file = (
 
 function board() {
   const sent: ClientFrame[] = [];
+  const copied: string[] = [];
   const t = new FakeTransport(frames as ServerFrame[]);
   attach(t);
   t.connect();
@@ -49,14 +50,14 @@ function board() {
     <BoardContext.Provider
       value={{
         send: (f) => void sent.push(f),
-        copy: () => {},
+        copy: (text) => void copied.push(text),
         history: async () => [],
       }}
     >
       <Shell sizes={{ "": FULL }} />
     </BoardContext.Provider>,
   );
-  return { t, sent };
+  return { t, sent, copied };
 }
 
 test("tile: changed and only-read counts, the last files touched with marks", () => {
@@ -122,4 +123,23 @@ test("full: a preview read by the server; v for changes, h for versions", () => 
   expect(document.querySelector(".files-detail")?.textContent).toContain(
     "binary file",
   );
+});
+
+test("a click shows the file's last change in the other panes; double-click copies the path", () => {
+  const { t, copied } = board();
+  act(() => t.push(project));
+  fireEvent.click(document.querySelector(`[data-path="${D}/hello.py"]`)!);
+  // its last change is the sed in turn 3
+  expect(useBoard.getState().selection).toMatchObject({
+    turn: 3,
+    file: `${D}/hello.py`,
+    call: "toolu_sed",
+  });
+  fireEvent.doubleClick(document.querySelector(`[data-path="${D}/hello.py"]`)!);
+  expect(copied).toEqual([`${D}/hello.py`]);
+  expect(document.querySelector(".files-detail")?.textContent).toContain(
+    "path copied",
+  );
+  act(() => paneAction("copy", ""));
+  expect(copied.pop()).toBe("@hello.py");
 });

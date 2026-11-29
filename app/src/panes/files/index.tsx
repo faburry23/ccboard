@@ -6,12 +6,13 @@
 // @path, Y the full path. The server lists and reads the folder only while asked.
 import { useEffect, useMemo, useState } from "react";
 
-import { DEFAULT_KEYS } from "../../lib/keys";
+import { DEFAULT_KEYS, hint } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { VirtualList } from "../../lib/VirtualList";
 import { useBoardApi } from "../../shell/context";
 import { useEntries } from "../../lib/slice";
 import { useBoard } from "../../store/store";
+import { useUi } from "../../store/ui";
 import { definePane } from "../definePane";
 import type { PaneManifest, PaneProps } from "../types";
 import type { DiffEntry } from "../diffs";
@@ -263,6 +264,8 @@ function Full(props: PaneProps) {
   const [touchedOnly, setTouchedOnly] = useState(false);
   const [view, setView] = useState<"file" | "changes" | "versions">("file");
   const [picked, setPicked] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const keys = useUi((s) => s.keys);
   usePaneKey("files_touched", () => setTouchedOnly((v) => !v));
   usePaneKey("files_view", () =>
     setView((v) => (v === "file" ? "changes" : "file")),
@@ -287,8 +290,16 @@ function Full(props: PaneProps) {
     [...touchedList].sort((a, b) => b.last_seq - a.last_seq)[0]?.path ?? null;
   const current = picked ?? newest;
   const currentTouch = current ? touched.get(current) : undefined;
-  usePaneKey("copy", () => current && props.copy(`@${rel(current, root)}`));
-  usePaneKey("copy_more", () => current && props.copy(current));
+  usePaneKey("copy", () => {
+    if (!current) return;
+    props.copy(`@${rel(current, root)}`);
+    setCopied(current);
+  });
+  usePaneKey("copy_more", () => {
+    if (!current) return;
+    props.copy(current);
+    setCopied(current);
+  });
   return (
     <div className="files-full">
       <div className="dim">
@@ -301,6 +312,7 @@ function Full(props: PaneProps) {
           : view === "changes"
             ? "changes · v for file"
             : "versions · h to leave"}
+        {` · double-click or ${hint("copy_more", keys)} copies the path, ${hint("copy", keys)} @path`}
         {project?.truncated ? " · the list stops at 20,000 files" : ""}
       </div>
       <div className="files-split">
@@ -328,10 +340,21 @@ function Full(props: PaneProps) {
                   style={{ paddingLeft: r.depth * 12 }}
                   onClick={() => {
                     setPicked(r.path);
+                    // the other panes show this file's last change (diffs: every change of it)
+                    const last = r.touch?.versions[r.touch.versions.length - 1];
                     if (r.touch)
-                      props.select({ turn: r.touch.last_turn, file: r.path });
+                      props.select({
+                        turn: last?.turn ?? r.touch.last_turn,
+                        file: r.path,
+                        call: last?.call_id ?? null,
+                      });
                     props.pause();
                   }}
+                  onDoubleClick={() => {
+                    props.copy(r.path);
+                    setCopied(r.path);
+                  }}
+                  title="double-click copies the full path"
                 >
                   {r.label}
                   {r.touch ? (
@@ -347,6 +370,9 @@ function Full(props: PaneProps) {
             <>
               <div>
                 <strong>{rel(current, root)}</strong>
+                {copied === current ? (
+                  <span className="dim"> · path copied</span>
+                ) : null}
               </div>
               {view === "versions" ? (
                 currentTouch ? (

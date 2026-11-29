@@ -8,7 +8,7 @@ import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
-import { useReveal } from "../../lib/reveal";
+import { isSelected, useReveal } from "../../lib/reveal";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { useBoard } from "../../store/store";
@@ -295,7 +295,11 @@ function Full(props: PaneProps) {
       ).slice(0, 120),
     );
   const divider = useNewDivider(shown.length, props.following);
-  const { reveal, mine } = useReveal(shown, props.selection);
+  const { reveal, mine } = useReveal(shown, props.selection, (d, sel) =>
+    sel.file
+      ? d.files.some((f) => f.path === sel.file)
+      : d.call_id === sel.call,
+  );
   const current =
     shown.find((d) => d.call_id === cursor) ?? shown[shown.length - 1];
   const toggle = useCallback(
@@ -355,7 +359,12 @@ function Full(props: PaneProps) {
               d={d}
               call={calls[d.call_id]}
               open={!!open.get(d.seq)}
-              selected={props.selection?.turn === d.turn}
+              selected={isSelected(
+                props.selection,
+                d.turn,
+                d.call_id,
+                d.files.map((f) => f.path),
+              )}
               onToggle={() => toggle(d)}
               onSelect={() => {
                 setCursor(d.call_id);
