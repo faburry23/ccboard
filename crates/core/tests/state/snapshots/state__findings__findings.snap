@@ -5,6 +5,7 @@ expression: state.findings.snapshot()
 {
   "findings": [
     {
+      "id": 0,
       "turn": 2,
       "seq": 7,
       "finding_kind": "Secret",
@@ -13,5 +14,6 @@ expression: state.findings.snapshot()
       "detail": "",
       "call_id": null
     }
-  ]
+  ],
+  "dropped": 0
 }

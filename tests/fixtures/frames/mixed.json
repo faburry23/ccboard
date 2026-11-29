@@ -1456,7 +1456,8 @@
     "sub": "main",
     "slice": "findings",
     "snapshot": {
-      "findings": []
+      "findings": [],
+      "dropped": 0
     }
   },
   {
@@ -1481,7 +1482,7 @@
     "sub": "main",
     "state": "not_running",
     "detail": null,
-    "since": null,
+    "since": 1795887130396,
     "doing": ""
   },
   {

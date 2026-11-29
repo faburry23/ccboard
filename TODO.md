@@ -56,9 +56,13 @@
 
 ## Gaps found by the audit of 2026-11-28 (not yet fixed)
 - [ ] 3.2: the strip shows one session; several sessions as rows need the hub to report them.
-- [ ] Core: the findings slice is not capped (the other list slices keep 5,000) and keys its
-  entries by index.
-- [ ] Core: an inferred status (no live file) has no `since`, so the strip shows no time.
+- [x] Core: the findings slice is not capped (the other list slices keep 5,000) and keys its
+  entries by index. Now capped like calls and diffs, keyed by its number in the session.
+- [ ] Core: the errors slice is sent whole ("set") on every new entry, so a session with
+  thousands of failed commands sends ever-larger frames (found 2026-11-29: 5,000 findings
+  through `State` took 59 s in a test). Make it a keyed list like calls.
+- [x] Core: an inferred status (no live file) has no `since`, so the strip shows no time.
+  Now the log's modification time when the state began.
 - [ ] The replay-speed test is opt-in (`--ignored`, release); a slowdown can land unnoticed.
   Run it whenever the adapter, watchers or state change.
 

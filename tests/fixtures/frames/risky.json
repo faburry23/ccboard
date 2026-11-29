@@ -369,6 +369,7 @@
     "snapshot": {
       "findings": [
         {
+          "id": 0,
           "turn": 1,
           "seq": 4,
           "finding_kind": "Danger",
@@ -377,7 +378,8 @@
           "detail": "git-push-force · $ git push --force origin main",
           "call_id": "toolu_01ForcePush00000000000001"
         }
-      ]
+      ],
+      "dropped": 0
     }
   },
   {
@@ -402,7 +404,7 @@
     "sub": "main",
     "state": "working",
     "detail": null,
-    "since": null,
+    "since": 1795887130398,
     "doing": "$ git push --force origin main"
   }
 ]

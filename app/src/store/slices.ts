@@ -23,7 +23,6 @@ const by =
   (name: string) =>
   (e: Record<string, unknown>): string =>
     String(e[name]);
-const index = (_e: unknown, i: number): string => String(i);
 
 /** Where each slice keeps its entries (the Rust snapshots in crates/core/src/state). */
 export const SHAPES: Record<SliceName, Shape> = {
@@ -41,7 +40,7 @@ export const SHAPES: Record<SliceName, Shape> = {
   web: { kind: "listIn", field: "entries", key: by("call_id") },
   git: { kind: "whole" },
   timing: { kind: "map", field: "turns" },
-  findings: { kind: "listIn", field: "findings", key: index },
+  findings: { kind: "listIn", field: "findings", key: by("id") },
 };
 
 export type SliceValue = Keyed | Record<string, unknown> | null;

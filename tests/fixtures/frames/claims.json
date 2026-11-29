@@ -625,6 +625,7 @@
     "snapshot": {
       "findings": [
         {
+          "id": 0,
           "turn": 1,
           "seq": 2,
           "finding_kind": "Claim",
@@ -634,6 +635,7 @@
           "call_id": "a1"
         },
         {
+          "id": 1,
           "turn": 2,
           "seq": 6,
           "finding_kind": "Claim",
@@ -642,7 +644,8 @@
           "detail": "tests: last run failed (a phrase heuristic: it read the answer, not your intent)",
           "call_id": "a5"
         }
-      ]
+      ],
+      "dropped": 0
     }
   },
   {
@@ -667,7 +670,7 @@
     "sub": "main",
     "state": "your_turn",
     "detail": null,
-    "since": null,
+    "since": 1795887130394,
     "doing": ""
   }
 ]

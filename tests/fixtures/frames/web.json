@@ -672,7 +672,8 @@
     "sub": "main",
     "slice": "findings",
     "snapshot": {
-      "findings": []
+      "findings": [],
+      "dropped": 0
     }
   },
   {
@@ -697,7 +698,7 @@
     "sub": "main",
     "state": "your_turn",
     "detail": null,
-    "since": null,
+    "since": 1795912265297,
     "doing": ""
   }
 ]
