@@ -1,6 +1,7 @@
 // The WebSocket transport: the token from the page's URL (moved to sessionStorage and
 // taken out of the address bar), hello, subscribe, ping every 20 s, and reconnect with
 // backoff (1, 2, 4, 8, 15 s).
+import type { Connection } from "../store/store";
 import type { ClientFrame, ServerFrame } from "../store/types";
 import type { Transport } from "./transport";
 
@@ -37,7 +38,7 @@ export interface WsOptions {
 export class WsTransport implements Transport {
   private ws: WebSocket | null = null;
   private frames = new Set<(f: ServerFrame) => void>();
-  private states = new Set<(s: "connecting" | "open" | "closed") => void>();
+  private states = new Set<(s: Connection) => void>();
   private attempt = 0;
   private stopped = false;
   private ping: unknown = null;
@@ -74,7 +75,7 @@ export class WsTransport implements Transport {
         // not JSON: ignored, like an unknown frame
       }
     };
-    ws.onclose = () => this.lost();
+    ws.onclose = (e) => this.lost(e.code);
     ws.onerror = () => ws.close();
   }
 
@@ -94,9 +95,15 @@ export class WsTransport implements Transport {
     }, PING_EVERY);
   }
 
-  private lost(): void {
+  private lost(code?: number): void {
     this.clear(this.ping);
     this.ws = null;
+    if (code === 4403) {
+      // the token is wrong for good (the server restarted): retrying cannot help
+      this.stopped = true;
+      this.emitState("refused");
+      return;
+    }
     this.emitState("closed");
     if (this.stopped) return;
     const wait = BACKOFF[Math.min(this.attempt, BACKOFF.length - 1)];
@@ -114,12 +121,12 @@ export class WsTransport implements Transport {
     return () => this.frames.delete(cb);
   }
 
-  onState(cb: (s: "connecting" | "open" | "closed") => void): () => void {
+  onState(cb: (s: Connection) => void): () => void {
     this.states.add(cb);
     return () => this.states.delete(cb);
   }
 
-  private emitState(s: "connecting" | "open" | "closed"): void {
+  private emitState(s: Connection): void {
     this.states.forEach((cb) => cb(s));
   }
 

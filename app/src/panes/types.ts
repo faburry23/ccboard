@@ -2,7 +2,7 @@
 import type { ComponentType } from "react";
 
 import type { KeyDef } from "../lib/keys";
-import type { Selection } from "../store/store";
+import type { BoardState, Selection } from "../store/store";
 import type { BoardEvent, SliceName } from "../store/types";
 
 export interface PaneManifest {
@@ -41,4 +41,6 @@ export interface PaneModule {
   Full: ComponentType<PaneProps>;
   /** Counters shown in the frame's title row ("3 ✗"). */
   Counters?: ComponentType;
+  /** The pane holds danger or something that needs the user: its edge turns red. */
+  alert?: (s: BoardState) => boolean;
 }

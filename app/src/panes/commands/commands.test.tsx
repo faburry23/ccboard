@@ -57,6 +57,14 @@ test("the full view: every call, failures only, filter, expand, copy", () => {
     );
   expect(calls()).toContain("toolu_bash_ok");
   expect(calls().length).toBe(10);
+  // other tools read "✓ Edit …/demo/hello.py", the label once
+  const heads = Array.from(document.querySelectorAll(".call-head")).map(
+    (e) => e.textContent ?? "",
+  );
+  expect(heads.some((h) => /^✓ Edit …\/\S+\/hello\.py/.test(h))).toBe(true);
+  expect(heads.some((h) => /Edit Edit|Read Read|Write Write/.test(h))).toBe(
+    false,
+  );
   expect(
     document.querySelector('[data-call="toolu_bash_fail"]')?.textContent,
   ).toContain("exit 2");

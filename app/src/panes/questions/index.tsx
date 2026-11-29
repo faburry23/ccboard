@@ -2,7 +2,7 @@
 // question and its option count, or "Nothing waiting". Full: every open question with
 // its options, the permission prompt and its detail, the last answers.
 import { useWhole } from "../../lib/slice";
-import { useBoard } from "../../store/store";
+import { useBoard, type BoardState } from "../../store/store";
 import { definePane } from "../definePane";
 import type { PaneManifest } from "../types";
 
@@ -130,4 +130,15 @@ function Full() {
   );
 }
 
-export default definePane({ manifest, Tile, Full });
+/** Red edge: Claude waits for an approval, an answer or a dialog. */
+function alert(s: BoardState): boolean {
+  const state = s.status?.state;
+  const q = s.slices.questions as Questions | null | undefined;
+  return (
+    state === "needs_approval" ||
+    state === "needs_input" ||
+    (q?.open ?? []).length > 0
+  );
+}
+
+export default definePane({ manifest, Tile, Full, alert });

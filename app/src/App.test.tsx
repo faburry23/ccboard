@@ -5,7 +5,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import App from "./App";
 import frames from "../../tests/fixtures/frames/mixed.json";
@@ -14,7 +14,8 @@ import { register } from "./panes/registry";
 import { PANES } from "./panes/registry";
 import { Shell } from "./shell/Shell";
 import { modeFor } from "./shell/PaneFrame";
-import { resetBoard, useBoard } from "./store/store";
+import { applyFrame } from "./store/apply";
+import { resetBoard, useBoard, type BoardState } from "./store/store";
 import type { ServerFrame } from "./store/types";
 import { resetUi, useUi } from "./store/ui";
 import { attach } from "./transport/connect";
@@ -27,6 +28,9 @@ afterEach(() => {
   resetUi();
   for (const k of Object.keys(PANES)) delete PANES[k];
 });
+
+const applyFrameTo = (s: BoardState, f: ServerFrame) =>
+  applyFrame(s, f, Date.now());
 
 function frameViews(): string[] {
   return Array.from(document.querySelectorAll("[data-view]")).map(
@@ -49,6 +53,16 @@ test("with recorded frames: the strip and the default layout's frames", () => {
   render(<App />);
   expect(screen.getByTestId("strip").textContent).toContain("YOUR TURN");
   expect(screen.getByTestId("strip").textContent).toContain("demo · turn 3");
+  // a new turn reaches the strip through the turns slice
+  act(() =>
+    t.push({
+      type: "state",
+      sub: "main",
+      slice: "turns",
+      delta: { op: "upsert", key: "4", value: { turn: 4 } },
+    }),
+  );
+  expect(screen.getByTestId("strip").textContent).toContain("demo · turn 4");
   expect(frameViews()).toEqual([
     "commands",
     "diffs",
@@ -104,6 +118,21 @@ test("zoom and back keep the tree", () => {
     document.querySelectorAll<HTMLElement>(".leaf"),
   ).filter((l) => l.style.display === "none");
   expect(hidden.length).toBe(5);
+  // the zoomed leaf fills the board: every split part on its way is 100 %, the
+  // others are hidden, and no divider is left inside the zoom
+  let el = document.querySelector<HTMLElement>(
+    `.leaf[data-path="${zoomed}"]`,
+  )!.parentElement;
+  while (el && !el.classList.contains("board")) {
+    if (el.classList.contains("split-part")) {
+      expect(el.style.flexBasis).toBe("100%");
+      const other = Array.from(el.parentElement!.children).find(
+        (c) => c !== el && c.classList.contains("split-part"),
+      ) as HTMLElement;
+      expect(other.style.display).toBe("none");
+    }
+    el = el.parentElement;
+  }
   act(() => void fireEvent.keyDown(window, { key: "Escape" }));
   expect(useUi.getState().zoomed).toBeNull();
   expect(useUi.getState().tree).toBe(before);
@@ -166,4 +195,79 @@ test("the saved layout is loaded and changes are saved as last", async () => {
     }),
   );
   expect(frameViews()).toEqual(["commands", "cost"]);
+});
+
+test("the edge: accent for 5 s after live data, red on alert, unread dot", () => {
+  vi.useFakeTimers();
+  try {
+    let alarm = false;
+    register({
+      ...quiet("commands"),
+      manifest: { ...quiet("commands").manifest, slices: ["calls"] },
+      alert: () => alarm,
+    });
+    render(<Shell />);
+    const pane = () => document.querySelector('[data-view="commands"]')!;
+    expect(pane().className).toContain("edge-quiet");
+    // a snapshot is history: no accent
+    act(() =>
+      useBoard.setState((s) =>
+        applyFrameTo(s, {
+          type: "state",
+          sub: "main",
+          slice: "calls",
+          snapshot: { calls: [] },
+        }),
+      ),
+    );
+    expect(pane().className).toContain("edge-quiet");
+    act(() =>
+      useBoard.setState((s) =>
+        applyFrameTo(s, {
+          type: "state",
+          sub: "main",
+          slice: "calls",
+          delta: { op: "upsert", key: "a", value: { id: "a" } },
+        }),
+      ),
+    );
+    expect(pane().className).toContain("edge-recent");
+    act(() => void vi.advanceTimersByTime(5001));
+    expect(pane().className).toContain("edge-quiet");
+    alarm = true;
+    act(() => useBoard.setState({ status: null }));
+    expect(pane().className).toContain("edge-alert");
+    // the pane is focused at the start, so nothing is unread; focus another one
+    act(() => useUi.setState({ focused: "sf" }));
+    act(() =>
+      useBoard.setState((s) =>
+        applyFrameTo(s, {
+          type: "state",
+          sub: "main",
+          slice: "calls",
+          delta: { op: "upsert", key: "b", value: { id: "b" } },
+        }),
+      ),
+    );
+    expect(pane().querySelector(".unread-dot")).toBeTruthy();
+    act(() =>
+      useUi.setState({ focused: leaves(useUi.getState().tree)[0].path }),
+    );
+    expect(pane().querySelector(".unread-dot")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("disconnected: the strip says so with the last update", () => {
+  render(<Shell />);
+  act(() =>
+    useBoard.setState({ connection: "open", lastUpdate: Date.now() - 12_000 }),
+  );
+  act(() => useBoard.setState({ connection: "closed" }));
+  expect(screen.getByTestId("strip").textContent).toContain(
+    "disconnected · last update 12s ago",
+  );
+  act(() => useBoard.setState({ connection: "open" }));
+  expect(screen.getByTestId("strip").textContent).not.toContain("disconnected");
 });

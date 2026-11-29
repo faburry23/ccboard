@@ -1,5 +1,6 @@
 // The one way the board talks to the core: frames over a WebSocket (PLAN 4.1). Panes
 // never use this; the shell sends what they ask for.
+import type { Connection } from "../store/store";
 import type { ClientFrame, ServerFrame } from "../store/types";
 
 export interface Transport {
@@ -10,7 +11,7 @@ export interface Transport {
   /** Every frame from the server. */
   onFrame(cb: (frame: ServerFrame) => void): () => void;
   /** Connection changes. */
-  onState(cb: (state: "connecting" | "open" | "closed") => void): () => void;
+  onState(cb: (state: Connection) => void): () => void;
   /** Stop for good. */
   close(): void;
 }

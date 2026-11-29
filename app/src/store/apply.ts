@@ -36,6 +36,7 @@ export function applyFrame(
           meta: f.meta,
           none: null,
           slices: {},
+          changed: {},
           events: [],
           tailSeq: 0,
           loading: true,
@@ -74,24 +75,35 @@ export function applyFrame(
         ...touched,
         events: withEvents(s.events, f.events),
         tailSeq: tail(f.events, s.tailSeq),
+        changed: f.replay ? s.changed : { ...s.changed, events: now },
       };
     case "state": {
       if (!isSlice(f.slice)) return touched;
       const next = f.delta
         ? applyDelta(f.slice, s.slices[f.slice] ?? null, f.delta)
         : fromSnapshot(f.slice, f.snapshot);
-      return { ...touched, slices: { ...s.slices, [f.slice]: next } };
-    }
-    case "status":
       return {
         ...touched,
-        status: {
-          state: f.state,
-          detail: f.detail,
-          since: f.since,
-          doing: f.doing,
-        },
+        slices: { ...s.slices, [f.slice]: next },
+        // a snapshot is the past; only a delta is something that just arrived
+        changed: f.delta ? { ...s.changed, [f.slice]: now } : s.changed,
       };
+    }
+    case "status": {
+      const status = {
+        state: f.state,
+        detail: f.detail,
+        since: f.since,
+        doing: f.doing,
+      };
+      // the server repeats the status every 5 s: an unchanged one re-renders nothing
+      const same =
+        s.status != null &&
+        (Object.keys(status) as (keyof typeof status)[]).every(
+          (k) => s.status?.[k] === status[k],
+        );
+      return same ? touched : { ...touched, status };
+    }
     case "select":
       return {
         ...touched,

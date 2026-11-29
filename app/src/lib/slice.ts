@@ -13,11 +13,13 @@ export function useEntries<T>(name: SliceName): T[] {
   return entries<T>(useBoard((s) => s.slices[name] ?? null));
 }
 
+const NO_FIELDS: Record<string, unknown> = Object.freeze({});
+
 /** A keyed slice's other fields (counts and the like). */
 export function useRest(name: SliceName): Record<string, unknown> {
   return useBoard(
     (s) =>
       (s.slices[name] as { rest?: Record<string, unknown> } | undefined)
-        ?.rest ?? {},
+        ?.rest ?? NO_FIELDS,
   );
 }

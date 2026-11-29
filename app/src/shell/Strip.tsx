@@ -3,6 +3,7 @@
 // nothing moves unless Claude is working.
 import { useEffect, useState } from "react";
 
+import { entries } from "../store/slices";
 import { useBoard } from "../store/store";
 import type { LiveState } from "../store/types";
 
@@ -28,17 +29,37 @@ export function Strip() {
   const session = useBoard((s) => s.session);
   const meta = useBoard((s) => s.meta);
   const none = useBoard((s) => s.none);
+  const lastTurn = useBoard((s) =>
+    Math.max(
+      0,
+      ...entries<{ turn?: number }>(s.slices.turns ?? null).map(
+        (t) => t.turn ?? 0,
+      ),
+    ),
+  );
+  const connection = useBoard((s) => s.connection);
+  // read only while offline: it changes with every frame
+  const lastUpdate = useBoard((s) =>
+    s.connection === "open" ? null : s.lastUpdate,
+  );
+  const offline = connection !== "open";
   const state: LiveState = status?.state ?? "not_running";
   const working = state === "working";
+  const ticking = working || (offline && connection !== "refused");
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!working) return; // idle looks idle: no timer
+    if (!ticking) return; // idle looks idle: no timer
+    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [working]);
+  }, [ticking]);
   const [icon, word] = WORDS[state];
   const project = (session?.cwd ?? "").split("/").filter(Boolean).pop() ?? "";
-  const turns = typeof meta.turns === "number" ? meta.turns : 0;
+  // the session's meta is sent once; the turns slice grows as turns start
+  const turns = Math.max(
+    typeof meta.turns === "number" ? meta.turns : 0,
+    lastTurn,
+  );
   return (
     <div className={`strip state-${state}`} data-testid="strip">
       <span className="strip-state">
@@ -49,6 +70,15 @@ export function Strip() {
       ) : null}
       {status?.doing && (working || state === "needs_approval") ? (
         <span className="strip-doing"> · {status.doing}</span>
+      ) : null}
+      {offline ? (
+        <span className="strip-offline">
+          {" "}
+          {connection === "refused"
+            ? " · refused: open the address the server printed"
+            : " · disconnected"}
+          {lastUpdate ? ` · last update ${elapsed(lastUpdate, now)} ago` : ""}
+        </span>
       ) : null}
       <span className="strip-where">
         {none

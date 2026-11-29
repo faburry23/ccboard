@@ -8,10 +8,12 @@ import {
   type ReactNode,
 } from "react";
 
+import { useEdge } from "../lib/edge";
 import { useFollowState } from "../lib/follow";
 import { hint } from "../lib/keys";
 import { LeafContext, PANE_KEY } from "../lib/paneKeys";
-import { PaneFrame, type Edge } from "../shell/PaneFrame";
+import { PANES } from "../panes/registry";
+import { PaneFrame } from "../shell/PaneFrame";
 import { useBoardApi } from "../shell/context";
 import { useBoard } from "../store/store";
 import { toggleZoom, useUi } from "../store/ui";
@@ -91,7 +93,7 @@ function Leaf({
   );
   const setFilter = (text: string) =>
     useUi.setState((s) => ({ filters: { ...s.filters, [path]: text } }));
-  const edge: Edge = "quiet";
+  const { edge, unread } = useEdge(PANES[view], focused || zoomed);
   return (
     <div
       ref={ref}
@@ -104,6 +106,7 @@ function Leaf({
           view={view}
           size={size}
           edge={edge}
+          unread={unread}
           onFocus={() => useUi.setState({ focused: path })}
           onTitleDoubleClick={() => toggleZoom(path)}
           pane={{
@@ -189,24 +192,45 @@ function Divider({
 function Node({
   node,
   path,
+  zoomed,
   sizes,
 }: {
   node: LayoutNode;
   path: Path;
+  zoomed: Path | null;
   sizes?: Record<Path, { w: number; h: number }>;
 }): ReactNode {
   if (!isSplit(node))
     return <Leaf path={path} view={node.view} sizeOverride={sizes?.[path]} />;
-  const style = { flexBasis: `${node.size * 100}%` };
-  const rest = { flexBasis: `${(1 - node.size) * 100}%` };
+  // zoomed: the part on the way to the zoomed leaf fills the split, the other hides
+  const inside = zoomed != null && zoomed.startsWith(path) && zoomed !== path;
+  const toFirst = inside && zoomed[path.length] === "f";
+  const toSecond = inside && zoomed[path.length] === "s";
+  const part = (share: number, show: boolean, fill: boolean) =>
+    show
+      ? { flexBasis: fill ? "100%" : `${share * 100}%` }
+      : { display: "none" };
   return (
     <div className={`split split-${node.split}`}>
-      <div className="split-part" style={style}>
-        <Node node={node.first} path={path + "f"} sizes={sizes} />
+      <div className="split-part" style={part(node.size, !toSecond, toFirst)}>
+        <Node
+          node={node.first}
+          path={path + "f"}
+          zoomed={zoomed}
+          sizes={sizes}
+        />
       </div>
-      <Divider path={path} direction={node.split} />
-      <div className="split-part" style={rest}>
-        <Node node={node.second} path={path + "s"} sizes={sizes} />
+      {inside ? null : <Divider path={path} direction={node.split} />}
+      <div
+        className="split-part"
+        style={part(1 - node.size, !toFirst, toSecond)}
+      >
+        <Node
+          node={node.second}
+          path={path + "s"}
+          zoomed={zoomed}
+          sizes={sizes}
+        />
       </div>
     </div>
   );
@@ -223,7 +247,12 @@ export function Board({
   const zoomedNode = zoomed != null ? nodeAt(tree, zoomed) : null;
   return (
     <div className={`board${zoomedNode ? " zoomed" : ""}`} data-testid="board">
-      <Node node={tree} path="" sizes={sizes} />
+      <Node
+        node={tree}
+        path=""
+        zoomed={zoomedNode ? zoomed : null}
+        sizes={sizes}
+      />
     </div>
   );
 }

@@ -4,10 +4,9 @@
 // and an error boundary so a pane that throws never takes the board down.
 import { Component, type ReactNode } from "react";
 
+import type { Edge } from "../lib/edge";
 import { PANES } from "../panes/registry";
 import type { PaneProps } from "../panes/types";
-
-export type Edge = "quiet" | "recent" | "alert";
 
 class Boundary extends Component<
   { children: ReactNode; name: string },
@@ -42,6 +41,8 @@ export interface FrameProps {
   view: string;
   size: { w: number; h: number };
   edge: Edge;
+  /** Data arrived since the pane was last focused. */
+  unread?: boolean;
   pane: Omit<PaneProps, "mode">;
   onTitleDoubleClick?: () => void;
   onFocus?: () => void;
@@ -62,6 +63,7 @@ export function PaneFrame({
   view,
   size,
   edge,
+  unread,
   pane,
   onTitleDoubleClick,
   onFocus,
@@ -79,7 +81,15 @@ export function PaneFrame({
       onClick={() => mode === "tile" && module && onTitleDoubleClick?.()}
     >
       <header className="pane-title" onDoubleClick={onTitleDoubleClick}>
-        <span className="pane-name">{title}</span>
+        <span className="pane-name">
+          {title}
+          {unread ? (
+            <span className="unread-dot" title="new since you last looked">
+              {" "}
+              ●
+            </span>
+          ) : null}
+        </span>
         <span className="pane-counters">
           {module?.Counters ? <module.Counters /> : null}
         </span>

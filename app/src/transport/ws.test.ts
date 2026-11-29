@@ -10,7 +10,7 @@ class FakeSocket {
   sent: string[] = [];
   onopen: (() => void) | null = null;
   onmessage: ((m: { data: string }) => void) | null = null;
-  onclose: (() => void) | null = null;
+  onclose: ((e: { code: number }) => void) | null = null;
   onerror: (() => void) | null = null;
   constructor(public url: string) {
     FakeSocket.made.push(this);
@@ -22,9 +22,9 @@ class FakeSocket {
   send(text: string) {
     this.sent.push(text);
   }
-  close() {
+  close(code = 1006) {
     this.readyState = 3;
-    this.onclose?.();
+    this.onclose?.({ code });
   }
 }
 
@@ -94,6 +94,16 @@ test("a closed socket reconnects with backoff", () => {
   ]);
   t.close();
   expect(FakeSocket.made.length).toBe(3);
+});
+
+test("a refused token (4403) stops reconnecting", () => {
+  const { t, timers } = setup();
+  const states: string[] = [];
+  t.onState((s) => states.push(s));
+  t.connect();
+  FakeSocket.made[0].close(4403);
+  expect(states).toEqual(["connecting", "refused"]);
+  expect(timers.filter((x) => x.ms !== 20_000)).toEqual([]);
 });
 
 test("the token moves from the address to sessionStorage", () => {

@@ -17,7 +17,8 @@ export interface Selection {
   origin: string;
 }
 
-export type Connection = "connecting" | "open" | "closed";
+/** "refused": the server closed with 4403 (a token from before it restarted). */
+export type Connection = "connecting" | "open" | "closed" | "refused";
 
 export interface BoardState {
   slices: Partial<Record<SliceName, SliceValue>>;
@@ -37,6 +38,8 @@ export interface BoardState {
   connection: Connection;
   /** When the last frame arrived (ms since 1970). */
   lastUpdate: number | null;
+  /** When live data last arrived, by slice name and "events" (not history or replay). */
+  changed: Record<string, number>;
   /** Bumped on a session switch: panes reset. */
   generation: number;
   notes: string;
@@ -62,6 +65,7 @@ export const initialState = (): BoardState => ({
   selection: null,
   connection: "connecting",
   lastUpdate: null,
+  changed: {},
   generation: 0,
   notes: "",
   marks: [],

@@ -55,12 +55,9 @@ function Entry({
       {note ? <div className="note">{note}</div> : null}
       <div className="call-head">
         {mark}
-        {GLYPH[c.status]} {c.name === "Bash" ? "$ " : `${c.name} `}
-        <code>
-          {c.name === "Bash"
-            ? command.join("\n")
-            : c.summary.replace(/^\$ /, "")}
-        </code>
+        {GLYPH[c.status]} {c.name === "Bash" ? "$ " : ""}
+        {/* a summary already starts with the tool's label ("Edit …/a.py") */}
+        <code>{c.name === "Bash" ? command.join("\n") : c.summary}</code>
         {!open && lines.length > COMMAND_LINES ? (
           <span className="dim">
             {" "}

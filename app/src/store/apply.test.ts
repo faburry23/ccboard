@@ -317,3 +317,19 @@ describe("each frame type", () => {
     expect(s.lastUpdate).toBe(1000);
   });
 });
+
+test("a repeated status keeps the same object", () => {
+  const frame = {
+    type: "status" as const,
+    sub: "main",
+    state: "your_turn" as const,
+    detail: null,
+    since: 5,
+    doing: "",
+  };
+  const s1 = { ...initialState(), ...applyFrame(initialState(), frame, 1) };
+  const s2 = { ...s1, ...applyFrame(s1, frame, 2) };
+  expect(s2.status).toBe(s1.status);
+  const s3 = { ...s2, ...applyFrame(s2, { ...frame, state: "working" }, 3) };
+  expect(s3.status?.state).toBe("working");
+});
