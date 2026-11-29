@@ -29,6 +29,8 @@ export interface WsOptions {
   url: string;
   token: string;
   subscribe: ClientFrame;
+  /** Frames sent after subscribe on every connection (the app: close stale page webviews). */
+  then?: ClientFrame[];
   /** For tests: a WebSocket class and timers. */
   socket?: typeof WebSocket;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -63,6 +65,7 @@ export class WsTransport implements Transport {
         }),
       );
       ws.send(JSON.stringify(this.o.subscribe));
+      for (const f of this.o.then ?? []) ws.send(JSON.stringify(f));
       this.emitState("open");
       this.schedulePing();
     };

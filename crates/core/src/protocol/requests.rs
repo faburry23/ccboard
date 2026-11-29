@@ -208,6 +208,10 @@ impl Inner {
                     .shell
                     .save_file(&s("name"), s("content").as_bytes());
             }
+            "page" => match page_op(args) {
+                Some((id, op)) => self.cfg.shell.page(&id, op),
+                None => return error("bad_shell", "refused page action", None),
+            },
             _ => {
                 return error(
                     "bad_shell",
@@ -218,4 +222,42 @@ impl Inner {
         }
         ServerFrame::Pong
     }
+}
+
+/// A web page pane's action from its frame's args: `{id, op, url?, x?, y?, w?, h?}`. None
+/// for a bad id, an unknown op, or an address that is not http or https.
+fn page_op(args: &serde_json::Value) -> Option<(String, crate::shell::PageOp)> {
+    use crate::shell::PageOp;
+    let id = args.get("id")?.as_str()?;
+    let good = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    if id.is_empty() || id.len() > 40 || !id.chars().all(good) {
+        return None;
+    }
+    let n = |k: &str| {
+        args.get(k)
+            .and_then(|v| v.as_f64())
+            .filter(|v| v.is_finite())
+    };
+    let op = match args.get("op")?.as_str()? {
+        "show" => {
+            let url = args.get("url")?.as_str()?;
+            if !(url.starts_with("https://") || url.starts_with("http://")) {
+                return None;
+            }
+            PageOp::Show {
+                url: url.to_string(),
+                x: n("x")?,
+                y: n("y")?,
+                w: n("w")?.max(1.0),
+                h: n("h")?.max(1.0),
+            }
+        }
+        "hide" => PageOp::Hide,
+        "close" => PageOp::Close,
+        "back" => PageOp::Back,
+        "reload" => PageOp::Reload,
+        "close_all" => PageOp::CloseAll,
+        _ => return None,
+    };
+    Some((id.to_string(), op))
 }

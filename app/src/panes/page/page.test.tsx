@@ -1,0 +1,108 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
+
+import { BoardContext } from "../../shell/context";
+import { Shell } from "../../shell/Shell";
+import { useBoard } from "../../store/store";
+import type { ClientFrame } from "../../store/types";
+import { useUi } from "../../store/ui";
+import { FULL, TILE, reset } from "../../test/board";
+import "..";
+import { pageUrl } from ".";
+
+afterEach(() => {
+  reset();
+  window.history.replaceState(null, "", "/");
+});
+
+function board(size = FULL, args: Record<string, unknown> = {}) {
+  const sent: ClientFrame[] = [];
+  useBoard.setState({ connection: "open" });
+  useUi.setState({ tree: { view: "page", args }, focused: "" });
+  render(
+    <BoardContext.Provider
+      value={{
+        send: (f) => void sent.push(f),
+        copy: () => {},
+        history: async () => [],
+      }}
+    >
+      <Shell sizes={{ "": size }} />
+    </BoardContext.Provider>,
+  );
+  return sent;
+}
+const pages = (sent: ClientFrame[]) =>
+  sent
+    .filter((f) => f.type === "shell" && f.action === "page")
+    .map((f) => (f.args as { op: string }).op);
+const type = (text: string) => {
+  const box = screen.getByLabelText("address");
+  fireEvent.change(box, { target: { value: text } });
+  fireEvent.submit(box.closest("form")!);
+};
+
+test("addresses: https added, only http and https, never the board itself", () => {
+  expect(pageUrl("example.com/docs", "http://127.0.0.1:5")).toBe(
+    "https://example.com/docs",
+  );
+  expect(pageUrl("http://localhost:3000/", "http://127.0.0.1:5")).toBe(
+    "http://localhost:3000/",
+  );
+  expect(pageUrl("javascript:alert(1)", "http://127.0.0.1:5")).toBeNull();
+  expect(pageUrl("file:///etc/passwd", "http://127.0.0.1:5")).toBeNull();
+  expect(
+    pageUrl("http://127.0.0.1:5/?token=x", "http://127.0.0.1:5"),
+  ).toBeNull();
+  expect(pageUrl("  ", "http://127.0.0.1:5")).toBeNull();
+});
+
+test("browser tab: a sandboxed iframe, kept in the layout; back; unloaded when hidden", () => {
+  board();
+  type("www.youtube.com/embed/abc");
+  const frame = () => document.querySelector(".page-slot iframe");
+  expect(frame()?.getAttribute("src")).toBe(
+    "https://www.youtube.com/embed/abc",
+  );
+  expect(frame()?.getAttribute("sandbox")).not.toContain("top-navigation");
+  expect(useUi.getState().tree).toEqual({
+    view: "page",
+    args: { url: "https://www.youtube.com/embed/abc" },
+  });
+  type("example.com");
+  expect(frame()?.getAttribute("src")).toBe("https://example.com/");
+  act(() => void fireEvent.click(screen.getByLabelText("back")));
+  expect(frame()?.getAttribute("src")).toBe(
+    "https://www.youtube.com/embed/abc",
+  );
+  type("javascript:alert(1)");
+  expect(screen.getByText(/not an http or https address/)).toBeTruthy();
+  act(() => useUi.setState({ windowVisible: false }));
+  expect(frame()).toBeNull(); // hidden: the page is gone, its memory with it
+});
+
+test("a small pane shows the address and loads nothing", () => {
+  board(TILE, { url: "https://example.com/" });
+  expect(document.querySelector(".page-tile")?.textContent).toContain(
+    "example.com",
+  );
+  expect(document.querySelector("iframe")).toBeNull();
+});
+
+test("desktop app: the app's webview is shown over the pane, hidden under the menu, closed when hidden", () => {
+  window.history.replaceState(null, "", "/?app=1");
+  const sent = board(FULL, { url: "https://example.com/" });
+  expect(document.querySelector("iframe")).toBeNull();
+  const show = sent.find(
+    (f) => f.action === "page" && (f.args as { op: string }).op === "show",
+  );
+  expect(show?.args).toMatchObject({ url: "https://example.com/" });
+  act(() => useUi.setState({ menu: true }));
+  expect(pages(sent).slice(-1)[0]).toBe("hide");
+  act(() => useUi.setState({ menu: false }));
+  expect(pages(sent).slice(-1)[0]).toBe("show");
+  act(() => void fireEvent.click(screen.getByLabelText("reload")));
+  expect(pages(sent).slice(-1)[0]).toBe("reload");
+  act(() => useUi.setState({ windowVisible: false }));
+  expect(pages(sent).slice(-1)[0]).toBe("close");
+});

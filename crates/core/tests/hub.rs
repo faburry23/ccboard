@@ -831,9 +831,12 @@ fn a_change_from_an_archived_session_is_rebuilt_for_the_history_pane() {
     assert_eq!(escape[0]["files"], json!([]));
 }
 
-/// A shell that keeps the notifications it was asked to show.
+/// A shell that keeps the notifications it was asked to show, and the page actions.
 #[derive(Default)]
-struct Notes(Mutex<Vec<(String, String, String)>>);
+struct Notes(
+    Mutex<Vec<(String, String, String)>>,
+    Mutex<Vec<(String, ccboard_core::shell::PageOp)>>,
+);
 
 impl Shell for Notes {
     fn notify(&self, title: &str, body: &str, session: &str, _turn: u32) {
@@ -847,6 +850,60 @@ impl Shell for Notes {
     fn save_file(&self, _name: &str, _content: &[u8]) -> std::io::Result<Option<PathBuf>> {
         Ok(None)
     }
+    fn page(&self, id: &str, op: ccboard_core::shell::PageOp) {
+        self.1.lock().unwrap().push((id.into(), op));
+    }
+}
+
+#[test]
+fn page_actions_reach_the_shell_and_bad_ones_are_refused() {
+    use ccboard_core::shell::PageOp;
+    let s = setup();
+    let notes = Arc::new(Notes::default());
+    let hub = Hub::new(HubConfig {
+        dirs: s.dirs.clone(),
+        project: s.project.clone(),
+        record: false,
+        shell: notes.clone(),
+    });
+    let (id, rx) = hub.connect();
+    drain(&rx); // the welcome
+    let send = |args: Value| {
+        hub.receive(
+            id,
+            &json!({"type": "shell", "action": "page", "args": args}).to_string(),
+        );
+        drain(&rx)
+    };
+    let show = json!({"id": "p1", "op": "show", "url": "https://www.youtube.com/embed/x",
+        "x": 10, "y": 20, "w": 300, "h": 200});
+    assert_eq!(send(show)[0]["type"], "pong");
+    assert_eq!(send(json!({"id": "p1", "op": "back"}))[0]["type"], "pong");
+    for bad in [
+        json!({"id": "p1", "op": "show", "url": "file:///etc/passwd", "x": 0, "y": 0, "w": 1, "h": 1}),
+        json!({"id": "../x", "op": "close"}),
+        json!({"id": "p1", "op": "eval"}),
+        json!({"id": "p1", "op": "show", "url": "https://a.b"}),
+    ] {
+        assert_eq!(send(bad)[0]["code"], "bad_shell");
+    }
+    let got = notes.1.lock().unwrap().clone();
+    assert_eq!(
+        got,
+        [
+            (
+                "p1".to_string(),
+                PageOp::Show {
+                    url: "https://www.youtube.com/embed/x".into(),
+                    x: 10.0,
+                    y: 20.0,
+                    w: 300.0,
+                    h: 200.0
+                }
+            ),
+            ("p1".to_string(), PageOp::Back)
+        ]
+    );
 }
 
 #[test]

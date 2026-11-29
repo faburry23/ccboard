@@ -5,11 +5,14 @@
 //! handlers on the main thread take that lock too: so nothing here waits for the main
 //! thread. Each action is handed to it (or to the dialog's callback) and returns at once.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use ccboard_core::follow::LiveState;
-use ccboard_core::shell::Shell;
-use tauri::{AppHandle, Manager};
+use ccboard_core::shell::{PageOp, Shell};
+use tauri::webview::WebviewBuilder;
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
@@ -83,4 +86,90 @@ impl Shell for AppShell {
         });
         Ok(None)
     }
+
+    /// A web page pane's child webview over its leaf (step 4.3). Its label is
+    /// `page-<id>`; it gets no IPC (no capability names it, and its pages are remote).
+    fn page(&self, id: &str, op: PageOp) {
+        let app = self.app.clone();
+        let label = format!("{PAGE}{id}");
+        let _ = self
+            .app
+            .run_on_main_thread(move || page_on_main(&app, &label, op));
+    }
+}
+
+/// The label prefix of the web page panes' webviews.
+const PAGE: &str = "page-";
+
+/// On the main thread, where `add_child` runs at once instead of waiting for it.
+fn page_on_main(app: &AppHandle, label: &str, op: PageOp) {
+    let existing = app.get_webview(label);
+    match op {
+        PageOp::Show { url, x, y, w, h } => {
+            let Ok(parsed) = url.parse::<tauri::Url>() else {
+                return;
+            };
+            if let Some(view) = existing {
+                let _ = view.set_position(LogicalPosition::new(x, y));
+                let _ = view.set_size(LogicalSize::new(w, h));
+                if asked(label, Some(&url)) {
+                    let _ = view.navigate(parsed);
+                }
+                let _ = view.show();
+            } else if let Some(window) = app.get_window("main") {
+                asked(label, Some(&url));
+                let builder = WebviewBuilder::new(label, WebviewUrl::External(parsed));
+                let _ =
+                    window.add_child(builder, LogicalPosition::new(x, y), LogicalSize::new(w, h));
+            }
+        }
+        PageOp::Hide => {
+            if let Some(view) = existing {
+                let _ = view.hide();
+            }
+        }
+        PageOp::Close => {
+            asked(label, None);
+            if let Some(view) = existing {
+                let _ = view.close();
+            }
+        }
+        PageOp::Back => {
+            if let Some(view) = existing {
+                let _ = view.eval("history.back()");
+            }
+        }
+        PageOp::Reload => {
+            if let Some(view) = existing {
+                let _ = view.reload();
+            }
+        }
+        PageOp::CloseAll => {
+            for (name, view) in app.webviews() {
+                if name.starts_with(PAGE) {
+                    asked(&name, None);
+                    let _ = view.close();
+                }
+            }
+        }
+    }
+}
+
+thread_local! {
+    /// The address the board last asked each page webview for (main thread only). The
+    /// page may have moved on from it (a link clicked inside); moving or resizing the pane
+    /// sends the same address again and must not take the page back.
+    static ASKED: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
+}
+
+/// Remember what the board asked a webview to show (None: forget it); true when the
+/// address is new.
+fn asked(label: &str, url: Option<&str>) -> bool {
+    ASKED.with(|m| {
+        let mut m = m.borrow_mut();
+        match url {
+            Some(url) => m.insert(label.to_string(), url.to_string()).as_deref() != Some(url),
+            None => m.remove(label).is_some(),
+        }
+    })
 }

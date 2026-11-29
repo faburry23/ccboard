@@ -18,3 +18,4 @@ import "./notes";
 import "./files";
 import "./history";
 import "./messages";
+import "./page";

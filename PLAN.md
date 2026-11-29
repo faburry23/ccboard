@@ -1346,6 +1346,16 @@ One line per decision the plan did not make: date, step, decision, why.
 - 2026-11-29 · additions 9.5 · Owner: unverified claims do not notify and there is no
   `notify.claim` setting: claims are frequent and not urgent; a banner each time would drown
   the useful ones. They stay in the errors pane and colour its edge.
+- 2026-11-30 · 4.3 · The web pane's view id is `page` ("Web page"): `web` is already the
+  WebFetch/WebSearch pane. In the desktop app the page is a child webview (Tauri feature
+  `unstable`, `Window::add_child`) driven through the `shell` frame's `page` action (show with
+  the leaf's rectangle, hide under a menu or screen, close when hidden or gone, back, reload,
+  close_all on every new connection), so the board still uses no Tauri IPC; its label is
+  `page-<id>`, no capability names it and its pages are remote, so it gets no IPC. In a browser
+  tab the page is an iframe (`allow-scripts allow-same-origin`, which is safe only because the
+  board's own origin is refused as an address). The address is kept in the leaf's `args`
+  (PaneProps gained `args` and `setArgs`), so it is saved with the layout. Back in a browser
+  tab steps through the addresses typed (a framed page's history is out of reach).
 
 ## Appendix A — events
 

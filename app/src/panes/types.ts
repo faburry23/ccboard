@@ -39,6 +39,9 @@ export interface PaneProps {
   following: boolean;
   pause(): void;
   follow(): void;
+  /** The leaf's own settings, saved with the layout (the web page pane's address). */
+  args: Record<string, unknown>;
+  setArgs(args: Record<string, unknown>): void;
 }
 
 export interface PaneModule {

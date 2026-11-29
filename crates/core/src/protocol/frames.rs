@@ -264,7 +264,7 @@ pub enum ClientFrame {
     },
     /// A native action through the Shell trait.
     Shell {
-        /// `notify`, `open_url` or `save`.
+        /// `notify`, `open_url`, `save` or `page` (a web page pane's webview).
         action: String,
         /// The action's arguments.
         #[serde(default)]

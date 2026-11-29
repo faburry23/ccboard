@@ -18,7 +18,14 @@ import { PaneFrame, modeFor } from "../shell/PaneFrame";
 import { useBoardApi } from "../shell/context";
 import { useBoard, type Selection } from "../store/store";
 import { toggleZoom, useUi } from "../store/ui";
-import { isSplit, nodeAt, withSize, type LayoutNode, type Path } from "./tree";
+import {
+  isSplit,
+  nodeAt,
+  replaceAt,
+  withSize,
+  type LayoutNode,
+  type Path,
+} from "./tree";
 
 export const MIN_LEAF = { w: 120, h: 80 };
 
@@ -42,13 +49,17 @@ export function useSize<T extends HTMLElement>(): [
   return [ref, size];
 }
 
+const NO_ARGS: Record<string, unknown> = Object.freeze({});
+
 function Leaf({
   path,
   view,
+  args = NO_ARGS,
   sizeOverride,
 }: {
   path: Path;
   view: string;
+  args?: Record<string, unknown>;
   sizeOverride?: { w: number; h: number };
 }) {
   const [ref, measured] = useSize<HTMLDivElement>();
@@ -155,6 +166,11 @@ function Leaf({
             following,
             pause,
             follow,
+            args,
+            setArgs: (next: Record<string, unknown>) =>
+              useUi.setState((s) => ({
+                tree: replaceAt(s.tree, path, { view, args: next }),
+              })),
           }}
         />
         {filterOpen ? (
@@ -236,7 +252,14 @@ function Node({
   sizes?: Record<Path, { w: number; h: number }>;
 }): ReactNode {
   if (!isSplit(node))
-    return <Leaf path={path} view={node.view} sizeOverride={sizes?.[path]} />;
+    return (
+      <Leaf
+        path={path}
+        view={node.view}
+        args={node.args}
+        sizeOverride={sizes?.[path]}
+      />
+    );
   // zoomed: the part on the way to the zoomed leaf fills the split, the other hides
   const inside = zoomed != null && zoomed.startsWith(path) && zoomed !== path;
   const toFirst = inside && zoomed[path.length] === "f";
