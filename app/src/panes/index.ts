@@ -11,4 +11,5 @@ import "./cost";
 import "./web";
 import "./tasks";
 import "./git";
+import "./timeline";
 import "./messages";

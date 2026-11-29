@@ -531,3 +531,70 @@ a {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.tl-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tl-row.selected {
+  background: var(--panel-2);
+}
+.tl-n {
+  width: 3ch;
+  text-align: right;
+}
+.tl-d {
+  width: 7ch;
+  text-align: right;
+}
+.tl-bar {
+  display: flex;
+  flex: 0 0 40%;
+  height: 10px;
+}
+.tl-p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tl-seg {
+  height: 100%;
+}
+.tl-key {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+}
+.tl-model {
+  background: var(--find-secret);
+}
+.tl-bash {
+  background: var(--accent);
+}
+.tl-edit {
+  background: var(--state-working);
+}
+.tl-read {
+  background: var(--state-yours);
+}
+.tl-web {
+  background: var(--state-input);
+}
+.tl-other {
+  background: var(--fg-muted);
+}
+.tl-wait {
+  background: var(--panel-2);
+  outline: 1px dashed var(--border);
+}
+.timeline-tile .tl-bar {
+  flex: none;
+  display: flex;
+  width: 100%;
+  margin: 4px 0;
+}
+.tl-legend {
+  color: var(--fg-muted);
+  font-size: 0.9em;
+}
