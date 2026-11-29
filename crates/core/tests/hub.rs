@@ -494,3 +494,63 @@ fn system_samples_only_while_asked() {
     assert!(!types(&drain(&rx)).contains(&"system".to_string()));
     let _ = ServerFrame::Pong;
 }
+
+#[test]
+fn git_is_read_for_a_new_session_and_after_tool_results_only() {
+    let s = setup();
+    let git = |args: &[&str]| {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&s.project)
+            .args(args)
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok, "git {args:?}");
+    };
+    git(&["init", "-q", "-b", "trunk"]);
+    std::fs::write(s.project.join("a.txt"), "x\n").unwrap();
+    // the session's folder is the repository
+    let text = std::fs::read_to_string(fixtures().join("mixed.jsonl")).unwrap();
+    let cwd = s.project.to_string_lossy();
+    let log = s.logs().join("s1.jsonl");
+    std::fs::write(&log, text.replace("/Users/dev/demo", &cwd)).unwrap();
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    let t0 = Instant::now();
+    hub.tick_at(t0);
+    let git_frames = |frames: &[Value]| -> Vec<Value> {
+        frames
+            .iter()
+            .filter(|f| f["type"] == "state" && f["slice"] == "git" && f["delta"].is_object())
+            .cloned()
+            .collect()
+    };
+    let first = git_frames(&drain(&rx));
+    assert_eq!(first.len(), 1, "read once for the new session");
+    assert_eq!(first[0]["delta"]["value"]["branch"], "trunk");
+    let path = first[0]["delta"]["value"]["dirty"][0]["path"]
+        .as_str()
+        .unwrap();
+    assert!(path.ends_with("/a.txt"), "{path}");
+    // nothing happened: git is not run again
+    hub.tick_at(t0 + Duration::from_secs(10));
+    assert!(git_frames(&drain(&rx)).is_empty());
+    // a tool result: read again (at most every GIT_EVERY)
+    let call = json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "g1", "name": "Bash", "input": {"command": "touch b.txt"}}]}});
+    let result = json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "g1", "content": ""}]}});
+    std::fs::write(s.project.join("b.txt"), "").unwrap();
+    append(&log, format!("{call}\n{result}\n").as_bytes());
+    hub.tick_at(t0 + Duration::from_secs(20));
+    let again = git_frames(&drain(&rx));
+    assert_eq!(again.len(), 1);
+    assert_eq!(
+        again[0]["delta"]["value"]["dirty"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+}

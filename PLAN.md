@@ -1250,6 +1250,10 @@ One line per decision the plan did not make: date, step, decision, why.
   send `select` like a click.
 - 2026-11-28 · 3.4 · The to-dos sort (Appendix D "sort") gets the pane key `todo_sort`, default
   `o`: the reference's `s` is the board's `sessions` key here (rule 2 of 3.4).
+- 2026-11-28 · audit (2.2) · The hub reads git for a session when its follower starts and after
+  a batch with a tool result, at most every 2 s, never during replay or while nothing happens
+  (the reference polled every 5 s; this keeps an idle board at 0 % CPU). A commit the user makes
+  while Claude is idle shows after Claude's next tool result.
 
 ---
 

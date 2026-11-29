@@ -1458,6 +1458,23 @@
     }
   },
   {
+    "type": "state",
+    "sub": "main",
+    "slice": "git",
+    "delta": {
+      "op": "set",
+      "value": {
+        "ok": false,
+        "error": "not a git repository",
+        "branch": "",
+        "ahead": 0,
+        "behind": 0,
+        "dirty": [],
+        "commits": []
+      }
+    }
+  },
+  {
     "type": "status",
     "sub": "main",
     "state": "not_running",

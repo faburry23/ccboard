@@ -7,7 +7,7 @@
 //! behind is dropped (its queue closes) and reconnects on its own.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, SyncSender, TrySendError, channel, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -22,7 +22,7 @@ use crate::adapter::Adapter;
 use crate::follow::locator::recent_projects;
 use crate::follow::watch::watch_into;
 use crate::follow::{Follower, Locator, Options, Target};
-use crate::model::Event;
+use crate::model::{Event, EventBody};
 use crate::paths::{Dirs, now_secs};
 use crate::shell::Shell;
 use crate::state::{Delta, SLICES};
@@ -76,7 +76,13 @@ struct Entry {
     skipped_sent: u64,
     owner: bool,
     project: Option<String>,
+    /// The git slice needs reading (a new session, or a tool result since).
+    git_due: bool,
+    git_at: Option<Instant>,
 }
+
+/// Git is read at most this often, and only after something happened (a tool result).
+pub const GIT_EVERY: Duration = Duration::from_secs(2);
 
 /// The hub. Share it with `Arc`; every method takes `&self`.
 pub struct Hub {
@@ -407,6 +413,8 @@ impl Inner {
             skipped_sent: 0,
             owner: false,
             project,
+            git_due: true,
+            git_at: None,
         }
     }
 
@@ -573,9 +581,39 @@ impl Inner {
             self.switched(key);
             return;
         }
+        if batch
+            .events
+            .iter()
+            .any(|e| matches!(e.body, EventBody::ToolResult(_)))
+        {
+            entry.git_due = true;
+        }
         self.send_batch(key, batch.events, batch.replay, batch.deltas);
+        self.refresh_git(key, now);
         self.send_status(key, now);
         self.send_extras(key);
+    }
+
+    /// Read git for the session's folder when something may have changed it, at most
+    /// every [`GIT_EVERY`]; never while nothing happens (idle stays at 0 % CPU).
+    fn refresh_git(&mut self, key: &str, now: Instant) {
+        let Some(entry) = self.entries.get_mut(key) else {
+            return;
+        };
+        let recent = entry.git_at.is_some_and(|t| now < t + GIT_EVERY);
+        let Some(f) = entry.follower.as_mut() else {
+            return;
+        };
+        if !entry.git_due || recent || f.replaying() {
+            return;
+        }
+        let Some(root) = f.adapter().meta().cwd.clone() else {
+            return;
+        };
+        entry.git_due = false;
+        entry.git_at = Some(now);
+        let deltas = f.state_mut().git.refresh(Path::new(&root));
+        self.send_batch(key, Vec::new(), false, deltas);
     }
 
     /// The entry's session changed (or its log was replaced): greet every subscriber again.
