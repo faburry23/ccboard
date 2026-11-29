@@ -972,7 +972,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   **Test:** the loop stops when `visible` is false (reuse 3.3's test); high score
   persists.
   **Done when:** 60 fps on the owner's Mac; keys never leave the pane.
-- [ ] **5.2 Plot pane** (S)
+- [x] **5.2 Plot pane** (S)
   **Do:** `panes/plot`: pick a series (tokens per turn, cost per turn, duration per
   turn, context size) from the `turns` and `cost` slices; uPlot; live.
   **Done when:** picking a series renders and updates on a new turn.
@@ -1363,6 +1363,11 @@ One line per decision the plan did not make: date, step, decision, why.
   a game has the focus every key stays in it except Escape, Tab and anything with Ctrl, Alt or
   Cmd (focus moves, the pane menu). Best scores: settings `games.runner.best`,
   `games.snake.best` (kept only until a reload when recording is off: no database).
+- 2026-11-30 · 5.2 · The plot pane's series: output tokens per turn (`cost.per_turn`), cost and
+  duration per turn (`turns`), and context size, which the slices keep only as the current
+  value, so the pane samples it per turn while the board is open and says so. The pick is kept
+  in the leaf's args. Checked in Chrome on the mixed fixture: the chart draws with axes and the
+  hover legend; the runner game held 60 fps (worst frame 18 ms) in the same board.
 
 ## Appendix A — events
 

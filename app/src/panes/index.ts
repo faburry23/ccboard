@@ -21,3 +21,4 @@ import "./messages";
 import "./page";
 import "./games/runner";
 import "./games/snake";
+import "./plot";
