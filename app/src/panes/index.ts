@@ -7,4 +7,5 @@ import "./todos";
 import "./recap";
 import "./errors";
 import "./tests";
+import "./cost";
 import "./messages";

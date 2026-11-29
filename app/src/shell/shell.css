@@ -442,3 +442,43 @@
 .tests-head {
   margin-bottom: 4px;
 }
+.gauge,
+.sparkline {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+}
+.gauge {
+  height: 10px;
+  margin: 2px 0;
+}
+.sparkline {
+  height: 28px;
+  margin: 2px 0 6px;
+}
+.cost-total {
+  font-size: 1.6em;
+  font-weight: 600;
+}
+.cost-full table {
+  border-collapse: collapse;
+  margin-bottom: 8px;
+}
+.cost-full th,
+.cost-full td {
+  padding: 0 8px 0 0;
+  text-align: left;
+  font-weight: normal;
+}
+.cost-models td:not(:first-child),
+.cost-turns td:not(:last-child) {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.cost-models th,
+.cost-turns th {
+  color: var(--fg-muted);
+}
+.prompt-cell {
+  font-style: italic;
+}

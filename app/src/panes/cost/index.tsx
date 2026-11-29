@@ -1,0 +1,235 @@
+// Cost (Appendix D; the reference's cost pane: what `/cost` shows, live). Tile: the total
+// cost and the context gauge with the compaction forecast. Full: the four /cost lines
+// (cost with the estimate since Claude Code last saved it, API and wall time, lines
+// added and removed), the per-model table, the gauge, tokens per turn as a sparkline,
+// and the newest turns' tokens.
+import { duration, money } from "../../lib/format";
+import { Gauge, Sparkline } from "../../lib/instruments";
+import { useEntries, useWhole } from "../../lib/slice";
+import { definePane } from "../definePane";
+import type { PaneManifest } from "../types";
+
+interface Saved {
+  total_usd: number;
+  lines_added: number;
+  lines_removed: number;
+  model_usage: Record<string, Record<string, number>>;
+  api_ms: number;
+  wall_ms: number;
+}
+interface TurnTokens {
+  input: number;
+  output: number;
+  cache_read: number;
+  cache_create: number;
+  calls: number;
+}
+interface Cost {
+  saved: Saved | null;
+  since_saved: number;
+  total_usd: number;
+  context: number;
+  window: number;
+  context_share: number;
+  turns_to_compact: number | null;
+  per_turn: Record<string, TurnTokens>;
+}
+
+/** Share of the window at which Claude Code compacts on its own (state/cost.rs). */
+export const AUTOCOMPACT_SHARE = 0.92;
+/** Turns listed in the full view. */
+export const RECENT_TURNS = 25;
+
+const manifest: PaneManifest = {
+  id: "cost",
+  title: "Cost",
+  kind: "passive",
+  slices: ["cost", "turns"],
+  tileThreshold: { w: 380, h: 220 },
+  keys: [],
+};
+
+export const tokens = (n: number) =>
+  n >= 1_000_000
+    ? `${(n / 1e6).toFixed(1)}M`
+    : n >= 1000
+      ? `${(n / 1e3).toFixed(1)}k`
+      : String(n);
+
+const useCost = () => useWhole<Cost>("cost");
+
+/** "≈ $4.21" when part of it is an estimate, else "$4.21". */
+function total(c: Cost): string {
+  return c.since_saved >= 0.005
+    ? `≈ ${money(c.total_usd)}`
+    : money(c.total_usd);
+}
+
+function Forecast({ c }: { c: Cost }) {
+  if (c.turns_to_compact == null) return null;
+  if (c.turns_to_compact === 0)
+    return <div className="status-input">compaction is close</div>;
+  const n = c.turns_to_compact;
+  return (
+    <div className="dim">
+      ≈ {n} turn{n === 1 ? "" : "s"} to auto-compact at this rate
+    </div>
+  );
+}
+
+function Context({ c }: { c: Cost }) {
+  if (!c.context) return null;
+  return (
+    <div className="context-now">
+      <div>
+        <strong>context now </strong>
+        <span className="dim">
+          {tokens(c.context)} / {tokens(c.window)} (
+          {Math.round(c.context_share * 100)}%)
+          {c.window > 200_000 ? " · assuming a 1M window" : ""}
+        </span>
+      </div>
+      <Gauge share={c.context_share} mark={AUTOCOMPACT_SHARE} />
+      <Forecast c={c} />
+    </div>
+  );
+}
+
+function Counters() {
+  const c = useCost();
+  if (!c || (!c.saved && !c.context)) return null;
+  return (
+    <span>
+      {total(c)}
+      {c.context ? ` · ${Math.round(c.context_share * 100)} %` : ""}
+    </span>
+  );
+}
+
+function Tile() {
+  const c = useCost();
+  if (!c || (!c.saved && !c.context))
+    return <div className="dim">No cost data yet</div>;
+  return (
+    <div className="cost-tile">
+      <div className="cost-total">{total(c)}</div>
+      <Context c={c} />
+    </div>
+  );
+}
+
+function Full() {
+  const c = useCost();
+  const turns = useEntries<{ turn: number; preview: string }>("turns");
+  if (!c || (!c.saved && !c.context))
+    return (
+      <div className="dim">
+        No cost data yet. Claude Code writes it after the first turn.
+      </div>
+    );
+  const s = c.saved;
+  const perTurn = Object.entries(c.per_turn)
+    .map(([t, u]) => [Number(t), u] as const)
+    .sort((a, b) => a[0] - b[0]);
+  const preview = (t: number) => turns.find((x) => x.turn === t)?.preview ?? "";
+  return (
+    <div className="cost-full">
+      {s ? (
+        <table className="cost-lines">
+          <tbody>
+            <tr>
+              <th>Total cost:</th>
+              <td>
+                <strong className="diff-plus">{total(c)}</strong>
+                {c.since_saved >= 0.005 ? (
+                  <span className="dim">
+                    {" "}
+                    ({money(s.total_usd)} saved by Claude Code + ≈
+                    {money(c.since_saved)} since)
+                  </span>
+                ) : null}
+              </td>
+            </tr>
+            <tr>
+              <th>Total duration (API):</th>
+              <td>{duration(s.api_ms)}</td>
+            </tr>
+            <tr>
+              <th>Total duration (wall):</th>
+              <td>{duration(s.wall_ms)}</td>
+            </tr>
+            <tr>
+              <th>Total code changes:</th>
+              <td>
+                <span className="diff-plus">{s.lines_added} added</span>,{" "}
+                <span className="diff-minus">{s.lines_removed} removed</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      ) : null}
+      {s && Object.keys(s.model_usage).length ? (
+        <table className="cost-models">
+          <thead>
+            <tr>
+              <th>model</th>
+              <th>input</th>
+              <th>output</th>
+              <th>cache read</th>
+              <th>cache write</th>
+              <th>cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.entries(s.model_usage).map(([name, u]) => (
+              <tr key={name}>
+                <td>{name.replace("claude-", "")}</td>
+                <td>{tokens(u.inputTokens ?? 0)}</td>
+                <td>{tokens(u.outputTokens ?? 0)}</td>
+                <td>{tokens(u.cacheReadInputTokens ?? 0)}</td>
+                <td>{tokens(u.cacheCreationInputTokens ?? 0)}</td>
+                <td>{money(u.costUSD ?? 0)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      <Context c={c} />
+      {perTurn.length ? (
+        <>
+          <div className="cost-sub">
+            <strong>output tokens per turn</strong>
+          </div>
+          <Sparkline
+            values={perTurn.map(([, u]) => u.output)}
+            label="output tokens per turn"
+          />
+          <table className="cost-turns">
+            <thead>
+              <tr>
+                <th>turn</th>
+                <th>calls</th>
+                <th>output</th>
+                <th>new ctx</th>
+                <th>prompt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {perTurn.slice(-RECENT_TURNS).map(([t, u]) => (
+                <tr key={t}>
+                  <td>{t}</td>
+                  <td>{u.calls}</td>
+                  <td>{tokens(u.output)}</td>
+                  <td>{tokens(u.cache_create + u.input)}</td>
+                  <td className="prompt-cell">{preview(t).slice(0, 60)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+export default definePane({ manifest, Tile, Full, Counters });
