@@ -68,6 +68,11 @@ fn every_client_frame() -> Vec<ClientFrame> {
             query: "pytest".into(),
             limit: Some(10),
         },
+        ClientFrame::ProjectFiles { sub: sub() },
+        ClientFrame::FileRead {
+            sub: sub(),
+            path: "/p/a.py".into(),
+        },
         ClientFrame::FileHistory {
             sub: sub(),
             path: "/p/a.py".into(),
@@ -209,6 +214,18 @@ fn every_server_frame() -> Vec<ServerFrame> {
         },
         ServerFrame::Sessions { rows: json!([]) },
         ServerFrame::Search { hits: json!([]) },
+        ServerFrame::ProjectFiles {
+            sub: sub(),
+            root: "/p".into(),
+            paths: vec!["/p/a.py".into()],
+            truncated: false,
+        },
+        ServerFrame::File {
+            sub: sub(),
+            path: "/p/a.py".into(),
+            content: Some("x".into()),
+            note: String::new(),
+        },
         ServerFrame::FileHistory {
             sub: sub(),
             path: "/p/a.py".into(),

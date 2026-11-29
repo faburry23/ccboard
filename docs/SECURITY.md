@@ -12,6 +12,8 @@ prints the same list with the real paths on your machine and the port in use.
 | `~/.claude/projects/<project>/<session-id>/tool-results/*.txt` | large tool outputs Claude Code spilled to disk |
 | `~/.claude/sessions/<pid>.json` | whether a Claude Code process is live and what it is doing |
 
+| the session's project folder | only while a files pane is open: the list of its files (git's list, or a walk that skips hidden and build folders) and the text of the file you select, at most 512 KB; never a file outside the folder, also through a link |
+
 If `CLAUDE_CONFIG_DIR` is set, ccboard reads under that folder instead of `~/.claude`.
 
 ## What it writes
@@ -46,7 +48,8 @@ written.
   ending in `_API_KEY`.
 - The core library contains no network code. CI fails if it ever depends on an HTTP or
   WebSocket library.
-- Git commands are read-only: `status`, `log`, `diff`, `rev-parse`, `branch`, `show`.
+- Git commands are read-only: `status`, `log`, `diff`, `rev-parse`, `branch`, `show`,
+  `ls-files`, run so that git does not refresh its index.
 - Notifications and webhooks carry the state (for example "needs approval") and the pane
   name, never the content of the session.
 - Exports redact secrets by default.

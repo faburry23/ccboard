@@ -162,6 +162,18 @@ pub enum ClientFrame {
         #[serde(default)]
         limit: Option<usize>,
     },
+    /// The files of the session's project folder (the files pane).
+    ProjectFiles {
+        /// The subscription.
+        sub: String,
+    },
+    /// One project file's text for the preview (inside the project folder only).
+    FileRead {
+        /// The subscription.
+        sub: String,
+        /// The file's path.
+        path: String,
+    },
     /// Other sessions that changed a file (the history pane).
     FileHistory {
         /// The subscription (its own session is left out).
@@ -428,6 +440,28 @@ pub enum ServerFrame {
         /// The hits.
         hits: Value,
     },
+    /// Reply to `project_files`.
+    ProjectFiles {
+        /// The subscription.
+        sub: String,
+        /// The project folder.
+        root: String,
+        /// Absolute paths of its files.
+        paths: Vec<String>,
+        /// The list stopped at its limit.
+        truncated: bool,
+    },
+    /// Reply to `file_read`.
+    File {
+        /// The subscription.
+        sub: String,
+        /// The file's path.
+        path: String,
+        /// Its text, or null when not shown.
+        content: Option<String>,
+        /// Why there is no text, or that it was cut.
+        note: String,
+    },
     /// Reply to `file_history`: the changes, newest session first.
     FileHistory {
         /// The subscription.
@@ -489,7 +523,7 @@ fn main_sub() -> String {
 }
 
 /// The `type` names of every client frame.
-pub const CLIENT_TYPES: [&str; 26] = [
+pub const CLIENT_TYPES: [&str; 28] = [
     "hello",
     "subscribe",
     "unsubscribe",
@@ -508,6 +542,8 @@ pub const CLIENT_TYPES: [&str; 26] = [
     "settings_put",
     "sessions",
     "search",
+    "project_files",
+    "file_read",
     "file_history",
     "stats",
     "export",
@@ -519,7 +555,7 @@ pub const CLIENT_TYPES: [&str; 26] = [
 ];
 
 /// The `type` names of every server frame.
-pub const SERVER_TYPES: [&str; 23] = [
+pub const SERVER_TYPES: [&str; 25] = [
     "welcome",
     "session",
     "none",
@@ -538,6 +574,8 @@ pub const SERVER_TYPES: [&str; 23] = [
     "settings",
     "sessions",
     "search",
+    "project_files",
+    "file",
     "file_history",
     "stats",
     "export",

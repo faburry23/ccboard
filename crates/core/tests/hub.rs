@@ -613,3 +613,45 @@ fn an_archived_session_replays_at_its_pace_times_the_speed() {
     hub.tick();
     assert!(drain(&live_rx).iter().all(|f| f["type"] != "session"));
 }
+
+#[test]
+fn the_project_folder_is_listed_and_read_inside_only() {
+    let s = setup();
+    std::fs::write(s.project.join("a.txt"), "hello\n").unwrap();
+    let text = std::fs::read_to_string(fixtures().join("mixed.jsonl")).unwrap();
+    let log = s.logs().join("s1.jsonl");
+    std::fs::write(
+        &log,
+        text.replace("/Users/dev/demo", &s.project.to_string_lossy()),
+    )
+    .unwrap();
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick();
+    drain(&rx);
+    let ask = |frame: Value| {
+        hub.receive(id, &frame.to_string());
+        drain(&rx)
+    };
+    let list = ask(json!({"type": "project_files", "sub": "main"}));
+    assert_eq!(list[0]["type"], "project_files");
+    let paths: Vec<&str> = list[0]["paths"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p.as_str().unwrap())
+        .collect();
+    assert_eq!(paths.len(), 1);
+    assert!(paths[0].ends_with("/a.txt"));
+    let file = ask(json!({"type": "file_read", "sub": "main", "path": paths[0]}));
+    assert_eq!(
+        (file[0]["type"].clone(), file[0]["content"].clone()),
+        (json!("file"), json!("hello\n"))
+    );
+    // the session log lies outside the project folder: not read
+    let log = log.to_string_lossy();
+    let out = ask(json!({"type": "file_read", "sub": "main", "path": log}));
+    assert_eq!(out[0]["content"], Value::Null);
+    assert_eq!(out[0]["note"], "outside the project folder: not read");
+}

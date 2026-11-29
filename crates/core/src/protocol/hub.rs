@@ -348,6 +348,33 @@ impl Inner {
             } => self.replay(id, sub, &session, speed),
             ClientFrame::History { sub, turn } => self.history(id, &sub, turn),
             ClientFrame::StateGet { sub, slice } => self.state_get(id, &sub, &slice),
+            ClientFrame::ProjectFiles { sub } => {
+                let Some(root) = self.project_root(id, &sub) else {
+                    return;
+                };
+                let (paths, truncated) = crate::project::files(&root);
+                let root = root.to_string_lossy().into_owned();
+                let frame = ServerFrame::ProjectFiles {
+                    sub,
+                    root,
+                    paths,
+                    truncated,
+                };
+                self.send(id, &frame);
+            }
+            ClientFrame::FileRead { sub, path } => {
+                let Some(root) = self.project_root(id, &sub) else {
+                    return;
+                };
+                let p = crate::project::preview(&root, Path::new(&path));
+                let frame = ServerFrame::File {
+                    sub,
+                    path,
+                    content: p.content,
+                    note: p.note,
+                };
+                self.send(id, &frame);
+            }
             ClientFrame::SystemOn { .. } | ClientFrame::SystemOff { .. } => {
                 let on = matches!(frame, ClientFrame::SystemOn { .. });
                 if let Some(c) = self.clients.get_mut(&id) {
@@ -428,6 +455,12 @@ impl Inner {
         }
         self.locate(&key, Instant::now());
         self.greet(id, &sub, &key, &HistorySpec::default());
+    }
+
+    /// The project folder of a client's subscription (the session's working folder).
+    fn project_root(&self, id: u64, sub: &str) -> Option<PathBuf> {
+        let f = self.follower_for(id, sub)?;
+        f.adapter().meta().cwd.as_ref().map(PathBuf::from)
     }
 
     fn new_entry(&self, target: Target) -> Entry {

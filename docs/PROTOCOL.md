@@ -50,6 +50,8 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `settings_get` / `settings_put` | `values?` | includes changed keys |
 | `sessions` | `query?` | archived sessions |
 | `search` | `query`, `limit` | full-text search |
+| `project_files` | `sub` | the files of the session's project folder (files pane) |
+| `file_read` | `sub`, `path` | one project file's text, inside the project folder only (files pane) |
 | `file_history` | `sub`, `path`, `limit?` | other sessions that changed a file (history pane) |
 | `stats` | `since?`, `project?` | |
 | `export` | `session`, `format`, `redact: bool`, `full: bool` | |
@@ -80,6 +82,8 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `settings` | `values` | reply to `settings_get` and `settings_put` |
 | `sessions` | `rows[]` | reply to `sessions` |
 | `search` | `hits[]` | reply to `search` |
+| `project_files` | `sub`, `root`, `paths[]`, `truncated` | reply to `project_files` (git's list, else a walk; 20,000 at most) |
+| `file` | `sub`, `path`, `content` (null when not shown), `note` | reply to `file_read` (512 KB at most, no binaries) |
 | `file_history` | `sub`, `path`, `rows[]` | reply to `file_history`, newest session first |
 | `stats` | `rows[]` | reply to `stats` |
 | `export` | `session`, `format`, `name`, `content` | reply to `export` |

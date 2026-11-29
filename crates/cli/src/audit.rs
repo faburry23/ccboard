@@ -31,6 +31,11 @@ pub fn run() -> anyhow::Result<u8> {
             "live status",
         ),
         (
+            "read",
+            "<the session's project folder>".to_string(),
+            "file list and one file's text, only while a files pane asks (512 KB, inside only)",
+        ),
+        (
             "write once",
             format!("{claude}/settings.json"),
             "hook registration, only by `ccboard init` after you say y",

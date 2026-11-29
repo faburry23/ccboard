@@ -612,6 +612,7 @@ What `app/src-tauri` does, and nothing more:
 |---|---|---|
 | `~/.claude/projects/<p>/<id>.jsonl` and `<id>/tool-results/*.txt` | read | session logs (`CLAUDE_CONFIG_DIR` honoured) |
 | `~/.claude/sessions/<pid>.json` | read | live status |
+| the session's project folder | read, while a files pane asks | file list (git `ls-files` or a walk) and one file's text, 512 KB at most, inside the folder only (owner, 2026-11-28) |
 | `~/.claude/settings.json` | write once, with permission, by `ccboard init` | hook registration |
 | `<app dir>/ccboard.sqlite` | write | the database |
 | `<app dir>/archive/<id>.jsonl`, `<app dir>/archive/<id>/tool-results/` | write | copies of the logs |
@@ -625,7 +626,7 @@ What `app/src-tauri` does, and nothing more:
 else is read or written. `ccboard audit` prints this table with the real paths and the
 port in use. The core never reads `~/.claude/.credentials*`, any keychain, or any
 environment variable ending in `_API_KEY`, and never runs `claude`. Git commands are
-read-only: `status`, `log`, `diff`, `rev-parse`, `branch`, `show`.
+read-only: `status`, `log`, `diff`, `rev-parse`, `branch`, `show`, `ls-files`.
 
 ---
 
@@ -1273,6 +1274,12 @@ One line per decision the plan did not make: date, step, decision, why.
 - 2026-11-28 · 3.7 · Parity (docs/PARITY.md): `all` is replaced by layout presets; `g` by a
   click; `c` (clear) is dropped (panes keep bounded histories); `q` is the desktop app's tray menu;
   `play` and its keys come with phase 5. End follows the focused pane, `f` every pane.
+- 2026-11-28 · 3.5 · Owner: the files pane may read the project folder. New frames
+  `project_files {sub}` → `project_files {sub, root, paths, truncated}` and `file_read {sub, path}`
+  → `file {sub, path, content, note}` (core `project.rs`, port of the reference's `files.py`):
+  read-only, inside the session's folder only (links followed and checked), 20,000 files and
+  512 KB at most, no binaries. Section 11 and docs/SECURITY.md list it. This replaces the
+  earlier "touched files only" line.
 
 ---
 
