@@ -614,6 +614,10 @@ a {
 .sys-row .sparkline {
   flex: 1 1 auto;
 }
+.sys-row > .dim,
+.sys-row > span:last-child {
+  white-space: nowrap;
+}
 .sys-label {
   width: 7ch;
   color: var(--fg-muted);

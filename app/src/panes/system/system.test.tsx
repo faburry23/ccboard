@@ -52,6 +52,10 @@ test("full: per core, swap, load and the history", () => {
     "last 2 s",
   );
   expect(useBoard.getState().systemHistory.length).toBe(2);
+  // samples are not news: the edge stays quiet and no unread dot appears
+  expect(document.querySelector('[data-view="system"]')?.className).toContain(
+    "edge-quiet",
+  );
 });
 
 test("samples are asked for only while a system pane is on screen", () => {

@@ -123,7 +123,7 @@ export function applyFrame(
         ...touched,
         system: f.sample,
         systemHistory: [...s.systemHistory, f.sample].slice(-SYSTEM_MAX),
-        changed: { ...s.changed, system: now },
+        // a sample a second is not news: no accent edge, no unread dot for it
       };
     case "notes":
       return { ...touched, notes: f.text };
