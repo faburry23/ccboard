@@ -8,4 +8,5 @@ import "./recap";
 import "./errors";
 import "./tests";
 import "./cost";
+import "./web";
 import "./messages";

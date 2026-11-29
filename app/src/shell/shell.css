@@ -482,3 +482,22 @@
 .prompt-cell {
   font-style: italic;
 }
+a {
+  color: var(--accent);
+}
+.web-block {
+  margin: 4px 0;
+  padding-left: 6px;
+  border-left: 2px solid var(--accent);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.web-block.bad {
+  border-left-color: var(--find-danger);
+}
+.web-block.selected {
+  background: var(--panel-2);
+}
+.web-hit {
+  padding-left: 12px;
+}
