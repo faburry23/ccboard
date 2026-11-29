@@ -76,7 +76,7 @@ test("with recorded frames: the strip and the default layout's frames", () => {
     (e) => e.textContent,
   );
   expect(names[0]).toBe("Commands");
-  expect(names[1]).toBe("unknown pane: diffs");
+  expect(names[2]).toBe("unknown pane: todos");
 });
 
 const quiet = (name: string, threshold = { w: 300, h: 200 }) => ({
