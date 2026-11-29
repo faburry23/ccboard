@@ -12,7 +12,7 @@ pane or a key here, or a reason why not. Checked 2026-11-28.
 | diffs | diffs pane | no syntax colours yet (lines are coloured by kind) |
 | turns | turns pane | |
 | todos | to-dos pane | sort is `o` here (`s` is the sessions screen) |
-| files | files pane | **partial**: only the files Claude touched, no preview, no `v`; waiting for the owner's answer on reading project files (TODO.md) |
+| files | files pane | the project tree, a preview read from the folder (512 KB), `t`, `v`, `h`; versions are listed, not previewed one by one |
 | cost | cost pane | |
 | tasks | tasks pane | **partial**: no live output on Enter (needs a frame; TODO.md) |
 | errors | errors pane | |

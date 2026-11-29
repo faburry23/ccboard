@@ -60,6 +60,10 @@ export interface BoardState {
   } | null;
   /** An archived session being replayed instead of the live one. */
   replaying: { session: string; speed: number } | null;
+  /** The project folder's files (reply to `project_files`). */
+  project: { root: string; paths: string[]; truncated: boolean } | null;
+  /** The newest file preview (reply to `file_read`). */
+  file: { path: string; content: string | null; note: string } | null;
   /** The newest `file_history` reply. */
   fileHistory: { path: string; rows: unknown[] } | null;
   layout: { name: string; tree: unknown } | null;
@@ -90,6 +94,8 @@ export const initialState = (): BoardState => ({
   settings: {},
   layouts: [],
   fileHistory: null,
+  project: null,
+  file: null,
   sessions: [],
   exported: null,
   replaying: null,

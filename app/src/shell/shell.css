@@ -748,3 +748,12 @@ a {
   background: var(--panel-2);
   color: var(--state-input);
 }
+.files-file.untouched {
+  color: var(--fg-muted);
+}
+.file-preview {
+  margin: 4px 0;
+  font-family: var(--font-mono);
+  white-space: pre;
+  overflow: auto;
+}

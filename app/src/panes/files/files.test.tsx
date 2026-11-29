@@ -1,11 +1,63 @@
-import { act, fireEvent } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
-import { paneAction } from "../../shell/Shell";
+import frames from "../../../../tests/fixtures/frames/mixed.json";
+import { BoardContext } from "../../shell/context";
+import { Shell, paneAction } from "../../shell/Shell";
 import { useBoard } from "../../store/store";
+import type { ClientFrame, ServerFrame } from "../../store/types";
+import { useUi } from "../../store/ui";
 import { FULL, TILE, reset, showPane, texts } from "../../test/board";
+import { attach } from "../../transport/connect";
+import { FakeTransport } from "../../transport/fake";
 
 afterEach(reset);
+
+const D = "/Users/dev/demo";
+// the server's replies (crates/core/src/protocol/frames.rs: ProjectFiles, File)
+const project: ServerFrame = {
+  type: "project_files",
+  sub: "main",
+  root: D,
+  paths: [
+    `${D}/README.md`,
+    `${D}/hello.py`,
+    `${D}/src/app/main.py`,
+    `${D}/test_hello.py`,
+  ],
+  truncated: false,
+};
+const file = (
+  path: string,
+  content: string | null,
+  note = "",
+): ServerFrame => ({
+  type: "file",
+  sub: "main",
+  path,
+  content,
+  note,
+});
+
+function board() {
+  const sent: ClientFrame[] = [];
+  const t = new FakeTransport(frames as ServerFrame[]);
+  attach(t);
+  t.connect();
+  useUi.setState({ tree: { view: "files" }, focused: "" });
+  render(
+    <BoardContext.Provider
+      value={{
+        send: (f) => void sent.push(f),
+        copy: () => {},
+        history: async () => [],
+      }}
+    >
+      <Shell sizes={{ "": FULL }} />
+    </BoardContext.Provider>,
+  );
+  return { t, sent };
+}
 
 test("tile: changed and only-read counts, the last files touched with marks", () => {
   showPane("files", TILE);
@@ -16,16 +68,39 @@ test("tile: changed and only-read counts, the last files touched with marks", ()
   ]);
 });
 
-test("full: the tree with marks, the file's changes, versions on h, copy @path", () => {
-  showPane("files", FULL);
+test("full: the project tree with marks; t shows touched files only", () => {
+  const { t, sent } = board();
+  expect(sent.map((f) => f.type)).toContain("project_files");
+  act(() => t.push(project));
+  expect(texts(".files-tree .files-dir, .files-tree .files-file")).toEqual([
+    "hello.py ✎1 $1",
+    "README.md",
+    "src/",
+    "app/",
+    "main.py",
+    "test_hello.py ✎1 +",
+  ]);
+  act(() => paneAction("files_touched", ""));
   expect(texts(".files-file")).toEqual([
     "hello.py ✎1 $1",
     "test_hello.py ✎1 +",
   ]);
-  // the newest touched file is shown: hello.py with its edit and its sed change
-  expect(document.querySelector(".files-detail strong")?.textContent).toBe(
-    "hello.py",
+});
+
+test("full: a preview read by the server; v for changes, h for versions", () => {
+  const { t, sent } = board();
+  act(() => t.push(project));
+  // the newest touched file is selected and asked for
+  expect(sent.filter((f) => f.type === "file_read").pop()).toEqual({
+    type: "file_read",
+    sub: "main",
+    path: `${D}/hello.py`,
+  });
+  act(() => t.push(file(`${D}/hello.py`, "import sys\nprint('hi')\n")));
+  expect(document.querySelector(".file-preview")?.textContent).toBe(
+    "import sys\nprint('hi')\n",
   );
+  act(() => paneAction("files_view", ""));
   expect(texts(".file-change > .dim")).toEqual([
     "turn 1 · edit +1 −1",
     "turn 3 · bash +1 −1",
@@ -35,7 +110,16 @@ test("full: the tree with marks, the file's changes, versions on h, copy @path",
     "1. turn 1 · edit +1 −1",
     "2. turn 3 · bash +1 −1",
   ]);
-  fireEvent.click(document.querySelector('[data-path$="test_hello.py"]')!);
-  expect(useBoard.getState().selection).toMatchObject({ turn: 1 });
-  expect(texts(".file-version")).toEqual(["1. turn 1 · create +2 −0"]);
+  act(() => paneAction("files_history", ""));
+  // an untouched file: its preview, no selection of a turn
+  const before = useBoard.getState().selection;
+  fireEvent.click(document.querySelector(`[data-path="${D}/README.md"]`)!);
+  expect(useBoard.getState().selection).toBe(before);
+  expect(sent.filter((f) => f.type === "file_read").pop()?.path).toBe(
+    `${D}/README.md`,
+  );
+  act(() => t.push(file(`${D}/README.md`, null, "binary file")));
+  expect(document.querySelector(".files-detail")?.textContent).toContain(
+    "binary file",
+  );
 });

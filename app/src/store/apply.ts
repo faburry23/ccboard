@@ -37,6 +37,8 @@ export function applyFrame(
           none: null,
           slices: {},
           changed: {},
+          project: null,
+          file: null,
           events: [],
           tailSeq: 0,
           loading: true,
@@ -142,6 +144,16 @@ export function applyFrame(
           name: f.name,
           content: f.content,
         },
+      };
+    case "project_files":
+      return {
+        ...touched,
+        project: { root: f.root, paths: f.paths, truncated: f.truncated },
+      };
+    case "file":
+      return {
+        ...touched,
+        file: { path: f.path, content: f.content, note: f.note },
       };
     case "file_history":
       return { ...touched, fileHistory: { path: f.path, rows: f.rows } };

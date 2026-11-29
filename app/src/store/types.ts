@@ -91,6 +91,20 @@ export type ServerFrame =
   | { type: "sessions"; rows: unknown[] }
   | { type: "search"; hits: unknown[] }
   | { type: "file_history"; sub: string; path: string; rows: unknown[] }
+  | {
+      type: "project_files";
+      sub: string;
+      root: string;
+      paths: string[];
+      truncated: boolean;
+    }
+  | {
+      type: "file";
+      sub: string;
+      path: string;
+      content: string | null;
+      note: string;
+    }
   | { type: "stats"; rows: unknown[] }
   | {
       type: "export";

@@ -1,12 +1,15 @@
-// Files (Appendix D; the reference's files pane): the files Claude touched this session
-// as a tree, marked with what it did: ✎N edited N times, + created, $N changed by
+// Files (Appendix D; the reference's files pane): the project tree, marked with what
+// Claude did to each file this session: ✎N edited N times, + created, $N changed by
 // commands, r read. Tile: changed and only-read counts, the last three files touched.
-// Full: the tree (t: changed files only), and for the selected file its changes as
-// diffs or (h) its versions; y copies @path, Y the full path.
-import { useMemo, useState } from "react";
+// Full: the tree (t: touched files only) and, for the selected file, a preview read from
+// the project folder, or (v) its changes this session, or (h) its versions; y copies
+// @path, Y the full path. The server lists and reads the folder only while asked.
+import { useEffect, useMemo, useState } from "react";
 
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
+import { VirtualList } from "../../lib/VirtualList";
+import { useBoardApi } from "../../shell/context";
 import { useEntries } from "../../lib/slice";
 import { useBoard } from "../../store/store";
 import { definePane } from "../definePane";
@@ -61,21 +64,6 @@ function rel(path: string, root: string): string {
   const r = root.replace(/\/+$/, "");
   return r && path.startsWith(r + "/") ? path.slice(r.length + 1) : path;
 }
-
-/** The files grouped by folder, folders and files sorted by name. */
-export function tree(files: Touched[], root: string): [string, Touched[]][] {
-  const by = new Map<string, Touched[]>();
-  for (const f of files) {
-    const r = rel(f.path, root);
-    const dir = r.includes("/") ? r.slice(0, r.lastIndexOf("/")) : "";
-    by.set(dir, [...(by.get(dir) ?? []), f]);
-  }
-  return [...by.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([d, fs]) => [d, fs.sort((a, b) => a.path.localeCompare(b.path))]);
-}
-
-const name = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
 function Counters() {
   const files = useFiles();
@@ -183,84 +171,203 @@ function Versions({
   );
 }
 
-function Full(props: PaneProps) {
+/** One row of the tree: a folder or a file (with what Claude did to it, if anything). */
+interface Row {
+  kind: "dir" | "file";
+  path: string;
+  label: string;
+  depth: number;
+  touch?: Touched;
+}
+
+/** The tree as rows, folders before their files, sorted by name. */
+export function rows(
+  paths: string[],
+  root: string,
+  touched: Map<string, Touched>,
+): Row[] {
+  const out: Row[] = [];
+  const seen = new Set<string>();
+  const sorted = [...paths].sort((a, b) =>
+    rel(a, root).localeCompare(rel(b, root)),
+  );
+  for (const p of sorted) {
+    const parts = rel(p, root).split("/");
+    for (let i = 1; i < parts.length; i++) {
+      const dir = parts.slice(0, i).join("/");
+      if (!seen.has(dir)) {
+        seen.add(dir);
+        out.push({
+          kind: "dir",
+          path: dir,
+          label: `${parts[i - 1]}/`,
+          depth: i - 1,
+        });
+      }
+    }
+    out.push({
+      kind: "file",
+      path: p,
+      label: parts[parts.length - 1],
+      depth: parts.length - 1,
+      touch: touched.get(p),
+    });
+  }
+  return out;
+}
+
+/** The project's files, asked for while the pane is on screen and after changes. */
+function useProject(
+  visible: boolean,
+): { root: string; paths: string[]; truncated: boolean } | null {
+  const api = useBoardApi();
+  const project = useBoard((s) => s.project);
+  const connected = useBoard((s) => s.connection === "open");
+  const session = useBoard((s) => s.session?.id ?? null);
   const files = useFiles();
-  const root = useBoard((s) => s.session?.cwd ?? "");
-  const [onlyChanged, setOnlyChanged] = useState(false);
-  const [history, setHistory] = useState(false);
+  const changes = files.filter(changed).length;
+  useEffect(() => {
+    if (visible && connected && session)
+      api.send({ type: "project_files", sub: "main" });
+  }, [api, visible, connected, session, changes]);
+  return project;
+}
+
+function Preview({ path, visible }: { path: string; visible: boolean }) {
+  const api = useBoardApi();
+  const file = useBoard((s) => s.file);
+  const version = useFiles().find((f) => f.path === path)?.versions.length ?? 0;
+  useEffect(() => {
+    if (visible) api.send({ type: "file_read", sub: "main", path });
+  }, [api, path, visible, version]);
+  if (!file || file.path !== path) return <div className="dim">reading…</div>;
+  return (
+    <>
+      {file.note ? <div className="dim">{file.note}</div> : null}
+      {file.content != null ? (
+        <pre className="file-preview">{file.content}</pre>
+      ) : null}
+    </>
+  );
+}
+
+function Full(props: PaneProps) {
+  const touchedList = useFiles();
+  const touched = useMemo(
+    () => new Map(touchedList.map((f) => [f.path, f])),
+    [touchedList],
+  );
+  const sessionRoot = useBoard((s) => s.session?.cwd ?? "");
+  const project = useProject(props.visible);
+  const root = project?.root ?? sessionRoot;
+  const [touchedOnly, setTouchedOnly] = useState(false);
+  const [view, setView] = useState<"file" | "changes" | "versions">("file");
   const [picked, setPicked] = useState<string | null>(null);
-  usePaneKey("files_touched", () => setOnlyChanged((v) => !v));
-  usePaneKey("files_history", () => setHistory((v) => !v));
+  usePaneKey("files_touched", () => setTouchedOnly((v) => !v));
+  usePaneKey("files_view", () =>
+    setView((v) => (v === "file" ? "changes" : "file")),
+  );
+  usePaneKey("files_history", () =>
+    setView((v) => (v === "versions" ? "file" : "versions")),
+  );
   const filter = props.filter.toLowerCase();
-  const shown = useMemo(
-    () =>
-      files.filter(
-        (f) =>
-          (!onlyChanged || changed(f)) &&
-          (!filter || f.path.toLowerCase().includes(filter)),
-      ),
-    [files, onlyChanged, filter],
+  const paths = useMemo(() => {
+    const all = new Set([...(project?.paths ?? []), ...touched.keys()]);
+    return [...all].filter(
+      (p) =>
+        (!touchedOnly || touched.has(p)) &&
+        (!filter || p.toLowerCase().includes(filter)),
+    );
+  }, [project, touched, touchedOnly, filter]);
+  const list = useMemo(
+    () => rows(paths, root, touched),
+    [paths, root, touched],
   );
-  const current =
-    files.find((f) => f.path === picked) ??
-    [...shown].sort((a, b) => b.last_seq - a.last_seq)[0];
-  usePaneKey(
-    "copy",
-    () => current && props.copy(`@${rel(current.path, root)}`),
-  );
-  usePaneKey("copy_more", () => current && props.copy(current.path));
-  if (files.length === 0)
-    return <div className="dim">No files touched yet</div>;
+  const newest =
+    [...touchedList].sort((a, b) => b.last_seq - a.last_seq)[0]?.path ?? null;
+  const current = picked ?? newest;
+  const currentTouch = current ? touched.get(current) : undefined;
+  usePaneKey("copy", () => current && props.copy(`@${rel(current, root)}`));
+  usePaneKey("copy_more", () => current && props.copy(current));
   return (
     <div className="files-full">
       <div className="dim">
-        {onlyChanged
-          ? "changed files only · t for all"
-          : "every file touched · t for changed only"}
+        {touchedOnly
+          ? "touched files · t for all"
+          : "project · t for touched only"}
         {" · "}
-        {history ? "versions · h for changes" : "changes · h for versions"}
+        {view === "file"
+          ? "file · v for changes"
+          : view === "changes"
+            ? "changes · v for file"
+            : "versions · h to leave"}
+        {project?.truncated ? " · the list stops at 20,000 files" : ""}
       </div>
       <div className="files-split">
         <div className="files-tree">
-          {tree(shown, root).map(([dir, fs]) => (
-            <div key={dir}>
-              {dir ? <div className="dim files-dir">{dir}/</div> : null}
-              {fs.map((f) => (
+          <VirtualList
+            items={list}
+            keyOf={(r) => `${r.kind}:${r.path}`}
+            following={false}
+            dividerAt={null}
+            onScrollUp={() => {}}
+            onBottom={() => {}}
+            estimate={20}
+            render={(r) =>
+              r.kind === "dir" ? (
                 <div
-                  key={f.path}
-                  className={`files-file${current?.path === f.path ? " selected" : ""}`}
-                  data-path={f.path}
-                  style={{ paddingLeft: dir ? 12 : 0 }}
+                  className="dim files-dir"
+                  style={{ paddingLeft: r.depth * 12 }}
+                >
+                  {r.label}
+                </div>
+              ) : (
+                <div
+                  className={`files-file${current === r.path ? " selected" : ""}${r.touch ? "" : " untouched"}`}
+                  data-path={r.path}
+                  style={{ paddingLeft: r.depth * 12 }}
                   onClick={() => {
-                    setPicked(f.path);
-                    props.select({ turn: f.last_turn, file: f.path });
+                    setPicked(r.path);
+                    if (r.touch)
+                      props.select({ turn: r.touch.last_turn, file: r.path });
                     props.pause();
                   }}
                 >
-                  {name(f.path)} <span className="c-edit">{marks(f)}</span>
+                  {r.label}
+                  {r.touch ? (
+                    <span className="c-edit"> {marks(r.touch)}</span>
+                  ) : null}
                 </div>
-              ))}
-            </div>
-          ))}
+              )
+            }
+          />
         </div>
         <div className="files-detail">
           {current ? (
             <>
               <div>
-                <strong>{rel(current.path, root)}</strong>
+                <strong>{rel(current, root)}</strong>
               </div>
-              {history ? (
-                <Versions
-                  f={current}
-                  onSelect={(turn) =>
-                    props.select({ turn, file: current.path })
-                  }
-                />
+              {view === "versions" ? (
+                currentTouch ? (
+                  <Versions
+                    f={currentTouch}
+                    onSelect={(turn) => props.select({ turn, file: current })}
+                  />
+                ) : (
+                  <div className="dim">
+                    no versions: Claude did not change it this session
+                  </div>
+                )
+              ) : view === "changes" ? (
+                <Changes path={current} />
               ) : (
-                <Changes path={current.path} />
+                <Preview path={current} visible={props.visible} />
               )}
             </>
-          ) : null}
+          ) : (
+            <div className="dim">select a file</div>
+          )}
         </div>
       </div>
     </div>
