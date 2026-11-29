@@ -150,6 +150,21 @@
   font-weight: 600;
   color: var(--fg);
 }
+/* the selected entry: its own background and a bar on the left, in both themes */
+.call.selected,
+.diff-block.selected,
+.turn-line.selected,
+.todo.selected,
+.recap-card.selected,
+.error-block.selected,
+.run-block.selected,
+.web-block.selected,
+.task-block.selected,
+.tl-row.selected,
+.files-file.selected {
+  background: var(--selected);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
 .pane-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -216,9 +231,6 @@
   padding: 2px 0;
   border-left: 2px solid transparent;
   padding-left: 6px;
-}
-.call.selected {
-  background: var(--panel-2);
 }
 .call code,
 .call-output {
@@ -304,10 +316,18 @@
 .diff-minus {
   color: var(--find-danger);
 }
+/* the rule between turns in commands and diffs: visible at a glance when scrolling */
 .turn-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   margin-top: 6px;
-  padding: 1px 6px;
-  border-top: 1px solid var(--border);
+  padding: 2px 6px;
+  border-top: 2px solid var(--accent);
+  background: var(--panel-2);
+}
+.turn-bar strong {
+  color: var(--accent);
 }
 .diff-block {
   margin: 4px 0;
@@ -319,9 +339,6 @@
 }
 .diff-block.status-error {
   border-left-color: var(--find-danger);
-}
-.diff-block.selected {
-  background: var(--panel-2);
 }
 .diff-lines {
   font-family: var(--font-mono);
@@ -344,9 +361,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
-}
-.turn-line.selected {
-  background: var(--panel-2);
 }
 .turn-line .star {
   color: var(--state-input);
@@ -377,9 +391,6 @@
 .todo {
   cursor: pointer;
 }
-.todo.selected {
-  background: var(--panel-2);
-}
 .todo.status-in_progress .todo-text {
   font-weight: 600;
 }
@@ -402,9 +413,6 @@
 .recap-card.flagged {
   border-left-color: var(--state-input);
 }
-.recap-card.selected {
-  background: var(--panel-2);
-}
 .recap-bits {
   padding-left: 12px;
 }
@@ -416,9 +424,6 @@
 }
 .error-block.quiet {
   border-left-color: var(--state-input);
-}
-.error-block.selected {
-  background: var(--panel-2);
 }
 .error-detail {
   margin: 2px 0;
@@ -452,9 +457,6 @@
 }
 .run-block.bad {
   border-left-color: var(--find-danger);
-}
-.run-block.selected {
-  background: var(--panel-2);
 }
 .tests-head {
   margin-bottom: 4px;
@@ -512,9 +514,6 @@ a {
 .web-block.bad {
   border-left-color: var(--find-danger);
 }
-.web-block.selected {
-  background: var(--panel-2);
-}
 .web-hit {
   padding-left: 12px;
 }
@@ -532,9 +531,6 @@ a {
 }
 .task-block.state-stopped {
   border-left-color: var(--state-input);
-}
-.task-block.selected {
-  background: var(--panel-2);
 }
 .tasks-summary {
   margin-bottom: 4px;
@@ -554,9 +550,6 @@ a {
   gap: 6px;
   white-space: nowrap;
   cursor: pointer;
-}
-.tl-row.selected {
-  background: var(--panel-2);
 }
 .tl-n {
   width: 3ch;
@@ -684,9 +677,6 @@ a {
 .file-version {
   cursor: pointer;
   white-space: nowrap;
-}
-.files-file.selected {
-  background: var(--panel-2);
 }
 .file-change {
   margin: 4px 0;

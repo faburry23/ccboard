@@ -10,6 +10,7 @@ import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { isSelected, useJump } from "../../lib/jump";
 import { TileMark, tileTurn } from "../../lib/tileTurn";
+import { TurnBar, usePreview } from "../../lib/TurnBar";
 import { notify } from "../../lib/notice";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
@@ -317,14 +318,7 @@ function Full(props: PaneProps) {
         : diffs,
     [diffs, calls, filter],
   );
-  const preview = (turn: number) =>
-    String(
-      (
-        entries<{ turn: number; preview?: string }>(turns).find(
-          (t) => t.turn === turn,
-        )?.preview ?? ""
-      ).slice(0, 120),
-    );
+  const preview = usePreview();
   const divider = useNewDivider(shown.length, props.following);
   // a file selected elsewhere (the files pane): its last change; else the general rule
   const { reveal, flash, mine, missing } = useJump(
@@ -403,10 +397,14 @@ function Full(props: PaneProps) {
         render={(d, i) => (
           <>
             {i === 0 || shown[i - 1].turn !== d.turn ? (
-              <div className="turn-bar">
-                <strong>turn {d.turn}</strong>{" "}
-                <em className="dim">{preview(d.turn)}</em>
-              </div>
+              <TurnBar
+                turn={d.turn}
+                preview={preview(d.turn)}
+                onSelect={() => {
+                  props.select({ turn: d.turn, src: "turns" });
+                  props.pause();
+                }}
+              />
             ) : null}
             <Block
               d={d}

@@ -8,8 +8,8 @@ pane or a key here, or a reason why not. Checked 2026-11-28.
 | View | Here | Notes |
 |---|---|---|
 | messages | messages pane | prompts and answers as Markdown, notes on `n`, slash commands, notices |
-| commands | commands pane | first 3 command lines, last 5 output lines, status, duration, notes above |
-| diffs | diffs pane | no syntax colours yet (lines are coloured by kind) |
+| commands | commands pane | first 3 command lines, last 5 output lines, status, duration, notes above; a rule per turn ("turn N · prompt", click selects the turn) |
+| diffs | diffs pane | a rule per turn as in commands; no syntax colours yet (lines are coloured by kind) |
 | turns | turns pane | |
 | todos | to-dos pane | sort is `o` here (`s` is the sessions screen) |
 | files | files pane | the project tree, a preview read from the folder (512 KB), `t`, `v`, `h`; versions are listed, not previewed one by one |

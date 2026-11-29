@@ -13,6 +13,7 @@
   --bg: #0e1116;
   --panel: #151a21;
   --panel-2: #1b2129;
+  --selected: #2a3646;
   --border: #2a313b;
   --fg: #e6e9ef;
   --fg-muted: #a7aeba;
@@ -40,6 +41,7 @@
   --bg: #f6f7f9;
   --panel: #ffffff;
   --panel-2: #eef1f5;
+  --selected: #d9e6f5;
   --border: #d5dae1;
   --fg: #14181e;
   --fg-muted: #4c5563;

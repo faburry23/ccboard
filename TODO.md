@@ -35,8 +35,11 @@
   focused; one per call id or question; state and pane name only). Built; the owner's check
   is under 4.2 below.
 - [x] Additions 6: the pane menu (`Ctrl+p`: add, change to, move, close, zoom, save/load/reset
-  layout, keys) and close pane (`Ctrl+w`), as the reference has them. Owner, 2026-11-29. Not
-  checked in a browser or the app yet (owner, or a Chrome check next session).
+  layout, keys) and close pane (`Ctrl+w`), as the reference has them. Owner, 2026-11-29. Checked
+  in Chrome; not in the app.
+- [x] Turn rules in commands (missing) and diffs (too faint), as the reference's TurnRule: "turn N ·
+  prompt", sticky while scrolling, a click selects the turn. The selected entry is visible in dark
+  and light (owner, 2026-11-29: "almost invisible").
 - [ ] Owner question: keyboard resize (reference `ctrl+alt+arrows`, 5 % steps)? PLAN 3.4
   reserves arrows with modifiers; dividers are dragged today.
 - [ ] Owner question: should the pane menu also open with the mouse (a button or a right-click

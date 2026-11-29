@@ -57,6 +57,23 @@ test("the full view: every call, failures only, filter, expand, copy", () => {
     );
   expect(calls()).toContain("toolu_bash_ok");
   expect(calls().length).toBe(10);
+  // a rule between turns: the turn number and the prompt's first words
+  expect(
+    Array.from(document.querySelectorAll(".turn-bar")).map(
+      (e) => e.textContent,
+    ),
+  ).toEqual([
+    "turn 1 Fix the greeting and run the tests",
+    "turn 2 What does this screenshot show?",
+    "turn 3 also update the README",
+  ]);
+  // a click on a turn bar selects the start of that turn
+  fireEvent.click(document.querySelector('.turn-bar[data-turn="3"]')!);
+  expect(useBoard.getState().selection).toMatchObject({
+    turn: 3,
+    src: "turns",
+  });
+  expect(useBoard.getState().selection?.seq).toBeUndefined();
   // other tools read "✓ Edit …/demo/hello.py", the label once
   const heads = Array.from(document.querySelectorAll(".call-head")).map(
     (e) => e.textContent ?? "",

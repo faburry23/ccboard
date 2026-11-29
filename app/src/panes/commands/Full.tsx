@@ -8,6 +8,7 @@ import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useJump } from "../../lib/jump";
+import { TurnBar, usePreview } from "../../lib/TurnBar";
 import { VirtualList } from "../../lib/VirtualList";
 import type { PaneProps } from "../types";
 import {
@@ -101,6 +102,7 @@ export function Full(props: PaneProps) {
     [calls, failuresOnly, filter],
   );
   const notes = useMemo(() => notesBefore(shown.map((c) => c.seq)), [shown]);
+  const preview = usePreview();
   const divider = useNewDivider(shown.length, props.following);
   const { reveal, flash, mine } = useJump(
     shown,
@@ -148,25 +150,37 @@ export function Full(props: PaneProps) {
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}
-        render={(c) => (
-          <Entry
-            c={c}
-            open={!!open.get(c.seq)}
-            note={notes.get(c.seq)}
-            selected={
-              props.selection?.call
-                ? props.selection.call === c.id
-                : props.selection?.turn === c.turn
-            }
-            onToggle={() => toggle(c)}
-            onSelect={() => {
-              setCursor(c.id);
-              const sel = { turn: c.turn, call: c.id, seq: c.seq };
-              mine(sel);
-              props.select(sel);
-              props.pause();
-            }}
-          />
+        render={(c, i) => (
+          <>
+            {i === 0 || shown[i - 1].turn !== c.turn ? (
+              <TurnBar
+                turn={c.turn}
+                preview={preview(c.turn)}
+                onSelect={() => {
+                  props.select({ turn: c.turn, src: "turns" });
+                  props.pause();
+                }}
+              />
+            ) : null}
+            <Entry
+              c={c}
+              open={!!open.get(c.seq)}
+              note={notes.get(c.seq)}
+              selected={
+                props.selection?.call
+                  ? props.selection.call === c.id
+                  : props.selection?.turn === c.turn
+              }
+              onToggle={() => toggle(c)}
+              onSelect={() => {
+                setCursor(c.id);
+                const sel = { turn: c.turn, call: c.id, seq: c.seq };
+                mine(sel);
+                props.select(sel);
+                props.pause();
+              }}
+            />
+          </>
         )}
       />
     </div>
