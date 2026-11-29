@@ -1048,7 +1048,7 @@ Example to build along the way: a pane that counts the letter `a` in Claude's an
   runs in the test.
   **Done when:** the owner builds a pane from the tutorial without reading the app's
   code.
-- [ ] **8.3 Example panes** (S)
+- [x] **8.3 Example panes** (S)
   **Do:** `examples/panes/letter-count` (tile: the total; full: a per-turn bar chart;
   uses `onEvents` for `AssistantText` and, as a second variant, `query` with the SQL of
   1.11), `examples/panes/clock` (an active pane: shows the lifecycle), and the plot pane
@@ -1411,6 +1411,15 @@ One line per decision the plan did not make: date, step, decision, why.
   SDK's test files; a test checks the document holds them word for word and runs them.
   Checked in Chrome: `ccboard pane dev` on the tutorial showed the bars per turn, and
   changing the letter in main.js reloaded the pane with the new counts.
+- 2026-11-30 · 8.3 · `examples/panes/`: letter-count (the tutorial's files; a test keeps them
+  equal), letter-count-sql (the same count with `query` on the `answers` table), clock (an
+  active pane that logs its lifecycle and runs its timer only while visible) and plot (id
+  `plot-user`: `plot` is the built-in's), drawn as SVG since a pane loads only its own files.
+  The SDK is not committed into them: `make examples` builds it and copies it in
+  (`pane-sdk.js`, ignored by git). `render` now returns its stop function with `.redraw()`
+  for data a pane gets itself (a `query` answer, a timer). The SDK's tests run all four
+  against a fake board. Checked in Chrome: all four installed with `ccboard panes install`
+  showed live data; the clock zoomed showed mode, visibility and focus changing.
 
 ## Appendix A — events
 

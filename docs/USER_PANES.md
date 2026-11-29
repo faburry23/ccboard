@@ -208,7 +208,9 @@ const stop = render(pane, { tile(el, pane) {...}, full(el, pane) {...} }, root);
 ```
 
 `render` calls `tile` or `full` by the board's `mode`, again after every change (once per
-burst of messages), and empties the element when the mode changes. With React, call
+burst of messages), and empties the element when the mode changes. What it returns stops
+it when called; `.redraw()` draws again after your own data changed (a `query` answer, a
+timer). With React, call
 `createRoot(el).render(...)` from these. The types (`Props`, `Selection`, `BoardEvent`,
 `Status`, `Rows`, `Channel`) are exported; `connect(channel)` takes a fake channel in tests.
 

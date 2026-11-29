@@ -134,7 +134,7 @@
   - [ ] 8.2 SDK and dev loop: built (sdk/pane-sdk, `ccboard pane dev`, the tutorial in
     docs/USER_PANES.md). Left for the owner: build a pane from the tutorial without reading
     the app's code.
-  - [ ] 8.3 example panes.
+  - [x] 8.3 example panes (`make examples`, then `ccboard panes install examples/panes/<name>`).
 
 ## Done at setup (2026-11-28, by the lead)
 - [x] Repository created; `PLAN.md`, `CLAUDE.md`, `.claude/settings.json`, `.gitignore`,

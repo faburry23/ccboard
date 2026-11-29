@@ -293,9 +293,13 @@ export interface Views {
   full(el: HTMLElement, pane: Pane): void;
 }
 
+/** What `render` returns: call it to stop; `redraw()` after your own data changed (an
+ * answer to `query`, a timer). */
+export type Rendering = (() => void) & { redraw(): void };
+
 /** Draw the pane with plain DOM: the tile or the full view by the board's `mode`, again on
- * every change. Returns a function that stops it. */
-export function render(pane: Pane, views: Views, root: HTMLElement): () => void {
+ * every change. */
+export function render(pane: Pane, views: Views, root: HTMLElement): Rendering {
   let mode: Props["mode"] | null = null;
   let queued = false;
   const draw = () => {
@@ -313,5 +317,6 @@ export function render(pane: Pane, views: Views, root: HTMLElement): () => void 
     queueMicrotask(draw);
   };
   draw();
-  return pane.onChange(later);
+  const stop = pane.onChange(later);
+  return Object.assign(() => stop(), { redraw: later });
 }

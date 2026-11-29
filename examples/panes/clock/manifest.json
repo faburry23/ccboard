@@ -1,0 +1,9 @@
+{
+  "id": "clock",
+  "title": "Clock",
+  "kind": "active",
+  "slices": ["status"],
+  "version": "1.0.0",
+  "tileThreshold": { "w": 260, "h": 140 },
+  "permissions": { "query": false, "network": [] }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "letter-count-sql",
+  "title": "Letter count (SQL)",
+  "kind": "passive",
+  "slices": ["turns"],
+  "version": "1.0.0",
+  "tileThreshold": { "w": 300, "h": 160 },
+  "permissions": { "query": true, "network": [] }
+}

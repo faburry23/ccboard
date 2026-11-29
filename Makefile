@@ -1,5 +1,5 @@
 # The only commands you need. Run from the repository root.
-.PHONY: dev test lint fmt build measure clean
+.PHONY: dev test lint fmt build measure clean examples
 
 NETWORK_CRATES := reqwest|hyper|axum|ureq|tungstenite
 
@@ -33,6 +33,11 @@ MEASURE_ARGS ?= --find --seconds 60
 measure:
 	cargo build --release -q -p ccboard
 	target/release/ccboard measure $(MEASURE_ARGS)
+
+# The example panes need the SDK in their folders (examples/panes/README.md).
+examples:
+	pnpm -C sdk/pane-sdk build
+	for d in examples/panes/*/; do cp sdk/pane-sdk/dist/index.js "$$d/pane-sdk.js"; done
 
 clean:
 	cargo clean

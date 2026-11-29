@@ -1,0 +1,9 @@
+{
+  "id": "plot-user",
+  "title": "Plot (user pane)",
+  "kind": "passive",
+  "slices": ["turns", "cost"],
+  "version": "1.0.0",
+  "tileThreshold": { "w": 300, "h": 160 },
+  "permissions": { "query": false, "network": [] }
+}
