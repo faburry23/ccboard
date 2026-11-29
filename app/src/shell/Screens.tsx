@@ -8,6 +8,7 @@ import {
   changesToStore,
   clash,
   current,
+  hint,
   keyName,
   shown,
 } from "../lib/keys";
@@ -456,11 +457,20 @@ export function Screens() {
 export function ReplayBar() {
   const api = useBoardApi();
   const replaying = useBoard((s) => s.replaying);
+  const keys = useUi((s) => s.keys);
   if (!replaying) return null;
   return (
     <div className="replay-bar">
-      ⟲ replaying {replaying.session.slice(0, 8)} at{" "}
-      {replaying.speed === 0 ? "full speed" : `${replaying.speed}×`} · read-only{" "}
+      {replaying.done
+        ? "replay done"
+        : replaying.paused
+          ? "⏸ replay paused"
+          : "▶ replay"}{" "}
+      {replaying.session.slice(0, 8)} at{" "}
+      {replaying.speed === 0 ? "full speed" : `${replaying.speed}×`} · read-only
+      {replaying.done
+        ? ""
+        : ` · ${hint("replay_pause", keys)} ${replaying.paused ? "resumes" : "pauses"}`}{" "}
       <button
         type="button"
         onClick={() => {

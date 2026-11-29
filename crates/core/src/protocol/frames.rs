@@ -226,6 +226,14 @@ pub enum ClientFrame {
         #[serde(default)]
         speed: f64,
     },
+    /// Pause or resume a replay (the space key).
+    ReplayPause {
+        /// The subscription showing the replay.
+        sub: String,
+        /// Pause (true) or resume (false).
+        #[serde(default)]
+        paused: bool,
+    },
     /// Start system samples.
     SystemOn {
         /// The subscription.
@@ -458,6 +466,17 @@ pub enum ServerFrame {
         /// The hits.
         hits: Value,
     },
+    /// A replay's state: on start, on pause and resume, and when it reaches the end.
+    ReplayState {
+        /// The subscription showing the replay.
+        sub: String,
+        /// Times the original pace (0 = at once).
+        speed: f64,
+        /// Paused by the user.
+        paused: bool,
+        /// Every line was given out.
+        done: bool,
+    },
     /// Reply to `project_files`.
     ProjectFiles {
         /// The subscription.
@@ -554,7 +573,7 @@ fn main_sub() -> String {
 }
 
 /// The `type` names of every client frame.
-pub const CLIENT_TYPES: [&str; 28] = [
+pub const CLIENT_TYPES: [&str; 29] = [
     "hello",
     "subscribe",
     "unsubscribe",
@@ -579,6 +598,7 @@ pub const CLIENT_TYPES: [&str; 28] = [
     "stats",
     "export",
     "replay",
+    "replay_pause",
     "system_on",
     "system_off",
     "shell",
@@ -586,7 +606,7 @@ pub const CLIENT_TYPES: [&str; 28] = [
 ];
 
 /// The `type` names of every server frame.
-pub const SERVER_TYPES: [&str; 25] = [
+pub const SERVER_TYPES: [&str; 26] = [
     "welcome",
     "session",
     "none",
@@ -605,6 +625,7 @@ pub const SERVER_TYPES: [&str; 25] = [
     "settings",
     "sessions",
     "search",
+    "replay_state",
     "project_files",
     "file",
     "file_history",

@@ -121,7 +121,42 @@ test("sessions: the table filters through the server; a row opens a replay", () 
     speed: 10,
   });
   expect(document.querySelector(".replay-bar")?.textContent).toContain(
-    "replaying abc12345 at 10×",
+    "▶ replay abc12345 at 10× · read-only · space pauses",
+  );
+  // space pauses (the server says so), space again resumes
+  key(" ");
+  expect(sent.filter((f) => f.type === "replay_pause").pop()).toEqual({
+    type: "replay_pause",
+    sub: "main",
+    paused: true,
+  });
+  act(() =>
+    t.push({
+      type: "replay_state",
+      sub: "main",
+      speed: 10,
+      paused: true,
+      done: false,
+    }),
+  );
+  expect(document.querySelector(".replay-bar")?.textContent).toContain(
+    "⏸ replay paused",
+  );
+  key(" ");
+  expect(sent.filter((f) => f.type === "replay_pause").pop()).toMatchObject({
+    paused: false,
+  });
+  act(() =>
+    t.push({
+      type: "replay_state",
+      sub: "main",
+      speed: 10,
+      paused: false,
+      done: true,
+    }),
+  );
+  expect(document.querySelector(".replay-bar")?.textContent).toContain(
+    "replay done",
   );
   fireEvent.click(screen.getByText("back to live"));
   expect(sent.pop()).toEqual({

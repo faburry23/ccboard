@@ -609,6 +609,16 @@ fn an_archived_session_replays_at_its_pace_times_the_speed() {
         Duration::from_secs(5),
         "the rest of the replay",
     );
+    let states: Vec<Value> = greeting
+        .iter()
+        .filter(|f| f["type"] == "replay_state")
+        .cloned()
+        .collect();
+    assert_eq!(states.len(), 1);
+    assert_eq!(
+        (states[0]["speed"].clone(), states[0]["paused"].clone()),
+        (json!(100.0), json!(false))
+    );
     // the live client is not moved, and the replay is not archived again
     hub.tick();
     assert!(drain(&live_rx).iter().all(|f| f["type"] != "session"));
@@ -707,4 +717,35 @@ fn bookmarks_keep_their_line_and_label() {
     // the plain turns form still works and replaces the turns without a line
     hub.receive(id, r#"{"type": "marks_set", "sub": "main", "turns": [2]}"#);
     assert_eq!(drain(&rx)[0]["turns"], json!([2, 3]));
+}
+
+#[test]
+fn a_replay_pauses_and_resumes() {
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(true);
+    let (live, live_rx) = hub.connect();
+    subscribe(&hub, live, "main");
+    hub.tick();
+    drain(&live_rx);
+    let (id, rx) = hub.connect();
+    hub.receive(id, r#"{"type": "replay", "session": "s1", "speed": 1}"#);
+    drain(&rx);
+    hub.receive(
+        id,
+        r#"{"type": "replay_pause", "sub": "main", "paused": true}"#,
+    );
+    let paused = drain(&rx);
+    assert_eq!(
+        (paused[0]["type"].clone(), paused[0]["paused"].clone()),
+        (json!("replay_state"), json!(true))
+    );
+    // paused: nothing more comes, however long it waits (1x would give the next line in 1 s)
+    hub.tick_at(Instant::now() + Duration::from_secs(5));
+    assert!(drain(&rx).iter().all(|f| f["type"] != "events"));
+    hub.receive(
+        id,
+        r#"{"type": "replay_pause", "sub": "main", "paused": false}"#,
+    );
+    assert_eq!(drain(&rx)[0]["paused"], false);
 }

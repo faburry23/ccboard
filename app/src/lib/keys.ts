@@ -75,6 +75,12 @@ export const DEFAULT_KEYS: KeyDef[] = [
   { id: "settings", key: ",", what: "settings screen", scope: "board" },
   { id: "sessions", key: "s", what: "sessions screen", scope: "board" },
   {
+    id: "replay_pause",
+    key: " ",
+    what: "replay: pause or resume",
+    scope: "board",
+  },
+  {
     id: "focus_left",
     key: "Alt+ArrowLeft",
     what: "focus the pane on the left",
@@ -217,6 +223,7 @@ export function current(
 
 /** How a key reads in a hint: "Alt+←" for "Alt+ArrowLeft". */
 export function shown(key: string): string {
+  if (key === " ") return "space";
   return key
     .replace("ArrowLeft", "←")
     .replace("ArrowRight", "→")

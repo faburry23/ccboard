@@ -71,7 +71,12 @@ export interface BoardState {
     content: string;
   } | null;
   /** An archived session being replayed instead of the live one. */
-  replaying: { session: string; speed: number } | null;
+  replaying: {
+    session: string;
+    speed: number;
+    paused?: boolean;
+    done?: boolean;
+  } | null;
   /** The project folder's files (reply to `project_files`). */
   project: { root: string; paths: string[]; truncated: boolean } | null;
   /** The newest file preview (reply to `file_read`). */

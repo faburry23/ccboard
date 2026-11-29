@@ -81,6 +81,8 @@ struct Entry {
     git_due: bool,
     /// A replay of an archived log at this speed (PLAN 3.6); never recorded again.
     pace: Option<f64>,
+    /// The replay state last sent: (paused, done).
+    replay_sent: Option<(bool, bool)>,
     git_at: Option<Instant>,
 }
 
@@ -379,6 +381,15 @@ impl Inner {
                 session,
                 speed,
             } => self.replay(id, sub, &session, speed),
+            ClientFrame::ReplayPause { sub, paused } => {
+                let Some(key) = self.key_for(id, &sub) else {
+                    return;
+                };
+                if let Some(f) = self.entries.get_mut(&key).and_then(|e| e.follower.as_mut()) {
+                    f.set_paused(paused);
+                }
+                self.send_replay_state(&key);
+            }
             ClientFrame::History { sub, turn } => self.history(id, &sub, turn),
             ClientFrame::StateGet { sub, slice } => self.state_get(id, &sub, &slice),
             ClientFrame::ProjectFiles { sub } => {
@@ -488,6 +499,7 @@ impl Inner {
         }
         self.locate(&key, Instant::now());
         self.greet(id, &sub, &key, &HistorySpec::default());
+        self.send_replay_state(&key);
     }
 
     /// The project folder of a client's subscription (the session's working folder).
@@ -516,6 +528,7 @@ impl Inner {
             git_due: true,
             git_at: None,
             pace: None,
+            replay_sent: None,
         }
     }
 
@@ -696,9 +709,34 @@ impl Inner {
             entry.git_due = true;
         }
         self.send_batch(key, batch.events, batch.replay, batch.deltas);
+        self.send_replay_state(key);
         self.refresh_git(key, now);
         self.send_status(key, now);
         self.send_extras(key);
+    }
+
+    /// A replay's state to its subscribers, when it changed (never for a live entry).
+    fn send_replay_state(&mut self, key: &str) {
+        let Some(entry) = self.entries.get_mut(key) else {
+            return;
+        };
+        let (Some(speed), Some(state)) = (
+            entry.pace,
+            entry.follower.as_ref().and_then(|f| f.replay_state()),
+        ) else {
+            return;
+        };
+        if entry.replay_sent == Some(state) {
+            return;
+        }
+        entry.replay_sent = Some(state);
+        let (paused, done) = state;
+        self.broadcast(key, None, |sub| ServerFrame::ReplayState {
+            sub: sub.into(),
+            speed,
+            paused,
+            done,
+        });
     }
 
     /// Read git for the session's folder when something may have changed it, at most

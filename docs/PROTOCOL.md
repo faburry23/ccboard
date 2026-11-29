@@ -56,6 +56,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `stats` | `since?`, `project?` | |
 | `export` | `session`, `format`, `redact: bool`, `full: bool` | |
 | `replay` | `sub?` ("main"), `session`, `speed: number` (0 = at once) | point the subscription at an archived session, played back at that speed |
+| `replay_pause` | `sub`, `paused: bool` | pause or resume a replay (the space key) |
 | `system_on` / `system_off` | `sub` | system samples |
 | `shell` | `action: "notify"\|"open_url"\|"save"`, `args` | native actions through the Shell trait |
 | `ping` | | every 20 s |
@@ -82,6 +83,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `settings` | `values` | reply to `settings_get` and `settings_put` |
 | `sessions` | `rows[]` | reply to `sessions` |
 | `search` | `hits[]` | reply to `search` |
+| `replay_state` | `sub`, `speed`, `paused`, `done` | a replay started, paused, resumed or reached its end |
 | `project_files` | `sub`, `root`, `paths[]`, `truncated` | reply to `project_files` (git's list, else a walk; 20,000 at most) |
 | `file` | `sub`, `path`, `content` (null when not shown), `note` | reply to `file_read` (512 KB at most, no binaries) |
 | `file_history` | `sub`, `path`, `rows[]` | reply to `file_history`, newest session first |

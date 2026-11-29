@@ -97,6 +97,13 @@ export type ServerFrame =
   | { type: "settings"; values: Record<string, unknown> }
   | { type: "sessions"; rows: unknown[] }
   | { type: "search"; hits: unknown[] }
+  | {
+      type: "replay_state";
+      sub: string;
+      speed: number;
+      paused: boolean;
+      done: boolean;
+    }
   | { type: "file_history"; sub: string; path: string; rows: unknown[] }
   | {
       type: "project_files";

@@ -36,6 +36,8 @@ struct Pace {
     lines: VecDeque<(i64, Vec<u8>)>,
     started: Instant,
     speed: f64,
+    /// Since when it is paused (the replay's space key).
+    paused_at: Option<Instant>,
 }
 
 /// The log time of a raw line (its `timestamp`), when it has one.
@@ -86,8 +88,32 @@ impl Tailer {
             lines,
             started: Instant::now(),
             speed,
+            paused_at: None,
         });
         t
+    }
+
+    /// Pause or resume a paced replay; the time spent paused does not count. No effect on
+    /// a live tailer.
+    pub fn set_paused(&mut self, paused: bool) {
+        let Some(pace) = self.pace.as_mut() else {
+            return;
+        };
+        match (paused, pace.paused_at) {
+            (true, None) => pace.paused_at = Some(Instant::now()),
+            (false, Some(at)) => {
+                pace.started += at.elapsed();
+                pace.paused_at = None;
+            }
+            _ => {}
+        }
+    }
+
+    /// For a paced replay: (paused, every line given out). None for a live tailer.
+    pub fn replay_state(&self) -> Option<(bool, bool)> {
+        self.pace
+            .as_ref()
+            .map(|p| (p.paused_at.is_some(), p.lines.is_empty()))
     }
 
     /// The file being followed.
@@ -160,6 +186,9 @@ impl Tailer {
 impl Pace {
     /// The lines whose time has come.
     fn due(&mut self, offset: &mut u64) -> Vec<Vec<u8>> {
+        if self.paused_at.is_some() {
+            return Vec::new();
+        }
         let now = self.started.elapsed().as_secs_f64() * 1000.0 * self.speed;
         let mut out = Vec::new();
         while let Some((ms, _)) = self.lines.front() {

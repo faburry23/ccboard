@@ -28,7 +28,7 @@
   window is in the background; strip shows "⏸ N panes paused · f". (Scrolling to the bottom
   already followed again.)
 - [x] Bookmarks carry `seq` and a label (additions 5).
-- [ ] Replay `space` (additions 6). (Notices and copy feedback: done.)
+- [x] Replay `space` (additions 6), the replay bar's states. (Notices and copy feedback: done.)
 - [ ] Tasks live output (additions 6; owner accepted): `task_output` frame, 40 lines / 256 KB,
   only while expanded and visible; section 11 line.
 - [ ] 4.2 notifications per additions 2.2 (option a; none while the window is visible and

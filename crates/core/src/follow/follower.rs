@@ -268,6 +268,16 @@ impl Follower {
         &self.adapter
     }
 
+    /// Pause or resume a replay of an archived log (no effect on a live one).
+    pub fn set_paused(&mut self, paused: bool) {
+        self.tailer.set_paused(paused);
+    }
+
+    /// For a replay: (paused, done). None when following a live log.
+    pub fn replay_state(&self) -> Option<(bool, bool)> {
+        self.tailer.replay_state()
+    }
+
     /// The derived state.
     pub fn state(&self) -> &State {
         &self.state

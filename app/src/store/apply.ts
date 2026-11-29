@@ -139,6 +139,18 @@ export function applyFrame(
       };
     case "settings":
       return { ...touched, settings: f.values };
+    case "replay_state":
+      return s.replaying
+        ? {
+            ...touched,
+            replaying: {
+              ...s.replaying,
+              speed: f.speed,
+              paused: f.paused,
+              done: f.done,
+            },
+          }
+        : touched;
     case "sessions":
       return { ...touched, sessions: f.rows };
     case "export":

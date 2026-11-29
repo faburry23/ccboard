@@ -100,6 +100,10 @@ fn every_client_frame() -> Vec<ClientFrame> {
             session: "s".into(),
             speed: 10.0,
         },
+        ClientFrame::ReplayPause {
+            sub: sub(),
+            paused: true,
+        },
         ClientFrame::SystemOn { sub: sub() },
         ClientFrame::SystemOff { sub: sub() },
         ClientFrame::Shell {
@@ -228,6 +232,12 @@ fn every_server_frame() -> Vec<ServerFrame> {
         },
         ServerFrame::Sessions { rows: json!([]) },
         ServerFrame::Search { hits: json!([]) },
+        ServerFrame::ReplayState {
+            sub: sub(),
+            speed: 10.0,
+            paused: false,
+            done: true,
+        },
         ServerFrame::ProjectFiles {
             sub: sub(),
             root: "/p".into(),

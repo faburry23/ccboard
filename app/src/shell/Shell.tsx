@@ -121,6 +121,13 @@ export function boardKey(
     case "export":
       useUi.setState({ screen: ui.screen === action ? null : action });
       return true;
+    case "replay_pause": {
+      // only while a replay is on the board; otherwise space is not the board's
+      const r = useBoard.getState().replaying;
+      if (!r || r.done) return false;
+      send({ type: "replay_pause", sub: "main", paused: !r.paused });
+      return true;
+    }
     case "mark":
       toggleMark(send);
       return true;
