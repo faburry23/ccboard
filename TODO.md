@@ -29,7 +29,7 @@
   already followed again.)
 - [x] Bookmarks carry `seq` and a label (additions 5).
 - [x] Replay `space` (additions 6), the replay bar's states. (Notices and copy feedback: done.)
-- [ ] Tasks live output (additions 6; owner accepted): `task_output` frame, 40 lines / 256 KB,
+- [x] Tasks live output (additions 6; owner accepted): `task_output` frame, 40 lines / 256 KB,
   only while expanded and visible; section 11 line.
 - [ ] 4.2 notifications per additions 2.2 (option a; none while the window is visible and
   focused; one per call id or question; state and pane name only).

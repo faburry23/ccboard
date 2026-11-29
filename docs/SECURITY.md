@@ -14,6 +14,8 @@ prints the same list with the real paths on your machine and the port in use.
 
 | the session's project folder | only while a files pane is open: the list of its files (git's list, or a walk that skips hidden and build folders) and the text of the file you select, at most 512 KB; never a file outside the folder, also through a link |
 
+| a background task's output file, as Claude Code named it in the log (or the archive's copy) | only while that task is open in the tasks pane | its last 40 lines, read from its last 256 KB once a second |
+
 If `CLAUDE_CONFIG_DIR` is set, ccboard reads under that folder instead of `~/.claude`.
 
 ## What it writes

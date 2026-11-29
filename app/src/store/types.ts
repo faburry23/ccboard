@@ -98,6 +98,13 @@ export type ServerFrame =
   | { type: "sessions"; rows: unknown[] }
   | { type: "search"; hits: unknown[] }
   | {
+      type: "task_output";
+      sub: string;
+      task_id: string;
+      lines: string[];
+      note: string;
+    }
+  | {
       type: "replay_state";
       sub: string;
       speed: number;

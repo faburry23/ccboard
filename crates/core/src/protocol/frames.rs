@@ -226,6 +226,13 @@ pub enum ClientFrame {
         #[serde(default)]
         speed: f64,
     },
+    /// The last lines of a background task's output (the tasks pane, while expanded).
+    TaskOutput {
+        /// The subscription.
+        sub: String,
+        /// The task.
+        task_id: String,
+    },
     /// Pause or resume a replay (the space key).
     ReplayPause {
         /// The subscription showing the replay.
@@ -466,6 +473,17 @@ pub enum ServerFrame {
         /// The hits.
         hits: Value,
     },
+    /// Reply to `task_output`.
+    TaskOutput {
+        /// The subscription.
+        sub: String,
+        /// The task.
+        task_id: String,
+        /// Its last lines (40 at most).
+        lines: Vec<String>,
+        /// "(archived copy)", "(no output yet)", why there is none, or "".
+        note: String,
+    },
     /// A replay's state: on start, on pause and resume, and when it reaches the end.
     ReplayState {
         /// The subscription showing the replay.
@@ -573,7 +591,7 @@ fn main_sub() -> String {
 }
 
 /// The `type` names of every client frame.
-pub const CLIENT_TYPES: [&str; 29] = [
+pub const CLIENT_TYPES: [&str; 30] = [
     "hello",
     "subscribe",
     "unsubscribe",
@@ -598,6 +616,7 @@ pub const CLIENT_TYPES: [&str; 29] = [
     "stats",
     "export",
     "replay",
+    "task_output",
     "replay_pause",
     "system_on",
     "system_off",
@@ -606,7 +625,7 @@ pub const CLIENT_TYPES: [&str; 29] = [
 ];
 
 /// The `type` names of every server frame.
-pub const SERVER_TYPES: [&str; 26] = [
+pub const SERVER_TYPES: [&str; 27] = [
     "welcome",
     "session",
     "none",
@@ -625,6 +644,7 @@ pub const SERVER_TYPES: [&str; 26] = [
     "settings",
     "sessions",
     "search",
+    "task_output",
     "replay_state",
     "project_files",
     "file",

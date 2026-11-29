@@ -381,6 +381,36 @@ impl Inner {
                 session,
                 speed,
             } => self.replay(id, sub, &session, speed),
+            ClientFrame::TaskOutput { sub, task_id } => {
+                // only a task of this session, from the path its log line named
+                let Some(f) = self.follower_for(id, &sub) else {
+                    return;
+                };
+                let Some(task) = f
+                    .state()
+                    .background
+                    .all()
+                    .iter()
+                    .find(|t| t.task_id == task_id)
+                else {
+                    return;
+                };
+                let named = task.output_path.as_ref().map(PathBuf::from);
+                let archived = named.as_ref().and_then(|p| p.file_name()).map(|name| {
+                    crate::store::archive_dir(&self.cfg.dirs.app)
+                        .join(&f.session().session_id)
+                        .join("tasks")
+                        .join(name)
+                });
+                let (lines, note) = crate::taskout::output(named.as_deref(), archived);
+                let frame = ServerFrame::TaskOutput {
+                    sub,
+                    task_id,
+                    lines,
+                    note,
+                };
+                self.send(id, &frame);
+            }
             ClientFrame::ReplayPause { sub, paused } => {
                 let Some(key) = self.key_for(id, &sub) else {
                     return;

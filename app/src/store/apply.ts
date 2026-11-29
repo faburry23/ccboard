@@ -139,6 +139,14 @@ export function applyFrame(
       };
     case "settings":
       return { ...touched, settings: f.values };
+    case "task_output":
+      return {
+        ...touched,
+        taskOutput: {
+          ...s.taskOutput,
+          [f.task_id]: { lines: f.lines, note: f.note },
+        },
+      };
     case "replay_state":
       return s.replaying
         ? {

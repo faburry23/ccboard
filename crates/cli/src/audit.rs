@@ -36,6 +36,11 @@ pub fn run() -> anyhow::Result<u8> {
             "file list and one file's text, only while a files pane asks (512 KB, inside only)",
         ),
         (
+            "read",
+            "<a background task's output file, named in the log>".to_string(),
+            "its last 40 lines, only while the task is open in the tasks pane",
+        ),
+        (
             "write once",
             format!("{claude}/settings.json"),
             "hook registration, only by `ccboard init` after you say y",

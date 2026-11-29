@@ -57,6 +57,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `export` | `session`, `format`, `redact: bool`, `full: bool` | |
 | `replay` | `sub?` ("main"), `session`, `speed: number` (0 = at once) | point the subscription at an archived session, played back at that speed |
 | `replay_pause` | `sub`, `paused: bool` | pause or resume a replay (the space key) |
+| `task_output` | `sub`, `task_id` | the last 40 lines of a background task's output (from the last 256 KB of the file its log line named, or the archive's copy) |
 | `system_on` / `system_off` | `sub` | system samples |
 | `shell` | `action: "notify"\|"open_url"\|"save"`, `args` | native actions through the Shell trait |
 | `ping` | | every 20 s |
@@ -84,6 +85,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `sessions` | `rows[]` | reply to `sessions` |
 | `search` | `hits[]` | reply to `search` |
 | `replay_state` | `sub`, `speed`, `paused`, `done` | a replay started, paused, resumed or reached its end |
+| `task_output` | `sub`, `task_id`, `lines[]`, `note` | reply to `task_output` |
 | `project_files` | `sub`, `root`, `paths[]`, `truncated` | reply to `project_files` (git's list, else a walk; 20,000 at most) |
 | `file` | `sub`, `path`, `content` (null when not shown), `note` | reply to `file_read` (512 KB at most, no binaries) |
 | `file_history` | `sub`, `path`, `rows[]` | reply to `file_history`, newest session first |

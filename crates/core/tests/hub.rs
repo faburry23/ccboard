@@ -749,3 +749,48 @@ fn a_replay_pauses_and_resumes() {
     );
     assert_eq!(drain(&rx)[0]["paused"], false);
 }
+
+#[test]
+fn a_task_output_is_read_from_the_file_its_log_line_named() {
+    let s = setup();
+    let out = s.project.join("bg1.output");
+    std::fs::write(&out, "compiling\nlinking\n").unwrap();
+    let text = std::fs::read_to_string(fixtures().join("web.jsonl")).unwrap();
+    let path = s.logs().join("w1.jsonl");
+    std::fs::write(
+        &path,
+        text.replace("/tmp/demo/bg1.output", &out.to_string_lossy()),
+    )
+    .unwrap();
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    hub.receive(
+        id,
+        &json!({"type": "subscribe", "sub": "main", "session": path, "history": "all"}).to_string(),
+    );
+    hub.tick();
+    drain(&rx);
+    hub.receive(
+        id,
+        r#"{"type": "task_output", "sub": "main", "task_id": "bg1"}"#,
+    );
+    let got = drain(&rx);
+    assert_eq!(
+        (
+            got[0]["type"].clone(),
+            got[0]["lines"].clone(),
+            got[0]["note"].clone()
+        ),
+        (
+            json!("task_output"),
+            json!(["compiling", "linking"]),
+            json!("")
+        )
+    );
+    // a task that is not this session's: no answer (no file is read for it)
+    hub.receive(
+        id,
+        r#"{"type": "task_output", "sub": "main", "task_id": "../etc"}"#,
+    );
+    assert!(drain(&rx).is_empty());
+}

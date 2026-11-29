@@ -100,6 +100,10 @@ fn every_client_frame() -> Vec<ClientFrame> {
             session: "s".into(),
             speed: 10.0,
         },
+        ClientFrame::TaskOutput {
+            sub: sub(),
+            task_id: "bg1".into(),
+        },
         ClientFrame::ReplayPause {
             sub: sub(),
             paused: true,
@@ -232,6 +236,12 @@ fn every_server_frame() -> Vec<ServerFrame> {
         },
         ServerFrame::Sessions { rows: json!([]) },
         ServerFrame::Search { hits: json!([]) },
+        ServerFrame::TaskOutput {
+            sub: sub(),
+            task_id: "bg1".into(),
+            lines: vec!["ok".into()],
+            note: String::new(),
+        },
         ServerFrame::ReplayState {
             sub: sub(),
             speed: 10.0,

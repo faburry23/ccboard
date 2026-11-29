@@ -9,6 +9,7 @@ import { FLASH_MS } from "../../lib/jump";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useEntries } from "../../lib/slice";
+import { useBoardApi } from "../../shell/context";
 import { useBoard } from "../../store/store";
 import { definePane } from "../definePane";
 import type { PaneManifest, PaneProps } from "../types";
@@ -135,6 +136,28 @@ function Full(props: PaneProps) {
   usePaneKey("toggle_done", () => setShowFinished((v) => !v));
   usePaneKey("failures_only", () => setShowFailed((v) => !v));
   const filter = props.filter.toLowerCase();
+  // Enter or a double-click shows a task's output, read again every second while it is
+  // open and the pane is on screen (additions.md 6; the reference's tasks pane)
+  const api = useBoardApi();
+  const outputs = useBoard((s) => s.taskOutput);
+  const [open, setOpen] = useState<string | null>(null);
+  const [cursor, setCursor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open || !props.visible) return;
+    const ask = () =>
+      api.send({ type: "task_output", sub: "main", task_id: open });
+    ask();
+    const t = setInterval(ask, 1000);
+    return () => clearInterval(t);
+  }, [api, open, props.visible]);
+  const toggle = (id: string) => {
+    setOpen((o) => (o === id ? null : id));
+    props.pause();
+  };
+  usePaneKey("expand", () => {
+    const id = cursor ?? tasks[tasks.length - 1]?.task_id;
+    if (id) toggle(id);
+  });
   // a selection elsewhere (additions 1.3): the task the clicked line started or ended,
   // shown even if d or x hide it; else every task running during that turn. Flashed.
   const sel = props.selection;
@@ -204,9 +227,11 @@ function Full(props: PaneProps) {
           className={`task-block state-${state(t)}${props.selection?.turn === t.turn ? " selected" : ""}${flashing.has(t.task_id) ? " flash" : ""}`}
           data-task={t.task_id}
           onClick={() => {
+            setCursor(t.task_id);
             props.select({ turn: t.turn, seq: t.seq });
             props.pause();
           }}
+          onDoubleClick={() => toggle(t.task_id)}
         >
           <Head t={t} now={now} />
           {t.command ? (
@@ -219,6 +244,28 @@ function Full(props: PaneProps) {
           ) : null}
           {t.summary ? <div className="dim">{t.summary}</div> : null}
           {t.events > 1 ? <div className="dim">{t.events} events</div> : null}
+          {open === t.task_id ? (
+            <div className="task-output">
+              {outputs[t.task_id] ? (
+                <>
+                  <div className="dim">
+                    ── last {outputs[t.task_id].lines.length} lines
+                    {t.output_path
+                      ? ` of ${t.output_path.split("/").pop()}`
+                      : ""}{" "}
+                    {outputs[t.task_id].note}
+                  </div>
+                  {outputs[t.task_id].lines.length ? (
+                    <pre className="call-output">
+                      {outputs[t.task_id].lines.join("\n")}
+                    </pre>
+                  ) : null}
+                </>
+              ) : (
+                <div className="dim">reading…</div>
+              )}
+            </div>
+          ) : null}
         </div>
       ))}
     </div>

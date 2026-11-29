@@ -619,6 +619,7 @@ What `app/src-tauri` does, and nothing more:
 | `<app dir>/sessions/<id>.json` | write (hook) | pointer files |
 | `<app dir>/wake` | write (hook) | wake file |
 | `<app dir>/debug.log` | write when `CCBOARD_DEBUG=1` | |
+| a background task's output file (named in the log), or its archive copy | read, while the task is expanded in the tasks pane | the last 40 lines from its last 256 KB, once a second (owner, 2026-11-29) |
 | app config folder `.window-state.json`; a login item | write (desktop app) | window position and size (10.5); the login item only while "Launch at login" is on |
 | `127.0.0.1:<random port>` | listen | the server; `--tailscale` adds `tailscale serve` on top (phase 7) |
 

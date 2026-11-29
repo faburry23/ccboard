@@ -14,7 +14,7 @@ pane or a key here, or a reason why not. Checked 2026-11-28.
 | todos | to-dos pane | sort is `o` here (`s` is the sessions screen) |
 | files | files pane | the project tree, a preview read from the folder (512 KB), `t`, `v`, `h`; versions are listed, not previewed one by one |
 | cost | cost pane | |
-| tasks | tasks pane | **partial**: no live output on Enter (needs a frame; TODO.md) |
+| tasks | tasks pane | Enter or a double-click shows the last 40 lines of its output, read every second |
 | errors | errors pane | |
 | web | web pane | links open in a new tab; the desktop app's routing is step 4.2 |
 | tests | tests pane | |

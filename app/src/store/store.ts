@@ -81,6 +81,8 @@ export interface BoardState {
   project: { root: string; paths: string[]; truncated: boolean } | null;
   /** The newest file preview (reply to `file_read`). */
   file: { path: string; content: string | null; note: string } | null;
+  /** Background tasks' output tails, by task id (reply to `task_output`). */
+  taskOutput: Record<string, { lines: string[]; note: string }>;
   /** The newest `file_history` reply. */
   fileHistory: { path: string; rows: unknown[] } | null;
   layout: { name: string; tree: unknown } | null;
@@ -112,6 +114,7 @@ export const initialState = (): BoardState => ({
   settings: {},
   layouts: [],
   fileHistory: null,
+  taskOutput: {},
   project: null,
   file: null,
   sessions: [],

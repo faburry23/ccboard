@@ -12,6 +12,7 @@ pub mod protocol;
 pub mod shell;
 pub mod state;
 pub mod store;
+pub mod taskout;
 pub mod watch;
 
 /// The version of this crate.
