@@ -46,7 +46,7 @@ pane or a key here, or a reason why not. Checked 2026-11-28.
 | `d` | `d` | `toggle_done` in to-dos and tasks |
 | `s` | `o` | `todo_sort`; `s` is the sessions screen (Decisions log) |
 | `ctrl+n` | `Ctrl+n` | `new_entry` in notes |
-| `ctrl+p` | `Ctrl+p` | `pane_menu`: add, change to, move, close, zoom, save/load/reset layout, keys |
+| `ctrl+p` | `Ctrl+p` | `pane_menu`: add, change to, move, close, zoom, save/load/reset layout, keys; also a right-click on a pane's title (for that pane) |
 | `ctrl+w` | `Ctrl+w` | `close_pane`; the last pane stays (nothing to quit) |
 | `ctrl+alt+arrows` | `Ctrl+Alt+arrows` | `resize_*`: the focused pane grows (right, down) or shrinks (left, up) by 5 %; fixed keys (additions.md 9.3) |
 | `space`, `r` | not yet | the games, phase 5 |

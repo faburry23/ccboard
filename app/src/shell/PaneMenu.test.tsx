@@ -166,3 +166,19 @@ test("save, load and reset layouts through the server", () => {
   expect(useUi.getState().tree).toEqual(PRESETS.default);
   expect(useBoard.getState().layouts).toEqual(["my-work-day"]);
 });
+
+test("a right-click on a pane's title opens the menu for that pane (additions 9.4)", () => {
+  board();
+  const title = document.querySelector('.leaf[data-path="s"] .pane-title')!;
+  let ev!: MouseEvent;
+  act(() => {
+    ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    title.dispatchEvent(ev);
+  });
+  expect(ev.defaultPrevented).toBe(true); // no browser menu
+  expect(menu()).toBeTruthy();
+  expect(useUi.getState().focused).toBe("s");
+  pick("Change pane to…");
+  pick("messages");
+  expect(views()).toEqual(["commands", "messages"]);
+});

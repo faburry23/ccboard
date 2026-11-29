@@ -45,6 +45,8 @@ export interface FrameProps {
   unread?: boolean;
   pane: Omit<PaneProps, "mode">;
   onTitleDoubleClick?: () => void;
+  /** A right-click on the title row: the pane menu for this pane (additions.md 9.4). */
+  onTitleContextMenu?: () => void;
   onFocus?: () => void;
 }
 
@@ -66,6 +68,7 @@ export function PaneFrame({
   unread,
   pane,
   onTitleDoubleClick,
+  onTitleContextMenu,
   onFocus,
 }: FrameProps) {
   const module = PANES[view];
@@ -79,7 +82,15 @@ export function PaneFrame({
       data-mode={mode}
       onMouseDown={onFocus}
     >
-      <header className="pane-title" onDoubleClick={onTitleDoubleClick}>
+      <header
+        className="pane-title"
+        onDoubleClick={onTitleDoubleClick}
+        onContextMenu={(e) => {
+          if (!onTitleContextMenu) return;
+          e.preventDefault(); // no browser menu
+          onTitleContextMenu();
+        }}
+      >
         <span className="pane-name">
           {title}
           {unread ? (

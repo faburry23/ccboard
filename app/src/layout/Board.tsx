@@ -137,6 +137,9 @@ function Leaf({
           unread={unread}
           onFocus={() => useUi.setState({ focused: path })}
           onTitleDoubleClick={() => toggleZoom(path)}
+          onTitleContextMenu={() =>
+            useUi.setState({ focused: path, menu: true })
+          }
           pane={{
             visible: !hidden && windowVisible,
             focused,

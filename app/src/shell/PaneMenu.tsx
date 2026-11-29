@@ -286,7 +286,7 @@ export function PaneMenu() {
     body = (
       <List
         items={items}
-        placeholder="Pane menu (type to filter)"
+        placeholder="Pane menu (type to filter · Ctrl+p · right-click a title)"
         onBack={back}
       />
     );
