@@ -62,3 +62,18 @@ not involved.
 
 How: `cargo test --release -p ccboard-core --test replay_speed -- --ignored --nocapture`. The
 machine was also busy (load average about 3.8), so these are slower than the 1.5/1.6 rows.
+
+### 2026-11-28 · step 3.7 · on top of 4707340 · the owner's Mac (Apple silicon)
+
+`make measure MEASURE_ARGS="--find --seconds 600"`, 600 s, one sample a second, the `twelve`
+layout open in Chrome on a live Claude Code session while Claude worked (run by the owner).
+
+| Process | avg CPU % | max CPU % | avg RSS MB | max RSS MB |
+|---|---|---|---|---|
+| `ccboard serve` (the board's server) | 0.2 | 2.0 | 14.8 | 19.9 |
+| `claude` | 8.4 | 49.9 | 347.3 | 479.4 |
+
+A second `ccboard serve` (an old one left running, 0.0 % and 1.9 MB) and the measuring process
+(0.0 %) are left out. Not in this table: the Chrome tab's own CPU while Claude worked, which
+`make measure` does not sample (section 15: note the browser's numbers by hand). Idle, the tab
+used 0 % CPU and 59 MB (step 3.2).

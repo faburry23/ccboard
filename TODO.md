@@ -3,14 +3,10 @@
 `PLAN.md` is the roadmap. This file is the short status. Priorities: 1 = next.
 
 ## Waiting for the owner (nothing here blocks the next phase; keep working)
-- [ ] PLAN 3.7: ten minutes of the `twelve` layout in Chrome on a live Claude Code session with
-  `make measure MEASURE_ARGS="--find --seconds 600"` (it prints only at the end), numbers into
-  docs/MEASURE.md.
+- [ ] PLAN 3.7: the server's numbers are in docs/MEASURE.md (0.2 % CPU, 15 MB while Claude
+  worked). Missing: the Chrome tab's CPU while Claude works (Chrome's task manager).
 - [ ] PLAN 0.2 CI: needs a GitHub repository as `origin` (set aside by the owner for now).
 - [ ] Confirm the name `ccboard` and the licence (MIT by default; set aside by the owner for now).
-- [ ] `ccboard query --params` binds values as written, so a session needs its full id there
-  (`WHERE session_id LIKE ? || '%'` works with the short one). Owner to choose how to make the
-  short id work here (question asked 2026-11-28).
 
 ## Checked by the owner on 2026-11-28
 - [x] 1.10: `ccboard status --short` gave YOUR TURN (exit 1) and WORKING (exit 0) on a live
