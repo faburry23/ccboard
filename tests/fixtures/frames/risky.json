@@ -1,0 +1,389 @@
+[
+  {
+    "type": "welcome",
+    "v": 1,
+    "server": {
+      "version": "0.1.0",
+      "pid": 0,
+      "started": "2026-11-28T00:00:00.000Z"
+    }
+  },
+  {
+    "type": "session",
+    "sub": "main",
+    "session": {
+      "id": "risky",
+      "path": "risky.jsonl",
+      "cwd": "/Users/dev/demo",
+      "project": "/Users/dev/demo",
+      "title": null,
+      "started": "2026-11-26T10:00:00.000Z"
+    },
+    "meta": {
+      "session_id": "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+      "project": "demo",
+      "cwd": "/Users/dev/demo",
+      "title": null,
+      "claude_version": "2.1.281",
+      "started": "2026-11-26T10:00:00.000Z",
+      "last": "2026-11-26T10:00:05.000Z",
+      "turns": 1,
+      "git_branch": "main"
+    },
+    "switched": false
+  },
+  {
+    "type": "snapshot",
+    "sub": "main",
+    "events": [
+      {
+        "turn": 1,
+        "seq": 1,
+        "ts": "2026-11-26T10:00:00.000Z",
+        "sidechain": false,
+        "uuid": "u1",
+        "kind": "UserPrompt",
+        "text": "Ship it.",
+        "queued": false,
+        "images": 0
+      },
+      {
+        "turn": 1,
+        "seq": 2,
+        "ts": "2026-11-26T10:00:02.000Z",
+        "sidechain": false,
+        "uuid": "a1",
+        "kind": "ToolCall",
+        "id": "toolu_01SafeStatus000000000001",
+        "name": "Bash",
+        "input": {
+          "command": "git status",
+          "description": "Check status"
+        },
+        "summary": "$ git status",
+        "caller": null
+      },
+      {
+        "turn": 1,
+        "seq": 3,
+        "ts": "2026-11-26T10:00:03.000Z",
+        "sidechain": false,
+        "uuid": "u2",
+        "kind": "ToolResult",
+        "tool_use_id": "toolu_01SafeStatus000000000001",
+        "content": "On branch main",
+        "is_error": false,
+        "error_kind": "None",
+        "benign_nonzero": null,
+        "data": {
+          "stdout": "On branch main",
+          "stderr": "",
+          "interrupted": false
+        },
+        "duration_ms": 1000,
+        "spilled_path": null,
+        "tool": "Bash",
+        "exit_code": 0,
+        "interrupted": false,
+        "images": 0
+      },
+      {
+        "turn": 1,
+        "seq": 4,
+        "ts": "2026-11-26T10:00:05.000Z",
+        "sidechain": false,
+        "uuid": "a2",
+        "kind": "ToolCall",
+        "id": "toolu_01ForcePush00000000000001",
+        "name": "Bash",
+        "input": {
+          "command": "git push --force origin main",
+          "description": "Push the rewritten history"
+        },
+        "summary": "$ git push --force origin main",
+        "caller": null
+      },
+      {
+        "turn": 1,
+        "seq": 4,
+        "ts": "2026-11-26T10:00:05.000Z",
+        "sidechain": false,
+        "uuid": null,
+        "kind": "Finding",
+        "finding_kind": "Danger",
+        "level": "Danger",
+        "text": "force-push rewrites the remote's history",
+        "detail": "git-push-force · $ git push --force origin main",
+        "call_id": "toolu_01ForcePush00000000000001"
+      }
+    ],
+    "more": false,
+    "tail_seq": 4
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "turns",
+    "snapshot": {
+      "turns": {
+        "1": {
+          "turn": 1,
+          "prompt": "Ship it.",
+          "preview": "Ship it.",
+          "start": "2026-11-26T10:00:00.000Z",
+          "end": "2026-11-26T10:00:05.000Z",
+          "duration_ms": 5000,
+          "commands": 2,
+          "failed": 0,
+          "edits": 0,
+          "tools": 0,
+          "errors": 0,
+          "running": 1,
+          "files": {},
+          "tests": null,
+          "tests_ok": null,
+          "questions": 0,
+          "output_tokens": 0,
+          "flags": 1,
+          "cost_usd": null
+        }
+      }
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "calls",
+    "snapshot": {
+      "calls": [
+        {
+          "id": "toolu_01SafeStatus000000000001",
+          "turn": 1,
+          "seq": 2,
+          "ts": "2026-11-26T10:00:02.000Z",
+          "name": "Bash",
+          "summary": "$ git status",
+          "command": "git status",
+          "status": "ok",
+          "duration_ms": 1000,
+          "exit_code": 0,
+          "note": null,
+          "output_head": [
+            "On branch main"
+          ],
+          "output_tail": [],
+          "output_lines": 1,
+          "output_bytes": 14,
+          "spilled_path": null,
+          "sidechain": false,
+          "risk": null,
+          "result_seq": 3
+        },
+        {
+          "id": "toolu_01ForcePush00000000000001",
+          "turn": 1,
+          "seq": 4,
+          "ts": "2026-11-26T10:00:05.000Z",
+          "name": "Bash",
+          "summary": "$ git push --force origin main",
+          "command": "git push --force origin main",
+          "status": "running",
+          "duration_ms": null,
+          "exit_code": null,
+          "note": null,
+          "output_head": [],
+          "output_tail": [],
+          "output_lines": 0,
+          "output_bytes": 0,
+          "spilled_path": null,
+          "sidechain": false,
+          "risk": "Danger",
+          "result_seq": null
+        }
+      ]
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "files",
+    "snapshot": {
+      "files": {}
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "diffs",
+    "snapshot": {
+      "diffs": []
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "tests",
+    "snapshot": {
+      "runs": []
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "todos",
+    "snapshot": {
+      "items": [],
+      "source": null,
+      "carried": false,
+      "done": 0,
+      "turn": 0
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "cost",
+    "snapshot": {
+      "saved": null,
+      "since_saved": 0.0,
+      "total_usd": 0.0,
+      "context": 0,
+      "window": 0,
+      "context_share": 0.0,
+      "turns_to_compact": null,
+      "per_turn": {}
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "context",
+    "snapshot": {
+      "model": null,
+      "model_id": null,
+      "mode": null,
+      "permission": null,
+      "mcp": [],
+      "skills": [],
+      "skills_used": [],
+      "instructions": [],
+      "agents": [],
+      "environment": [],
+      "secrets": 0
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "questions",
+    "snapshot": {
+      "open": [],
+      "answered": [],
+      "risks": {
+        "toolu_01ForcePush00000000000001": {
+          "finding_kind": "Danger",
+          "level": "Danger",
+          "text": "force-push rewrites the remote's history",
+          "detail": "git-push-force · $ git push --force origin main",
+          "call_id": "toolu_01ForcePush00000000000001"
+        }
+      }
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "background",
+    "snapshot": {
+      "tasks": []
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "errors",
+    "snapshot": {
+      "entries": [
+        {
+          "kind": "danger",
+          "turn": 1,
+          "seq": 4,
+          "title": "force-push rewrites the remote's history",
+          "detail": "git-push-force · $ git push --force origin main",
+          "call_id": "toolu_01ForcePush00000000000001"
+        }
+      ],
+      "counts": {
+        "danger": 1
+      },
+      "drift": ""
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "web",
+    "snapshot": {
+      "entries": []
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "git",
+    "snapshot": {
+      "ok": false,
+      "error": "",
+      "branch": "",
+      "ahead": 0,
+      "behind": 0,
+      "dirty": [],
+      "commits": []
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "timing",
+    "snapshot": {
+      "turns": {
+        "1": {
+          "turn": 1,
+          "start_ms": 1795687200000,
+          "end_ms": 1795687205000,
+          "by_kind": {
+            "bash": 1000,
+            "model": 4000
+          },
+          "waiting_ms": 0
+        }
+      }
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "findings",
+    "snapshot": {
+      "findings": [
+        {
+          "turn": 1,
+          "seq": 4,
+          "finding_kind": "Danger",
+          "level": "Danger",
+          "text": "force-push rewrites the remote's history",
+          "detail": "git-push-force · $ git push --force origin main",
+          "call_id": "toolu_01ForcePush00000000000001"
+        }
+      ]
+    }
+  },
+  {
+    "type": "status",
+    "sub": "main",
+    "state": "working",
+    "detail": null,
+    "since": null,
+    "doing": "$ git push --force origin main"
+  }
+]

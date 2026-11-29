@@ -4,4 +4,5 @@ import "./questions";
 import "./diffs";
 import "./turns";
 import "./todos";
+import "./recap";
 import "./messages";

@@ -470,23 +470,26 @@ fn query_is_read_only_and_answers_the_letter_count() {
 }
 
 #[test]
-fn the_boards_frame_fixture_is_current() {
-    let env = Env::new();
-    let (out, code) = stdout(env.cmd().args([
-        "dump-frames",
-        fixtures().join("mixed.jsonl").to_str().unwrap(),
-    ]));
-    assert_eq!(code, 0);
-    let frames: Value = serde_json::from_str(&out).unwrap();
-    assert_eq!(frames[0]["type"], "welcome");
-    assert_eq!(frames[1]["type"], "session");
-    let path = fixtures().join("frames/mixed.json");
-    if std::env::var_os("CCBOARD_UPDATE_EXPECTED").is_some() {
-        std::fs::write(&path, &out).unwrap();
+fn the_boards_frame_fixtures_are_current() {
+    // mixed: most event kinds; risky: findings (danger, secret, claim) for the panes
+    for name in ["mixed", "risky"] {
+        let env = Env::new();
+        let (out, code) = stdout(env.cmd().args([
+            "dump-frames",
+            fixtures().join(format!("{name}.jsonl")).to_str().unwrap(),
+        ]));
+        assert_eq!(code, 0);
+        let frames: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(frames[0]["type"], "welcome");
+        assert_eq!(frames[1]["type"], "session");
+        let path = fixtures().join(format!("frames/{name}.json"));
+        if std::env::var_os("CCBOARD_UPDATE_EXPECTED").is_some() {
+            std::fs::write(&path, &out).unwrap();
+        }
+        let want = std::fs::read_to_string(&path).unwrap_or_default();
+        assert_eq!(
+            out, want,
+            "tests/fixtures/frames/{name}.json is stale: CCBOARD_UPDATE_EXPECTED=1 cargo test -p ccboard --test cli"
+        );
     }
-    let want = std::fs::read_to_string(&path).unwrap_or_default();
-    assert_eq!(
-        out, want,
-        "tests/fixtures/frames/mixed.json is stale: CCBOARD_UPDATE_EXPECTED=1 cargo test -p ccboard --test cli"
-    );
 }

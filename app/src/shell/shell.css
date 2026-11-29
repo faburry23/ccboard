@@ -373,3 +373,21 @@
 .prio {
   color: var(--find-secret);
 }
+.recap-card {
+  margin: 4px 0;
+  padding-left: 6px;
+  border-left: 2px solid var(--border);
+  cursor: pointer;
+}
+.recap-card.errors {
+  border-left-color: var(--find-danger);
+}
+.recap-card.flagged {
+  border-left-color: var(--state-input);
+}
+.recap-card.selected {
+  background: var(--panel-2);
+}
+.recap-bits {
+  padding-left: 12px;
+}
