@@ -50,6 +50,10 @@
   login (off by default). Test: a Rust unit test for the token and URL building; manual checks
   in the commit body. Done when: the app opens the board from its own server; closing the
   window keeps the tray; the tray icon changes within 1 s of Claude's state changing (owner).
+  Built and committed (19cf607); left for the owner: `make dev` (or `pnpm -C app tauri dev`),
+  then: the window shows the board; closing it leaves the tray icon; a click on the icon brings
+  it back; the icon turns blue while Claude works and green on your turn within about a second;
+  Sessions… opens the sessions screen; Recording and Launch at login tick and untick.
 - [ ] 4.2 Shell: notifications, open URL, save (S). Do: `TauriShell`; the four notifications
   with their settings; clicking one opens the board on that session and turn. Test: the
   payload builder never includes session content (unit test); manual run. Done when: all four
