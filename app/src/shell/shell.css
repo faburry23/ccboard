@@ -644,3 +644,29 @@ a {
   color: var(--state-input);
   cursor: pointer;
 }
+.files-split {
+  display: flex;
+  gap: 8px;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.files-tree {
+  flex: 0 0 40%;
+  overflow: auto;
+}
+.files-detail {
+  flex: 1 1 auto;
+  overflow: auto;
+  min-width: 0;
+}
+.files-file,
+.file-version {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.files-file.selected {
+  background: var(--panel-2);
+}
+.file-change {
+  margin: 4px 0;
+}

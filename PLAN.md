@@ -1258,6 +1258,10 @@ One line per decision the plan did not make: date, step, decision, why.
   same object the shell gives every pane for copy and history; it never sees the transport. The
   shell asks for the notes and bookmarks when a session arrives. Ctrl+n works inside the editor
   (the board's keys skip text fields).
+- 2026-11-28 · 3.5 · The files pane lists the files Claude touched (the files slice), not the whole
+  project, and has no preview, until the owner decides whether the app may read project files
+  (TODO.md). So `t` switches between every touched file and changed files only, `h` between a
+  file's changes (the diffs slice) and its versions; `v` (file or changes) waits for the preview.
 
 ---
 

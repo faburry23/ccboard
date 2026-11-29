@@ -15,4 +15,5 @@ import "./timeline";
 import "./context";
 import "./system";
 import "./notes";
+import "./files";
 import "./messages";

@@ -11,6 +11,11 @@
   **second** child, or a whole number of terminal cells for it (`ref:src/ccview/ui/workspace.py`
   lines 5-6, 45, 347-356). A layout you saved with the previous tool opens with its sizes
   mirrored, and a cell count is clamped to 95 %. Which one should the board follow?
+- [ ] Files pane: the reference showed the whole project tree and a preview of the file read from
+  disk. PLAN section 11 lists everything the app reads, and project files are not on it (only
+  git's read-only commands). Should the server read the project's file list and file contents
+  for the files pane (a new frame, read-only, size-capped), or stay with what the log holds? Until
+  then the pane shows the files Claude touched, their changes and versions, no preview.
 - [ ] Confirm the name `ccboard` (default in use) and the licence (MIT by default).
 - [ ] Create the GitHub repository and add it as `origin` (needed by CI, PLAN 0.2; until
   then CI simply does not run, and 0.2 is written and committed anyway).
