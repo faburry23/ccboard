@@ -1254,6 +1254,10 @@ One line per decision the plan did not make: date, step, decision, why.
   a batch with a tool result, at most every 2 s, never during replay or while nothing happens
   (the reference polled every 5 s; this keeps an idle board at 0 % CPU). A commit the user makes
   while Claude is idle shows after Claude's next tool result.
+- 2026-11-28 · 3.5 · The notes pane saves through the shell's `BoardApi.send` (`notes_set`), the
+  same object the shell gives every pane for copy and history; it never sees the transport. The
+  shell asks for the notes and bookmarks when a session arrives. Ctrl+n works inside the editor
+  (the board's keys skip text fields).
 
 ---
 

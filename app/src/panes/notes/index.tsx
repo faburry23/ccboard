@@ -1,0 +1,156 @@
+// Notes (Appendix D; the reference's notes pane): the user's own notes for this session,
+// saved by the server a second after the last keystroke (notes_set), with timestamped
+// entries (Ctrl+n) and the bookmarks listed. Tile: the last entry's first line and the
+// bookmark count. Full: the editor and the bookmarks.
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { DEFAULT_KEYS, hint } from "../../lib/keys";
+import { usePaneKey } from "../../lib/paneKeys";
+import { useBoardApi } from "../../shell/context";
+import { useBoard } from "../../store/store";
+import { useUi } from "../../store/ui";
+import { definePane } from "../definePane";
+import type { PaneManifest, PaneProps } from "../types";
+
+/** Saved this long after the last change. */
+export const SAVE_AFTER_MS = 1000;
+
+const manifest: PaneManifest = {
+  id: "notes",
+  title: "Notes",
+  kind: "passive",
+  slices: ["session"],
+  tileThreshold: { w: 380, h: 220 },
+  keys: DEFAULT_KEYS.filter((k) => k.id === "new_entry"),
+};
+
+/** "## 14:05 · turn 7", the head of a new entry. */
+export function stamp(now: Date, turn: number): string {
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  return `## ${hh}:${mm} · turn ${turn}`;
+}
+
+/** The newest turn (the turns slice grows live). */
+function useTurn(): number {
+  return useBoard((s) => {
+    const t = (s.slices.turns as { order?: string[] } | undefined)?.order ?? [];
+    return t.reduce(
+      (m, k) => Math.max(m, Number(k) || 0),
+      Number(s.meta.turns ?? 0),
+    );
+  });
+}
+
+function Tile() {
+  const notes = useBoard((s) => s.notes);
+  const marks = useBoard((s) => s.marks);
+  const lines = notes.split("\n").filter((l) => l.trim());
+  const lastHead = [...lines].reverse().find((l) => l.startsWith("## "));
+  const body = lastHead
+    ? lines[lines.indexOf(lastHead) + 1]
+    : lines[lines.length - 1];
+  return (
+    <div className="notes-tile">
+      {lines.length === 0 ? <div className="dim">No notes yet</div> : null}
+      {lastHead ? <div className="dim">{lastHead.slice(3)}</div> : null}
+      {body ? <div>{body}</div> : null}
+      <div className="dim">
+        {marks.length} bookmark{marks.length === 1 ? "" : "s"}
+      </div>
+    </div>
+  );
+}
+
+function Full(props: PaneProps) {
+  const api = useBoardApi();
+  const saved = useBoard((s) => s.notes);
+  const session = useBoard((s) => s.session?.id ?? null);
+  const marks = useBoard((s) => s.marks);
+  const keys = useUi((s) => s.keys);
+  const turn = useTurn();
+  const [text, setText] = useState(saved);
+  const [state, setState] = useState<"saved" | "editing">("saved");
+  const area = useRef<HTMLTextAreaElement>(null);
+  const editing = useRef(false);
+  // the server's text replaces ours unless the user is typing
+  useEffect(() => {
+    if (!editing.current) setText(saved);
+  }, [saved, session]);
+  useEffect(() => {
+    if (state !== "editing") return;
+    const t = setTimeout(() => {
+      api.send({ type: "notes_set", sub: "main", text });
+      editing.current = false;
+      setState("saved");
+    }, SAVE_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [text, state, api]);
+  const change = (next: string) => {
+    editing.current = true;
+    setText(next);
+    setState("editing");
+  };
+  const newEntry = useCallback(() => {
+    const head = stamp(new Date(), turn);
+    const next = text.trim()
+      ? `${text.replace(/\n*$/, "")}\n\n${head}\n\n`
+      : `${head}\n\n`;
+    change(next);
+    requestAnimationFrame(() => {
+      const el = area.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(next.length, next.length);
+    });
+  }, [text, turn]);
+  usePaneKey("new_entry", newEntry);
+  void props;
+  return (
+    <div className="notes-full">
+      <div className="dim notes-head">
+        notes · {hint("new_entry", keys)} new entry ·{" "}
+        {state === "saved" ? "saved" : "saving…"}
+      </div>
+      <textarea
+        ref={area}
+        className="notes-editor"
+        aria-label="notes"
+        value={text}
+        onChange={(e) => change(e.target.value)}
+        onKeyDown={(e) => {
+          // the board's keys skip text fields; this one is the pane's own
+          if (e.key.toLowerCase() === "n" && e.ctrlKey) {
+            e.preventDefault();
+            newEntry();
+          }
+        }}
+      />
+      <div className="notes-marks">
+        {marks.length === 0 ? (
+          <span className="dim">
+            bookmarks: none yet ({hint("mark", keys)} on a turn;{" "}
+            {hint("next_mark", keys)} jumps to the next)
+          </span>
+        ) : (
+          <>
+            <strong>
+              bookmarks · {hint("next_mark", keys)} jumps to the next
+            </strong>
+            {marks.map((t) => (
+              <div
+                key={t}
+                className="notes-mark"
+                onClick={() => props.select({ turn: t })}
+              >
+                ★ turn {t}
+              </div>
+            ))}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default definePane({ manifest, Tile, Full });

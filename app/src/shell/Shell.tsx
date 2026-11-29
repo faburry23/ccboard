@@ -131,9 +131,11 @@ export function Shell({
     api.send({ type: "layout_get", name: "last" });
   }, [api, connection]);
   useEffect(() => {
-    // the session's bookmarks (the turns pane stars them; b and B use them)
-    if (sessionId && connection === "open")
+    // the session's bookmarks (turns stars them; b and B use them) and notes
+    if (sessionId && connection === "open") {
       api.send({ type: "marks_get", sub: "main" });
+      api.send({ type: "notes_get", sub: "main" });
+    }
   }, [api, sessionId, connection]);
   // system samples only while a pane that shows them is on screen (PLAN 2.2)
   const zoomed = useUi((s) => s.zoomed);
