@@ -23,7 +23,6 @@
       "Read(~/.claude/.credentials*)",
       "Read(~/Library/Application Support/ccboard/**)",
       "Edit(../claude_visual/**)",
-      "Write(../claude_visual/**)",
       "Bash(cat ~/.claude/*)",
       "Bash(head ~/.claude/*)",
       "Bash(tail ~/.claude/*)",
