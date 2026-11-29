@@ -258,6 +258,14 @@ impl Follower {
             .unwrap_or_default()
     }
 
+    /// The id of the call Claude waits on: the newest question when one is open, else the
+    /// newest call without a result.
+    pub fn waiting_on(&self) -> Option<String> {
+        let pending = self.adapter.pending_calls();
+        let ask = pending.iter().rev().find(|c| c.name == "AskUserQuestion");
+        ask.or(pending.last()).map(|c| c.id.clone())
+    }
+
     /// The session followed.
     pub fn session(&self) -> &Session {
         &self.session

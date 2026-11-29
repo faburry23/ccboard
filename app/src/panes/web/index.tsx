@@ -9,8 +9,10 @@ import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useJump } from "../../lib/jump";
+import { linkProps } from "../../lib/links";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
+import { useBoardApi } from "../../shell/context";
 import { definePane } from "../definePane";
 import type { PaneManifest, PaneProps } from "../types";
 
@@ -112,6 +114,7 @@ function Block({
   onSelect(): void;
   onToggle(): void;
 }) {
+  const api = useBoardApi();
   const o = outcome(w);
   const hits = open ? w.hits : w.hits.slice(0, SHOW_RESULTS);
   return (
@@ -124,7 +127,7 @@ function Block({
       <div>
         <strong>{w.tool === "WebFetch" ? "fetch " : "search "}</strong>
         {w.tool === "WebFetch" ? (
-          <a href={w.target} target="_blank" rel="noreferrer noopener">
+          <a href={w.target} {...linkProps(api, w.target)}>
             {w.target}
           </a>
         ) : (
@@ -135,7 +138,7 @@ function Block({
       {hits.map(([title, url]) => (
         <div key={url} className="web-hit">
           ·{" "}
-          <a href={url} target="_blank" rel="noreferrer noopener">
+          <a href={url} {...linkProps(api, url)}>
             {title}
           </a>
         </div>

@@ -1,7 +1,8 @@
 //! The desktop app (PLAN section 10, step 4.1): it starts the ccboard server inside its
 //! own process on 127.0.0.1 with a random token, opens its window on the board the
 //! server serves, keeps a tray icon that follows Claude's state, remembers the window,
-//! runs once, and can start at login. The board never uses Tauri IPC (PLAN 4.1).
+//! runs once, and can start at login (step 4.1); it shows notifications, opens links in
+//! the system browser and saves exports (step 4.2). The board never uses Tauri IPC (PLAN 4.1).
 
 mod shell;
 mod tray;
@@ -17,8 +18,10 @@ use tauri_plugin_autostart::MacosLauncher;
 
 /// The board's address for the window: the server's page with the token, following the
 /// newest live session (the app has no project folder of its own).
+/// `app=1` tells the board to send links and saved files through the server's `shell`
+/// frame, since this webview opens neither.
 pub fn board_url(addr: SocketAddr, token: &str) -> String {
-    format!("http://{addr}/?token={token}&follow=any")
+    format!("http://{addr}/?token={token}&follow=any&app=1")
 }
 
 /// Whether recording is on: the saved setting (PLAN 12), on by default.
@@ -63,6 +66,9 @@ pub fn run() {
             tray::show(app, None)
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             None,
@@ -82,6 +88,10 @@ pub fn run() {
             RunEvent::ExitRequested {
                 api, code: None, ..
             } => api.prevent_exit(),
+            // the Dock icon clicked, or the app opened again: show the board if it was
+            // hidden in the tray (a notification's click brings the app to the front)
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => tray::show(app, None),
             RunEvent::Exit => {
                 if let Some(server) = app.try_state::<Server>()
                     && let Some(running) = server.0.lock().ok().and_then(|mut s| s.take())
@@ -106,7 +116,7 @@ mod tests {
         let url = board_url("127.0.0.1:51234".parse().unwrap(), &token);
         assert_eq!(
             url,
-            format!("http://127.0.0.1:51234/?token={token}&follow=any")
+            format!("http://127.0.0.1:51234/?token={token}&follow=any&app=1")
         );
     }
 

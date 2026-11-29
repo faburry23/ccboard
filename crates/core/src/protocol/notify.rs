@@ -1,0 +1,356 @@
+//! Which notifications to show (PLAN 3.7, additions.md 2.2): Claude needs approval, Claude
+//! asks a question, Claude finished, and a finding (danger or secret). The text is the
+//! state and the pane name, never anything from the session. One notification per event:
+//! never twice for the same call, question or turn; none during a replay (the hub's rule).
+//! The desktop app also skips them while its window is visible and focused.
+
+use std::collections::HashSet;
+
+use crate::follow::LiveState;
+use crate::model::{Event, EventBody, FindingKind, FindingLevel};
+
+/// The four kinds, with the setting that turns each off (PLAN 12).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// A permission prompt is open.
+    Approval,
+    /// Claude asks a question (AskUserQuestion).
+    Question,
+    /// Claude stopped working: your turn.
+    Finished,
+    /// The watchers found a dangerous command or a secret.
+    Finding,
+}
+
+impl Kind {
+    /// The setting that turns this kind off.
+    pub fn setting(self) -> &'static str {
+        match self {
+            Kind::Approval => "notify.approval",
+            Kind::Question => "notify.question",
+            Kind::Finished => "notify.finished",
+            Kind::Finding => "notify.finding",
+        }
+    }
+}
+
+/// One notification: what kind, its two lines, and the turn it is about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notice {
+    /// What kind.
+    pub kind: Kind,
+    /// The title ("Claude needs your approval").
+    pub title: String,
+    /// The body: the state and the pane name only.
+    pub body: String,
+    /// The turn it is about.
+    pub turn: u32,
+}
+
+fn notice(kind: Kind, title: &str, body: &str, turn: u32) -> Notice {
+    Notice {
+        kind,
+        title: title.into(),
+        body: body.into(),
+        turn,
+    }
+}
+
+/// The notifications of one followed session.
+///
+/// A danger finding about a call that has no result yet is held: if a permission prompt
+/// opens for that call, the approval notification says it is dangerous and the finding
+/// sends nothing more (one notification per call, additions.md 2.2); otherwise the
+/// finding is sent when the call's result arrives.
+#[derive(Debug, Default)]
+pub struct Notifier {
+    state: Option<LiveState>,
+    sent: HashSet<String>,
+    held: Vec<(String, u32)>,
+}
+
+const DANGER: &str = "A dangerous command (errors pane)";
+
+impl Notifier {
+    fn once(&mut self, key: String) -> bool {
+        self.sent.insert(key)
+    }
+
+    /// The live state is `state`. `call`: the newest call without a result, when there is
+    /// one (what makes a prompt or question unique); `since`: when the state started, for
+    /// a prompt without a call.
+    pub fn status(
+        &mut self,
+        state: LiveState,
+        call: Option<&str>,
+        since: Option<i64>,
+        turn: u32,
+    ) -> Option<Notice> {
+        let before = self.state.replace(state);
+        if before == Some(state) {
+            return None;
+        }
+        let key = call.map_or_else(|| format!("at:{}", since.unwrap_or(0)), str::to_string);
+        match state {
+            LiveState::NeedsApproval if self.once(format!("call:{key}")) => {
+                let held = self.held.iter().position(|(id, _)| *id == key);
+                let danger = held.map(|i| self.held.remove(i)).is_some();
+                let body = if danger {
+                    "Needs approval · a dangerous command (commands pane)"
+                } else {
+                    "Needs approval (questions pane)"
+                };
+                Some(notice(
+                    Kind::Approval,
+                    "Claude needs your approval",
+                    body,
+                    turn,
+                ))
+            }
+            LiveState::NeedsInput if self.once(format!("question:{key}")) => Some(notice(
+                Kind::Question,
+                "Claude asks a question",
+                "Needs input (questions pane)",
+                turn,
+            )),
+            LiveState::YourTurn
+                if before == Some(LiveState::Working)
+                    && self.once(format!("finished:{turn}:{key}")) =>
+            {
+                Some(notice(
+                    Kind::Finished,
+                    "Claude finished",
+                    "Your turn (messages pane)",
+                    turn,
+                ))
+            }
+            _ => None,
+        }
+    }
+
+    /// New events: danger and secret findings, once per call and kind. The "awaiting your
+    /// approval" finding is the approval notification's business.
+    pub fn events(&mut self, events: &[Event]) -> Vec<Notice> {
+        let mut out = Vec::new();
+        for e in events {
+            match &e.body {
+                EventBody::ToolResult(r) => {
+                    if let Some(i) = self.held.iter().position(|(id, _)| *id == r.tool_use_id) {
+                        let (_, turn) = self.held.remove(i);
+                        out.push(notice(
+                            Kind::Finding,
+                            "ccboard found something",
+                            DANGER,
+                            turn,
+                        ));
+                    }
+                }
+                EventBody::Finding(f) if f.text != "awaiting your approval" => {
+                    let call = f.call_id.clone().unwrap_or_default();
+                    match (f.kind, f.level) {
+                        (FindingKind::Danger, FindingLevel::Danger) => {
+                            if call.is_empty() {
+                                if self.once(format!("danger:{}", e.seq)) {
+                                    out.push(notice(
+                                        Kind::Finding,
+                                        "ccboard found something",
+                                        DANGER,
+                                        e.turn,
+                                    ));
+                                }
+                            } else if self.once(format!("danger:{call}")) {
+                                self.held.push((call, e.turn));
+                            }
+                        }
+                        (FindingKind::Secret, _) => {
+                            let key = if call.is_empty() {
+                                e.seq.to_string()
+                            } else {
+                                call
+                            };
+                            if self.once(format!("secret:{key}")) {
+                                out.push(notice(
+                                    Kind::Finding,
+                                    "ccboard found something",
+                                    "A secret in the log (errors pane)",
+                                    e.turn,
+                                ));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::Finding;
+
+    fn finding(kind: FindingKind, level: FindingLevel, text: &str, call: &str) -> Event {
+        Event {
+            turn: 4,
+            body: EventBody::Finding(Finding {
+                kind,
+                level,
+                text: text.into(),
+                detail: "rm -rf ~/secret-project && echo sk-ant-123".into(),
+                call_id: Some(call.into()),
+            }),
+            seq: 9,
+            ts: None,
+            sidechain: false,
+            uuid: None,
+        }
+    }
+
+    fn result(call: &str) -> Event {
+        Event {
+            body: EventBody::ToolResult(crate::model::ToolResult {
+                tool_use_id: call.into(),
+                content: "deleted".into(),
+                is_error: false,
+                ..Default::default()
+            }),
+            ..finding(FindingKind::Danger, FindingLevel::Danger, "", "")
+        }
+    }
+
+    #[test]
+    fn each_event_once_and_finished_only_after_working() {
+        let mut n = Notifier::default();
+        assert_eq!(
+            n.status(LiveState::YourTurn, None, Some(1), 1),
+            None,
+            "not after working"
+        );
+        assert!(n.status(LiveState::Working, None, Some(2), 2).is_none());
+        let done = n.status(LiveState::YourTurn, None, Some(3), 2).unwrap();
+        assert_eq!(
+            (done.kind, done.body.as_str()),
+            (Kind::Finished, "Your turn (messages pane)")
+        );
+        let ask = n
+            .status(LiveState::NeedsApproval, Some("c1"), Some(4), 3)
+            .unwrap();
+        assert_eq!(ask.body, "Needs approval (questions pane)");
+        assert!(
+            n.status(LiveState::Working, Some("c1"), Some(5), 3)
+                .is_none()
+        );
+        assert!(
+            n.status(LiveState::NeedsApproval, Some("c1"), Some(6), 3)
+                .is_none(),
+            "the same prompt once"
+        );
+        assert_eq!(
+            n.status(LiveState::NeedsInput, Some("q1"), Some(7), 3)
+                .unwrap()
+                .kind,
+            Kind::Question
+        );
+    }
+
+    #[test]
+    fn a_risky_prompt_sends_one_notification() {
+        let mut n = Notifier::default();
+        let danger = finding(
+            FindingKind::Danger,
+            FindingLevel::Danger,
+            "rm -rf outside the project",
+            "c1",
+        );
+        assert!(
+            n.events(std::slice::from_ref(&danger)).is_empty(),
+            "held while the call runs"
+        );
+        let ask = n
+            .status(LiveState::NeedsApproval, Some("c1"), None, 4)
+            .unwrap();
+        assert_eq!(
+            ask.body,
+            "Needs approval · a dangerous command (commands pane)"
+        );
+        assert!(
+            n.events(&[result("c1")]).is_empty(),
+            "the finding sends nothing more"
+        );
+        // a dangerous command that runs without a prompt: sent when its result arrives
+        let other = finding(
+            FindingKind::Danger,
+            FindingLevel::Danger,
+            "rm -rf outside the project",
+            "c2",
+        );
+        assert!(n.events(&[other]).is_empty());
+        let got = n.events(&[result("c2")]);
+        assert_eq!(
+            got.iter().map(|x| x.body.as_str()).collect::<Vec<_>>(),
+            [DANGER]
+        );
+        assert!(n.events(&[result("c2")]).is_empty());
+    }
+
+    #[test]
+    fn findings_never_carry_session_content() {
+        let mut n = Notifier::default();
+        let got = n.events(&[
+            finding(
+                FindingKind::Danger,
+                FindingLevel::Danger,
+                "rm -rf outside the project",
+                "c1",
+            ),
+            finding(
+                FindingKind::Danger,
+                FindingLevel::Danger,
+                "rm -rf outside the project",
+                "c1",
+            ),
+            finding(
+                FindingKind::Danger,
+                FindingLevel::Danger,
+                "awaiting your approval",
+                "c1",
+            ),
+            finding(FindingKind::Danger, FindingLevel::Caution, "sudo", "c2"),
+            finding(
+                FindingKind::Secret,
+                FindingLevel::Danger,
+                "Anthropic API key in command output",
+                "c3",
+            ),
+            result("c2"),
+            result("c1"),
+        ]);
+        let bodies: Vec<&str> = got.iter().map(|x| x.body.as_str()).collect();
+        assert_eq!(
+            bodies,
+            [
+                "A secret in the log (errors pane)",
+                "A dangerous command (errors pane)"
+            ]
+        );
+        // nothing of the session: not the command, not the path, not the key, not the finding's text
+        for x in &got {
+            for word in [
+                "rm -rf",
+                "secret-project",
+                "sk-ant",
+                "outside",
+                "Anthropic",
+                "API key",
+            ] {
+                assert!(
+                    !x.title.contains(word) && !x.body.contains(word),
+                    "{word} in {x:?}"
+                );
+            }
+        }
+    }
+}

@@ -13,10 +13,11 @@ import {
   shown,
 } from "../lib/keys";
 import { money, parseTs, size } from "../lib/format";
+import { notify } from "../lib/notice";
 import type { ThemeChoice } from "../lib/theme";
 import { useBoard } from "../store/store";
 import { useUi } from "../store/ui";
-import { liveSubscribe } from "../transport/live";
+import { inApp, liveSubscribe } from "../transport/live";
 import { useBoardApi } from "./context";
 
 /** PLAN section 12: the settings and their defaults. */
@@ -353,10 +354,18 @@ function Export() {
   const [asked, setAsked] = useState(false);
   useEffect(() => {
     if (!asked || !exported || exported.session !== session) return;
-    download(exported.name, exported.content);
+    if (inApp()) {
+      // the app's webview does not download: the server opens a save dialog
+      api.send({
+        type: "shell",
+        action: "save",
+        args: { name: exported.name, content: exported.content },
+      });
+      notify(`saving ${exported.name}: choose where`);
+    } else download(exported.name, exported.content);
     useBoard.setState({ exported: null });
     setAsked(false);
-  }, [asked, exported, session]);
+  }, [api, asked, exported, session]);
   if (!session)
     return <div className="screen-body dim">No session to export.</div>;
   return (

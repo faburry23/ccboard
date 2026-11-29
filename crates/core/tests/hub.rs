@@ -4,15 +4,16 @@
 mod common;
 
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use ccboard_core::follow::LiveState;
 use ccboard_core::follow::locator::encode_project;
 use ccboard_core::paths::Dirs;
 use ccboard_core::protocol::frames::{ServerFrame, parse_server};
 use ccboard_core::protocol::hub::{Hub, HubConfig, QUEUE_MAX};
-use ccboard_core::shell::NoopShell;
+use ccboard_core::shell::{NoopShell, Shell};
 use common::{TempDir, append, fixtures, wait_until};
 use serde_json::{Value, json};
 
@@ -828,4 +829,101 @@ fn a_change_from_an_archived_session_is_rebuilt_for_the_history_pane() {
         "call_id": "toolu_edit1", "path": "/Users/dev/demo/hello.py"}),
     );
     assert_eq!(escape[0]["files"], json!([]));
+}
+
+/// A shell that keeps the notifications it was asked to show.
+#[derive(Default)]
+struct Notes(Mutex<Vec<(String, String, String)>>);
+
+impl Shell for Notes {
+    fn notify(&self, title: &str, body: &str, session: &str, _turn: u32) {
+        self.0
+            .lock()
+            .unwrap()
+            .push((title.into(), body.into(), session.into()));
+    }
+    fn open_url(&self, _url: &str) {}
+    fn set_tray_state(&self, _state: LiveState) {}
+    fn save_file(&self, _name: &str, _content: &[u8]) -> std::io::Result<Option<PathBuf>> {
+        Ok(None)
+    }
+}
+
+#[test]
+fn notifications_once_per_event_with_no_session_content() {
+    let s = setup();
+    let log = s.log("mixed.jsonl", "s1");
+    let notes = Arc::new(Notes::default());
+    let hub = Hub::new(HubConfig {
+        dirs: s.dirs.clone(),
+        project: s.project.clone(),
+        record: true,
+        shell: notes.clone(),
+    });
+    let live = |status: &str, waiting: Option<&str>| {
+        let mut v = json!({"pid": std::process::id(), "sessionId": "s1", "status": status});
+        if let Some(w) = waiting {
+            v["waitingFor"] = json!(w);
+        }
+        std::fs::write(s.dirs.claude.join("sessions/1.json"), v.to_string()).unwrap();
+        // the follower reads Claude Code's state at most once a second unless woken
+        let wake = s.dirs.app.join("wake");
+        std::fs::write(&wake, b"").unwrap();
+        common::set_mtime(&wake, ccboard_core::paths::now_secs() + 5.0);
+    };
+    let (id, rx) = hub.connect();
+    live("busy", None);
+    subscribe(&hub, id, "main");
+    hub.tick();
+    hub.tick();
+    drain(&rx);
+    assert!(
+        notes.0.lock().unwrap().is_empty(),
+        "nothing for what the log held before"
+    );
+    // a dangerous command, then the permission prompt for it: one notification
+    let call = json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "live1", "name": "Bash", "input": {"command": "rm -rf ~/secret-project"}}]}});
+    append(&log, format!("{call}\n").as_bytes());
+    hub.tick();
+    assert!(
+        notes.0.lock().unwrap().is_empty(),
+        "held while it may still ask"
+    );
+    live("waiting", Some("permission prompt"));
+    hub.tick();
+    let result = json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "live1", "content": "done"}]}});
+    append(&log, format!("{result}\n").as_bytes());
+    live("busy", None);
+    hub.tick();
+    live("idle", None);
+    hub.tick();
+    let got = notes.0.lock().unwrap().clone();
+    assert_eq!(
+        got,
+        [
+            (
+                "Claude needs your approval".to_string(),
+                "Needs approval · a dangerous command (commands pane)".to_string(),
+                "s1".to_string()
+            ),
+            (
+                "Claude finished".into(),
+                "Your turn (messages pane)".into(),
+                "s1".into()
+            ),
+        ]
+    );
+    for (title, body, _) in &got {
+        assert!(!title.contains("rm") && !body.contains("secret-project"));
+    }
+    // a setting turns a kind off
+    hub.receive(
+        id,
+        &json!({"type": "settings_put", "values": {"notify.finished": false}}).to_string(),
+    );
+    live("busy", None);
+    hub.tick();
+    live("idle", None);
+    hub.tick();
+    assert_eq!(notes.0.lock().unwrap().len(), 2, "notify.finished is off");
 }

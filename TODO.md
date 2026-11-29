@@ -31,8 +31,11 @@
 - [x] Replay `space` (additions 6), the replay bar's states. (Notices and copy feedback: done.)
 - [x] Tasks live output (additions 6; owner accepted): `task_output` frame, 40 lines / 256 KB,
   only while expanded and visible; section 11 line.
-- [ ] 4.2 notifications per additions 2.2 (option a; none while the window is visible and
-  focused; one per call id or question; state and pane name only).
+- [x] 4.2 notifications per additions 2.2 (option a; none while the window is visible and
+  focused; one per call id or question; state and pane name only). Built; the owner's check
+  is under 4.2 below.
+- [ ] Owner question: should an unverified claim notify too? PLAN 3.7 lists it; additions 2.2
+  names danger and secret only, so claims send none for now.
 - [x] `docs/LOG_FORMAT.md` line 311: dropped "the iPad monitor a note in the title".
 - Other devices (7.1): set aside by the owner, 2026-11-29. Nothing to build.
 
@@ -65,9 +68,17 @@
   it back; the icon turns blue while Claude works and green on your turn within about a second;
   Sessions… opens the sessions screen; Recording and Launch at login tick and untick.
 - [ ] 4.2 Shell: notifications, open URL, save (S). Do: `TauriShell`; the four notifications
-  with their settings; clicking one opens the board on that session and turn. Test: the
+  with their settings; clicking one brings the board to the front on that session. Test: the
   payload builder never includes session content (unit test); manual run. Done when: all four
   notifications work on the owner's Mac (owner).
+  Built and committed; left for the owner: `make dev`, then hide or leave the window behind
+  another app and, in a Claude Code session: (1) a command that needs approval → "Claude needs
+  your approval"; (2) a question from Claude → "Claude asks a question"; (3) Claude finishes →
+  "Claude finished"; (4) a dangerous command (for example `rm -rf` outside the project) →
+  "Needs approval · a dangerous command" or, without a prompt, "ccboard found something".
+  None while the board window is in front. macOS asks once to allow notifications. Also: a
+  click on a notification brings the app forward (does it show a window hidden in the tray?);
+  a link in the web pane opens the system browser; an export (`e`) opens a save dialog.
 - [ ] 4.3 Web panes (M; spike first, 2 hours: can a child webview be placed over a leaf and
   follow resizes on macOS with Tauri 2's `unstable` feature?). Do: on yes, a child webview
   shown and hidden with its leaf; on no, an always-on-top window and a Decisions-log line. URL

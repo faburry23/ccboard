@@ -18,6 +18,7 @@ use super::frames::{
     ClientFrame, HistorySpec, ServerFrame, ServerInfo, SessionInfo, VERSION, WireDelta,
     parse_client,
 };
+use super::notify::{Notice, Notifier};
 use crate::adapter::Adapter;
 use crate::follow::locator::recent_projects;
 use crate::follow::tailer::Tailer;
@@ -84,6 +85,8 @@ struct Entry {
     /// The replay state last sent: (paused, done).
     replay_sent: Option<(bool, bool)>,
     git_at: Option<Instant>,
+    /// The system notifications of the session followed (session id, its notifier).
+    notifier: (String, Notifier),
 }
 
 /// Git is read at most this often, and only after something happened (a tool result).
@@ -601,6 +604,7 @@ impl Inner {
             git_at: None,
             pace: None,
             replay_sent: None,
+            notifier: Default::default(),
         }
     }
 
@@ -780,7 +784,9 @@ impl Inner {
         {
             entry.git_due = true;
         }
+        let notices = Self::notifier(entry).map_or_else(Vec::new, |n| n.events(&batch.events));
         self.send_batch(key, batch.events, batch.replay, batch.deltas);
+        self.notify(key, notices);
         self.send_replay_state(key);
         self.refresh_git(key, now);
         self.send_status(key, now);
@@ -896,12 +902,56 @@ impl Inner {
         if !changed && !due {
             return;
         }
+        let mut notices = Vec::new();
         if changed {
             shell.set_tray_state(live.state);
+            let call = f.waiting_on();
+            let turn = f.adapter().meta().turns;
+            if let Some(n) = Self::notifier(entry) {
+                notices.extend(n.status(live.state, call.as_deref(), live.since, turn));
+            }
         }
         entry.last_status = Some(frame.clone());
         entry.status_sent = Some(now);
         self.broadcast(key, None, |sub| with_sub(frame.clone(), sub));
+        self.notify(key, notices);
+    }
+
+    /// The notifier of a live entry that has caught up with its log; none for a replay
+    /// or while the log's earlier lines are read (no notifications for the past).
+    fn notifier(entry: &mut Entry) -> Option<&mut Notifier> {
+        let f = entry.follower.as_ref()?;
+        if entry.pace.is_some() || f.replaying() {
+            return None;
+        }
+        let id = &f.session().session_id;
+        if entry.notifier.0 != *id {
+            entry.notifier = (id.clone(), Notifier::default());
+        }
+        Some(&mut entry.notifier.1)
+    }
+
+    /// System notifications through the shell, unless their setting is off (PLAN 12).
+    fn notify(&self, key: &str, notices: Vec<Notice>) {
+        if notices.is_empty() {
+            return;
+        }
+        let Some(entry) = self.entries.get(key) else {
+            return;
+        };
+        let settings = self
+            .db
+            .as_ref()
+            .and_then(|c| crate::store::settings::get_all(c).ok())
+            .unwrap_or_default();
+        for n in notices {
+            if settings.get(n.kind.setting()) == Some(&Value::Bool(false)) {
+                continue;
+            }
+            self.cfg
+                .shell
+                .notify(&n.title, &n.body, &entry.notifier.0, n.turn);
+        }
     }
 
     /// The recorder's state and the drift counters, when they changed.

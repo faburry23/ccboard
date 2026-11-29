@@ -2,5 +2,6 @@
 
 pub mod frames;
 pub mod hub;
+pub mod notify;
 mod requests;
 pub mod system;

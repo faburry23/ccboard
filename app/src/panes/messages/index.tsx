@@ -1,7 +1,13 @@
 // Messages (Appendix D): prompts and answers. Tile: the last prompt on one line, the
 // last answer's first three lines, the unread count. Full: prompts and answers as
 // Markdown (no raw HTML), progress notes on n.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import Markdown from "react-markdown";
 
 import { useNewDivider } from "../../lib/follow";
@@ -9,10 +15,12 @@ import { TileMark, tileTurn } from "../../lib/tileTurn";
 import { DEFAULT_KEYS, hint } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { landing, useJump } from "../../lib/jump";
+import { linkProps } from "../../lib/links";
 import { VirtualList } from "../../lib/VirtualList";
 import { EVENTS_MAX, useBoard } from "../../store/store";
 import { useUi } from "../../store/ui";
 import type { BoardEvent } from "../../store/types";
+import { useBoardApi } from "../../shell/context";
 import { definePane } from "../definePane";
 import type { PaneManifest, PaneProps } from "../types";
 
@@ -29,6 +37,18 @@ const manifest: PaneManifest = {
 
 /** Long prompts (pastes) collapse to this many lines; Enter or a double-click expands. */
 const PROMPT_LINES = 12;
+
+/** A link in a message opens outside the board (lib/links.ts), never in its place. */
+function Link({ href, children }: { href?: string; children?: ReactNode }) {
+  const api = useBoardApi();
+  if (!href) return <>{children}</>;
+  return (
+    <a href={href} {...linkProps(api, href)}>
+      {children}
+    </a>
+  );
+}
+const MD = { a: Link };
 
 const NOTICE_LABELS: Record<string, (t: string) => string> = {
   command: (t) => `ran ${t}`,
@@ -209,7 +229,7 @@ function Message({
         {who} <span className="dim">turn {r.turn}</span>
       </div>
       <div className="md">
-        <Markdown skipHtml>
+        <Markdown skipHtml components={MD}>
           {cut ? lines.slice(0, PROMPT_LINES).join("\n") : r.text}
         </Markdown>
       </div>

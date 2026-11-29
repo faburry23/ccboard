@@ -16,7 +16,7 @@ pane or a key here, or a reason why not. Checked 2026-11-28.
 | cost | cost pane | |
 | tasks | tasks pane | Enter or a double-click shows the last 40 lines of its output, read every second |
 | errors | errors pane | |
-| web | web pane | links open in a new tab; the desktop app's routing is step 4.2 |
+| web | web pane | links open in a new tab; in the desktop app, in the system browser |
 | tests | tests pane | |
 | git | git pane | read after tool results, not every 5 s (Decisions log) |
 | timeline | timeline pane | |

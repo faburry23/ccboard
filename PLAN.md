@@ -224,7 +224,7 @@ fixes the review of 2026-11-26 asked for):
 - Notifications (each one can be turned off): Claude needs your approval; Claude asks
   a question; Claude finished (your turn); a finding (danger, secret, unverified claim).
   The text is the state and the pane name, **never the content** of the session.
-  Clicking a notification opens the board on that session and turn.
+  Clicking a notification brings the board to the front on that session (additions.md 2.2).
 
 ---
 
@@ -933,8 +933,8 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   **Done when:** the app opens the board from its own server; closing the window keeps
   the tray; the tray icon changes within 1 s of Claude's state changing.
 - [ ] **4.2 Shell: notifications, open URL, save** (S)
-  **Do:** `TauriShell`; the four notifications with their settings; clicking one opens
-  the board on that session and turn.
+  **Do:** `TauriShell`; the four notifications with their settings; clicking one brings
+  the board to the front on that session (additions.md 2.2).
   **Test:** the payload builder never includes session content (unit test); manual run.
   **Done when:** all four notifications work on the owner's Mac.
 - [ ] **4.3 Web panes** (M; **spike first**, 2 hours: "Can a child webview be placed
@@ -1298,6 +1298,20 @@ One line per decision the plan did not make: date, step, decision, why.
   (selection, zoom, notifications, history on demand, following, bookmarks, tiles, tasks'
   output); it binds like this plan. A click never zooms (3.2 "tap a tile" withdrawn). Other
   devices (7.1) are set aside.
+- 2026-11-29 · 4.2 · Notifications are decided in the hub (`protocol/notify.rs`) and shown by
+  the app's Shell; `ccboard serve` shows none. A notification is never sent for what the log
+  held before the app started, nor during a replay. A danger finding about a call with no
+  result yet is held: a permission prompt for that call sends the one approval notification
+  ("· a dangerous command"); a call that runs without a prompt sends the finding when its
+  result arrives. `notify.finding` covers danger and secret findings (additions.md 2.2's list);
+  unverified claims send none until the owner says otherwise. The app skips a notification
+  while its window is visible, focused and not minimised. A click brings the app to the front
+  (macOS); the Dock's reopen shows a window hidden in the tray. The window's address carries
+  `app=1`: links (web pane, Markdown in messages) and exports then go through the `shell` frame
+  to the system browser and a save dialog, since the webview opens neither. The save dialog is
+  not waited for (the hub's thread must not wait on the main thread), so the board shows
+  "saving <name>: choose where", not where it was saved. Markdown links in messages now open
+  outside the board in a browser tab too (before, a click replaced the board).
 
 ---
 
