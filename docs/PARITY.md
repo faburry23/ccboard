@@ -1,0 +1,58 @@
+# Parity with the previous tool
+
+Step 3.7 of the plan: every row of the previous tool's "Single views" and "Keys" tables has a
+pane or a key here, or a reason why not. Checked 2026-11-28.
+
+## Views
+
+| View | Here | Notes |
+|---|---|---|
+| messages | messages pane | prompts and answers as Markdown, notes on `n`, slash commands, notices |
+| commands | commands pane | first 3 command lines, last 5 output lines, status, duration, notes above |
+| diffs | diffs pane | no syntax colours yet (lines are coloured by kind) |
+| turns | turns pane | |
+| todos | to-dos pane | sort is `o` here (`s` is the sessions screen) |
+| files | files pane | **partial**: only the files Claude touched, no preview, no `v`; waiting for the owner's answer on reading project files (TODO.md) |
+| cost | cost pane | |
+| tasks | tasks pane | **partial**: no live output on Enter (needs a frame; TODO.md) |
+| errors | errors pane | |
+| web | web pane | links open in a new tab; the desktop app's routing is step 4.2 |
+| tests | tests pane | |
+| git | git pane | read after tool results, not every 5 s (Decisions log) |
+| timeline | timeline pane | |
+| context | context pane | skills used are not tagged with their turn |
+| system | system pane | |
+| notes | notes pane | saved in the database, not next to the archive |
+| play | not yet | the runner and snake are phase 5 (step 5.1) |
+| questions | questions pane | |
+| recap | recap pane | |
+| history | history pane | **partial**: a row does not open the change's diff yet (TODO.md) |
+| all | layout presets | `two`, `four`, `default` and the saved layouts replace a combined view |
+
+## Keys
+
+| Key | Here | Notes |
+|---|---|---|
+| click, `g` | click | a click selects; there is no separate `g` |
+| double-click, `enter` | double-click, `Enter` | `expand` |
+| `[` / `]` | `[` / `]` | `prev_turn` / `next_turn`, sent to other clients too |
+| `/` | `/` | `filter`; Escape clears |
+| `End` / `f` | `End` / `f` | End: the focused pane; `f`: every pane |
+| `n` | `n` | `notes_toggle` |
+| `x` | `x` | `failures_only` in commands and tasks |
+| `y` / `Y` | `y` / `Y` | `copy` / `copy_more` |
+| `h` | `h` | `files_history` |
+| `b` / `B` | `b` / `B` | `mark` / `next_mark`; starred in turns, listed in notes |
+| `d` | `d` | `toggle_done` in to-dos and tasks |
+| `s` | `o` | `todo_sort`; `s` is the sessions screen (Decisions log) |
+| `ctrl+n` | `Ctrl+n` | `new_entry` in notes |
+| `space`, `r` | not yet | the games, phase 5 |
+| `e` | `e` | the export screen: format, redaction, download |
+| `c` | none | clearing the view has no counterpart: panes keep a bounded history and follow on their own |
+| `q` | none | the desktop app quits from its tray menu (step 4.1); a browser tab is closed |
+| `ctrl+k` | `,` | the keys editor is in the settings screen; "default" resets one key, "all to defaults" all |
+
+## Not yet measured
+
+The second half of step 3.7, ten minutes of the `twelve` layout on a live Claude Code session
+with `make measure`, needs the owner's session (it reads real logs). The step stays open.

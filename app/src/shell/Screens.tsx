@@ -62,6 +62,10 @@ function KeysEditor() {
   const save = useSave();
   const [waiting, setWaiting] = useState<string | null>(null);
   const [why, setWhy] = useState<string | null>(null);
+  const setKeys = (next: Record<string, string>) => {
+    useUi.setState({ keys: next });
+    save({ keys: next });
+  };
   useEffect(() => {
     if (!waiting) return;
     const onKey = (e: KeyboardEvent) => {
@@ -89,7 +93,14 @@ function KeysEditor() {
   }, [waiting, keys, save]);
   return (
     <div className="keys-editor">
-      <h3>Keys</h3>
+      <h3>
+        Keys{" "}
+        {Object.keys(keys).length ? (
+          <button type="button" onClick={() => setKeys({})}>
+            all to defaults
+          </button>
+        ) : null}
+      </h3>
       {why ? <div className="status-error keys-why">{why}</div> : null}
       <table>
         <tbody>
@@ -107,6 +118,19 @@ function KeysEditor() {
                       : shown(current(d.id, keys))}
                   </button>
                 )}
+                {!d.fixed && d.id in keys ? (
+                  <button
+                    type="button"
+                    className="key-default"
+                    onClick={() => {
+                      const next = { ...keys };
+                      delete next[d.id];
+                      setKeys(next);
+                    }}
+                  >
+                    default ({shown(d.key)})
+                  </button>
+                ) : null}
               </td>
             </tr>
           ))}

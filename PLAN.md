@@ -1270,6 +1270,9 @@ One line per decision the plan did not make: date, step, decision, why.
   `main`) at `<app dir>/archive/<session>.jsonl` through its own entry, so each client keeps its
   own pace; the tailer gives out the archived lines at their log times divided by `speed` (0 = at
   once); a replay is never recorded again. Subscribing again returns to the live session.
+- 2026-11-28 · 3.7 · Parity (docs/PARITY.md): `all` is replaced by layout presets; `g` by a
+  click; `c` (clear) is dropped (panes keep bounded histories); `q` is the desktop app's tray menu;
+  `play` and its keys come with phase 5. End follows the focused pane, `f` every pane.
 
 ---
 

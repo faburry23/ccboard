@@ -59,7 +59,9 @@
 - [ ] 3.6: the recording and archive-limit settings are stored but nothing reads them yet (the
   server takes `--no-record`, `ccboard clean` its own flags); notifications and launch at login
   act in phase 4.
-- [ ] P1 · 3.7 Parity check and first measurement (needs a live session for 10 minutes: owner).
+- [ ] P1 · 3.7: parity done (docs/PARITY.md). Open: ten minutes of the `twelve` layout in Chrome on
+  a live Claude Code session with `make measure` (owner: it reads your real session), numbers into
+  docs/MEASURE.md.
 
 ## Later phases (PLAN section 14)
 - Phase 4, the desktop app: 4.1 window, server, tray · 4.2 notifications, open URL, save ·

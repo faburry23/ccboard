@@ -58,6 +58,9 @@ test("settings: changing a key updates its hint; a clash is refused with its rea
     "x is failures_only",
   );
   expect(useUi.getState().keys).toEqual({ zoom: "q" });
+  fireEvent.click(screen.getByText("default (z)"));
+  expect(useUi.getState().keys).toEqual({});
+  expect(zoom().textContent).toBe("z");
   key("Escape");
   expect(screen.queryByRole("dialog")).toBeNull();
 });

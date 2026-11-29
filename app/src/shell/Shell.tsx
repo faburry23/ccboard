@@ -194,6 +194,14 @@ export function Shell({
       const view =
         leaves(ui.tree).find((l) => l.path === ui.focused)?.leaf.view ?? null;
       const name = keyName(e);
+      if (name === "End") {
+        // End (fixed): the focused pane follows again (f does every pane)
+        document
+          .querySelectorAll(`.leaf[data-path="${ui.focused}"]`)
+          .forEach((leaf) => sendPaneKey(leaf, "follow"));
+        e.preventDefault();
+        return;
+      }
       const action =
         name === "Escape" ? "back" : actionFor(name, ui.keys, view);
       if (boardKey(action, api.send)) e.preventDefault();

@@ -390,3 +390,16 @@ test("the saved layout is asked for once connected, and never overwritten before
     vi.useRealTimers();
   }
 });
+
+test("End makes the focused pane follow again", () => {
+  register(quiet("commands"));
+  render(<Shell />);
+  const leaf = document.querySelector('.leaf[data-path="ff"]')!;
+  const got: string[] = [];
+  leaf.addEventListener("ccboard-key", (e) =>
+    got.push(String((e as CustomEvent).detail)),
+  );
+  act(() => useUi.setState({ focused: "ff" }));
+  act(() => void fireEvent.keyDown(window, { key: "End" }));
+  expect(got).toEqual(["follow"]);
+});
