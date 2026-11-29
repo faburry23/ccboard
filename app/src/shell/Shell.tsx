@@ -6,20 +6,30 @@ import { leaves, neighbour, parse } from "../layout/tree";
 import { actionFor, keyName } from "../lib/keys";
 import { sendPaneKey } from "../lib/paneKeys";
 import { applyTheme } from "../lib/theme";
+import { entries } from "../store/slices";
 import { useBoard } from "../store/store";
+import type { ClientFrame } from "../store/types";
 import { toggleZoom, useUi } from "../store/ui";
 import { useBoardApi } from "./context";
 import { Strip } from "./Strip";
 
-function moveTurn(step: number): void {
-  const turns = Number(useBoard.getState().meta.turns ?? 0);
-  const cur = useBoard.getState().selection?.turn ?? turns;
-  const turn = Math.min(Math.max(1, cur + step), Math.max(1, turns));
+function moveTurn(step: number, send: (f: ClientFrame) => void): void {
+  const s = useBoard.getState();
+  const last = entries<{ turn?: number }>(s.slices.turns ?? null).reduce(
+    (m, t) => Math.max(m, t.turn ?? 0),
+    Number(s.meta.turns ?? 0),
+  );
+  const cur = s.selection?.turn ?? last;
+  const turn = Math.min(Math.max(1, cur + step), Math.max(1, last));
   useBoard.setState({ selection: { turn, origin: "here" } });
+  send({ type: "select", sub: "main", turn }); // other clients on the session follow
 }
 
 /** What a board-level key does. True when it was handled. */
-export function boardKey(action: string | null): boolean {
+export function boardKey(
+  action: string | null,
+  send: (f: ClientFrame) => void = () => {},
+): boolean {
   const ui = useUi.getState();
   const dirs: Record<string, "left" | "right" | "up" | "down"> = {
     focus_left: "left",
@@ -36,10 +46,10 @@ export function boardKey(action: string | null): boolean {
       else useUi.setState({ filters: { ...ui.filters, [ui.focused]: "" } });
       return true;
     case "prev_turn":
-      moveTurn(-1);
+      moveTurn(-1, send);
       return true;
     case "next_turn":
-      moveTurn(1);
+      moveTurn(1, send);
       return true;
     default:
       if (action && action in dirs) {
@@ -103,7 +113,7 @@ export function Shell({
       const name = keyName(e);
       const action =
         name === "Escape" ? "back" : actionFor(name, ui.keys, view);
-      if (boardKey(action)) e.preventDefault();
+      if (boardKey(action, api.send)) e.preventDefault();
       else if (action) {
         paneAction(action, ui.focused);
         e.preventDefault();
@@ -117,7 +127,7 @@ export function Shell({
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [api]);
   return (
     <div className="shell">
       <Strip />

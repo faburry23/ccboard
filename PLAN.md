@@ -1240,6 +1240,14 @@ One line per decision the plan did not make: date, step, decision, why.
   on its leaf (`usePaneKey`); `follow` goes to every leaf. A frame's counters are a small
   component (`Counters`) so they stay live. `VirtualList` draws every row when the list has no
   measured height (tests, hidden leaves). New dependency from section 4: `@tanstack/react-virtual`.
+- 2026-11-28 · audit (3.2) · A leaf's edge is "recent" for 5 s after a delta or live events for
+  the slices in its pane's manifest (snapshots and replay do not count), "alert" while the pane's
+  optional `alert(state)` is true (commands: an approval prompt or a dangerous command running;
+  questions: approval, input or an open question). The unread dot means data arrived since the
+  pane was last focused or zoomed. A close with 4403 stops reconnecting (the token is stale).
+- 2026-11-28 · audit (3.3) · A selection from another pane scrolls a full view to the turn's
+  first entry (`useReveal`); the turn the pane selected itself does not move it. `[` and `]`
+  send `select` like a click.
 
 ---
 

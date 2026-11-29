@@ -12,6 +12,7 @@ import frames from "../../tests/fixtures/frames/mixed.json";
 import { leaves } from "./layout/tree";
 import { register } from "./panes/registry";
 import { PANES } from "./panes/registry";
+import { BoardContext } from "./shell/context";
 import { Shell } from "./shell/Shell";
 import { modeFor } from "./shell/PaneFrame";
 import { applyFrame } from "./store/apply";
@@ -270,4 +271,34 @@ test("disconnected: the strip says so with the last update", () => {
   );
   act(() => useBoard.setState({ connection: "open" }));
   expect(screen.getByTestId("strip").textContent).not.toContain("disconnected");
+});
+
+test("[ and ] move the selection and tell the server", () => {
+  const t = new FakeTransport(frames as ServerFrame[]);
+  attach(t);
+  t.connect();
+  const sent: unknown[] = [];
+  render(
+    <BoardContext.Provider
+      value={{
+        send: (f) => void sent.push(f),
+        copy: () => {},
+        history: async () => [],
+      }}
+    >
+      <Shell />
+    </BoardContext.Provider>,
+  );
+  act(() => void fireEvent.keyDown(window, { key: "[" }));
+  expect(useBoard.getState().selection?.turn).toBe(2);
+  act(() => void fireEvent.keyDown(window, { key: "]" }));
+  act(() => void fireEvent.keyDown(window, { key: "]" }));
+  expect(useBoard.getState().selection?.turn).toBe(3);
+  expect(sent.filter((f) => (f as { type: string }).type === "select")).toEqual(
+    [
+      { type: "select", sub: "main", turn: 2 },
+      { type: "select", sub: "main", turn: 3 },
+      { type: "select", sub: "main", turn: 3 },
+    ],
+  );
 });

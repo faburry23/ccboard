@@ -7,6 +7,7 @@ import Markdown from "react-markdown";
 import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
+import { useReveal } from "../../lib/reveal";
 import { VirtualList } from "../../lib/VirtualList";
 import { useBoard } from "../../store/store";
 import type { BoardEvent } from "../../store/types";
@@ -225,6 +226,7 @@ function Full(props: PaneProps) {
     [all, filter],
   );
   const divider = useNewDivider(shown.length, props.following);
+  const { reveal, mine } = useReveal(shown, props.selection);
   const prompts = shown.filter((r) => r.kind === "prompt");
   const current =
     prompts.find((r) => r.seq === cursor) ?? prompts[prompts.length - 1];
@@ -247,6 +249,7 @@ function Full(props: PaneProps) {
         keyOf={(r) => `${r.kind}:${r.seq}`}
         following={props.following}
         dividerAt={divider}
+        reveal={reveal}
         onScrollUp={props.pause}
         onBottom={props.follow}
         estimate={80}
@@ -258,6 +261,7 @@ function Full(props: PaneProps) {
             onToggle={() => toggle(r.seq)}
             onSelect={() => {
               if (r.kind === "prompt") setCursor(r.seq);
+              mine(r.turn);
               props.select({ turn: r.turn });
               props.pause();
             }}

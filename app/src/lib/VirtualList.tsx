@@ -13,6 +13,8 @@ export interface VirtualListProps<T> {
   onScrollUp(): void;
   onBottom(): void;
   estimate?: number;
+  /** Bring this row into view (a selection made in another pane). */
+  reveal?: number | null;
 }
 
 export function VirtualList<T>({
@@ -24,6 +26,7 @@ export function VirtualList<T>({
   onScrollUp,
   onBottom,
   estimate = 48,
+  reveal = null,
 }: VirtualListProps<T>) {
   const parent = useRef<HTMLDivElement>(null);
   const last = useRef(0);
@@ -37,6 +40,10 @@ export function VirtualList<T>({
     if (following && items.length > 0)
       v.scrollToIndex(items.length - 1, { align: "end" });
   }, [following, items.length, v]);
+  useEffect(() => {
+    if (reveal != null && reveal >= 0)
+      v.scrollToIndex(reveal, { align: "start" });
+  }, [reveal, v]);
   const onScroll = () => {
     const el = parent.current;
     if (!el) return;
