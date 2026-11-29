@@ -308,8 +308,7 @@ redacted_thinking, tool_use in assistant lines, or text, image, tool_result in u
 lines), `orphan-result` (a result for a call never seen), `second-result` (4.1's
 duplicate that is neither an error nor an interruption), `bad-json`, and
 `adapter-error:<Exception>`. The errors pane shows one "⚠ log format" entry with the
-total and the top kinds, the context pane a line under environment, the iPad monitor
-a note in the title. On 2026-11-26 every local log gave zero. A non-zero count after
+total and the top kinds, and the context pane a line under environment. On 2026-11-26 every local log gave zero. A non-zero count after
 a Claude Code update is the cue to survey the logs (as above) and update
 `parser.py` and this file.
 

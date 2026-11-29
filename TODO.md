@@ -33,7 +33,7 @@
   only while expanded and visible; section 11 line.
 - [ ] 4.2 notifications per additions 2.2 (option a; none while the window is visible and
   focused; one per call id or question; state and pane name only).
-- [ ] `docs/LOG_FORMAT.md` line 311: drop "the iPad monitor a note in the title".
+- [x] `docs/LOG_FORMAT.md` line 311: dropped "the iPad monitor a note in the title".
 - Other devices (7.1): set aside by the owner, 2026-11-29. Nothing to build.
 
 ## Gaps found by the audit of 2026-11-28 (not yet fixed)
