@@ -76,7 +76,6 @@ test("with recorded frames: the strip and the default layout's frames", () => {
     (e) => e.textContent,
   );
   expect(names[0]).toBe("Commands");
-  expect(names[2]).toBe("unknown pane: todos");
 });
 
 const quiet = (name: string, threshold = { w: 300, h: 200 }) => ({
@@ -301,4 +300,45 @@ test("[ and ] move the selection and tell the server", () => {
       { type: "select", sub: "main", turn: 3 },
     ],
   );
+});
+
+test("an unknown view shows an empty frame that says so", () => {
+  useUi.setState({ tree: { view: "nope" }, focused: "" });
+  render(<Shell />);
+  expect(document.querySelector(".pane-name")?.textContent).toBe(
+    "unknown pane: nope",
+  );
+});
+
+test("b bookmarks the selected turn, B goes to the next bookmark", () => {
+  const t = new FakeTransport(frames as ServerFrame[]);
+  attach(t);
+  t.connect();
+  const sent: { type: string }[] = [];
+  render(
+    <BoardContext.Provider
+      value={{
+        send: (f) => void sent.push(f as { type: string }),
+        copy: () => {},
+        history: async () => [],
+      }}
+    >
+      <Shell />
+    </BoardContext.Provider>,
+  );
+  expect(sent.map((f) => f.type)).toContain("marks_get");
+  act(() => useBoard.setState({ selection: { turn: 1, origin: "here" } }));
+  act(() => void fireEvent.keyDown(window, { key: "b" }));
+  act(() => useBoard.setState({ selection: { turn: 3, origin: "here" } }));
+  act(() => void fireEvent.keyDown(window, { key: "b" }));
+  expect(useBoard.getState().marks).toEqual([1, 3]);
+  expect(sent.filter((f) => f.type === "marks_set").pop()).toEqual({
+    type: "marks_set",
+    sub: "main",
+    turns: [1, 3],
+  });
+  act(() => void fireEvent.keyDown(window, { key: "B", shiftKey: true }));
+  expect(useBoard.getState().selection?.turn).toBe(1); // after 3, wraps to 1
+  act(() => void fireEvent.keyDown(window, { key: "b" }));
+  expect(useBoard.getState().marks).toEqual([3]);
 });

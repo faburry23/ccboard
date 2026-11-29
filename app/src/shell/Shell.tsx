@@ -14,15 +14,42 @@ import { useBoardApi } from "./context";
 import { Strip } from "./Strip";
 
 function moveTurn(step: number, send: (f: ClientFrame) => void): void {
-  const s = useBoard.getState();
-  const last = entries<{ turn?: number }>(s.slices.turns ?? null).reduce(
-    (m, t) => Math.max(m, t.turn ?? 0),
-    Number(s.meta.turns ?? 0),
-  );
-  const cur = s.selection?.turn ?? last;
+  const last = lastTurn();
+  const cur = useBoard.getState().selection?.turn ?? last;
   const turn = Math.min(Math.max(1, cur + step), Math.max(1, last));
   useBoard.setState({ selection: { turn, origin: "here" } });
   send({ type: "select", sub: "main", turn }); // other clients on the session follow
+}
+
+/** `b`: bookmark the selected turn (the newest when none), or remove its bookmark. */
+function toggleMark(send: (f: ClientFrame) => void): void {
+  const s = useBoard.getState();
+  const turn = s.selection?.turn ?? lastTurn();
+  if (!turn) return;
+  const turns = s.marks.includes(turn)
+    ? s.marks.filter((t) => t !== turn)
+    : [...s.marks, turn].sort((a, b) => a - b);
+  useBoard.setState({ marks: turns });
+  send({ type: "marks_set", sub: "main", turns });
+}
+
+/** `B`: select the next bookmarked turn (after the selection, wrapping). */
+function nextMark(send: (f: ClientFrame) => void): void {
+  const { marks, selection } = useBoard.getState();
+  if (marks.length === 0) return;
+  const cur = selection?.turn ?? 0;
+  const turn = marks.find((t) => t > cur) ?? marks[0];
+  useBoard.setState({ selection: { turn, origin: "here" } });
+  send({ type: "select", sub: "main", turn });
+}
+
+/** The newest turn: the turns slice grows live, the session meta does not. */
+function lastTurn(): number {
+  const s = useBoard.getState();
+  return entries<{ turn?: number }>(s.slices.turns ?? null).reduce(
+    (m, t) => Math.max(m, t.turn ?? 0),
+    Number(s.meta.turns ?? 0),
+  );
 }
 
 /** What a board-level key does. True when it was handled. */
@@ -50,6 +77,12 @@ export function boardKey(
       return true;
     case "next_turn":
       moveTurn(1, send);
+      return true;
+    case "mark":
+      toggleMark(send);
+      return true;
+    case "next_mark":
+      nextMark(send);
       return true;
     default:
       if (action && action in dirs) {
@@ -86,7 +119,12 @@ export function Shell({
   const tree = useUi((s) => s.tree);
   const layout = useBoard((s) => s.layout);
   useEffect(() => applyTheme(theme, density), [theme, density]);
+  const sessionId = useBoard((s) => s.session?.id ?? null);
   useEffect(() => api.send({ type: "layout_get", name: "last" }), [api]);
+  useEffect(() => {
+    // the session's bookmarks (the turns pane stars them; b and B use them)
+    if (sessionId) api.send({ type: "marks_get", sub: "main" });
+  }, [api, sessionId]);
   useEffect(() => {
     // the saved "last" layout, once, when the server sends it
     const saved = layout?.name === "last" ? parse(layout.tree) : null;

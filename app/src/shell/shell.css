@@ -322,3 +322,24 @@
 .gut {
   color: var(--fg-muted);
 }
+.turn-line {
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.turn-line.selected {
+  background: var(--panel-2);
+}
+.turn-line .star {
+  color: var(--state-input);
+}
+.c-cmd {
+  color: var(--accent);
+}
+.c-edit {
+  color: var(--state-working);
+}
+.c-running {
+  color: var(--state-input);
+}
