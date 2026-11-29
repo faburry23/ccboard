@@ -41,9 +41,33 @@
   act in phase 4.
 - [ ] 3.7: parity done (docs/PARITY.md); the measurement is above, with the owner.
 
-## Later phases (PLAN section 14)
-- Phase 4, the desktop app: 4.1 window, server, tray · 4.2 notifications, open URL, save ·
-  4.3 web panes (spike first) · 4.4 release build and updater · 4.5 all-day measurement.
+## Phase 4: the desktop app (PLAN section 14; section 10)
+- [ ] 4.1 Window, server, tray (M). Do: section 10 items 1, 2, 3, 5: the app starts the
+  ccboard-serve server in a thread on 127.0.0.1:0 with a random 32-byte token; opens its window
+  on `http://127.0.0.1:<port>/?token=<token>`; tray icon and menu (Open board, Sessions,
+  Recording on/off, Launch at login, Quit), the icon follows the state through
+  `Shell::set_tray_state`; window position and size remembered, one instance only, launch at
+  login (off by default). Test: a Rust unit test for the token and URL building; manual checks
+  in the commit body. Done when: the app opens the board from its own server; closing the
+  window keeps the tray; the tray icon changes within 1 s of Claude's state changing (owner).
+- [ ] 4.2 Shell: notifications, open URL, save (S). Do: `TauriShell`; the four notifications
+  with their settings; clicking one opens the board on that session and turn. Test: the
+  payload builder never includes session content (unit test); manual run. Done when: all four
+  notifications work on the owner's Mac (owner).
+- [ ] 4.3 Web panes (M; spike first, 2 hours: can a child webview be placed over a leaf and
+  follow resizes on macOS with Tauri 2's `unstable` feature?). Do: on yes, a child webview
+  shown and hidden with its leaf; on no, an always-on-top window and a Decisions-log line. URL
+  field, back, reload, open in system browser. Done when: a YouTube embed URL plays; hiding the
+  pane frees its memory (Activity Monitor numbers noted; owner).
+- [ ] 4.4 Release build and updater (M). Do: release.yml builds the .dmg on a tag; unsigned until
+  the owner provides secrets, README says how to open it the first time; updater against
+  GitHub releases. Done when: a tag builds a .dmg that opens on the owner's Mac (needs GitHub,
+  set aside by the owner for now).
+- [ ] 4.5 All-day measurement (S). Do: eight hours on the owner's side monitor on a working day,
+  `make measure` every 30 s. Done when: numbers in docs/MEASURE.md meet section 15 and memory
+  grew less than 20 % (owner).
+
+## Later phases (added to this list phase by phase, as the owner asked)
 - Phase 5, active panes: 5.1 games · 5.2 plot pane.
 - Phase 6, alerts: 6.1 user rules · 6.2 webhook.
 - Phase 7, other devices and systems: 7.1 browser on another device · 7.2 Linux · 7.3 Windows.
