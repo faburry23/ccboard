@@ -45,8 +45,7 @@
   Run it whenever the adapter, watchers or state change.
 
 ## Next: the rest of phase 3 (PLAN section 14)
-- [ ] 3.5 history: a row should open that session's diff (replay now exists; the row could open
-  the session as a replay at that turn).
+- [x] 3.5 history: a row shows that change's diff inline (additions 1.3), from the archived log.
 - [ ] 3.6: the recording and archive-limit settings are stored but nothing reads them yet (the
   server takes `--no-record`, `ccboard clean` its own flags); notifications and launch at login
   act in phase 4.

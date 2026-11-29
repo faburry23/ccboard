@@ -183,6 +183,17 @@ pub enum ClientFrame {
         /// The file's path.
         path: String,
     },
+    /// One change from an archived session (a history row's diff).
+    FileChange {
+        /// The subscription.
+        sub: String,
+        /// The archived session.
+        session: String,
+        /// The call that made the change.
+        call_id: String,
+        /// The file.
+        path: String,
+    },
     /// Other sessions that changed a file (the history pane).
     FileHistory {
         /// The subscription (its own session is left out).
@@ -517,6 +528,21 @@ pub enum ServerFrame {
         /// Why there is no text, or that it was cut.
         note: String,
     },
+    /// Reply to `file_change`: the diffs, or none and a note when the log is gone.
+    FileChange {
+        /// The subscription.
+        sub: String,
+        /// The archived session.
+        session: String,
+        /// The call.
+        call_id: String,
+        /// The file.
+        path: String,
+        /// The diffs (the diffs slice's file shape).
+        files: Value,
+        /// Why there is no diff ("" when there is one).
+        note: String,
+    },
     /// Reply to `file_history`: the changes, newest session first.
     FileHistory {
         /// The subscription.
@@ -591,7 +617,7 @@ fn main_sub() -> String {
 }
 
 /// The `type` names of every client frame.
-pub const CLIENT_TYPES: [&str; 30] = [
+pub const CLIENT_TYPES: [&str; 31] = [
     "hello",
     "subscribe",
     "unsubscribe",
@@ -612,6 +638,7 @@ pub const CLIENT_TYPES: [&str; 30] = [
     "search",
     "project_files",
     "file_read",
+    "file_change",
     "file_history",
     "stats",
     "export",
@@ -625,7 +652,7 @@ pub const CLIENT_TYPES: [&str; 30] = [
 ];
 
 /// The `type` names of every server frame.
-pub const SERVER_TYPES: [&str; 27] = [
+pub const SERVER_TYPES: [&str; 28] = [
     "welcome",
     "session",
     "none",
@@ -648,6 +675,7 @@ pub const SERVER_TYPES: [&str; 27] = [
     "replay_state",
     "project_files",
     "file",
+    "file_change",
     "file_history",
     "stats",
     "export",

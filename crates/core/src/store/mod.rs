@@ -3,6 +3,7 @@
 //! truth and `reindex` rebuilds the database from it.
 
 pub mod archive;
+pub mod change;
 pub mod db;
 pub mod index;
 pub mod layouts;

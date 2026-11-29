@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import frames from "../../../../tests/fixtures/frames/mixed.json";
@@ -106,4 +106,43 @@ test("full: a selected file is asked for; the table", () => {
     "2026-11-20demo4+5 −1Rename the greeting",
     "2026-11-02demo1+12 −0Create hello.py",
   ]);
+});
+
+test("full: a row shows that change's diff, rebuilt from its session's log", () => {
+  const { t, sent } = board(FULL);
+  act(() => t.push(reply("/Users/dev/demo/hello.py")));
+  fireEvent.click(document.querySelectorAll(".history-table tbody tr")[1]);
+  expect(sent.filter((f) => f.type === "file_change").pop()).toEqual({
+    type: "file_change",
+    sub: "main",
+    session: "old1",
+    call_id: "c1",
+    path: "/Users/dev/demo/hello.py",
+  });
+  act(() =>
+    t.push({
+      type: "file_change",
+      sub: "main",
+      session: "old1",
+      call_id: "c1",
+      path: "/Users/dev/demo/hello.py",
+      note: "",
+      files: [
+        {
+          path: "/Users/dev/demo/hello.py",
+          kind: "create",
+          hunks: [],
+          content: "import sys\nprint('helo')\n",
+          approximate: false,
+          added: 2,
+          removed: 0,
+        },
+      ],
+    }),
+  );
+  const diff = document.querySelector(".history-diff")!;
+  expect(diff.textContent).toContain("session old1 · hello.py");
+  expect(
+    Array.from(diff.querySelectorAll(".dl.add")).map((e) => e.textContent),
+  ).toEqual(["   1 + import sys", "   2 + print('helo')"]);
 });

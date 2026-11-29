@@ -26,7 +26,7 @@ pane or a key here, or a reason why not. Checked 2026-11-28.
 | play | not yet | the runner and snake are phase 5 (step 5.1) |
 | questions | questions pane | |
 | recap | recap pane | |
-| history | history pane | **partial**: a row does not open the change's diff yet (TODO.md) |
+| history | history pane | a row (click or Enter) shows that change's diff under the list |
 | all | layout presets | `two`, `four`, `default` and the saved layouts replace a combined view |
 
 ## Keys

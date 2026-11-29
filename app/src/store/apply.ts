@@ -181,6 +181,17 @@ export function applyFrame(
         ...touched,
         file: { path: f.path, content: f.content, note: f.note },
       };
+    case "file_change":
+      return {
+        ...touched,
+        fileChange: {
+          session: f.session,
+          call_id: f.call_id,
+          path: f.path,
+          files: f.files,
+          note: f.note,
+        },
+      };
     case "file_history":
       return { ...touched, fileHistory: { path: f.path, rows: f.rows } };
     case "layouts":

@@ -794,3 +794,38 @@ fn a_task_output_is_read_from_the_file_its_log_line_named() {
     );
     assert!(drain(&rx).is_empty());
 }
+
+#[test]
+fn a_change_from_an_archived_session_is_rebuilt_for_the_history_pane() {
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(true);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick(); // archives s1
+    drain(&rx);
+    let ask = |frame: Value| {
+        hub.receive(id, &frame.to_string());
+        drain(&rx)
+    };
+    let got = ask(
+        json!({"type": "file_change", "sub": "main", "session": "s1",
+        "call_id": "toolu_edit1", "path": "/Users/dev/demo/hello.py"}),
+    );
+    assert_eq!(got[0]["note"], "");
+    assert_eq!(got[0]["files"][0]["added"], 1);
+    assert_eq!(got[0]["files"][0]["hunks"][0]["lines"][1], "-print('helo')");
+    let gone = ask(
+        json!({"type": "file_change", "sub": "main", "session": "nope",
+        "call_id": "x", "path": "/a"}),
+    );
+    assert_eq!(
+        gone[0]["note"],
+        "the session's log is gone; only the index remembers this change"
+    );
+    let escape = ask(
+        json!({"type": "file_change", "sub": "main", "session": "../s1",
+        "call_id": "toolu_edit1", "path": "/Users/dev/demo/hello.py"}),
+    );
+    assert_eq!(escape[0]["files"], json!([]));
+}

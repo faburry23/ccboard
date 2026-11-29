@@ -113,6 +113,15 @@ export type ServerFrame =
     }
   | { type: "file_history"; sub: string; path: string; rows: unknown[] }
   | {
+      type: "file_change";
+      sub: string;
+      session: string;
+      call_id: string;
+      path: string;
+      files: unknown[];
+      note: string;
+    }
+  | {
       type: "project_files";
       sub: string;
       root: string;

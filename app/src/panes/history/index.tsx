@@ -2,15 +2,18 @@
 // database (file_history; needs recording on). Tile: how many changes and the newest.
 // Full: a table of them, newest session first: when, project, turn, +/−, the prompt.
 // The file is the one selected in another pane (files, diffs), else the newest changed.
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { parseTs } from "../../lib/format";
+import { DEFAULT_KEYS } from "../../lib/keys";
+import { usePaneKey } from "../../lib/paneKeys";
 import { useEntries } from "../../lib/slice";
 import { useBoardApi } from "../../shell/context";
 import { useBoard } from "../../store/store";
 import { definePane } from "../definePane";
 import type { PaneManifest, PaneProps } from "../types";
 import type { Touched } from "../files";
+import { fileRows, type FileDiff } from "../diffs";
 
 export interface Change {
   session_id: string;
@@ -32,7 +35,7 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["files", "session"],
   tileThreshold: { w: 420, h: 220 },
-  keys: [],
+  keys: DEFAULT_KEYS.filter((k) => k.id === "expand"),
 };
 
 /** The file the pane is about: the selected one, else the newest changed one. */
@@ -101,6 +104,25 @@ function Tile(props: PaneProps) {
 function Full(props: PaneProps) {
   const file = useFile();
   const rows = useHistory(file, props.visible);
+  // Enter or a click on a row shows that change's diff under the list, rebuilt from that
+  // session's archived log (additions.md 1.3, the reference's show_diff)
+  const api = useBoardApi();
+  const change = useBoard((s) => s.fileChange);
+  const root = useBoard((s) => s.session?.cwd ?? "");
+  const rel = (p: string) =>
+    root && p.startsWith(root + "/") ? p.slice(root.length + 1) : p;
+  const [picked, setPicked] = useState<string | null>(null);
+  const show = (r: Change) => {
+    setPicked(`${r.session_id}:${r.call_id}`);
+    api.send({
+      type: "file_change",
+      sub: "main",
+      session: r.session_id,
+      call_id: r.call_id,
+      path: r.path,
+    });
+  };
+  usePaneKey("expand", () => rows?.[0] && show(rows[0]));
   if (!file) return <div className="dim">No file selected or changed yet</div>;
   return (
     <div className="history-full">
@@ -125,7 +147,14 @@ function Full(props: PaneProps) {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={`${r.session_id}:${r.seq}`} title={r.session_id}>
+              <tr
+                key={`${r.session_id}:${r.seq}`}
+                title={r.session_id}
+                className={
+                  picked === `${r.session_id}:${r.call_id}` ? "selected" : ""
+                }
+                onClick={() => show(r)}
+              >
                 <td>{day(r.started)}</td>
                 <td>{projectName(r.project)}</td>
                 <td>{r.turn}</td>
@@ -139,6 +168,21 @@ function Full(props: PaneProps) {
           </tbody>
         </table>
       )}
+      {change && picked === `${change.session}:${change.call_id}` ? (
+        <div className="history-diff">
+          <div>
+            <strong>
+              session {change.session.slice(0, 8)} · {rel(change.path)}
+            </strong>
+          </div>
+          {change.note ? <div className="dim">{change.note}</div> : null}
+          {(change.files as FileDiff[]).map((d, i) => (
+            <div key={i} className="diff-lines">
+              {fileRows(d, null)[0]}
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

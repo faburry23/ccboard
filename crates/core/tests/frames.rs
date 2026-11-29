@@ -80,6 +80,12 @@ fn every_client_frame() -> Vec<ClientFrame> {
             sub: sub(),
             path: "/p/a.py".into(),
         },
+        ClientFrame::FileChange {
+            sub: sub(),
+            session: "s".into(),
+            call_id: "c".into(),
+            path: "/p/a.py".into(),
+        },
         ClientFrame::FileHistory {
             sub: sub(),
             path: "/p/a.py".into(),
@@ -258,6 +264,14 @@ fn every_server_frame() -> Vec<ServerFrame> {
             sub: sub(),
             path: "/p/a.py".into(),
             content: Some("x".into()),
+            note: String::new(),
+        },
+        ServerFrame::FileChange {
+            sub: sub(),
+            session: "s".into(),
+            call_id: "c".into(),
+            path: "/p/a.py".into(),
+            files: json!([]),
             note: String::new(),
         },
         ServerFrame::FileHistory {

@@ -28,7 +28,7 @@ interface Hunk {
   new_start: number;
   lines: string[];
 }
-interface FileDiff {
+export interface FileDiff {
   path: string;
   kind: "edit" | "create" | "overwrite" | "write" | "bash";
   hunks: Hunk[];
@@ -150,7 +150,10 @@ function Tile(props: PaneProps) {
 }
 
 /** One file's rows; `budget` lines at most (null: all). Returns the rows and what is left. */
-function fileRows(d: FileDiff, budget: number | null): [JSX.Element[], number] {
+export function fileRows(
+  d: FileDiff,
+  budget: number | null,
+): [JSX.Element[], number] {
   const rows: JSX.Element[] = [];
   if (d.content != null && d.hunks.length === 0) {
     const lines = d.content.replace(/\n$/, "").split("\n");
