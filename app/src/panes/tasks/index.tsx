@@ -1,0 +1,191 @@
+// Tasks (Appendix D; the reference's tasks pane): background commands and monitors.
+// Tile: how many run, and the newest running one with its elapsed time. Full: the
+// running ones; finished on d, failed on x; per task its state, time, label, command,
+// and the newest event or the summary Claude Code wrote; a click selects its turn.
+import { useEffect, useMemo, useState } from "react";
+
+import { duration, parseTs } from "../../lib/format";
+import { DEFAULT_KEYS } from "../../lib/keys";
+import { usePaneKey } from "../../lib/paneKeys";
+import { useEntries } from "../../lib/slice";
+import { useBoard } from "../../store/store";
+import { definePane } from "../definePane";
+import type { PaneManifest, PaneProps } from "../types";
+
+export interface Task {
+  task_id: string;
+  kind: "Bash" | "Monitor" | string;
+  label: string;
+  command: string;
+  output_path: string | null;
+  moved: boolean;
+  started: string | null;
+  turn: number;
+  status: string;
+  ended: string | null;
+  summary: string;
+  exit_code: number | null;
+  events: number;
+  last_event: string;
+}
+
+export const EMPTY =
+  "No background tasks in this session. They appear when Claude runs a command in the " +
+  "background, when a command is moved there after its timeout, or when it starts a monitor.";
+
+const manifest: PaneManifest = {
+  id: "tasks",
+  title: "Tasks",
+  kind: "passive",
+  slices: ["background", "status"],
+  tileThreshold: { w: 380, h: 200 },
+  keys: DEFAULT_KEYS.filter(
+    (k) => k.id === "toggle_done" || k.id === "failures_only",
+  ),
+};
+
+/** running, completed, failed, or stopped (killed, timed out, no end seen). */
+export function state(t: Task): "running" | "completed" | "failed" | "stopped" {
+  if (t.status === "running") return "running";
+  if (t.status === "completed" || t.status === "failed") return t.status;
+  return "stopped";
+}
+
+const useTasks = () => useEntries<Task>("background");
+
+/** Now, ticking once a second only while Claude works (idle looks idle). */
+function useNow(): number {
+  const working = useBoard((s) => s.status?.state === "working");
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!working) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [working]);
+  return now;
+}
+
+function elapsed(t: Task, now: number): string {
+  const start = parseTs(t.started);
+  if (start == null) return "";
+  const end = parseTs(t.ended) ?? now;
+  return duration(Math.max(0, end - start));
+}
+
+function Head({ t, now }: { t: Task; now: number }) {
+  const st = state(t);
+  return (
+    <div>
+      {st === "running" ? <span className="c-running">◐ running </span> : null}
+      {st === "completed" ? <span className="diff-plus">✓ done </span> : null}
+      {st === "failed" ? (
+        <span className="status-error">
+          ✗ failed{t.exit_code != null ? ` (exit ${t.exit_code})` : ""}{" "}
+        </span>
+      ) : null}
+      {st === "stopped" ? (
+        <span className="status-input">■ {t.status || "stopped"} </span>
+      ) : null}
+      <span className="dim">{elapsed(t, now)} </span>
+      <strong>{t.label || t.command.split("\n")[0]}</strong>
+      {t.kind === "Monitor" ? <span className="prio"> monitor</span> : null}
+      {t.moved ? (
+        <span className="dim">
+          {" "}
+          moved to background after the 2-min timeout
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function Counters() {
+  const running = useTasks().filter((t) => state(t) === "running").length;
+  return running ? <span className="c-running">{running} ◐</span> : null;
+}
+
+function Tile() {
+  const tasks = useTasks();
+  const now = useNow();
+  const running = tasks.filter((t) => state(t) === "running");
+  const newest = running[running.length - 1];
+  if (tasks.length === 0) return <div className="dim">No background tasks</div>;
+  return (
+    <div className="tasks-tile">
+      <div>
+        {running.length} running · {tasks.length - running.length} finished
+      </div>
+      {newest ? <Head t={newest} now={now} /> : null}
+    </div>
+  );
+}
+
+function Full(props: PaneProps) {
+  const tasks = useTasks();
+  const now = useNow();
+  const [showFinished, setShowFinished] = useState(false);
+  const [showFailed, setShowFailed] = useState(false);
+  usePaneKey("toggle_done", () => setShowFinished((v) => !v));
+  usePaneKey("failures_only", () => setShowFailed((v) => !v));
+  const filter = props.filter.toLowerCase();
+  const shown = useMemo(
+    () =>
+      tasks.filter((t) => {
+        const st = state(t);
+        const kept =
+          st === "running" || (st === "failed" ? showFailed : showFinished);
+        const text =
+          `${t.label}\n${t.command}\n${t.summary}\n${t.last_event}`.toLowerCase();
+        return kept && (!filter || text.includes(filter));
+      }),
+    [tasks, showFinished, showFailed, filter],
+  );
+  if (tasks.length === 0) return <div className="dim tasks-empty">{EMPTY}</div>;
+  const running = tasks.filter((t) => state(t) === "running").length;
+  const failed = tasks.filter((t) => state(t) === "failed").length;
+  return (
+    <div className="tasks-full">
+      <div className="tasks-summary">
+        <strong className={running ? "c-running" : "dim"}>
+          {running} running
+        </strong>
+        <span className="dim">
+          {" "}
+          · {tasks.length - running - failed} finished, d{" "}
+          {showFinished ? "hides" : "shows"}
+        </span>
+        <span className={failed ? "status-error" : "dim"}>
+          {" "}
+          · {failed} failed
+        </span>
+        <span className="dim">, x {showFailed ? "hides" : "shows"}</span>
+      </div>
+      {shown.map((t) => (
+        <div
+          key={t.task_id}
+          className={`task-block state-${state(t)}${props.selection?.turn === t.turn ? " selected" : ""}`}
+          data-task={t.task_id}
+          onClick={() => {
+            props.select({ turn: t.turn });
+            props.pause();
+          }}
+        >
+          <Head t={t} now={now} />
+          {t.command ? (
+            <div className="dim">
+              $ {t.command.split("\n")[0].slice(0, 200)}
+            </div>
+          ) : null}
+          {t.last_event ? (
+            <pre className="call-output">{t.last_event}</pre>
+          ) : null}
+          {t.summary ? <div className="dim">{t.summary}</div> : null}
+          {t.events > 1 ? <div className="dim">{t.events} events</div> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default definePane({ manifest, Tile, Full, Counters });

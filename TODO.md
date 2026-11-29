@@ -42,6 +42,9 @@
 - [ ] Core: the findings slice is not capped (the other list slices keep 5,000) and keys its
   entries by index.
 - [ ] Core: an inferred status (no live file) has no `since`, so the strip shows no time.
+- [ ] 3.5 tasks: "output live" (Appendix D) needs the server to read a task's output file and
+  send it in a frame; the protocol has no such frame, so the pane shows the newest event and the
+  summary only.
 - [ ] The replay-speed test is opt-in (`--ignored`, release); a slowdown can land unnoticed.
   Run it whenever the adapter, watchers or state change.
 

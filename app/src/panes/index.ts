@@ -9,4 +9,5 @@ import "./errors";
 import "./tests";
 import "./cost";
 import "./web";
+import "./tasks";
 import "./messages";
