@@ -1,0 +1,271 @@
+// Messages (Appendix D): prompts and answers. Tile: the last prompt on one line, the
+// last answer's first three lines, the unread count. Full: prompts and answers as
+// Markdown (no raw HTML), progress notes on n.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Markdown from "react-markdown";
+
+import { useNewDivider } from "../../lib/follow";
+import { DEFAULT_KEYS } from "../../lib/keys";
+import { usePaneKey } from "../../lib/paneKeys";
+import { VirtualList } from "../../lib/VirtualList";
+import { useBoard } from "../../store/store";
+import type { BoardEvent } from "../../store/types";
+import { definePane } from "../definePane";
+import type { PaneManifest, PaneProps } from "../types";
+
+const manifest: PaneManifest = {
+  id: "messages",
+  title: "Messages",
+  kind: "passive",
+  slices: ["events"],
+  tileThreshold: { w: 420, h: 260 },
+  keys: DEFAULT_KEYS.filter(
+    (k) => k.id === "notes_toggle" || k.id === "expand",
+  ),
+};
+
+/** Long prompts (pastes) collapse to this many lines; Enter or a double-click expands. */
+const PROMPT_LINES = 12;
+
+const NOTICE_LABELS: Record<string, (t: string) => string> = {
+  command: (t) => `ran ${t}`,
+  task_notification: (t) => `background task: ${t}`,
+  compact_summary: () => "compaction summary written",
+};
+/** Notices that are not part of the conversation. */
+const NOT_SHOWN = new Set(["turn_duration", "meta"]);
+
+/** One row of the full view (the reference's messages pane). */
+export interface Row {
+  kind: "prompt" | "answer" | "note" | "slash" | "notice" | "compaction";
+  seq: number;
+  turn: number;
+  text: string;
+  event: BoardEvent;
+  /** A slash command's output. */
+  output?: string;
+}
+
+const squeeze = (t: unknown) =>
+  String(t ?? "")
+    .split(/\s+/)
+    .join(" ")
+    .trim();
+
+/** The conversation from the events: prompts, answers (notes with `notes`), slash
+ * commands with their output, notices and compactions. */
+export function rows(events: BoardEvent[], notes: boolean): Row[] {
+  const out: Row[] = [];
+  let slash: Row | null = null;
+  for (const e of events) {
+    const row = (kind: Row["kind"], text: string): Row => ({
+      kind,
+      seq: e.seq,
+      turn: e.turn,
+      text,
+      event: e,
+    });
+    if (e.kind === "UserPrompt") out.push(row("prompt", String(e.text ?? "")));
+    else if (e.kind === "AssistantText") {
+      const note = e.final === false && e.is_error !== true;
+      if (!note || notes)
+        out.push(row(note ? "note" : "answer", String(e.text ?? "")));
+    } else if (e.kind === "Notice" && e.notice_kind === "command") {
+      slash = row("slash", String(e.text ?? ""));
+      out.push(slash);
+    } else if (e.kind === "Notice" && e.notice_kind === "command_output") {
+      if (slash && slash.output == null) slash.output = String(e.text ?? "");
+      else out.push({ ...row("slash", ""), output: String(e.text ?? "") });
+      slash = null;
+    } else if (e.kind === "Notice" && !NOT_SHOWN.has(String(e.notice_kind))) {
+      const text = squeeze(e.text).slice(0, 200);
+      const label = NOTICE_LABELS[String(e.notice_kind)];
+      out.push(row("notice", label ? label(text) : text));
+    } else if (e.kind === "Compaction")
+      out.push(
+        row("compaction", `conversation compacted (${e.trigger || "manual"})`),
+      );
+  }
+  return out;
+}
+
+const isMessage = (r: Row) => r.kind === "prompt" || r.kind === "answer";
+
+function useRows(notes: boolean): Row[] {
+  const events = useBoard((s) => s.events);
+  return useMemo(() => rows(events, notes), [events, notes]);
+}
+
+const oneLine = (t: unknown) =>
+  String(t ?? "")
+    .split(/\s+/)
+    .join(" ")
+    .trim();
+
+/** Answers that arrived since the pane was last looked at (focused or full). */
+function useUnread(answers: Row[], looking: boolean): number {
+  const [seen, setSeen] = useState(0);
+  const newest = answers.length ? answers[answers.length - 1].seq : 0;
+  useEffect(() => {
+    if (looking) setSeen(newest);
+  }, [looking, newest]);
+  return answers.filter((a) => a.seq > seen).length;
+}
+
+function Tile(props: PaneProps) {
+  const all = useRows(false).filter(isMessage);
+  const prompt = [...all].reverse().find((r) => r.kind === "prompt");
+  const answers = all.filter((r) => r.kind === "answer");
+  const answer = answers[answers.length - 1];
+  const unread = useUnread(answers, props.focused);
+  return (
+    <div className="messages-tile">
+      {prompt ? (
+        <div className="prompt-line">› {oneLine(prompt.text)}</div>
+      ) : (
+        <div className="dim">No prompt yet</div>
+      )}
+      {answer ? (
+        <div className="answer-lines">
+          {String(answer.text ?? "")
+            .trim()
+            .split("\n")
+            .slice(0, 3)
+            .join("\n")}
+        </div>
+      ) : null}
+      {unread > 0 ? <div className="unread">● {unread} unread</div> : null}
+    </div>
+  );
+}
+
+function Message({
+  r,
+  open,
+  selected,
+  onSelect,
+  onToggle,
+}: {
+  r: Row;
+  open: boolean;
+  selected: boolean;
+  onSelect(): void;
+  onToggle(): void;
+}) {
+  const e = r.event;
+  if (r.kind === "notice" || r.kind === "compaction")
+    return (
+      <div className={`message ${r.kind}`} data-seq={r.seq}>
+        {r.kind === "compaction" ? `── ${r.text} ──` : r.text}
+      </div>
+    );
+  if (r.kind === "slash")
+    return (
+      <div className="message slash" data-seq={r.seq}>
+        <div className="who">› {r.text || "command output"}</div>
+        {r.output?.trim() ? (
+          <pre className="slash-output">{r.output.trim()}</pre>
+        ) : null}
+      </div>
+    );
+  const you = r.kind === "prompt";
+  const lines = r.text.replace(/^\n+|\n+$/g, "").split("\n");
+  const cut = you && !open && lines.length > PROMPT_LINES;
+  const who = you
+    ? e.queued
+      ? "You (sent while Claude was working)"
+      : "You"
+    : r.kind === "note"
+      ? "Claude · note"
+      : e.sidechain
+        ? "Claude · subagent"
+        : "Claude";
+  const images = Number(e.images ?? 0);
+  return (
+    <div
+      className={`message ${you ? "you" : "claude"}${r.kind === "note" ? " note" : ""}${e.is_error === true ? " error" : ""}${selected ? " selected" : ""}`}
+      data-seq={r.seq}
+      onClick={onSelect}
+      onDoubleClick={you ? onToggle : undefined}
+    >
+      <div className="who">
+        {who} <span className="dim">turn {r.turn}</span>
+      </div>
+      <div className="md">
+        <Markdown skipHtml>
+          {cut ? lines.slice(0, PROMPT_LINES).join("\n") : r.text}
+        </Markdown>
+      </div>
+      {cut ? (
+        <div className="dim">
+          … {lines.length - PROMPT_LINES} more lines · Enter to expand
+        </div>
+      ) : null}
+      {you && images > 0 ? (
+        <div className="dim">[{images} image(s)]</div>
+      ) : null}
+    </div>
+  );
+}
+
+function Full(props: PaneProps) {
+  const [notes, setNotes] = useState(false);
+  const [open, setOpen] = useState<Map<number, boolean>>(new Map());
+  const [cursor, setCursor] = useState<number | null>(null);
+  usePaneKey("notes_toggle", () => setNotes((n) => !n));
+  const filter = props.filter.toLowerCase();
+  const all = useRows(notes);
+  const shown = useMemo(
+    () =>
+      filter
+        ? all.filter((r) =>
+            `${r.text}\n${r.output ?? ""}`.toLowerCase().includes(filter),
+          )
+        : all,
+    [all, filter],
+  );
+  const divider = useNewDivider(shown.length, props.following);
+  const prompts = shown.filter((r) => r.kind === "prompt");
+  const current =
+    prompts.find((r) => r.seq === cursor) ?? prompts[prompts.length - 1];
+  const toggle = useCallback(
+    (seq: number) => {
+      setOpen((m) => new Map(m).set(seq, !m.get(seq)));
+      props.pause();
+    },
+    [props],
+  );
+  usePaneKey("expand", () => current && toggle(current.seq));
+  usePaneKey("copy", () => current && props.copy(current.text));
+  return (
+    <div className="messages-full">
+      {notes ? (
+        <div className="dim">with progress notes · n to hide</div>
+      ) : null}
+      <VirtualList
+        items={shown}
+        keyOf={(r) => `${r.kind}:${r.seq}`}
+        following={props.following}
+        dividerAt={divider}
+        onScrollUp={props.pause}
+        onBottom={props.follow}
+        estimate={80}
+        render={(r) => (
+          <Message
+            r={r}
+            open={!!open.get(r.seq)}
+            selected={props.selection?.turn === r.turn}
+            onToggle={() => toggle(r.seq)}
+            onSelect={() => {
+              if (r.kind === "prompt") setCursor(r.seq);
+              props.select({ turn: r.turn });
+              props.pause();
+            }}
+          />
+        )}
+      />
+    </div>
+  );
+}
+
+export default definePane({ manifest, Tile, Full });

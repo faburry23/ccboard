@@ -223,6 +223,52 @@
 .call.status-running {
   border-left-color: var(--state-working);
 }
+.message {
+  padding: 4px 0;
+}
+.message.you .md {
+  background: var(--panel-2);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+.message.notice,
+.message.compaction {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+.message.compaction {
+  text-align: center;
+}
+.message.slash {
+  border-left: 2px solid var(--accent);
+  padding-left: 6px;
+}
+.slash-output {
+  margin: 2px 0;
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+}
+.message.error {
+  border-left: 2px solid var(--find-danger);
+  padding-left: 6px;
+}
+.message .who {
+  font-size: 0.85em;
+  color: var(--fg-muted);
+}
+.md p {
+  margin: 0.3em 0;
+}
+.md pre,
+.md code {
+  font-family: var(--font-mono);
+}
+.answer-lines {
+  white-space: pre-wrap;
+}
+.unread {
+  color: var(--accent);
+}
 .badge {
   background: var(--panel-2);
   padding: 0 4px;
