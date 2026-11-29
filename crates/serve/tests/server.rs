@@ -311,3 +311,43 @@ fn stopping_returns_while_a_board_is_still_connected() {
     );
     let _ = client.join();
 }
+
+#[test]
+fn user_pane_files_are_served_under_their_csp() {
+    let s = server(&[]);
+    let folder = s.root.join("pane-src");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("index.html"), "<p>letters</p>").unwrap();
+    std::fs::write(
+        folder.join("manifest.json"),
+        r#"{"id": "letters", "title": "Letters", "permissions": {"network": ["https://api.example.com"]}}"#,
+    )
+    .unwrap();
+    ccboard_core::panes::install(
+        &s.root.join("app"),
+        &folder,
+        &ccboard_core::panes::Accepted::default(),
+    )
+    .unwrap();
+    let (status, text) = get(s.port(), "/panes/letters/index.html", &[]);
+    assert_eq!(status, 200);
+    let lower = text.to_lowercase();
+    assert!(
+        lower.contains("content-security-policy: default-src 'none'"),
+        "{text}"
+    );
+    assert!(
+        lower.contains("connect-src 'none'"),
+        "the origin was not accepted at install: {text}"
+    );
+    assert!(lower.contains("x-content-type-options: nosniff"));
+    assert!(text.ends_with("<p>letters</p>"));
+    for missing in [
+        "/panes/letters/ccboard-install.json",
+        "/panes/letters/manifest.jsonx",
+        "/panes/nobody/index.html",
+        "/panes/letters/..%2F..%2Fserver.json",
+    ] {
+        assert_eq!(get(s.port(), missing, &[]).0, 404, "{missing}");
+    }
+}

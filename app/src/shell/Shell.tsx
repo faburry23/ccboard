@@ -12,6 +12,7 @@ import { entries } from "../store/slices";
 import { useBoard } from "../store/store";
 import type { ClientFrame } from "../store/types";
 import { closePane, setLayout, toggleZoom, useUi } from "../store/ui";
+import { registerUserPanes } from "../userPanes";
 import { useBoardApi } from "./context";
 import { PaneMenu } from "./PaneMenu";
 import { ReplayBar, Screens, applySettings } from "./Screens";
@@ -188,6 +189,18 @@ export function Shell({
   const api = useBoardApi();
   const theme = useUi((s) => s.theme);
   const density = useUi((s) => s.density);
+  // the installed user panes (step 8.1): asked for on each connection, registered once
+  const userPanes = useBoard((s) => s.userPanes);
+  const online = useBoard((s) => s.connection === "open");
+  useEffect(() => {
+    if (online) api.send({ type: "panes" });
+  }, [online, api]);
+  const registered = useRef("");
+  const panesKey = JSON.stringify(userPanes);
+  if (registered.current !== panesKey) {
+    registered.current = panesKey;
+    registerUserPanes(userPanes); // before the leaves render
+  }
   const tree = useUi((s) => s.tree);
   const layout = useBoard((s) => s.layout);
   useEffect(() => applyTheme(theme, density), [theme, density]);

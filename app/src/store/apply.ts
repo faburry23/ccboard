@@ -139,6 +139,16 @@ export function applyFrame(
       };
     case "settings":
       return { ...touched, settings: f.values };
+    case "panes":
+      return { ...touched, userPanes: f.panes };
+    case "query":
+      return {
+        ...touched,
+        queryReplies: {
+          ...s.queryReplies,
+          [`${f.pane}:${f.req}`]: { result: f.result, error: f.error },
+        },
+      };
     case "task_output":
       return {
         ...touched,

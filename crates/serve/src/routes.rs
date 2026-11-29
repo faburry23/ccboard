@@ -58,6 +58,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/health", get(health))
         .route("/api/export/{id}", get(export))
         .route("/ws", get(ws))
+        .route("/panes/{id}/{*path}", get(pane_file))
         .fallback(get(file))
         .layer(from_fn_with_state(state.clone(), gate))
         .with_state(state)
@@ -126,6 +127,35 @@ async fn index() -> Response {
 
 async fn file(uri: axum::http::Uri) -> Response {
     embedded(uri.path().trim_start_matches('/'))
+}
+
+/// An installed user pane's file (step 8.1), under its Content-Security-Policy: its own
+/// files, the network origins accepted at install and nothing else, framed only by the
+/// board. The board runs it in an iframe sandboxed without `allow-same-origin`.
+async fn pane_file(
+    State(s): State<AppState>,
+    Path((id, path)): Path<(String, String)>,
+) -> Response {
+    let Some(pane) = ccboard_core::panes::get(&s.dirs.app, &id) else {
+        return (StatusCode::NOT_FOUND, "not found\n").into_response();
+    };
+    let Some(full) = ccboard_core::panes::file(&s.dirs.app, &id, &path) else {
+        return (StatusCode::NOT_FOUND, "not found\n").into_response();
+    };
+    let Ok(data) = std::fs::read(&full) else {
+        return (StatusCode::NOT_FOUND, "not found\n").into_response();
+    };
+    let csp = ccboard_core::panes::csp(&pane.accepted);
+    let mut response = no_store(([(header::CONTENT_TYPE, mime(&path))], data).into_response());
+    let h = response.headers_mut();
+    if let Ok(v) = HeaderValue::from_str(&csp) {
+        h.insert(header::CONTENT_SECURITY_POLICY, v);
+    }
+    h.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    response
 }
 
 async fn health() -> Response {

@@ -3,7 +3,13 @@
 // through apply.ts; panes read it with hooks and never touch the transport.
 import { create } from "zustand";
 
-import type { BoardEvent, SessionInfo, SliceName, Status } from "./types";
+import type {
+  BoardEvent,
+  SessionInfo,
+  SliceName,
+  Status,
+  UserPaneInfo,
+} from "./types";
 import type { SliceValue } from "./slices";
 
 /** System samples kept (one a second while a pane shows them). */
@@ -93,6 +99,10 @@ export interface BoardState {
   } | null;
   /** The newest `file_history` reply. */
   fileHistory: { path: string; rows: unknown[] } | null;
+  /** The installed user panes (reply to `panes`, step 8.1). */
+  userPanes: UserPaneInfo[];
+  /** Answers to user panes' `query`, by "<pane>:<req>". */
+  queryReplies: Record<string, { result: unknown; error?: string }>;
   layout: { name: string; tree: unknown } | null;
   system: Record<string, unknown> | null;
   /** The newest system samples, oldest first (for sparklines). */
@@ -122,6 +132,8 @@ export const initialState = (): BoardState => ({
   settings: {},
   layouts: [],
   fileHistory: null,
+  userPanes: [],
+  queryReplies: {},
   fileChange: null,
   taskOutput: {},
   project: null,

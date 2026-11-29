@@ -500,6 +500,23 @@ impl Inner {
                     c.system = on;
                 }
             }
+            ClientFrame::Panes => {
+                let panes = crate::panes::list(&self.cfg.dirs.app);
+                let frame = ServerFrame::Panes {
+                    panes: value(&panes),
+                };
+                self.send(id, &frame);
+            }
+            ClientFrame::Query {
+                pane,
+                req,
+                sql,
+                params,
+                limit,
+            } => {
+                let frame = self.pane_query(pane, req, &sql, &params, limit);
+                self.send(id, &frame);
+            }
             other => self.request(id, other),
         }
     }

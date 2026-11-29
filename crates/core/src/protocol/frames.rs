@@ -204,6 +204,24 @@ pub enum ClientFrame {
         #[serde(default)]
         limit: Option<usize>,
     },
+    /// The installed user panes (step 8.1).
+    Panes,
+    /// Read-only SQL for a user pane whose install accepted the database (step 8.1).
+    Query {
+        /// The pane's id (its permission is checked here too).
+        pane: String,
+        /// Matches the answer to the question.
+        #[serde(default)]
+        req: u64,
+        /// The statement (read-only, limited like `ccboard query`).
+        sql: String,
+        /// Its parameters, bound in order.
+        #[serde(default)]
+        params: Vec<String>,
+        /// The most rows (default 50, at most 1,000).
+        #[serde(default)]
+        limit: Option<usize>,
+    },
     /// Statistics.
     Stats {
         /// Days back.
@@ -557,6 +575,23 @@ pub enum ServerFrame {
         /// The rows.
         rows: Value,
     },
+    /// The installed user panes: each `{manifest, accepted}`.
+    Panes {
+        /// The panes.
+        panes: Value,
+    },
+    /// The answer to a pane's `query`.
+    Query {
+        /// The pane.
+        pane: String,
+        /// The question's number.
+        req: u64,
+        /// `{columns, rows}`, or null on an error.
+        result: Value,
+        /// Why there is no result.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
     /// An export.
     Export {
         /// The session.
@@ -617,7 +652,7 @@ fn main_sub() -> String {
 }
 
 /// The `type` names of every client frame.
-pub const CLIENT_TYPES: [&str; 31] = [
+pub const CLIENT_TYPES: [&str; 33] = [
     "hello",
     "subscribe",
     "unsubscribe",
@@ -641,6 +676,8 @@ pub const CLIENT_TYPES: [&str; 31] = [
     "file_change",
     "file_history",
     "stats",
+    "panes",
+    "query",
     "export",
     "replay",
     "task_output",
@@ -652,7 +689,7 @@ pub const CLIENT_TYPES: [&str; 31] = [
 ];
 
 /// The `type` names of every server frame.
-pub const SERVER_TYPES: [&str; 28] = [
+pub const SERVER_TYPES: [&str; 30] = [
     "welcome",
     "session",
     "none",
@@ -678,6 +715,8 @@ pub const SERVER_TYPES: [&str; 28] = [
     "file_change",
     "file_history",
     "stats",
+    "panes",
+    "query",
     "export",
     "error",
     "pong",

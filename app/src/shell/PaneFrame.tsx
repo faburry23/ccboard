@@ -6,6 +6,7 @@ import { Component, type ReactNode } from "react";
 
 import type { Edge } from "../lib/edge";
 import { PANES } from "../panes/registry";
+import { useBoard } from "../store/store";
 import type { PaneProps } from "../panes/types";
 
 class Boundary extends Component<
@@ -71,6 +72,7 @@ export function PaneFrame({
   onTitleContextMenu,
   onFocus,
 }: FrameProps) {
+  useBoard((s) => s.userPanes); // a user pane registered later: render again
   const module = PANES[view];
   const mode = modeFor(view, size);
   const title = module ? module.manifest.title : `unknown pane: ${view}`;

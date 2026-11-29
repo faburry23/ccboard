@@ -305,7 +305,8 @@ export function PaneMenu() {
       .filter((v) => how !== "change" || v !== current)
       .map((v) => ({
         label: v,
-        help: VIEW_HELP[v],
+        // a user pane says its own title (step 8.1)
+        help: VIEW_HELP[v] ?? `your pane: ${PANES[v]?.manifest.title ?? v}`,
         run: () => (how === "change" ? change(v) : add(how, v)),
       }));
     const where =

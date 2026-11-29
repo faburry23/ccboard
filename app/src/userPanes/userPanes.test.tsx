@@ -1,0 +1,176 @@
+import { act, render } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import frames from "../../../tests/fixtures/frames/mixed.json";
+import { PANES } from "../panes/registry";
+import { BoardContext } from "../shell/context";
+import { Shell } from "../shell/Shell";
+import { useBoard } from "../store/store";
+import type { ClientFrame, ServerFrame, UserPaneInfo } from "../store/types";
+import { useUi } from "../store/ui";
+import { reset } from "../test/board";
+import { attach } from "../transport/connect";
+import { FakeTransport } from "../transport/fake";
+import "../panes";
+
+afterEach(() => {
+  reset();
+  delete PANES["letters"];
+  vi.restoreAllMocks();
+});
+
+const info = (query = false): UserPaneInfo => ({
+  manifest: {
+    id: "letters",
+    title: "Letters",
+    kind: "passive",
+    slices: ["turns", "events", "status"],
+    version: "1.0.0",
+    entry: "index.html",
+    permissions: { query, network: [] },
+  },
+  accepted: { query, network: [] },
+});
+
+function board(pane: UserPaneInfo) {
+  const sent: ClientFrame[] = [];
+  const t = new FakeTransport(frames as ServerFrame[]);
+  attach(t);
+  t.connect();
+  act(() => t.push({ type: "panes", panes: [pane] }));
+  useUi.setState({ tree: { view: "letters" }, focused: "" });
+  render(
+    <BoardContext.Provider
+      value={{
+        send: (f) => void sent.push(f),
+        copy: () => {},
+        history: async () => [],
+      }}
+    >
+      <Shell sizes={{ "": { w: 800, h: 500 } }} />
+    </BoardContext.Provider>,
+  );
+  const iframe =
+    document.querySelector<HTMLIFrameElement>(".user-pane iframe")!;
+  const got: Record<string, unknown>[] = [];
+  vi.spyOn(iframe.contentWindow!, "postMessage").mockImplementation(
+    (m: unknown) => void got.push(m as Record<string, unknown>),
+  );
+  const say = (m: Record<string, unknown>) =>
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { ccboard: 1, ...m },
+          source: iframe.contentWindow,
+        }),
+      );
+    });
+  return { t, sent, iframe, got, say };
+}
+const last = (got: Record<string, unknown>[], type: string) =>
+  [...got].reverse().find((m) => m.type === type);
+
+test("an installed pane runs sandboxed from its own address, and gets its slices", () => {
+  const { t, iframe, got, say } = board(info());
+  expect(iframe.getAttribute("src")).toBe("/panes/letters/index.html");
+  expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
+  say({ type: "hello" });
+  const init = last(got, "init") as {
+    slices: { turns: { entries: { turn: number }[] } };
+    events: unknown[];
+    props: { mode: string };
+  };
+  expect(init.slices.turns.entries.map((x) => x.turn)).toEqual([1, 2, 3]);
+  expect(init.events.length).toBeGreaterThan(10);
+  expect(init.props.mode).toBe("full");
+  // a new turn: the slice again, and the new events
+  act(() =>
+    t.push({
+      type: "state",
+      sub: "main",
+      slice: "turns",
+      delta: { op: "upsert", key: "4", value: { turn: 4 } },
+    }),
+  );
+  const slice = last(got, "slice") as {
+    name: string;
+    value: { entries: unknown[] };
+  };
+  expect(slice.name).toBe("turns");
+  expect(slice.value.entries.length).toBe(4);
+  act(() =>
+    t.push({
+      type: "events",
+      sub: "main",
+      replay: false,
+      history: false,
+      events: [{ kind: "UserPrompt", turn: 4, seq: 900, text: "aaa" }],
+    } as ServerFrame),
+  );
+  expect((last(got, "events") as { events: { seq: number }[] }).events).toEqual(
+    [{ kind: "UserPrompt", turn: 4, seq: 900, text: "aaa" }],
+  );
+  // a click in the pane selects in every pane
+  say({ type: "select", sel: { turn: 2 } });
+  expect(useBoard.getState().selection?.turn).toBe(2);
+});
+
+test("query is refused without the permission, asked for with it", () => {
+  const refused = board(info(false));
+  refused.say({ type: "query", req: 7, sql: "select 1" });
+  expect(last(refused.got, "reply")).toMatchObject({
+    req: 7,
+    error: "this pane may not query the database (permissions.query)",
+  });
+  expect(refused.sent.some((f) => f.type === "query")).toBe(false);
+  reset();
+  delete PANES["letters"];
+  const allowed = board(info(true));
+  allowed.say({ type: "query", req: 8, sql: "select 1" });
+  expect(allowed.sent.find((f) => f.type === "query")).toMatchObject({
+    pane: "letters",
+    req: 8,
+    sql: "select 1",
+  });
+  act(() =>
+    allowed.t.push({
+      type: "query",
+      pane: "letters",
+      req: 8,
+      result: { columns: ["1"], rows: [[1]] },
+    }),
+  );
+  expect(last(allowed.got, "reply")).toMatchObject({
+    req: 8,
+    value: { columns: ["1"], rows: [[1]] },
+  });
+});
+
+test("settings are the pane's own, 64 KB at most", () => {
+  const { sent, got, say } = board(info());
+  say({ type: "settings.set", req: 1, key: "color", value: "red" });
+  expect(sent.filter((f) => f.type === "settings_put").pop()).toEqual({
+    type: "settings_put",
+    values: { "pane:letters": { color: "red" } },
+  });
+  say({ type: "settings.get", req: 2, key: "color" });
+  expect(last(got, "reply")).toMatchObject({ req: 2, value: "red" });
+  say({ type: "settings.set", req: 3, key: "big", value: "x".repeat(70_000) });
+  expect(last(got, "reply")).toMatchObject({
+    req: 3,
+    error: "a pane's settings hold 64 KB at most",
+  });
+});
+
+test("a pane that stops answering shows failed · reload", () => {
+  vi.useFakeTimers();
+  try {
+    board(info());
+    act(() => void vi.advanceTimersByTime(16_000));
+    expect(document.querySelector(".user-pane-failed")?.textContent).toBe(
+      "letters failed · reload",
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});

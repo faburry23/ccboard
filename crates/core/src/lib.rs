@@ -6,6 +6,7 @@ pub mod adapter;
 pub mod export;
 pub mod follow;
 pub mod model;
+pub mod panes;
 pub mod paths;
 pub mod project;
 pub mod protocol;

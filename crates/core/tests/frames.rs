@@ -95,6 +95,14 @@ fn every_client_frame() -> Vec<ClientFrame> {
             since: Some(7.0),
             project: None,
         },
+        ClientFrame::Panes,
+        ClientFrame::Query {
+            pane: "letters".into(),
+            req: 2,
+            sql: "SELECT 1".into(),
+            params: vec![],
+            limit: Some(5),
+        },
         ClientFrame::Export {
             session: "s".into(),
             format: "md".into(),
@@ -280,6 +288,13 @@ fn every_server_frame() -> Vec<ServerFrame> {
             rows: json!([]),
         },
         ServerFrame::Stats { rows: json!([]) },
+        ServerFrame::Panes { panes: json!([]) },
+        ServerFrame::Query {
+            pane: "letters".into(),
+            req: 2,
+            result: json!(null),
+            error: Some("no".into()),
+        },
         ServerFrame::Export {
             session: "s".into(),
             format: "md".into(),

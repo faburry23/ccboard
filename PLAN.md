@@ -1017,7 +1017,7 @@ Users add their own panes without touching the app. A user pane is a folder; the
 loads it in a sandbox; the pane talks to the board through a small, documented API.
 Example to build along the way: a pane that counts the letter `a` in Claude's answers.
 
-- [ ] **8.1 Pane package and sandbox** (L)
+- [x] **8.1 Pane package and sandbox** (L)
   **Do:** a user pane is a folder with `manifest.json` (same fields as `PaneManifest`
   in 9.2, plus `"entry": "index.html"`, `"version"`, `"permissions": {"query": bool,
   "network": [allowed origins]}`) and static files. `ccboard panes install <folder>`
@@ -1384,6 +1384,20 @@ One line per decision the plan did not make: date, step, decision, why.
   queue drops) so the hub never waits on the network. `state` is the state the event means
   (needs_approval, needs_input, your_turn), and for a finding Claude's current state; `kind` is
   `danger` or `secret` for a finding, else null.
+- 2026-11-30 · 8.1 · User panes: `core/panes.rs` installs a folder as a copy under
+  `<app dir>/panes/<id>/` (20 MB at most, no hidden files or links) and keeps what the user
+  accepted in `ccboard-install.json` beside it (only what the manifest asked for). The server
+  serves `/panes/<id>/<path>` with `default-src 'none'; script-src 'self' 'unsafe-inline';
+  style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src
+  <accepted or 'none'>; form-action 'none'; base-uri 'none'; frame-ancestors 'self'`. One
+  iframe per pane for both sizes (told its `mode`), `sandbox="allow-scripts"`. The bridge
+  (docs/USER_PANES.md) sends a slice's whole current value whenever it changes rather than
+  snapshot-then-deltas: simpler for a pane author, and slices are small apart from the
+  capped lists. `query` goes to a new `query` frame the hub answers only for a pane whose
+  install accepted the database (checked on the board too). A pane's settings are one value
+  under `pane:<id>`, 64 KB at most (checked on the board and the server). Checked in Chrome:
+  a test pane installed with `ccboard panes install` showed live counts in full and tile mode
+  (the iframe kept across the switch), and its `fetch` to example.com was blocked.
 
 ## Appendix A — events
 

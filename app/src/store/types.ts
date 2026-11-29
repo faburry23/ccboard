@@ -136,6 +136,14 @@ export type ServerFrame =
       note: string;
     }
   | { type: "stats"; rows: unknown[] }
+  | { type: "panes"; panes: UserPaneInfo[] }
+  | {
+      type: "query";
+      pane: string;
+      req: number;
+      result: unknown;
+      error?: string;
+    }
   | {
       type: "export";
       session: string;
@@ -168,3 +176,19 @@ export const SLICES = [
 ] as const;
 
 export type SliceName = (typeof SLICES)[number];
+
+/** An installed user pane (step 8.1): its manifest.json and what the user accepted. */
+export interface UserPaneInfo {
+  manifest: {
+    id: string;
+    title: string;
+    kind: "passive" | "active";
+    slices: string[];
+    version: string;
+    entry: string;
+    permissions: { query: boolean; network: string[] };
+    tileThreshold?: { w: number; h: number };
+    [field: string]: unknown;
+  };
+  accepted: { query: boolean; network: string[] };
+}

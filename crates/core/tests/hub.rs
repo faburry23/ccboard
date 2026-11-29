@@ -1016,3 +1016,61 @@ fn notifications_once_per_event_with_no_session_content() {
             .all(|a| a.session == "s1" && a.url == "https://hooks.example.com/x")
     );
 }
+
+#[test]
+fn user_panes_are_listed_and_query_needs_the_accepted_permission() {
+    let s = setup();
+    let hub = s.hub(true);
+    let (id, rx) = hub.connect();
+    drain(&rx);
+    let ask = |frame: Value| {
+        hub.receive(id, &frame.to_string());
+        drain(&rx)
+    };
+    let folder = s.project.join("pane");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("index.html"), "<p>x</p>").unwrap();
+    let install = |id: &str, query: bool| {
+        std::fs::write(
+            folder.join("manifest.json"),
+            json!({"id": id, "title": id, "permissions": {"query": true}}).to_string(),
+        )
+        .unwrap();
+        let accepted = ccboard_core::panes::Accepted {
+            query,
+            network: vec![],
+        };
+        ccboard_core::panes::install(&s.dirs.app, &folder, &accepted).unwrap();
+    };
+    install("asks", false);
+    install("trusted", true);
+    let listed = ask(json!({"type": "panes"}));
+    assert_eq!(listed[0]["panes"][1]["manifest"]["id"], "trusted");
+    assert_eq!(listed[0]["panes"][1]["accepted"]["query"], true);
+    let query = |pane: &str| {
+        ask(json!({"type": "query", "pane": pane, "req": 3, "sql": "SELECT 1 + 1 AS two"}))
+            .remove(0)
+    };
+    for refused in ["asks", "nobody", "../trusted"] {
+        let r = query(refused);
+        assert_eq!(
+            r["error"],
+            "this pane may not query the database (permissions.query)"
+        );
+        assert_eq!(r["result"], Value::Null);
+    }
+    let ok = query("trusted");
+    assert_eq!((ok["req"].clone(), ok.get("error")), (json!(3), None));
+    assert_eq!(ok["result"]["rows"], json!([[2]]));
+    let write =
+        ask(json!({"type": "query", "pane": "trusted", "req": 4, "sql": "DELETE FROM settings"}));
+    assert!(
+        write[0]["error"].as_str().unwrap().contains("read"),
+        "{}",
+        write[0]
+    );
+    // a pane's settings: 64 KB at most
+    let big =
+        ask(json!({"type": "settings_put", "values": {"pane:trusted": {"x": "y".repeat(70_000)}}}));
+    assert_eq!(big[0]["code"], "too_big");
+}

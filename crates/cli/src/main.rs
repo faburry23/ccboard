@@ -7,6 +7,7 @@ mod hook;
 mod import;
 mod init;
 mod measure;
+mod panes;
 mod ps;
 mod queries;
 mod serve;
@@ -74,6 +75,9 @@ enum Command {
     Audit,
     /// Copy the previous tool's archive, notes, bookmarks, layouts and keys (asks first).
     ImportCcview(import::Args),
+    /// Install, list and remove your own panes.
+    #[command(subcommand)]
+    Panes(panes::Panes),
     /// Sample CPU and memory of every ccboard process (and Claude Code) for a while.
     Measure(measure::Args),
     /// The frames a board gets for a log, as JSON (for the board's tests).
@@ -111,6 +115,7 @@ fn run(command: Command) -> anyhow::Result<u8> {
         Command::Hook(a) => hook::run(&a),
         Command::Init(a) => init::run(&a)?,
         Command::Audit => audit::run()?,
+        Command::Panes(p) => panes::run(&p)?,
         Command::ImportCcview(a) => import::run(&a)?,
         Command::Measure(a) => {
             measure::run(&a)?;

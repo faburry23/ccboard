@@ -71,6 +71,9 @@
   turn, which sends no second "finished" anyway (one per turn), so it would pass with the
   setting ignored. Needs a new turn before that check.
 
+- [ ] Keyboard resize (9.3) keeps shares between 0.1 and 0.9 but not the 120 × 80 px minimum a
+  divider drag keeps: in Chrome a pane went down to 80 px wide (found 2026-11-30).
+
 ## Next: the rest of phase 3 (PLAN section 14)
 - [x] 3.5 history: a row shows that change's diff inline (additions 1.3), from the archived log.
 - [ ] 3.6: the recording and archive-limit settings are stored but nothing reads them yet (the
@@ -127,7 +130,8 @@
   - [x] 5.2 Plot pane (checked in Chrome).
 - Phase 6, alerts: [x] 6.1 user rules (`<app dir>/rules.toml`, format in the Decisions log) · [x] 6.2 webhook (settings → Webhook URL).
 - Phase 7, other devices and systems: 7.1 browser on another device · 7.2 Linux · 7.3 Windows.
-- Phase 8, user panes: 8.1 package and sandbox · 8.2 SDK and dev loop · 8.3 example panes.
+- Phase 8, user panes: [x] 8.1 package and sandbox (docs/USER_PANES.md) · 8.2 SDK and dev loop ·
+  8.3 example panes.
 
 ## Done at setup (2026-11-28, by the lead)
 - [x] Repository created; `PLAN.md`, `CLAUDE.md`, `.claude/settings.json`, `.gitignore`,

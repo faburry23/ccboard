@@ -9,6 +9,11 @@ use crate::paths::now_secs;
 use crate::store::search::{SearchOptions, history, search, sessions, stats};
 use crate::store::{archive_dir, layouts, notes, settings};
 
+/// The settings key prefix of a user pane's own settings (`pane:<id>`).
+pub const PANE_SETTINGS: &str = "pane:";
+/// The most a user pane's settings may hold.
+pub const PANE_SETTINGS_MAX: usize = 64 * 1024;
+
 impl Inner {
     /// Answer a request frame.
     pub(super) fn request(&mut self, id: u64, frame: ClientFrame) {
@@ -87,6 +92,17 @@ impl Inner {
                 values: settings::get_all(self.db.as_ref()?).ok()?,
             },
             ClientFrame::SettingsPut { values } => {
+                // a user pane's settings are one value under `pane:<id>`, 64 KB at most
+                let big = values.iter().find(|(k, v)| {
+                    k.starts_with(PANE_SETTINGS) && v.to_string().len() > PANE_SETTINGS_MAX
+                });
+                if let Some((k, _)) = big {
+                    return Some(error(
+                        "too_big",
+                        &format!("{k}: a pane's settings hold 64 KB at most"),
+                        None,
+                    ));
+                }
                 settings::put(self.db.as_ref()?, &values).ok()?;
                 ServerFrame::Settings {
                     values: settings::get_all(self.db.as_ref()?).ok()?,
@@ -260,4 +276,43 @@ fn page_op(args: &serde_json::Value) -> Option<(String, crate::shell::PageOp)> {
         _ => return None,
     };
     Some((id.to_string(), op))
+}
+
+impl Inner {
+    /// A user pane's read-only SQL (step 8.1): only for a pane installed with the database
+    /// accepted, on a read-only connection, with the limits of `ccboard query`.
+    pub(super) fn pane_query(
+        &self,
+        pane: String,
+        req: u64,
+        sql: &str,
+        params: &[String],
+        limit: Option<usize>,
+    ) -> ServerFrame {
+        let answer = |result: serde_json::Value, error: Option<String>| ServerFrame::Query {
+            pane: pane.clone(),
+            req,
+            result,
+            error,
+        };
+        let allowed =
+            crate::panes::get(&self.cfg.dirs.app, &pane).is_some_and(|p| p.accepted.query);
+        if !allowed {
+            return answer(
+                serde_json::Value::Null,
+                Some("this pane may not query the database (permissions.query)".into()),
+            );
+        }
+        let path = crate::store::db_path(&self.cfg.dirs.app);
+        let rows = crate::store::query::open_readonly(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|conn| {
+                crate::store::query::query_readonly(&conn, sql, params, limit)
+                    .map_err(|e| e.to_string())
+            });
+        match rows {
+            Ok(rows) => answer(value(&rows), None),
+            Err(e) => answer(serde_json::Value::Null, Some(e)),
+        }
+    }
 }
