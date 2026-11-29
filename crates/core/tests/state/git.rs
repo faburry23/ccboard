@@ -63,3 +63,29 @@ fn not_a_repository() {
     assert!(!state.git.ok);
     assert_eq!(state.git.error, "not a git repository");
 }
+
+#[test]
+fn refresh_never_rewrites_the_index() {
+    let tmp = TempDir::new();
+    let root = tmp.0.as_path();
+    run(root, &["init", "-q", "-b", "main"]);
+    run(root, &["config", "user.email", "t@example.com"]);
+    run(root, &["config", "user.name", "T"]);
+    std::fs::write(root.join("a.txt"), "one\n").unwrap();
+    run(root, &["add", "a.txt"]);
+    run(root, &["commit", "-q", "-m", "first"]);
+    // same content, new file times: a plain `git status` would refresh the index
+    let index = root.join(".git/index");
+    let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
+    std::fs::File::options()
+        .write(true)
+        .open(&index)
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
+    std::fs::write(root.join("a.txt"), "one\n").unwrap();
+    let mut state = ccboard_core::state::State::default();
+    state.git.refresh(root);
+    let after = std::fs::metadata(&index).unwrap().modified().unwrap();
+    assert_eq!(after, old, "the index was written");
+}

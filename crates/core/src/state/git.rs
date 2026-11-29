@@ -69,7 +69,10 @@ pub struct Git {
 }
 
 fn git(root: &Path, args: &[&str]) -> Option<String> {
+    // `git status` may refresh and rewrite the index (taking index.lock) unless told not
+    // to: that is a write, and it can make a git command Claude runs at the same moment fail
     let out = Command::new("git")
+        .env("GIT_OPTIONAL_LOCKS", "0")
         .arg("-C")
         .arg(root)
         .args(args)
