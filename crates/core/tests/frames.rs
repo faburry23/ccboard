@@ -29,6 +29,8 @@ fn every_client_frame() -> Vec<ClientFrame> {
             turn: 3,
             call: Some("toolu_1".into()),
             file: None,
+            seq: Some(12),
+            src: Some("commands".into()),
         },
         ClientFrame::History {
             sub: sub(),
@@ -179,6 +181,8 @@ fn every_server_frame() -> Vec<ServerFrame> {
             turn: 2,
             call: None,
             file: Some("/a.py".into()),
+            seq: None,
+            src: Some("turns".into()),
             origin: "c1".into(),
         },
         ServerFrame::Recorder {

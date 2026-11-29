@@ -1,0 +1,94 @@
+// Where a selection made in another pane lands in this one (additions.md 1.3, the
+// reference's EventPane.goto): the last entry of that turn at or before the clicked
+// line that the pane accepts; with no line, or from the turns pane, the start of the
+// turn. The target is scrolled into view and flashed for 1.5 s. The pane's own
+// selections do not move it.
+import { useEffect, useRef, useState } from "react";
+
+import type { Selection } from "../store/store";
+
+export const FLASH_MS = 1500;
+
+export interface Jumpable {
+  turn: number;
+  /** The entry's log line; panes with one entry per turn have none. */
+  seq?: number;
+}
+
+/** The index the selection lands on, or null when this pane has nothing of that turn. */
+export function landing<T extends Jumpable>(
+  items: T[],
+  sel: Selection,
+  accepts: (item: T, src: string | null) => boolean = () => true,
+  exact?: (item: T, sel: Selection) => boolean,
+): number | null {
+  if (exact) {
+    for (let i = items.length - 1; i >= 0; i--)
+      if (exact(items[i], sel)) return i;
+  }
+  let first: number | null = null;
+  let best: number | null = null;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    if (it.turn !== sel.turn) continue;
+    if (first == null) first = i;
+    if (sel.seq == null || sel.src === "turns") break;
+    if ((it.seq ?? 0) <= sel.seq && accepts(it, sel.src ?? null)) best = i;
+  }
+  return best ?? first;
+}
+
+export interface Jump {
+  /** Scroll here (the VirtualList's `reveal`). */
+  reveal: number | null;
+  /** The entry flashing now, by index. */
+  flash: number | null;
+  /** Another pane selected a turn this pane has nothing of. */
+  missing: boolean;
+  /** Call before this pane makes a selection, so it does not jump to itself. */
+  mine(sel: Omit<Selection, "origin">): void;
+}
+
+export function useJump<T extends Jumpable>(
+  items: T[],
+  selection: Selection | null,
+  accepts?: (item: T, src: string | null) => boolean,
+  exact?: (item: T, sel: Selection) => boolean,
+): Jump {
+  const own = useRef<string | null>(null);
+  const keyOf = (s: Omit<Selection, "origin"> | null) =>
+    s ? `${s.turn}:${s.seq ?? ""}:${s.call ?? ""}:${s.file ?? ""}` : null;
+  const fromHere = selection != null && keyOf(selection) === own.current;
+  const index =
+    selection && !fromHere ? landing(items, selection, accepts, exact) : null;
+  // a new selection flashes for FLASH_MS; the target follows the entries if they change
+  const [flashing, setFlashing] = useState(false);
+  useEffect(() => {
+    if (!selection) return;
+    setFlashing(true);
+    const t = setTimeout(() => setFlashing(false), FLASH_MS);
+    return () => clearTimeout(t);
+  }, [selection]);
+  return {
+    reveal: index,
+    flash: flashing ? index : null,
+    missing: selection != null && !fromHere && index == null,
+    mine: (sel) => {
+      own.current = keyOf(sel);
+    },
+  };
+}
+
+/** Whether an entry is the one selected: by file when the pane knows files (every change of
+ * that file), else by call, else by turn. */
+export function isSelected(
+  sel: Selection | null,
+  turn: number,
+  call?: string | null,
+  files?: string[],
+): boolean {
+  if (!sel) return false;
+  if (sel.file && files) return files.includes(sel.file);
+  if (sel.call) return sel.call === call;
+  return sel.turn === turn;
+}

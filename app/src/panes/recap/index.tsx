@@ -6,7 +6,7 @@ import { useMemo } from "react";
 
 import { duration, parseTs } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
-import { useReveal } from "../../lib/reveal";
+import { useJump } from "../../lib/jump";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { useBoard } from "../../store/store";
@@ -219,7 +219,7 @@ function Full(props: PaneProps) {
     [turns, filter],
   );
   const divider = useNewDivider(shown.length, props.following);
-  const { reveal, mine } = useReveal(shown, props.selection);
+  const { reveal, flash, mine } = useJump(shown, props.selection);
   if (turns.length === 0) return <div className="dim">No turns yet</div>;
   return (
     <div className="recap-full">
@@ -229,6 +229,7 @@ function Full(props: PaneProps) {
         following={props.following}
         dividerAt={divider}
         reveal={reveal}
+        flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}
         estimate={64}
@@ -239,8 +240,9 @@ function Full(props: PaneProps) {
             root={root}
             selected={props.selection?.turn === t.turn}
             onSelect={() => {
-              mine(t.turn);
-              props.select({ turn: t.turn });
+              const sel = { turn: t.turn };
+              mine(sel);
+              props.select(sel);
               props.pause();
             }}
           />

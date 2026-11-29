@@ -8,7 +8,7 @@ import { duration, size } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
-import { useReveal } from "../../lib/reveal";
+import { useJump } from "../../lib/jump";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { definePane } from "../definePane";
@@ -38,7 +38,7 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["web"],
   tileThreshold: { w: 380, h: 200 },
-  keys: DEFAULT_KEYS.filter((k) => k.id === "expand"),
+  keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
 };
 
 const useWeb = () => useEntries<WebEntry>("web");
@@ -165,7 +165,7 @@ function Full(props: PaneProps) {
     [all, filter],
   );
   const divider = useNewDivider(shown.length, props.following);
-  const { reveal, mine } = useReveal(shown, props.selection);
+  const { reveal, flash, mine } = useJump(shown, props.selection);
   const current =
     shown.find((w) => w.call_id === cursor) ?? shown[shown.length - 1];
   const toggle = useCallback(
@@ -175,6 +175,12 @@ function Full(props: PaneProps) {
     },
     [props],
   );
+  usePaneKey("sync", () => {
+    if (!current) return;
+    const sel = { turn: current.turn, seq: current.seq, call: current.call_id };
+    mine(sel);
+    props.select(sel);
+  });
   usePaneKey("expand", () => current && toggle(current));
   usePaneKey("copy", () => current && props.copy(current.target));
   usePaneKey(
@@ -192,6 +198,7 @@ function Full(props: PaneProps) {
         following={props.following}
         dividerAt={divider}
         reveal={reveal}
+        flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}
         estimate={44}
@@ -209,8 +216,9 @@ function Full(props: PaneProps) {
               onToggle={() => toggle(w)}
               onSelect={() => {
                 setCursor(w.call_id);
-                mine(w.turn);
-                props.select({ turn: w.turn, call: w.call_id });
+                const sel = { turn: w.turn, call: w.call_id, seq: w.seq };
+                mine(sel);
+                props.select(sel);
                 props.pause();
               }}
             />

@@ -7,7 +7,7 @@ import { useCallback, useMemo, useState } from "react";
 import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { usePaneKey } from "../../lib/paneKeys";
-import { useReveal } from "../../lib/reveal";
+import { useJump } from "../../lib/jump";
 import { VirtualList } from "../../lib/VirtualList";
 import type { PaneProps } from "../types";
 import {
@@ -102,9 +102,10 @@ export function Full(props: PaneProps) {
   );
   const notes = useMemo(() => notesBefore(shown.map((c) => c.seq)), [shown]);
   const divider = useNewDivider(shown.length, props.following);
-  const { reveal, mine } = useReveal(
+  const { reveal, flash, mine } = useJump(
     shown,
     props.selection,
+    undefined,
     (c, sel) => !!sel.call && c.id === sel.call,
   );
   const current = shown.find((c) => c.id === cursor) ?? shown[shown.length - 1];
@@ -116,6 +117,12 @@ export function Full(props: PaneProps) {
     [props],
   );
   usePaneKey("failures_only", () => setFailuresOnly((v) => !v));
+  usePaneKey("sync", () => {
+    if (!current) return;
+    const sel = { turn: current.turn, seq: current.seq, call: current.id };
+    mine(sel);
+    props.select(sel);
+  });
   usePaneKey("expand", () => current && toggle(current));
   usePaneKey(
     "copy",
@@ -138,6 +145,7 @@ export function Full(props: PaneProps) {
         following={props.following}
         dividerAt={divider}
         reveal={reveal}
+        flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}
         render={(c) => (
@@ -153,8 +161,9 @@ export function Full(props: PaneProps) {
             onToggle={() => toggle(c)}
             onSelect={() => {
               setCursor(c.id);
-              mine(c.turn);
-              props.select({ turn: c.turn, call: c.id });
+              const sel = { turn: c.turn, call: c.id, seq: c.seq };
+              mine(sel);
+              props.select(sel);
               props.pause();
             }}
           />

@@ -113,6 +113,8 @@ export function applyFrame(
           turn: f.turn,
           call: f.call,
           file: f.file,
+          seq: f.seq,
+          src: f.src,
           origin: f.origin,
         },
       };

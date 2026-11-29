@@ -16,7 +16,7 @@ import { LeafContext, PANE_KEY } from "../lib/paneKeys";
 import { PANES } from "../panes/registry";
 import { PaneFrame } from "../shell/PaneFrame";
 import { useBoardApi } from "../shell/context";
-import { useBoard } from "../store/store";
+import { useBoard, type Selection } from "../store/store";
 import { toggleZoom, useUi } from "../store/ui";
 import { isSplit, nodeAt, withSize, type LayoutNode, type Path } from "./tree";
 
@@ -86,11 +86,12 @@ function Leaf({
     return () => target.removeEventListener(PANE_KEY, on);
   }, [target, follow]);
   const select = useCallback(
-    (sel: { turn: number; call?: string | null; file?: string | null }) => {
-      useBoard.setState({ selection: { ...sel, origin: me } });
-      api.send({ type: "select", sub: "main", ...sel });
+    (sel: Omit<Selection, "origin">) => {
+      const full = { src: view, ...sel };
+      useBoard.setState({ selection: { ...full, origin: me } });
+      api.send({ type: "select", sub: "main", ...full });
     },
-    [api, me],
+    [api, me, view],
   );
   const setFilter = (text: string) =>
     useUi.setState((s) => ({ filters: { ...s.filters, [path]: text } }));

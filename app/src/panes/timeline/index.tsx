@@ -6,7 +6,7 @@ import { useMemo } from "react";
 
 import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
-import { useReveal } from "../../lib/reveal";
+import { useJump } from "../../lib/jump";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { definePane } from "../definePane";
@@ -107,7 +107,7 @@ function Full(props: PaneProps) {
   );
   const scale = Math.max(1, ...timing.map(span));
   const divider = useNewDivider(timing.length, props.following);
-  const { reveal, mine } = useReveal(timing, props.selection);
+  const { reveal, flash, mine } = useJump(timing, props.selection);
   if (timing.length === 0) return <div className="dim">No turns yet</div>;
   const work = timing.reduce((n, t) => n + span(t), 0);
   const wait = timing.reduce((n, t) => n + t.waiting_ms, 0);
@@ -127,6 +127,7 @@ function Full(props: PaneProps) {
         following={props.following}
         dividerAt={divider}
         reveal={reveal}
+        flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}
         estimate={22}
@@ -135,8 +136,9 @@ function Full(props: PaneProps) {
             className={`tl-row${props.selection?.turn === t.turn ? " selected" : ""}`}
             data-turn={t.turn}
             onClick={() => {
-              mine(t.turn);
-              props.select({ turn: t.turn });
+              const sel = { turn: t.turn };
+              mine(sel);
+              props.select(sel);
               props.pause();
             }}
           >

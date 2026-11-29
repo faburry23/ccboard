@@ -78,6 +78,8 @@ export type ServerFrame =
       turn: number;
       call?: string | null;
       file?: string | null;
+      seq?: number | null;
+      src?: string | null;
       origin: string;
     }
   | { type: "recorder"; sub: string; on: boolean; stopped?: string }

@@ -2,13 +2,14 @@
 // +/−, a running edit marked. Full: every change as a unified diff, coloured by line,
 // under a bar per turn; collapsed blocks show the first 24 lines (8 for further files),
 // Enter or a double-click expands; running, not applied, and "you changed this file".
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
-import { isSelected, useReveal } from "../../lib/reveal";
+import { isSelected, useJump } from "../../lib/jump";
+import { notify } from "../../lib/notice";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { useBoard } from "../../store/store";
@@ -61,7 +62,7 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["diffs", "calls", "turns"],
   tileThreshold: { w: 420, h: 260 },
-  keys: DEFAULT_KEYS.filter((k) => k.id === "expand"),
+  keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
 };
 
 /** "…/src/app/page.tsx": the last `keep` parts of a path. */
@@ -295,11 +296,26 @@ function Full(props: PaneProps) {
       ).slice(0, 120),
     );
   const divider = useNewDivider(shown.length, props.following);
-  const { reveal, mine } = useReveal(shown, props.selection, (d, sel) =>
-    sel.file
-      ? d.files.some((f) => f.path === sel.file)
-      : d.call_id === sel.call,
+  // a file selected elsewhere (the files pane): its last change; else the general rule
+  const { reveal, flash, mine, missing } = useJump(
+    shown,
+    props.selection,
+    undefined,
+    (d, sel) =>
+      !!sel.file &&
+      sel.src === "files" &&
+      d.files.some((f) => f.path === sel.file),
   );
+  const sel = props.selection;
+  useEffect(() => {
+    // the reference's notice: the turn exists but changed no file
+    const known = entries<{ turn: number }>(turns).some(
+      (t) => t.turn === sel?.turn,
+    );
+    if (missing && sel && props.visible && known)
+      notify(`no file changes in turn ${sel.turn}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel]);
   const current =
     shown.find((d) => d.call_id === cursor) ?? shown[shown.length - 1];
   const toggle = useCallback(
@@ -309,6 +325,12 @@ function Full(props: PaneProps) {
     },
     [props],
   );
+  usePaneKey("sync", () => {
+    if (!current) return;
+    const sel = { turn: current.turn, seq: current.seq, call: current.call_id };
+    mine(sel);
+    props.select(sel);
+  });
   usePaneKey("expand", () => current && toggle(current));
   usePaneKey(
     "copy",
@@ -344,6 +366,7 @@ function Full(props: PaneProps) {
         following={props.following}
         dividerAt={divider}
         reveal={reveal}
+        flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}
         estimate={160}
@@ -368,8 +391,9 @@ function Full(props: PaneProps) {
               onToggle={() => toggle(d)}
               onSelect={() => {
                 setCursor(d.call_id);
-                mine(d.turn);
-                props.select({ turn: d.turn, call: d.call_id });
+                const sel = { turn: d.turn, call: d.call_id, seq: d.seq };
+                mine(sel);
+                props.select(sel);
                 props.pause();
               }}
             />

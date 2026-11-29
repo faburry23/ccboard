@@ -265,6 +265,21 @@ function Full(props: PaneProps) {
   const [view, setView] = useState<"file" | "changes" | "versions">("file");
   const [picked, setPicked] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  // a selection made elsewhere selects the file the clicked entry was about (additions 1.3)
+  const sel = props.selection;
+  useEffect(() => {
+    if (!sel || sel.src === "files") return;
+    const hit =
+      (sel.file && touched.has(sel.file) ? sel.file : null) ??
+      touchedList.find((f) =>
+        f.versions.some(
+          (v) => (sel.call && v.call_id === sel.call) || v.seq === sel.seq,
+        ),
+      )?.path ??
+      touchedList.find((f) => sel.seq != null && f.last_seq === sel.seq)?.path;
+    if (hit) setPicked(hit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel]);
   const keys = useUi((s) => s.keys);
   usePaneKey("files_touched", () => setTouchedOnly((v) => !v));
   usePaneKey("files_view", () =>

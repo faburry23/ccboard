@@ -15,6 +15,8 @@ export interface VirtualListProps<T> {
   estimate?: number;
   /** Bring this row into view (a selection made in another pane). */
   reveal?: number | null;
+  /** This row flashes (the target of that selection). */
+  flash?: number | null;
 }
 
 export function VirtualList<T>({
@@ -27,6 +29,7 @@ export function VirtualList<T>({
   onBottom,
   estimate = 48,
   reveal = null,
+  flash = null,
 }: VirtualListProps<T>) {
   const parent = useRef<HTMLDivElement>(null);
   const last = useRef(0);
@@ -59,6 +62,7 @@ export function VirtualList<T>({
     <div
       key={keyOf(item, i)}
       data-index={i}
+      className={i === flash ? "flash" : undefined}
       ref={all ? undefined : v.measureElement}
     >
       {dividerAt === i ? <div className="new-divider">── new ──</div> : null}

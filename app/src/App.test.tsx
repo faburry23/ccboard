@@ -290,17 +290,32 @@ test("[ and ] move the selection and tell the server", () => {
       <Shell />
     </BoardContext.Provider>,
   );
+  // with no selection, [ goes to the last turn (the reference)
+  act(() => void fireEvent.keyDown(window, { key: "[" }));
+  expect(useBoard.getState().selection?.turn).toBe(3);
   act(() => void fireEvent.keyDown(window, { key: "[" }));
   expect(useBoard.getState().selection?.turn).toBe(2);
   act(() => void fireEvent.keyDown(window, { key: "]" }));
   act(() => void fireEvent.keyDown(window, { key: "]" }));
   expect(useBoard.getState().selection?.turn).toBe(3);
   expect(sent.filter((f) => (f as { type: string }).type === "select")).toEqual(
-    [
-      { type: "select", sub: "main", turn: 2 },
-      { type: "select", sub: "main", turn: 3 },
-      { type: "select", sub: "main", turn: 3 },
-    ],
+    [3, 2, 3, 3].map((turn) => ({
+      type: "select",
+      sub: "main",
+      turn,
+      src: "turns",
+    })),
+  );
+});
+
+test("a turn the session does not have says so", () => {
+  const t = new FakeTransport(frames as ServerFrame[]);
+  attach(t);
+  t.connect();
+  render(<Shell />);
+  act(() => useBoard.setState({ selection: { turn: 12, origin: "c2" } }));
+  expect(screen.getByTestId("strip").textContent).toContain(
+    "turn 12 is not in this session",
   );
 });
 

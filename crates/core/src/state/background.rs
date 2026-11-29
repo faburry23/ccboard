@@ -24,6 +24,12 @@ pub struct Task {
     pub started: Option<String>,
     /// The turn it started in.
     pub turn: u32,
+    /// The log line that started it.
+    pub seq: u64,
+    /// The log line that ended it (the notification with its status).
+    pub end_seq: Option<u64>,
+    /// The turn it ended in.
+    pub end_turn: Option<u32>,
     /// `running`, `completed`, `failed`, `stopped` or `killed`.
     pub status: String,
     /// When it ended.
@@ -74,6 +80,9 @@ impl Slice for Background {
                     moved: s.moved,
                     started: s.started.clone(),
                     turn: event.turn,
+                    seq: event.seq,
+                    end_seq: None,
+                    end_turn: None,
                     status: "running".into(),
                     ended: None,
                     summary: String::new(),
@@ -92,6 +101,8 @@ impl Slice for Background {
                 if let Some(status) = &b.status {
                     t.status = status.clone();
                     t.ended = event.ts.clone();
+                    t.end_seq = Some(event.seq);
+                    t.end_turn = Some(event.turn);
                 }
                 if !b.text.is_empty() {
                     t.summary = b.text.clone();

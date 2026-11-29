@@ -109,6 +109,12 @@ export const DEFAULT_KEYS: KeyDef[] = [
     scope: "entries",
   },
   {
+    id: "sync",
+    key: "g",
+    what: "show the selected entry in the other panes",
+    scope: "entries",
+  },
+  {
     id: "select",
     key: "click",
     what: "select the entry",

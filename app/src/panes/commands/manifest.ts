@@ -8,6 +8,6 @@ export const manifest: PaneManifest = {
   slices: ["calls", "status", "events"],
   tileThreshold: { w: 420, h: 260 },
   keys: DEFAULT_KEYS.filter(
-    (k) => k.id === "failures_only" || k.id === "expand",
+    (k) => k.id === "failures_only" || k.id === "expand" || k.id === "sync",
   ),
 };

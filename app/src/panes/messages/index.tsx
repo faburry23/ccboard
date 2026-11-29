@@ -7,7 +7,7 @@ import Markdown from "react-markdown";
 import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
-import { useReveal } from "../../lib/reveal";
+import { landing, useJump } from "../../lib/jump";
 import { VirtualList } from "../../lib/VirtualList";
 import { useBoard } from "../../store/store";
 import type { BoardEvent } from "../../store/types";
@@ -21,7 +21,7 @@ const manifest: PaneManifest = {
   slices: ["events"],
   tileThreshold: { w: 420, h: 260 },
   keys: DEFAULT_KEYS.filter(
-    (k) => k.id === "notes_toggle" || k.id === "expand",
+    (k) => k.id === "notes_toggle" || k.id === "expand" || k.id === "sync",
   ),
 };
 
@@ -217,7 +217,26 @@ function Full(props: PaneProps) {
   const [cursor, setCursor] = useState<number | null>(null);
   usePaneKey("notes_toggle", () => setNotes((n) => !n));
   const filter = props.filter.toLowerCase();
-  const all = useRows(notes);
+  // a command selected elsewhere lands on the progress note just before it, shown even
+  // while notes are hidden (additions.md 1.3); it stays shown until the pane rebuilds
+  const withNotes = useRows(true);
+  const [revealed, setRevealed] = useState<Set<number>>(new Set());
+  const sel = props.selection;
+  useEffect(() => {
+    if (!sel || notes || sel.src !== "commands") return;
+    const i = landing(withNotes, sel);
+    const hit = i == null ? null : withNotes[i];
+    if (hit?.kind === "note" && !revealed.has(hit.seq))
+      setRevealed((r) => new Set(r).add(hit.seq));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel]);
+  const all = useMemo(
+    () =>
+      notes || revealed.size === 0
+        ? withNotes.filter((r) => notes || r.kind !== "note")
+        : withNotes.filter((r) => r.kind !== "note" || revealed.has(r.seq)),
+    [withNotes, notes, revealed],
+  );
   const shown = useMemo(
     () =>
       filter
@@ -228,7 +247,7 @@ function Full(props: PaneProps) {
     [all, filter],
   );
   const divider = useNewDivider(shown.length, props.following);
-  const { reveal, mine } = useReveal(shown, props.selection);
+  const { reveal, flash, mine } = useJump(shown, props.selection);
   const prompts = shown.filter((r) => r.kind === "prompt");
   const current =
     prompts.find((r) => r.seq === cursor) ?? prompts[prompts.length - 1];
@@ -239,6 +258,12 @@ function Full(props: PaneProps) {
     },
     [props],
   );
+  usePaneKey("sync", () => {
+    if (!current) return;
+    const sel = { turn: current.turn, seq: current.seq };
+    mine(sel);
+    props.select(sel);
+  });
   usePaneKey("expand", () => current && toggle(current.seq));
   usePaneKey("copy", () => current && props.copy(current.text));
   return (
@@ -252,6 +277,7 @@ function Full(props: PaneProps) {
         following={props.following}
         dividerAt={divider}
         reveal={reveal}
+        flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}
         estimate={80}
@@ -263,8 +289,9 @@ function Full(props: PaneProps) {
             onToggle={() => toggle(r.seq)}
             onSelect={() => {
               if (r.kind === "prompt") setCursor(r.seq);
-              mine(r.turn);
-              props.select({ turn: r.turn });
+              const sel = { turn: r.turn, seq: r.seq };
+              mine(sel);
+              props.select(sel);
               props.pause();
             }}
           />

@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { duration, parseTs } from "../../lib/format";
+import { FLASH_MS } from "../../lib/jump";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useEntries } from "../../lib/slice";
@@ -21,6 +22,10 @@ export interface Task {
   moved: boolean;
   started: string | null;
   turn: number;
+  /** The log lines that started and ended it. */
+  seq: number;
+  end_seq: number | null;
+  end_turn: number | null;
   status: string;
   ended: string | null;
   summary: string;
@@ -129,17 +134,48 @@ function Full(props: PaneProps) {
   usePaneKey("toggle_done", () => setShowFinished((v) => !v));
   usePaneKey("failures_only", () => setShowFailed((v) => !v));
   const filter = props.filter.toLowerCase();
+  // a selection elsewhere (additions 1.3): the task the clicked line started or ended,
+  // shown even if d or x hide it; else every task running during that turn. Flashed.
+  const sel = props.selection;
+  const exact = useMemo(
+    () =>
+      sel?.seq == null
+        ? []
+        : tasks
+            .filter((t) => t.seq === sel.seq || t.end_seq === sel.seq)
+            .map((t) => t.task_id),
+    [tasks, sel],
+  );
+  const during = (t: Task, turn: number) =>
+    t.turn <= turn && (t.end_turn == null || t.end_turn >= turn);
+  const [flashing, setFlashing] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!sel || sel.src === "tasks") return;
+    const hits = exact.length
+      ? exact
+      : tasks.filter((t) => during(t, sel.turn)).map((t) => t.task_id);
+    setFlashing(new Set(hits));
+    if (exact.length)
+      document
+        .querySelector(`[data-task="${exact[0]}"]`)
+        ?.scrollIntoView?.({ block: "nearest" });
+    const timer = setTimeout(() => setFlashing(new Set()), FLASH_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel]);
   const shown = useMemo(
     () =>
       tasks.filter((t) => {
         const st = state(t);
         const kept =
-          st === "running" || (st === "failed" ? showFailed : showFinished);
+          exact.includes(t.task_id) ||
+          st === "running" ||
+          (st === "failed" ? showFailed : showFinished);
         const text =
           `${t.label}\n${t.command}\n${t.summary}\n${t.last_event}`.toLowerCase();
         return kept && (!filter || text.includes(filter));
       }),
-    [tasks, showFinished, showFailed, filter],
+    [tasks, showFinished, showFailed, filter, exact],
   );
   if (tasks.length === 0) return <div className="dim tasks-empty">{EMPTY}</div>;
   const running = tasks.filter((t) => state(t) === "running").length;
@@ -164,10 +200,10 @@ function Full(props: PaneProps) {
       {shown.map((t) => (
         <div
           key={t.task_id}
-          className={`task-block state-${state(t)}${props.selection?.turn === t.turn ? " selected" : ""}`}
+          className={`task-block state-${state(t)}${props.selection?.turn === t.turn ? " selected" : ""}${flashing.has(t.task_id) ? " flash" : ""}`}
           data-task={t.task_id}
           onClick={() => {
-            props.select({ turn: t.turn });
+            props.select({ turn: t.turn, seq: t.seq });
             props.pause();
           }}
         >

@@ -80,6 +80,12 @@ pub enum ClientFrame {
         /// A file path.
         #[serde(default)]
         file: Option<String>,
+        /// The log line of the clicked entry (null: the start of the turn).
+        #[serde(default)]
+        seq: Option<u64>,
+        /// The pane it was clicked in (`commands`, `messages`, `turns`...).
+        #[serde(default)]
+        src: Option<String>,
     },
     /// The events of one turn no longer in the client's window.
     History {
@@ -372,6 +378,12 @@ pub enum ServerFrame {
         call: Option<String>,
         /// A file path.
         file: Option<String>,
+        /// The log line of the clicked entry.
+        #[serde(default)]
+        seq: Option<u64>,
+        /// The pane it was clicked in.
+        #[serde(default)]
+        src: Option<String>,
         /// Which client it came from.
         origin: String,
     },

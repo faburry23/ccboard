@@ -1,8 +1,9 @@
 // To-dos (Appendix D; the reference's todos pane). Tile: done/total as a bar and the
 // item in progress. Full: the checklist (finished items on d), by priority or by number
 // (o), the turn each item last changed in; a click selects that turn.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { FLASH_MS } from "../../lib/jump";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useWhole } from "../../lib/slice";
@@ -105,6 +106,15 @@ function Full(props: PaneProps) {
   const t = useWhole<Todos>("todos");
   const [showDone, setShowDone] = useState(false);
   const [byPriority, setByPriority] = useState(true);
+  // a selection elsewhere flashes the items whose status changed in that turn (never scrolls)
+  const sel = props.selection;
+  const [flashTurn, setFlashTurn] = useState<number | null>(null);
+  useEffect(() => {
+    if (!sel || sel.src === "todos") return;
+    setFlashTurn(sel.turn);
+    const t = setTimeout(() => setFlashTurn(null), FLASH_MS);
+    return () => clearTimeout(t);
+  }, [sel]);
   usePaneKey("toggle_done", () => setShowDone((v) => !v));
   usePaneKey("todo_sort", () => setByPriority((v) => !v));
   const filter = props.filter.toLowerCase();
@@ -155,7 +165,7 @@ function Full(props: PaneProps) {
       {items.map((i, n) => (
         <div
           key={i.id ?? `${n}:${i.subject}`}
-          className={`todo status-${i.status}${t.carried ? " dim" : ""}${
+          className={`todo status-${i.status}${t.carried ? " dim" : ""}${flashTurn === i.changed_turn ? " flash" : ""}${
             props.selection?.turn === i.changed_turn ? " selected" : ""
           }`}
           onClick={() => {

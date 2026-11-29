@@ -765,3 +765,11 @@ a {
   white-space: pre;
   overflow: auto;
 }
+/* the target of a selection made in another pane, for 1.5 s (additions 1.3) */
+.flash > *,
+.flash.task-block,
+.flash.todo {
+  /* above the selected turn's own background */
+  background: color-mix(in srgb, var(--accent) 30%, transparent) !important;
+  outline: 1px solid var(--accent);
+}

@@ -16,7 +16,11 @@ export interface Selection {
   turn: number;
   call?: string | null;
   file?: string | null;
-  /** Who made it: "here" or another client's id. */
+  /** The clicked entry's log line; none: the start of the turn. */
+  seq?: number | null;
+  /** The pane it was made in ("commands", "turns"...). */
+  src?: string | null;
+  /** Who made it: "here", a leaf ("leaf:<path>") or another client's id. */
   origin: string;
 }
 

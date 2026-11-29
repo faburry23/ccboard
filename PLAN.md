@@ -1337,7 +1337,7 @@ Client → server
 | `hello` | `v: 1`, `token`, `client: "board"\|"cli"\|"test"` | first frame; wrong token closes with 4403 |
 | `subscribe` | `sub`, `project: string\|null`, `session?: string`, `any?: bool`, `history: "all"\|"tail"\|number` | follow a session |
 | `unsubscribe` | `sub` | |
-| `select` | `sub`, `turn`, `call?`, `file?` | the user selected something |
+| `select` | `sub`, `turn`, `call?`, `file?`, `seq?`, `src?` | the user selected something |
 | `history` | `sub`, `turn` | events of one turn no longer in the client's window |
 | `state_get` | `sub`, `slice` | full snapshot of one slice |
 | `notes_get` / `notes_set` | `sub`, `text?` | |
@@ -1364,7 +1364,7 @@ Server → client
 | `events` | `sub`, `events[]`, `replay: bool`, `history: bool` | |
 | `state` | `sub`, `slice`, `snapshot?`, `delta?` | derived state |
 | `status` | `sub`, `state`, `detail`, `since`, `doing` | on change and every 5 s |
-| `select` | `sub`, `turn`, `call?`, `file?`, `origin` | from another client |
+| `select` | `sub`, `turn`, `call?`, `file?`, `seq?`, `src?`, `origin` | from another client |
 | `recorder` | `sub`, `on: bool`, `stopped?: string` | |
 | `system` | `sub`, `sample{cpu_per_core[], mem, swap, load, claude{cpu, rss}}` | |
 | `skipped` | `sub`, `counts` | drift counters, on change |

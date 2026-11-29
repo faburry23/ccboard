@@ -18,10 +18,14 @@ import { Strip } from "./Strip";
 
 function moveTurn(step: number, send: (f: ClientFrame) => void): void {
   const last = lastTurn();
-  const cur = useBoard.getState().selection?.turn ?? last;
-  const turn = Math.min(Math.max(1, cur + step), Math.max(1, last));
-  useBoard.setState({ selection: { turn, origin: "here" } });
-  send({ type: "select", sub: "main", turn }); // other clients on the session follow
+  if (!last) return;
+  // with no selection yet, [ goes to the last turn and ] stays there (the reference)
+  const cur =
+    useBoard.getState().selection?.turn ?? (step < 0 ? last + 1 : last);
+  const turn = Math.min(Math.max(1, cur + step), last);
+  // the start of the turn in every pane, like a click on a turn line
+  useBoard.setState({ selection: { turn, src: "turns", origin: "here" } });
+  send({ type: "select", sub: "main", turn, src: "turns" }); // other clients follow
 }
 
 /** `b`: bookmark the selected turn (the newest when none), or remove its bookmark. */
@@ -136,6 +140,13 @@ export function Shell({
   const layout = useBoard((s) => s.layout);
   useEffect(() => applyTheme(theme, density), [theme, density]);
   const sessionId = useBoard((s) => s.session?.id ?? null);
+  const selection = useBoard((s) => s.selection);
+  useEffect(() => {
+    // a turn this session does not have (another client, an old bookmark)
+    const last = lastTurn();
+    if (selection && last && (selection.turn < 1 || selection.turn > last))
+      notify(`turn ${selection.turn} is not in this session`);
+  }, [selection]);
   const connection = useBoard((s) => s.connection);
   // "last" is read once per connection, and saved only after it was read: a frame
   // sent before the socket opens is dropped, and saving first would overwrite it

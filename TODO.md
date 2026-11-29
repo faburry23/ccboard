@@ -17,17 +17,15 @@
 - [x] 3.2: the board idle in an Incognito tab: 0 % CPU, 59 MB in Chrome's task manager.
 
 ## From additions.md (owner's answers of 2026-11-29; do these before 4.2)
-- [ ] Selection and zoom (additions 1): a click never zooms (zoom is `z` or a double-click on the
-  title row); a click on an entry in a tile or a full view selects it; `seq` travels with the
-  selection; each pane's behaviour per the table in 1.3 (commands/messages finer jumps, diffs by
-  file, files selects the file, tasks and todos flash); tiles follow the selection (1.4); `g`
-  key; "turn N is not in this session"; the 1.5 s flash.
+- [x] Selection and zoom (additions 1.1–1.3, 1.5): no click-zoom; `seq`/`src` in selections;
+  each pane's landing rule; `g`; the notices; the 1.5 s flash. Checked in Chrome.
+- [ ] Tiles follow the selection, and a click in a tile selects (additions 1.4).
 - [ ] History on demand (additions 3): "⟲ history from turn N" rebuild, detached panes, back to
   live on End/f/click.
 - [ ] Following details (additions 4): filter keeps a pane paused; scroll-down-to-bottom follows;
   the divider also when the window is in the background; strip shows "⏸ N panes paused · f".
 - [ ] Bookmarks carry `seq` and a label (additions 5).
-- [ ] Notices in the strip (additions 6: toasts), copy feedback, replay `space`.
+- [ ] Replay `space` (additions 6). (Notices and copy feedback: done.)
 - [ ] Tasks live output (additions 6; owner accepted): `task_output` frame, 40 lines / 256 KB,
   only while expanded and visible; section 11 line.
 - [ ] 4.2 notifications per additions 2.2 (option a; none while the window is visible and
