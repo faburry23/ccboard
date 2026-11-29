@@ -45,7 +45,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `history` | `sub`, `turn` | events of one turn no longer in the client's window |
 | `state_get` | `sub`, `slice` | full snapshot of one slice |
 | `notes_get` / `notes_set` | `sub`, `text?` | |
-| `marks_get` / `marks_set` | `sub`, `turns: number[]` | bookmarks |
+| `marks_get` / `marks_set` | `sub`, `turns: number[]`, `marks?: [{turn, line?, label?}]` (replaces every bookmark when given) | bookmarks |
 | `layouts_list` / `layout_get` / `layout_put` / `layout_delete` | `name?`, `tree?` | |
 | `settings_get` / `settings_put` | `values?` | includes changed keys |
 | `sessions` | `query?` | archived sessions |
@@ -76,7 +76,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `system` | `sub`, `sample{cpu_per_core[], mem, swap, load, claude{cpu, rss}}` | |
 | `skipped` | `sub`, `counts` | drift counters, on change |
 | `notes` | `sub`, `text` | reply to `notes_get` and `notes_set` |
-| `marks` | `sub`, `turns: number[]` | reply to `marks_get` and `marks_set` |
+| `marks` | `sub`, `turns: number[]`, `marks: [{turn, line, label}]` | reply to `marks_get` and `marks_set` |
 | `layouts` | `names: string[]` | reply to `layouts_list` |
 | `layout` | `name`, `tree` (null when none) | reply to `layout_get` and `layout_put` |
 | `settings` | `values` | reply to `settings_get` and `settings_put` |

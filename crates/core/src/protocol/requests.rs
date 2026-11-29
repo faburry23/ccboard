@@ -1,7 +1,7 @@
 //! The hub's answers to requests that read or write the store: notes, bookmarks,
 //! layouts, settings, sessions, search, statistics, export, native actions.
 
-use super::frames::{ClientFrame, ServerFrame};
+use super::frames::{ClientFrame, MarkWire, ServerFrame};
 use super::hub::{Inner, error, value};
 use crate::export::redact::{Identity, Report, redact};
 use crate::export::{Options, Transcript, default_name, render};
@@ -47,18 +47,22 @@ impl Inner {
             }
             ClientFrame::MarksGet { sub } => {
                 let sid = sub_session(self, &sub)?;
-                ServerFrame::Marks {
-                    turns: self.mark_turns(&sid)?,
-                    sub,
-                }
+                self.marks_frame(sub, &sid)?
             }
-            ClientFrame::MarksSet { sub, turns } => {
+            ClientFrame::MarksSet { sub, turns, marks } => {
                 let sid = sub_session(self, &sub)?;
-                notes::set_marks(self.db.as_ref()?, &sid, &turns).ok()?;
-                ServerFrame::Marks {
-                    turns: self.mark_turns(&sid)?,
-                    sub,
+                let db = self.db.as_ref()?;
+                match marks {
+                    Some(marks) => {
+                        let rows: Vec<_> = marks
+                            .into_iter()
+                            .map(|m| (m.turn, m.line, m.label))
+                            .collect();
+                        notes::replace_marks(db, &sid, &rows).ok()?
+                    }
+                    None => notes::set_marks(db, &sid, &turns).ok()?,
                 }
+                self.marks_frame(sub, &sid)?
             }
             ClientFrame::LayoutsList => ServerFrame::Layouts {
                 names: layouts::list(self.db.as_ref()?).ok()?,
@@ -130,11 +134,20 @@ impl Inner {
         })
     }
 
-    fn mark_turns(&self, session_id: &str) -> Option<Vec<i64>> {
+    /// The session's bookmarks: the turns, and each with its line and label.
+    fn marks_frame(&self, sub: String, session_id: &str) -> Option<ServerFrame> {
         let marks = notes::marks(self.db.as_ref()?, session_id).ok()?;
-        let mut turns: Vec<i64> = marks.into_iter().map(|m| m.turn).collect();
+        let mut turns: Vec<i64> = marks.iter().map(|m| m.turn).collect();
         turns.dedup();
-        Some(turns)
+        let marks = marks
+            .into_iter()
+            .map(|m| MarkWire {
+                turn: m.turn,
+                line: m.line,
+                label: m.label,
+            })
+            .collect();
+        Some(ServerFrame::Marks { sub, turns, marks })
     }
 
     fn export(&self, session: &str, format: &str, redacted: bool, full: bool) -> ServerFrame {

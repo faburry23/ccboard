@@ -1341,7 +1341,7 @@ Client → server
 | `history` | `sub`, `turn` | events of one turn no longer in the client's window |
 | `state_get` | `sub`, `slice` | full snapshot of one slice |
 | `notes_get` / `notes_set` | `sub`, `text?` | |
-| `marks_get` / `marks_set` | `sub`, `turns: number[]` | bookmarks |
+| `marks_get` / `marks_set` | `sub`, `turns: number[]`, `marks?` | bookmarks (additions.md 5) |
 | `layouts_list` / `layout_get` / `layout_put` / `layout_delete` | `name?`, `tree?` | |
 | `settings_get` / `settings_put` | `values?` | includes changed keys |
 | `sessions` | `query?` | archived sessions |

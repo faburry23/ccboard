@@ -49,6 +49,11 @@ fn every_client_frame() -> Vec<ClientFrame> {
         ClientFrame::MarksSet {
             sub: sub(),
             turns: vec![1, 4],
+            marks: Some(vec![MarkWire {
+                turn: 4,
+                line: Some(40),
+                label: "$ make".into(),
+            }]),
         },
         ClientFrame::LayoutsList,
         ClientFrame::LayoutGet {
@@ -205,6 +210,11 @@ fn every_server_frame() -> Vec<ServerFrame> {
         ServerFrame::Marks {
             sub: sub(),
             turns: vec![1],
+            marks: vec![MarkWire {
+                turn: 1,
+                line: None,
+                label: String::new(),
+            }],
         },
         ServerFrame::Layouts {
             names: vec!["last".into()],

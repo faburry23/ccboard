@@ -107,6 +107,23 @@ pub fn set_marks(conn: &Connection, session_id: &str, turns: &[i64]) -> rusqlite
     tx.commit()
 }
 
+/// Replace a session's bookmarks: (turn, line, label) each.
+pub fn replace_marks(
+    conn: &Connection,
+    session_id: &str,
+    marks: &[(i64, Option<i64>, String)],
+) -> rusqlite::Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute("DELETE FROM bookmarks WHERE session_id = ?1", [session_id])?;
+    for (turn, line, label) in marks {
+        tx.execute(
+            "INSERT OR IGNORE INTO bookmarks(session_id, turn, line, label, time) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![session_id, turn, line, label, now_secs()],
+        )?;
+    }
+    tx.commit()
+}
+
 /// The first bookmark after `after_turn`, wrapping around to the first.
 pub fn next_mark(marks: &[Mark], after_turn: Option<i64>) -> Option<&Mark> {
     let first = marks.first()?;

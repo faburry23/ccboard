@@ -68,6 +68,7 @@ function Full(props: PaneProps) {
   const saved = useBoard((s) => s.notes);
   const session = useBoard((s) => s.session?.id ?? null);
   const marks = useBoard((s) => s.marks);
+  const markList = useBoard((s) => s.markList);
   const keys = useUi((s) => s.keys);
   const turn = useTurn();
   const [text, setText] = useState(saved);
@@ -138,13 +139,16 @@ function Full(props: PaneProps) {
             <strong>
               bookmarks · {hint("next_mark", keys)} jumps to the next
             </strong>
-            {marks.map((t) => (
+            {markList.map((m) => (
               <div
-                key={t}
+                key={`${m.turn}:${m.line ?? ""}`}
                 className="notes-mark"
-                onClick={() => props.select({ turn: t })}
+                onClick={() =>
+                  props.select({ turn: m.turn, seq: m.line ?? null })
+                }
               >
-                ★ turn {t}
+                ★ turn {m.turn}
+                {m.label ? <span className="dim"> {m.label}</span> : null}
               </div>
             ))}
           </>

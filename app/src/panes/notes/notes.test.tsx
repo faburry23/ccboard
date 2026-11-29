@@ -78,11 +78,19 @@ test("full: Ctrl+n adds a timestamped entry; bookmarks are listed and select", (
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 10, 28, 14, 5));
   editor();
-  act(() => useBoard.setState({ marks: [2] }));
+  act(() =>
+    useBoard.setState({
+      marks: [2],
+      markList: [{ turn: 2, line: 33, label: "Login expired" }],
+    }),
+  );
   act(() => paneAction("new_entry", ""));
   const area = document.querySelector<HTMLTextAreaElement>(".notes-editor")!;
   expect(area.value.endsWith(`\n\n${stamp(new Date(), 3)}\n\n`)).toBe(true);
   expect(stamp(new Date(), 3)).toBe("## 14:05 · turn 3");
+  expect(document.querySelector(".notes-mark")?.textContent).toBe(
+    "★ turn 2 Login expired",
+  );
   fireEvent.click(document.querySelector(".notes-mark")!);
-  expect(useBoard.getState().selection?.turn).toBe(2);
+  expect(useBoard.getState().selection).toMatchObject({ turn: 2, seq: 33 });
 });

@@ -677,3 +677,34 @@ fn recording_can_be_switched_while_running() {
     hub.set_recording(false);
     assert!(!hub.recording());
 }
+
+#[test]
+fn bookmarks_keep_their_line_and_label() {
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(true);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick();
+    drain(&rx);
+    hub.receive(
+        id,
+        &json!({"type": "marks_set", "sub": "main", "marks": [
+            {"turn": 3, "line": 42, "label": "$ sed -i '' 's/hello/hi/' hello.py"},
+            {"turn": 1}
+        ]})
+        .to_string(),
+    );
+    let got = drain(&rx);
+    assert_eq!(got[0]["turns"], json!([1, 3]));
+    assert_eq!(
+        got[0]["marks"],
+        json!([
+            {"turn": 1, "line": null, "label": ""},
+            {"turn": 3, "line": 42, "label": "$ sed -i '' 's/hello/hi/' hello.py"}
+        ])
+    );
+    // the plain turns form still works and replaces the turns without a line
+    hub.receive(id, r#"{"type": "marks_set", "sub": "main", "turns": [2]}"#);
+    assert_eq!(drain(&rx)[0]["turns"], json!([2, 3]));
+}

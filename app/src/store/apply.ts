@@ -132,7 +132,11 @@ export function applyFrame(
     case "notes":
       return { ...touched, notes: f.text };
     case "marks":
-      return { ...touched, marks: f.turns };
+      return {
+        ...touched,
+        marks: f.turns,
+        markList: f.marks ?? f.turns.map((turn) => ({ turn })),
+      };
     case "settings":
       return { ...touched, settings: f.values };
     case "sessions":

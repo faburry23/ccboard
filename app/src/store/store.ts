@@ -25,6 +25,12 @@ export interface Selection {
 }
 
 /** "refused": the server closed with 4403 (a token from before it restarted). */
+export interface Mark {
+  turn: number;
+  line?: number | null;
+  label?: string;
+}
+
 export type Connection = "connecting" | "open" | "closed" | "refused";
 
 export interface BoardState {
@@ -51,6 +57,8 @@ export interface BoardState {
   generation: number;
   notes: string;
   marks: number[];
+  /** The bookmarks with the entry (log line) and what it was about (additions.md 5). */
+  markList: Mark[];
   settings: Record<string, unknown>;
   layouts: string[];
   /** The archived sessions (reply to `sessions`). */
@@ -95,6 +103,7 @@ export const initialState = (): BoardState => ({
   generation: 0,
   notes: "",
   marks: [],
+  markList: [],
   settings: {},
   layouts: [],
   fileHistory: null,

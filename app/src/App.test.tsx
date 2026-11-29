@@ -327,7 +327,7 @@ test("an unknown view shows an empty frame that says so", () => {
   );
 });
 
-test("b bookmarks the selected turn, B goes to the next bookmark", () => {
+test("b bookmarks the selected entry with a label, B lands on the next one", () => {
   const t = new FakeTransport(frames as ServerFrame[]);
   attach(t);
   t.connect();
@@ -344,20 +344,35 @@ test("b bookmarks the selected turn, B goes to the next bookmark", () => {
     </BoardContext.Provider>,
   );
   expect(sent.map((f) => f.type)).toContain("marks_get");
-  act(() => useBoard.setState({ selection: { turn: 1, origin: "here" } }));
+  // the sed command (line 42) selected, then turn 1 with no entry
+  act(() =>
+    useBoard.setState({ selection: { turn: 3, seq: 42, origin: "here" } }),
+  );
   act(() => void fireEvent.keyDown(window, { key: "b" }));
-  act(() => useBoard.setState({ selection: { turn: 3, origin: "here" } }));
+  act(() => useBoard.setState({ selection: { turn: 1, origin: "here" } }));
   act(() => void fireEvent.keyDown(window, { key: "b" }));
   expect(useBoard.getState().marks).toEqual([1, 3]);
   expect(sent.filter((f) => f.type === "marks_set").pop()).toEqual({
     type: "marks_set",
     sub: "main",
     turns: [1, 3],
+    marks: [
+      { turn: 1, line: null, label: "" },
+      { turn: 3, line: 42, label: "$ sed -i '' 's/hello/hi/' hello.py" },
+    ],
   });
+  expect(screen.getByTestId("strip").textContent).toContain(
+    "bookmarked: turn 1",
+  );
+  // B after turn 1: the sed command's bookmark, with its line
   act(() => void fireEvent.keyDown(window, { key: "B", shiftKey: true }));
-  expect(useBoard.getState().selection?.turn).toBe(1); // after 3, wraps to 1
+  expect(useBoard.getState().selection).toMatchObject({
+    turn: 3,
+    seq: 42,
+    src: "marks",
+  });
   act(() => void fireEvent.keyDown(window, { key: "b" }));
-  expect(useBoard.getState().marks).toEqual([3]);
+  expect(useBoard.getState().marks).toEqual([1]);
 });
 
 test("the saved layout is asked for once connected, and never overwritten before", () => {

@@ -28,33 +28,56 @@ function moveTurn(step: number, send: (f: ClientFrame) => void): void {
   send({ type: "select", sub: "main", turn, src: "turns" }); // other clients follow
 }
 
-/** `b`: bookmark the selected turn (the newest when none), or remove its bookmark. */
+/** What a bookmark is about: the first line of the selected entry (the command, the
+ * prompt, the answer), read from the events the board holds. */
+function labelOf(seq: number | null | undefined): string {
+  if (seq == null) return "";
+  const e = useBoard.getState().events.find((x) => x.seq === seq);
+  const text = String(e?.summary ?? e?.text ?? "");
+  return text.trim().split("\n")[0].slice(0, 120);
+}
+
+/** `b`: bookmark the selected entry's turn and line, with a label (the newest turn when
+ * nothing is selected), or remove the turn's bookmark (additions.md 5). */
 function toggleMark(send: (f: ClientFrame) => void): void {
   const s = useBoard.getState();
   const turn = s.selection?.turn ?? lastTurn();
   if (!turn) return;
-  const turns = s.marks.includes(turn)
-    ? s.marks.filter((t) => t !== turn)
-    : [...s.marks, turn].sort((a, b) => a - b);
-  useBoard.setState({ marks: turns });
-  send({ type: "marks_set", sub: "main", turns });
-  notify(
-    `${turns.includes(turn) ? "bookmarked" : "bookmark removed"}: turn ${turn}`,
-  );
+  const had = s.markList.some((m) => m.turn === turn);
+  const seq = s.selection?.turn === turn ? s.selection.seq : null;
+  const markList = had
+    ? s.markList.filter((m) => m.turn !== turn)
+    : [...s.markList, { turn, line: seq ?? null, label: labelOf(seq) }].sort(
+        (a, b) => a.turn - b.turn,
+      );
+  const marks = [...new Set(markList.map((m) => m.turn))];
+  useBoard.setState({ marks, markList });
+  send({
+    type: "marks_set",
+    sub: "main",
+    turns: marks,
+    marks: markList.map((m) => ({
+      turn: m.turn,
+      line: m.line ?? null,
+      label: m.label ?? "",
+    })),
+  });
+  notify(`${had ? "bookmark removed" : "bookmarked"}: turn ${turn}`);
 }
 
-/** `B`: select the next bookmarked turn (after the selection, wrapping). */
+/** `B`: the first bookmark after the selected turn, wrapping; the panes land on its entry. */
 function nextMark(send: (f: ClientFrame) => void): void {
-  const { marks, selection } = useBoard.getState();
-  if (marks.length === 0) {
+  const { markList, selection } = useBoard.getState();
+  if (markList.length === 0) {
     const keys = useUi.getState().keys;
-    notify(`no bookmarks yet: ${hint("mark", keys)} marks the selected turn`);
+    notify(`no bookmarks yet: ${hint("mark", keys)} marks the selected entry`);
     return;
   }
   const cur = selection?.turn ?? 0;
-  const turn = marks.find((t) => t > cur) ?? marks[0];
-  useBoard.setState({ selection: { turn, origin: "here" } });
-  send({ type: "select", sub: "main", turn });
+  const m = markList.find((x) => x.turn > cur) ?? markList[0];
+  const sel = { turn: m.turn, seq: m.line ?? null, src: "marks" };
+  useBoard.setState({ selection: { ...sel, origin: "here" } });
+  send({ type: "select", sub: "main", ...sel });
 }
 
 /** The newest turn: the turns slice grows live, the session meta does not. */

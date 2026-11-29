@@ -123,9 +123,12 @@ pub enum ClientFrame {
     MarksSet {
         /// The subscription.
         sub: String,
-        /// The turns.
+        /// The turns (bookmarks without a line).
         #[serde(default)]
         turns: Vec<i64>,
+        /// Every bookmark with its line and label; when given, it replaces `turns`.
+        #[serde(default)]
+        marks: Option<Vec<MarkWire>>,
     },
     /// The saved layouts' names.
     LayoutsList,
@@ -422,8 +425,11 @@ pub enum ServerFrame {
     Marks {
         /// The subscription.
         sub: String,
-        /// The turns.
+        /// The bookmarked turns.
         turns: Vec<i64>,
+        /// Every bookmark with its line and label.
+        #[serde(default)]
+        marks: Vec<MarkWire>,
     },
     /// The saved layouts' names.
     Layouts {
@@ -528,6 +534,19 @@ pub fn parse_client(text: &str) -> Option<ClientFrame> {
     let value: Value = serde_json::from_str(text).ok()?;
     value.get("type")?.as_str()?;
     serde_json::from_value(value).ok()
+}
+
+/// One bookmark on the wire (additions.md 5).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MarkWire {
+    /// The turn.
+    pub turn: i64,
+    /// The log line of the bookmarked entry.
+    #[serde(default)]
+    pub line: Option<i64>,
+    /// What it was about (the entry's first line).
+    #[serde(default)]
+    pub label: String,
 }
 
 fn main_sub() -> String {

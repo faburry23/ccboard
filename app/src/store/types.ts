@@ -86,7 +86,12 @@ export type ServerFrame =
   | { type: "system"; sub: string; sample: Record<string, unknown> }
   | { type: "skipped"; sub: string; counts: Record<string, number> }
   | { type: "notes"; sub: string; text: string }
-  | { type: "marks"; sub: string; turns: number[] }
+  | {
+      type: "marks";
+      sub: string;
+      turns: number[];
+      marks?: { turn: number; line?: number | null; label?: string }[];
+    }
   | { type: "layouts"; names: string[] }
   | { type: "layout"; name: string; tree: unknown }
   | { type: "settings"; values: Record<string, unknown> }
