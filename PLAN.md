@@ -1356,6 +1356,13 @@ One line per decision the plan did not make: date, step, decision, why.
   board's own origin is refused as an address). The address is kept in the leaf's `args`
   (PaneProps gained `args` and `setArgs`), so it is saved with the layout. Back in a browser
   tab steps through the addresses typed (a framed page's history is out of reach).
+- 2026-11-30 · 5.1 · The games are two panes, `runner` and `snake` (`panes/games/`), with
+  their rules in pure `engine.ts` files and drawing on a canvas. The runner keeps the
+  reference's 15 steps a second (positions in cells, the same constants); the loop runs on
+  `requestAnimationFrame` through `useActiveLoop` and steps the rules at that fixed rate. While
+  a game has the focus every key stays in it except Escape, Tab and anything with Ctrl, Alt or
+  Cmd (focus moves, the pane menu). Best scores: settings `games.runner.best`,
+  `games.snake.best` (kept only until a reload when recording is off: no database).
 
 ## Appendix A — events
 
