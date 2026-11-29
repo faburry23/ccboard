@@ -261,11 +261,31 @@ PLAN 3.3 has the list; these are the details the reference settled:
   `replay_pause {sub, paused}`).
 - **Keys the reference has that PLAN 3.4 does not list** and what to do:
   `g` sync (1.2: add as an entries-scope key, default `g`); `c` clear and `q` quit
-  (dropped: PARITY.md); `ctrl+k` keys menu (the settings screen, `,`); `ctrl+p` palette,
-  `ctrl+w` close pane (the layout is edited by dragging and the layout presets; a pane
-  menu is not in the plan: no); `r`/`R` in the keys menu (the "default" buttons do this);
+  (dropped: PARITY.md); `ctrl+k` keys menu (the settings screen, `,`); `ctrl+p` pane menu
+  and `ctrl+w` close pane (below; **the owner asked for them back on 2026-11-29**: an
+  earlier version of this line dropped them without asking); `r`/`R` in the keys menu (the
+  "default" buttons do this);
   `space` replay pause (above); `files_change` `g` and `copy_ref` `y` in the files pane
   (owner: click and `y`; keep `g` as the keyboard way).
+- **The pane menu** (reference `ctrl+p`, `palette.py`, `app.py` `pick_*`, `workspace.py`):
+  a list over the board, filtered by typing, arrows and Enter, Escape back then close.
+  First step, the actions: **Add pane…** (then the side: left, right, up, down; then the
+  view, each with a one-line description; the focused pane is halved and the new pane
+  takes the chosen side and the focus), **Change pane to…** (the views except the one
+  shown; the pane keeps its place, its options start fresh), **Move pane…** (left, right,
+  up, down: swap with the neighbour on that side, the focus goes with the pane; "no pane
+  left of this one" when there is none), **Close pane** (`ctrl+w`), **Zoom pane** (`z`),
+  **Save layout as…** (a name: letters, digits, `-` and `_`; "layout saved as <name>"),
+  **Load layout…** (the saved layouts, then the presets), **Reset layout** (the default
+  preset), **Keys…** (the keys editor). After any change the first pane is focused unless
+  the action names one; zoom is left.
+- **Close pane** (reference `ctrl+w`): the focused pane goes and its neighbour takes the
+  room. The reference asks "Close the last pane? That quits ccview"; the board has nothing
+  to quit, so the last pane stays and a notice says `ctrl+p` changes it. Note for a browser
+  tab on Windows and Linux: `Ctrl+w` closes the tab before the page sees it; the keys
+  editor can move the action to another key.
+- **Resize keys** (reference `ctrl+alt+arrows`, 5 % steps) are not built: PLAN 3.4 rule 5
+  reserves arrows with any modifier, and dividers are dragged. Open for the owner.
 - **Click on the header while paused** follows every pane again (reference). The strip's
   paused indicator should do the same: show "⏸ N panes paused · f" in the strip while any
   pane is paused; a click there is `f`.

@@ -1,6 +1,17 @@
 import { expect, test } from "vitest";
 
-import { PRESETS, leaves, neighbour, parse, withSize } from "./tree";
+import {
+  PRESETS,
+  changeView,
+  leaves,
+  neighbour,
+  nodeAt,
+  parse,
+  removeLeaf,
+  splitLeaf,
+  swapLeaves,
+  withSize,
+} from "./tree";
 
 test("the owner's layout loads and saves unchanged", () => {
   const owner = {
@@ -87,4 +98,41 @@ test("leaves saved by the previous tool are converted", () => {
       second: { view: "diffs" },
     }),
   ).toEqual({ view: "diffs" });
+});
+
+test("add, change, move and close panes (the pane menu)", () => {
+  const two = PRESETS.two; // commands | diffs
+  const { tree: three, path } = splitLeaf(two, "s", "down", "todos");
+  expect(path).toBe("ss");
+  expect(leaves(three).map((l) => l.leaf.view)).toEqual([
+    "commands",
+    "diffs",
+    "todos",
+  ]);
+  expect(nodeAt(three, "s")).toMatchObject({ split: "down", size: 0.5 });
+  // the new pane left of a leaf comes first
+  expect(splitLeaf(two, "f", "left", "cost").path).toBe("ff");
+  expect(leaves(splitLeaf(two, "f", "up", "cost").tree)[0].leaf.view).toBe(
+    "cost",
+  );
+  expect(changeView(three, "ss", "tests")).toEqual(
+    splitLeaf(two, "s", "down", "tests").tree,
+  );
+  expect(leaves(swapLeaves(three, "f", "ss")).map((l) => l.leaf.view)).toEqual([
+    "todos",
+    "diffs",
+    "commands",
+  ]);
+  // closing a leaf gives its place to the sibling; the last leaf cannot go
+  expect(removeLeaf(three, "ss")).toEqual(two);
+  expect(removeLeaf(three, "f")).toEqual({
+    split: "down",
+    size: 0.5,
+    first: { view: "diffs" },
+    second: { view: "todos" },
+  });
+  expect(removeLeaf({ view: "commands" }, "")).toBeNull();
+  // a split path is left alone
+  expect(splitLeaf(three, "s", "right", "x").tree).toBe(three);
+  expect(changeView(three, "s", "x")).toBe(three);
 });

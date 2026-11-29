@@ -197,3 +197,67 @@ export function neighbour(
   }
   return best ? best[1] : from;
 }
+
+export type Side = "left" | "right" | "up" | "down";
+
+/** The tree with the node at `path` replaced. */
+export function replaceAt(
+  n: LayoutNode,
+  path: Path,
+  node: LayoutNode,
+): LayoutNode {
+  if (path === "") return node;
+  if (!isSplit(n)) return n;
+  const [step, rest] = [path[0], path.slice(1)];
+  return step === "f"
+    ? { ...n, first: replaceAt(n.first, rest, node) }
+    : { ...n, second: replaceAt(n.second, rest, node) };
+}
+
+/** Halve the leaf at `path`: a new pane with `view` goes on `side` of it (the reference's
+ * `split_leaf`). Returns the tree and the new leaf's path. */
+export function splitLeaf(
+  n: LayoutNode,
+  path: Path,
+  side: Side,
+  view: string,
+): { tree: LayoutNode; path: Path } {
+  const old = nodeAt(n, path);
+  if (!old || isSplit(old)) return { tree: n, path };
+  const split = side === "left" || side === "right" ? "right" : "down";
+  const before = side === "left" || side === "up";
+  const node: SplitNode = before
+    ? { split, size: 0.5, first: { view }, second: old }
+    : { split, size: 0.5, first: old, second: { view } };
+  return { tree: replaceAt(n, path, node), path: path + (before ? "f" : "s") };
+}
+
+/** The tree without the leaf at `path`: its sibling takes the split's place (the
+ * reference's `remove_leaf`). Null when it was the last leaf. */
+export function removeLeaf(n: LayoutNode, path: Path): LayoutNode | null {
+  if (path === "") return null;
+  const parentPath = path.slice(0, -1);
+  const parent = nodeAt(n, parentPath);
+  if (!parent || !isSplit(parent)) return n;
+  const sibling = path.endsWith("f") ? parent.second : parent.first;
+  return replaceAt(n, parentPath, sibling);
+}
+
+/** The leaf at `path` showing another view, its options starting fresh. */
+export function changeView(
+  n: LayoutNode,
+  path: Path,
+  view: string,
+): LayoutNode {
+  const old = nodeAt(n, path);
+  if (!old || isSplit(old)) return n;
+  return replaceAt(n, path, { view });
+}
+
+/** The two leaves exchanged (the reference's `swap`). */
+export function swapLeaves(n: LayoutNode, a: Path, b: Path): LayoutNode {
+  const la = nodeAt(n, a);
+  const lb = nodeAt(n, b);
+  if (!la || !lb || isSplit(la) || isSplit(lb) || a === b) return n;
+  return replaceAt(replaceAt(n, a, lb), b, la);
+}

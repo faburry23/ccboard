@@ -11,8 +11,9 @@ import { PANES } from "../panes/registry";
 import { entries } from "../store/slices";
 import { useBoard } from "../store/store";
 import type { ClientFrame } from "../store/types";
-import { toggleZoom, useUi } from "../store/ui";
+import { closePane, setLayout, toggleZoom, useUi } from "../store/ui";
 import { useBoardApi } from "./context";
+import { PaneMenu } from "./PaneMenu";
 import { ReplayBar, Screens, applySettings } from "./Screens";
 import { Strip } from "./Strip";
 
@@ -105,8 +106,15 @@ export function boardKey(
     case "zoom":
       toggleZoom();
       return true;
+    case "pane_menu":
+      useUi.setState({ menu: !ui.menu });
+      return true;
+    case "close_pane":
+      closePane();
+      return true;
     case "back":
-      if (ui.screen != null) useUi.setState({ screen: null });
+      if (ui.menu) useUi.setState({ menu: false });
+      else if (ui.screen != null) useUi.setState({ screen: null });
       else if (ui.zoomed != null) useUi.setState({ zoomed: null });
       else useUi.setState({ filters: { ...ui.filters, [ui.focused]: "" } });
       return true;
@@ -225,6 +233,17 @@ export function Shell({
     if (saved) useUi.setState({ tree: saved, focused: leaves(saved)[0].path });
   }, [layout, layoutRead]);
   useEffect(() => {
+    // a saved layout picked in the pane menu, now here
+    const pending = useUi.getState().pendingLayout;
+    if (!layout || pending == null || layout.name !== pending) return;
+    useUi.setState({ pendingLayout: null });
+    const saved = parse(layout.tree);
+    if (saved) {
+      setLayout(saved, pending);
+      notify(`layout: ${pending}`);
+    } else notify(`no layout named ${pending}`);
+  }, [layout]);
+  useEffect(() => {
     if (!layoutRead) return;
     const t = setTimeout(
       () => api.send({ type: "layout_put", name: "last", tree }),
@@ -238,7 +257,8 @@ export function Shell({
       const typing =
         target != null &&
         ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
-      if (typing && !(e.key === "Escape" && useUi.getState().screen)) return;
+      const over = useUi.getState().screen || useUi.getState().menu;
+      if (typing && !(e.key === "Escape" && over)) return;
       const ui = useUi.getState();
       const view =
         leaves(ui.tree).find((l) => l.path === ui.focused)?.leaf.view ?? null;
@@ -293,6 +313,7 @@ export function Shell({
       <ReplayBar />
       <Board sizes={sizes} />
       <Screens />
+      <PaneMenu />
     </div>
   );
 }

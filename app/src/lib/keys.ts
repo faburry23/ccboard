@@ -72,6 +72,18 @@ export const DEFAULT_KEYS: KeyDef[] = [
     scope: "board",
   },
   { id: "export", key: "e", what: "export dialog", scope: "board" },
+  {
+    id: "pane_menu",
+    key: "Ctrl+p",
+    what: "pane menu: add, change, move, close, zoom, layouts",
+    scope: "board",
+  },
+  {
+    id: "close_pane",
+    key: "Ctrl+w",
+    what: "close the focused pane",
+    scope: "board",
+  },
   { id: "settings", key: ",", what: "settings screen", scope: "board" },
   { id: "sessions", key: "s", what: "sessions screen", scope: "board" },
   {

@@ -27,7 +27,7 @@ pane or a key here, or a reason why not. Checked 2026-11-28.
 | questions | questions pane | |
 | recap | recap pane | |
 | history | history pane | a row (click or Enter) shows that change's diff under the list |
-| all | layout presets | `two`, `four`, `default` and the saved layouts replace a combined view |
+| all | layout presets | `one`, `two`, `four`, `eight`, `twelve`, `default` and the saved layouts, from the pane menu (`Ctrl+p` → Load layout…), replace a combined view |
 
 ## Keys
 
@@ -46,6 +46,9 @@ pane or a key here, or a reason why not. Checked 2026-11-28.
 | `d` | `d` | `toggle_done` in to-dos and tasks |
 | `s` | `o` | `todo_sort`; `s` is the sessions screen (Decisions log) |
 | `ctrl+n` | `Ctrl+n` | `new_entry` in notes |
+| `ctrl+p` | `Ctrl+p` | `pane_menu`: add, change to, move, close, zoom, save/load/reset layout, keys |
+| `ctrl+w` | `Ctrl+w` | `close_pane`; the last pane stays (nothing to quit) |
+| `ctrl+alt+arrows` | not yet | resize by keyboard: arrows with modifiers are reserved (PLAN 3.4 rule 5); dividers are dragged. Owner's call |
 | `space`, `r` | not yet | the games, phase 5 |
 | `e` | `e` | the export screen: format, redaction, download |
 | `c` | none | clearing the view has no counterpart: panes keep a bounded history and follow on their own |

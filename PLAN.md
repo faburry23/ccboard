@@ -170,6 +170,8 @@ and every hint in the interface shows the current key. Defaults:
 | `export` | `e` | export dialog | board |
 | `settings` | `,` | settings screen | board |
 | `sessions` | `s` | sessions screen | board |
+| `pane_menu` | `Ctrl+p` | pane menu: add, change, move, close, zoom, layouts (additions.md 6) | board |
+| `close_pane` | `Ctrl+w` | close the focused pane (additions.md 6) | board |
 | `focus_left/right/up/down` | `Alt+arrows` | move focus between panes | board (fixed) |
 | `expand` | `Enter` | expand or collapse the entry | entries |
 | `select` | `click` | select the entry | entries (fixed) |
@@ -1312,6 +1314,14 @@ One line per decision the plan did not make: date, step, decision, why.
   not waited for (the hub's thread must not wait on the main thread), so the board shows
   "saving <name>: choose where", not where it was saved. Markdown links in messages now open
   outside the board in a browser tab too (before, a click replaced the board).
+- 2026-11-29 · additions 6 · Owner: the reference's pane menu (`ctrl+p`) and close pane
+  (`ctrl+w`) come back; the line in additions.md that dropped them was written without asking.
+  Built as `shell/PaneMenu.tsx` over the board with the reference's actions and texts; the
+  tree operations are in `layout/tree.ts`. The last pane cannot be closed (the board has no
+  quit); a notice points to the menu. Saved layouts load through `layout_get` and are applied
+  when the frame arrives (`ui.pendingLayout`); presets apply at once. Before this, no control
+  on the board reached the presets or the saved layouts, although PARITY.md said they replaced
+  `all`; corrected there. Keyboard resize (`ctrl+alt+arrows`) is left for the owner.
 
 ---
 

@@ -2,7 +2,13 @@
 // user's key changes and look. Kept apart from the session's data.
 import { create } from "zustand";
 
-import { PRESETS, leaves, type LayoutNode, type Path } from "../layout/tree";
+import {
+  PRESETS,
+  leaves,
+  removeLeaf,
+  type LayoutNode,
+  type Path,
+} from "../layout/tree";
 import { hint, type Changes } from "../lib/keys";
 import { notify } from "../lib/notice";
 import type { ThemeChoice } from "../lib/theme";
@@ -24,6 +30,10 @@ export interface UiState {
   paused: Set<Path>;
   /** The screen over the board, if any (PLAN 3.6). */
   screen: "settings" | "sessions" | "export" | null;
+  /** The pane menu is open (additions.md 6). */
+  menu: boolean;
+  /** A saved layout asked from the server, applied when its frame arrives. */
+  pendingLayout: string | null;
 }
 
 export const initialUi = (): UiState => ({
@@ -39,6 +49,8 @@ export const initialUi = (): UiState => ({
   density: "comfortable",
   windowVisible: true,
   screen: null,
+  menu: false,
+  pendingLayout: null,
   paused: new Set(),
 });
 
@@ -60,4 +72,32 @@ export function toggleZoom(path?: Path): void {
       ? `zoomed · ${hint("zoom", useUi.getState().keys)} shows every pane`
       : "every pane",
   );
+}
+
+/** Show `tree` as the layout: the first pane focused, nothing zoomed (the reference's
+ * `_rebuild`), `focus` focused when given. */
+export function setLayout(tree: LayoutNode, name?: string, focus?: Path): void {
+  const first = leaves(tree)[0].path;
+  useUi.setState((s) => ({
+    tree,
+    layoutName: name ?? s.layoutName,
+    zoomed: null,
+    focused:
+      focus != null && leaves(tree).some((l) => l.path === focus)
+        ? focus
+        : first,
+  }));
+}
+
+/** Close the focused pane: its neighbour takes the room. The last pane stays. */
+export function closePane(): void {
+  const s = useUi.getState();
+  const tree = removeLeaf(s.tree, s.focused);
+  if (tree == null) {
+    notify(
+      `the last pane stays · ${hint("pane_menu", s.keys)} changes it to another view`,
+    );
+    return;
+  }
+  setLayout(tree);
 }

@@ -806,3 +806,60 @@ a {
   background: color-mix(in srgb, var(--state-input) 25%, transparent);
   color: var(--fg);
 }
+
+/* the pane menu (ctrl+p): a short list over the board, filtered by typing */
+.menu-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 64px;
+  background: rgb(0 0 0 / 25%);
+}
+.menu {
+  width: 520px;
+  max-width: 90%;
+  max-height: 70%;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 40%);
+  padding: 8px;
+}
+.menu-heading {
+  padding: 2px 4px 6px;
+}
+.menu-filter {
+  font: inherit;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  background: var(--panel-2);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+.menu-items {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow: auto;
+}
+.menu-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 6px;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.menu-items li.selected {
+  background: var(--panel-2);
+  outline: 1px solid var(--accent);
+}
+.menu-items li .dim {
+  text-align: right;
+}

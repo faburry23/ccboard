@@ -34,6 +34,13 @@
 - [x] 4.2 notifications per additions 2.2 (option a; none while the window is visible and
   focused; one per call id or question; state and pane name only). Built; the owner's check
   is under 4.2 below.
+- [x] Additions 6: the pane menu (`Ctrl+p`: add, change to, move, close, zoom, save/load/reset
+  layout, keys) and close pane (`Ctrl+w`), as the reference has them. Owner, 2026-11-29. Not
+  checked in a browser or the app yet (owner, or a Chrome check next session).
+- [ ] Owner question: keyboard resize (reference `ctrl+alt+arrows`, 5 % steps)? PLAN 3.4
+  reserves arrows with modifiers; dividers are dragged today.
+- [ ] Owner question: should the pane menu also open with the mouse (a button or a right-click
+  on the pane title)? The reference is keyboard only.
 - [ ] Owner question: should an unverified claim notify too? PLAN 3.7 lists it; additions 2.2
   names danger and secret only, so claims send none for now.
 - [x] `docs/LOG_FORMAT.md` line 311: dropped "the iPad monitor a note in the title".
@@ -79,6 +86,9 @@
   None while the board window is in front. macOS asks once to allow notifications. Also: a
   click on a notification brings the app forward (does it show a window hidden in the tray?);
   a link in the web pane opens the system browser; an export (`e`) opens a save dialog.
+  Owner, 2026-11-29: the built app (`make build`) posts them; `make dev` posts none, because the
+  plugin sends as Terminal.app in a dev build (tauri-plugin-notification 2.8.1, desktop.rs:520).
+  Seen so far: "Claude finished" arrives in Notification Center.
 - [ ] 4.3 Web panes (M; spike first, 2 hours: can a child webview be placed over a leaf and
   follow resizes on macOS with Tauri 2's `unstable` feature?). Do: on yes, a child webview
   shown and hidden with its leaf; on no, an always-on-top window and a Decisions-log line. URL

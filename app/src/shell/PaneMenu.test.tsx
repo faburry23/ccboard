@@ -1,0 +1,168 @@
+// The pane menu (ctrl+p) and close pane (ctrl+w), as the reference has them
+// (additions.md 6): add a pane on a side, change a pane's view, move it, close it, zoom,
+// save, load and reset layouts.
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
+
+import frames from "../../../tests/fixtures/frames/mixed.json";
+import { PRESETS, leaves } from "../layout/tree";
+import { useNotice } from "../lib/notice";
+import { useBoard } from "../store/store";
+import type { ClientFrame, ServerFrame } from "../store/types";
+import { useUi } from "../store/ui";
+import { reset } from "../test/board";
+import { attach } from "../transport/connect";
+import { FakeTransport } from "../transport/fake";
+import { BoardContext } from "./context";
+import { Shell } from "./Shell";
+
+afterEach(reset);
+
+function board() {
+  const sent: ClientFrame[] = [];
+  const t = new FakeTransport(frames as ServerFrame[]);
+  attach(t);
+  t.connect();
+  useUi.setState({ tree: PRESETS.two, focused: "f" }); // commands | diffs
+  render(
+    <BoardContext.Provider
+      value={{
+        send: (f) => void sent.push(f),
+        copy: () => {},
+        history: async () => [],
+      }}
+    >
+      <Shell />
+    </BoardContext.Provider>,
+  );
+  return { t, sent };
+}
+const key = (k: string, extra: object = {}) =>
+  act(() => void fireEvent.keyDown(window, { key: k, ...extra }));
+const menu = () => screen.queryByRole("dialog", { name: "Pane menu" });
+const views = () => leaves(useUi.getState().tree).map((l) => l.leaf.view);
+const pick = (label: string) =>
+  act(() => void fireEvent.click(screen.getByText(label)));
+const typed = (text: string) =>
+  fireEvent.change(screen.getByLabelText("menu filter"), {
+    target: { value: text },
+  });
+const enter = () =>
+  act(
+    () =>
+      void fireEvent.keyDown(document.activeElement ?? window, {
+        key: "Enter",
+      }),
+  );
+
+test("ctrl+p opens the menu; add a pane on a side, then change its view", () => {
+  board();
+  key("p", { ctrlKey: true });
+  expect(menu()).toBeTruthy();
+  // the first step lists the actions with their keys
+  expect(screen.getByText("Close pane").nextSibling?.textContent).toBe(
+    "remove the focused pane (Ctrl+w)",
+  );
+  typed("add");
+  enter(); // the highlighted action
+  pick("down");
+  // the second step starts with an empty filter; Enter takes the highlighted item
+  expect(screen.getAllByRole("option").length).toBeGreaterThan(5);
+  typed("tod");
+  expect(screen.getByRole("option").textContent).toContain("todos");
+  enter();
+  expect(menu()).toBeNull();
+  expect(views()).toEqual(["commands", "todos", "diffs"]);
+  expect(useUi.getState().focused).toBe("fs"); // the new pane has the focus
+  key("p", { ctrlKey: true });
+  pick("Change pane to…");
+  expect(screen.queryByText("todos")).toBeNull(); // not the view it shows
+  pick("messages");
+  expect(views()).toEqual(["commands", "messages", "diffs"]);
+  expect(useUi.getState().focused).toBe("fs");
+});
+
+test("move swaps with the neighbour, or says there is none", () => {
+  board();
+  key("p", { ctrlKey: true });
+  pick("Move pane…");
+  pick("left");
+  expect(useNotice.getState()?.text).toBe("no pane left of this one");
+  expect(menu()).toBeTruthy(); // still open: pick another direction
+  pick("right");
+  expect(views()).toEqual(["diffs", "commands"]);
+  expect(useUi.getState().focused).toBe("s"); // the pane went right
+});
+
+test("ctrl+w closes the focused pane; the last pane stays; Escape closes the menu", () => {
+  board();
+  key("w", { ctrlKey: true });
+  expect(views()).toEqual(["diffs"]);
+  key("w", { ctrlKey: true });
+  expect(views()).toEqual(["diffs"]);
+  expect(useNotice.getState()?.text).toContain("the last pane stays");
+  key("p", { ctrlKey: true });
+  pick("Add pane…");
+  // Escape in the filter box goes back one step; from the first step it closes
+  const esc = () =>
+    act(
+      () => void fireEvent.keyDown(document.activeElement!, { key: "Escape" }),
+    );
+  esc();
+  expect(screen.getByText("Add pane…")).toBeTruthy();
+  esc();
+  expect(menu()).toBeNull();
+  // Escape anywhere else closes it too
+  key("p", { ctrlKey: true });
+  key("Escape");
+  expect(menu()).toBeNull();
+});
+
+test("save, load and reset layouts through the server", () => {
+  const { t, sent } = board();
+  key("p", { ctrlKey: true });
+  expect(sent.filter((f) => f.type === "layouts_list")).toHaveLength(1);
+  pick("Save layout as…");
+  fireEvent.change(screen.getByLabelText("layout name"), {
+    target: { value: "my work/day" },
+  });
+  enter();
+  expect(sent.pop()).toEqual({
+    type: "layout_put",
+    name: "my-work-day",
+    tree: PRESETS.two,
+  });
+  expect(useUi.getState().layoutName).toBe("my-work-day");
+  expect(useNotice.getState()?.text).toBe("layout saved as my-work-day");
+  // loading lists the saved names first, then the presets
+  act(() => t.push({ type: "layouts", names: ["my-work-day"] }));
+  key("p", { ctrlKey: true });
+  pick("Load layout…");
+  expect(
+    screen.getAllByRole("option").map((o) => o.firstChild?.textContent),
+  ).toEqual([
+    "my-work-day",
+    "one",
+    "two",
+    "four",
+    "eight",
+    "twelve",
+    "default",
+  ]);
+  pick("my-work-day");
+  expect(sent.pop()).toEqual({ type: "layout_get", name: "my-work-day" });
+  act(() =>
+    t.push({ type: "layout", name: "my-work-day", tree: PRESETS.four }),
+  );
+  expect(views()).toEqual(["commands", "diffs", "messages", "todos"]);
+  expect(useUi.getState().layoutName).toBe("my-work-day");
+  // a preset needs no server
+  key("p", { ctrlKey: true });
+  pick("Load layout…");
+  pick("one");
+  expect(views()).toEqual(["commands"]);
+  key("p", { ctrlKey: true });
+  pick("Reset layout");
+  expect(useUi.getState().tree).toEqual(PRESETS.default);
+  expect(useBoard.getState().layouts).toEqual(["my-work-day"]);
+});
