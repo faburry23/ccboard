@@ -12,6 +12,7 @@ import { useBoard } from "../store/store";
 import type { ClientFrame } from "../store/types";
 import { toggleZoom, useUi } from "../store/ui";
 import { useBoardApi } from "./context";
+import { ReplayBar, Screens, applySettings } from "./Screens";
 import { Strip } from "./Strip";
 
 function moveTurn(step: number, send: (f: ClientFrame) => void): void {
@@ -70,7 +71,8 @@ export function boardKey(
       toggleZoom();
       return true;
     case "back":
-      if (ui.zoomed != null) useUi.setState({ zoomed: null });
+      if (ui.screen != null) useUi.setState({ screen: null });
+      else if (ui.zoomed != null) useUi.setState({ zoomed: null });
       else useUi.setState({ filters: { ...ui.filters, [ui.focused]: "" } });
       return true;
     case "prev_turn":
@@ -78,6 +80,11 @@ export function boardKey(
       return true;
     case "next_turn":
       moveTurn(1, send);
+      return true;
+    case "settings":
+    case "sessions":
+    case "export":
+      useUi.setState({ screen: ui.screen === action ? null : action });
       return true;
     case "mark":
       toggleMark(send);
@@ -129,7 +136,12 @@ export function Shell({
     if (connection !== "open") return;
     setLayoutRead(false);
     api.send({ type: "layout_get", name: "last" });
+    api.send({ type: "settings_get" });
+    // a new connection subscribes to the live session again
+    useBoard.setState({ replaying: null });
   }, [api, connection]);
+  const settings = useBoard((s) => s.settings);
+  useEffect(() => applySettings(settings), [settings]);
   useEffect(() => {
     // the session's bookmarks (turns stars them; b and B use them) and notes
     if (sessionId && connection === "open") {
@@ -174,11 +186,10 @@ export function Shell({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA")
-      )
-        return;
+      const typing =
+        target != null &&
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+      if (typing && !(e.key === "Escape" && useUi.getState().screen)) return;
       const ui = useUi.getState();
       const view =
         leaves(ui.tree).find((l) => l.path === ui.focused)?.leaf.view ?? null;
@@ -203,7 +214,9 @@ export function Shell({
   return (
     <div className="shell">
       <Strip />
+      <ReplayBar />
       <Board sizes={sizes} />
+      <Screens />
     </div>
   );
 }

@@ -49,6 +49,17 @@ export interface BoardState {
   marks: number[];
   settings: Record<string, unknown>;
   layouts: string[];
+  /** The archived sessions (reply to `sessions`). */
+  sessions: unknown[];
+  /** The newest export (reply to `export`), waiting to be saved. */
+  exported: {
+    session: string;
+    format: string;
+    name: string;
+    content: string;
+  } | null;
+  /** An archived session being replayed instead of the live one. */
+  replaying: { session: string; speed: number } | null;
   /** The newest `file_history` reply. */
   fileHistory: { path: string; rows: unknown[] } | null;
   layout: { name: string; tree: unknown } | null;
@@ -79,6 +90,9 @@ export const initialState = (): BoardState => ({
   settings: {},
   layouts: [],
   fileHistory: null,
+  sessions: [],
+  exported: null,
+  replaying: null,
   layout: null,
   system: null,
   systemHistory: [],

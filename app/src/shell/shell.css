@@ -687,3 +687,64 @@ a {
 .history-table th {
   color: var(--fg-muted);
 }
+.shell {
+  position: relative;
+}
+.screen {
+  position: absolute;
+  inset: 48px 24px 24px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 40%);
+}
+.screen-title {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: var(--panel-2);
+}
+.screen-body {
+  padding: 12px;
+  overflow: auto;
+}
+.screen-body th {
+  text-align: left;
+  font-weight: normal;
+  padding-right: 12px;
+  color: var(--fg-muted);
+}
+.screen button,
+.screen select,
+.screen input {
+  font: inherit;
+  background: var(--panel-2);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+.sessions-table {
+  margin-top: 8px;
+  border-collapse: collapse;
+  width: 100%;
+}
+.sessions-table tbody tr {
+  cursor: pointer;
+}
+.sessions-table tbody tr:hover {
+  background: var(--panel-2);
+}
+.sessions-table td,
+.sessions-table th {
+  padding: 1px 8px 1px 0;
+}
+.keys-editor table td {
+  padding: 1px 8px 1px 0;
+}
+.replay-bar {
+  padding: 2px 12px;
+  background: var(--panel-2);
+  color: var(--state-input);
+}

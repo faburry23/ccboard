@@ -908,7 +908,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   **timeline**, **context**, **system**, **notes** (editor, autosave through
   `notes_set`, timestamped entries, bookmarks listed), **history**.
   **Done when:** as 3.4.
-- [ ] **3.6 Settings, sessions, export screens** (M)
+- [x] **3.6 Settings, sessions, export screens** (M)
   **Do:** section 3.6 screens; the keys editor inside settings.
   **Look at:** `ref:src/ccview/ui/keysmenu.py`, `ref:src/ccview/sessions.py`.
   **Test:** changing a key updates a hint; a refused clash shows its reason; the

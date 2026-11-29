@@ -359,11 +359,17 @@ test("the saved layout is asked for once connected, and never overwritten before
       </BoardContext.Provider>,
     );
     act(() => void vi.advanceTimersByTime(2000));
-    expect(sent.map((f) => f.type)).toEqual([]); // not connected: nothing sent, nothing saved
+    expect(
+      sent.map((f) => f.type).filter((t) => t.startsWith("layout")),
+    ).toEqual([]); // not connected: nothing sent, nothing saved
     act(() => useBoard.setState({ connection: "open" }));
-    expect(sent.map((f) => f.type)).toEqual(["layout_get"]);
+    expect(
+      sent.map((f) => f.type).filter((t) => t.startsWith("layout")),
+    ).toEqual(["layout_get"]);
     act(() => void vi.advanceTimersByTime(2000));
-    expect(sent.map((f) => f.type)).toEqual(["layout_get"]); // still not read: no save
+    expect(
+      sent.map((f) => f.type).filter((t) => t.startsWith("layout")),
+    ).toEqual(["layout_get"]); // still not read: no save
     const saved = {
       split: "right",
       size: 0.5,

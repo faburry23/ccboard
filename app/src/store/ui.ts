@@ -19,6 +19,8 @@ export interface UiState {
   theme: ThemeChoice;
   density: "comfortable" | "compact";
   windowVisible: boolean;
+  /** The screen over the board, if any (PLAN 3.6). */
+  screen: "settings" | "sessions" | "export" | null;
 }
 
 export const initialUi = (): UiState => ({
@@ -33,6 +35,7 @@ export const initialUi = (): UiState => ({
   theme: "system",
   density: "comfortable",
   windowVisible: true,
+  screen: null,
 });
 
 export const useUi = create<UiState>(() => initialUi());

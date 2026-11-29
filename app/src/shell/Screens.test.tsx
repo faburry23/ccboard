@@ -1,0 +1,167 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import frames from "../../../tests/fixtures/frames/mixed.json";
+import { useBoard } from "../store/store";
+import type { ClientFrame, ServerFrame } from "../store/types";
+import { useUi } from "../store/ui";
+import { reset } from "../test/board";
+import { attach } from "../transport/connect";
+import { FakeTransport } from "../transport/fake";
+import { BoardContext } from "./context";
+import { Shell } from "./Shell";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  reset();
+});
+
+function board() {
+  const sent: ClientFrame[] = [];
+  const t = new FakeTransport(frames as ServerFrame[]);
+  attach(t);
+  t.connect();
+  render(
+    <BoardContext.Provider
+      value={{
+        send: (f) => void sent.push(f),
+        copy: () => {},
+        history: async () => [],
+      }}
+    >
+      <Shell />
+    </BoardContext.Provider>,
+  );
+  return { t, sent };
+}
+const key = (k: string, extra: object = {}) =>
+  act(() => void fireEvent.keyDown(window, { key: k, ...extra }));
+
+test("settings: changing a key updates its hint; a clash is refused with its reason", () => {
+  const { sent } = board();
+  key(",");
+  expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
+  const zoom = () => document.querySelector('[data-key="zoom"] button')!;
+  fireEvent.click(zoom());
+  expect(zoom().textContent).toBe("press a key…");
+  key("q");
+  expect(zoom().textContent).toBe("q");
+  expect(useUi.getState().keys).toEqual({ zoom: "q" });
+  expect(sent.filter((f) => f.type === "settings_put").pop()).toEqual({
+    type: "settings_put",
+    values: { keys: { zoom: "q" } },
+  });
+  // the paused marker's hint follows the follow key
+  fireEvent.click(document.querySelector('[data-key="follow"] button')!);
+  key("x"); // the commands pane's failures-only key: one would hide the other
+  expect(document.querySelector(".keys-why")?.textContent).toContain(
+    "x is failures_only",
+  );
+  expect(useUi.getState().keys).toEqual({ zoom: "q" });
+  key("Escape");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("settings: the theme applies at once and is saved", () => {
+  const { sent } = board();
+  key(",");
+  fireEvent.change(screen.getByLabelText("theme"), {
+    target: { value: "light" },
+  });
+  expect(document.documentElement.dataset.theme).toBe("light");
+  expect(sent.filter((f) => f.type === "settings_put").pop()).toEqual({
+    type: "settings_put",
+    values: { theme: "light" },
+  });
+});
+
+test("sessions: the table filters through the server; a row opens a replay", () => {
+  const { t, sent } = board();
+  key("s");
+  expect(sent.filter((f) => f.type === "sessions").pop()).toEqual({
+    type: "sessions",
+    query: null,
+  });
+  fireEvent.change(screen.getByLabelText("search sessions"), {
+    target: { value: "demo" },
+  });
+  expect(sent.filter((f) => f.type === "sessions").pop()).toEqual({
+    type: "sessions",
+    query: "demo",
+  });
+  act(() =>
+    t.push({
+      type: "sessions",
+      rows: [
+        {
+          id: "abc123456",
+          started: "2026-11-24T10:00:01Z",
+          last_update: null,
+          project: "/Users/dev/demo",
+          title: "Fix the greeting",
+          turns: 3,
+          cost: 0.5,
+          size: 20480,
+        },
+      ],
+    }),
+  );
+  const row = document.querySelector('[data-session="abc123456"]')!;
+  expect(row.textContent).toBe(
+    "2026-11-24 10:00demoFix the greeting3$0.5020.0KB",
+  );
+  fireEvent.click(row);
+  expect(sent.filter((f) => f.type === "replay").pop()).toEqual({
+    type: "replay",
+    sub: "main",
+    session: "abc123456",
+    speed: 10,
+  });
+  expect(document.querySelector(".replay-bar")?.textContent).toContain(
+    "replaying abc12345 at 10×",
+  );
+  fireEvent.click(screen.getByText("back to live"));
+  expect(sent.pop()).toEqual({
+    type: "subscribe",
+    sub: "main",
+    project: null,
+    history: "all",
+  });
+  expect(document.querySelector(".replay-bar")).toBeNull();
+});
+
+test("export: asks the server, then downloads the file in the browser", () => {
+  const { t, sent } = board();
+  const urls: Blob[] = [];
+  URL.createObjectURL = (b: Blob) => (urls.push(b), "blob:x");
+  URL.revokeObjectURL = () => {};
+  const clicks = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe("demo.md");
+    });
+  key("e");
+  fireEvent.change(screen.getByLabelText("format"), {
+    target: { value: "md" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Export" }));
+  const session = useBoard.getState().session!.id;
+  expect(sent.pop()).toEqual({
+    type: "export",
+    session,
+    format: "md",
+    redact: true,
+    full: false,
+  });
+  act(() =>
+    t.push({
+      type: "export",
+      session,
+      format: "md",
+      name: "demo.md",
+      content: "# demo",
+    }),
+  );
+  expect(clicks).toHaveBeenCalledTimes(1);
+  expect(urls.length).toBe(1);
+});

@@ -1,0 +1,455 @@
+// The screens over the board (PLAN 3.6): settings (with the keys editor), sessions
+// (archived sessions, opened as a replay), export. Escape or the key that opened one
+// closes it. They talk to the server through the shell's BoardApi, like the shell.
+import { useEffect, useMemo, useState } from "react";
+
+import {
+  DEFAULT_KEYS,
+  changesToStore,
+  clash,
+  current,
+  keyName,
+  shown,
+} from "../lib/keys";
+import { money, parseTs, size } from "../lib/format";
+import type { ThemeChoice } from "../lib/theme";
+import { useBoard } from "../store/store";
+import { useUi } from "../store/ui";
+import { useBoardApi } from "./context";
+
+/** PLAN section 12: the settings and their defaults. */
+export const DEFAULTS: Record<string, unknown> = {
+  theme: "system",
+  density: "comfortable",
+  follow_again_seconds: 20,
+  "notify.approval": true,
+  "notify.question": true,
+  "notify.finished": true,
+  "notify.finding": true,
+  launch_at_login: false,
+  recording: true,
+  archive_days: 90,
+  archive_max_mb: 2000,
+  keys: {},
+};
+
+/** A setting's value now: what the server holds, else the default. */
+export function setting<T>(values: Record<string, unknown>, key: string): T {
+  return (key in values ? values[key] : DEFAULTS[key]) as T;
+}
+
+/** The board's own settings applied to the page (theme, density, follow, keys). */
+export function applySettings(values: Record<string, unknown>): void {
+  useUi.setState({
+    theme: setting<ThemeChoice>(values, "theme"),
+    density: setting<"comfortable" | "compact">(values, "density"),
+    followAgainSeconds: Number(setting(values, "follow_again_seconds")) || 20,
+    keys: (setting<Record<string, string>>(values, "keys") ?? {}) as Record<
+      string,
+      string
+    >,
+  });
+}
+
+function useSave() {
+  const api = useBoardApi();
+  return (values: Record<string, unknown>) =>
+    api.send({ type: "settings_put", values });
+}
+
+function KeysEditor() {
+  const keys = useUi((s) => s.keys);
+  const save = useSave();
+  const [waiting, setWaiting] = useState<string | null>(null);
+  const [why, setWhy] = useState<string | null>(null);
+  useEffect(() => {
+    if (!waiting) return;
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") {
+        setWaiting(null);
+        return;
+      }
+      if (["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
+      const name = keyName(e);
+      const reason = clash(waiting, name, keys);
+      if (reason) {
+        setWhy(reason);
+      } else {
+        const next = changesToStore({ ...keys, [waiting]: name });
+        useUi.setState({ keys: next });
+        save({ keys: next });
+        setWhy(null);
+      }
+      setWaiting(null);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [waiting, keys, save]);
+  return (
+    <div className="keys-editor">
+      <h3>Keys</h3>
+      {why ? <div className="status-error keys-why">{why}</div> : null}
+      <table>
+        <tbody>
+          {DEFAULT_KEYS.map((d) => (
+            <tr key={d.id} data-key={d.id}>
+              <td>{d.what}</td>
+              <td className="dim">{d.scope}</td>
+              <td>
+                {d.fixed ? (
+                  <kbd>{shown(current(d.id, keys))}</kbd>
+                ) : (
+                  <button type="button" onClick={() => setWaiting(d.id)}>
+                    {waiting === d.id
+                      ? "press a key…"
+                      : shown(current(d.id, keys))}
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Settings() {
+  const values = useBoard((s) => s.settings);
+  const save = useSave();
+  const set = (key: string, value: unknown) => {
+    const next = { ...values, [key]: value };
+    applySettings(next);
+    useBoard.setState({ settings: next });
+    save({ [key]: value });
+  };
+  const choice = (key: string, options: string[]) => (
+    <select
+      value={String(setting(values, key))}
+      onChange={(e) => set(key, e.target.value)}
+      aria-label={key}
+    >
+      {options.map((o) => (
+        <option key={o}>{o}</option>
+      ))}
+    </select>
+  );
+  const toggle = (key: string) => (
+    <input
+      type="checkbox"
+      aria-label={key}
+      checked={Boolean(setting(values, key))}
+      onChange={(e) => set(key, e.target.checked)}
+    />
+  );
+  const number = (key: string) => (
+    <input
+      type="number"
+      aria-label={key}
+      value={Number(setting(values, key))}
+      onChange={(e) => set(key, Number(e.target.value))}
+    />
+  );
+  return (
+    <div className="screen-body settings">
+      <table>
+        <tbody>
+          <tr>
+            <th>Theme</th>
+            <td>{choice("theme", ["system", "dark", "light"])}</td>
+          </tr>
+          <tr>
+            <th>Density</th>
+            <td>{choice("density", ["comfortable", "compact"])}</td>
+          </tr>
+          <tr>
+            <th>Follow again after (s)</th>
+            <td>{number("follow_again_seconds")}</td>
+          </tr>
+          <tr>
+            <th>Notify: needs approval</th>
+            <td>{toggle("notify.approval")}</td>
+          </tr>
+          <tr>
+            <th>Notify: a question</th>
+            <td>{toggle("notify.question")}</td>
+          </tr>
+          <tr>
+            <th>Notify: finished</th>
+            <td>{toggle("notify.finished")}</td>
+          </tr>
+          <tr>
+            <th>Notify: a finding</th>
+            <td>{toggle("notify.finding")}</td>
+          </tr>
+          <tr>
+            <th>Launch at login (desktop app)</th>
+            <td>{toggle("launch_at_login")}</td>
+          </tr>
+          <tr>
+            <th>Recording (archive and index)</th>
+            <td>{toggle("recording")}</td>
+          </tr>
+          <tr>
+            <th>Keep the archive (days)</th>
+            <td>{number("archive_days")}</td>
+          </tr>
+          <tr>
+            <th>Keep the archive (MB)</th>
+            <td>{number("archive_max_mb")}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="dim">
+        Saved now, used later: notifications and launch at login act in the
+        desktop app (phase 4). Recording and the archive limits are stored but
+        not read yet: today the server takes <code>--no-record</code> and{" "}
+        <code>ccboard clean</code> takes <code>--archive-days</code> and{" "}
+        <code>--archive-max-mb</code>.
+      </p>
+      <KeysEditor />
+    </div>
+  );
+}
+
+interface SessionRow {
+  id: string;
+  started: string | null;
+  last_update: string | null;
+  project: string | null;
+  title: string | null;
+  turns: number;
+  cost: number | null;
+  size: number;
+}
+
+export const SPEEDS = [1, 2, 10, 60, 0];
+
+function Sessions() {
+  const api = useBoardApi();
+  const rows = useBoard((s) => s.sessions as SessionRow[]);
+  const [query, setQuery] = useState("");
+  const [speed, setSpeed] = useState(10);
+  useEffect(() => {
+    api.send({ type: "sessions", query: query || null });
+  }, [api, query]);
+  const open = (id: string) => {
+    api.send({ type: "replay", sub: "main", session: id, speed });
+    useBoard.setState({ replaying: { session: id, speed } });
+    useUi.setState({ screen: null });
+  };
+  return (
+    <div className="screen-body sessions">
+      <div className="sessions-bar">
+        <input
+          autoFocus
+          aria-label="search sessions"
+          placeholder="search: project or title"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />{" "}
+        replay at{" "}
+        <select
+          aria-label="speed"
+          value={speed}
+          onChange={(e) => setSpeed(Number(e.target.value))}
+        >
+          {SPEEDS.map((s) => (
+            <option key={s} value={s}>
+              {s === 0 ? "at once" : `${s}×`}
+            </option>
+          ))}
+        </select>
+      </div>
+      <table className="sessions-table">
+        <thead>
+          <tr>
+            <th>date</th>
+            <th>project</th>
+            <th>title</th>
+            <th>turns</th>
+            <th>cost</th>
+            <th>size</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} data-session={r.id} onClick={() => open(r.id)}>
+              <td>
+                {r.started
+                  ? new Date(parseTs(r.started) ?? 0)
+                      .toISOString()
+                      .slice(0, 16)
+                      .replace("T", " ")
+                  : ""}
+              </td>
+              <td>{(r.project ?? "").split("/").filter(Boolean).pop()}</td>
+              <td>{r.title ?? ""}</td>
+              <td>{r.turns}</td>
+              <td>{money(r.cost)}</td>
+              <td>{size(r.size)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length === 0 ? (
+        <div className="dim">No archived sessions match.</div>
+      ) : null}
+    </div>
+  );
+}
+
+export const FORMATS = ["md", "html", "json", "review"];
+
+/** Hand `content` to the browser as a file download. */
+export function download(name: string, content: string): void {
+  const url = URL.createObjectURL(
+    new Blob([content], { type: "text/plain;charset=utf-8" }),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function Export() {
+  const api = useBoardApi();
+  const session = useBoard((s) => s.session?.id ?? null);
+  const exported = useBoard((s) => s.exported);
+  const [format, setFormat] = useState("md");
+  const [redact, setRedact] = useState(true);
+  const [full, setFull] = useState(false);
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    if (!asked || !exported || exported.session !== session) return;
+    download(exported.name, exported.content);
+    useBoard.setState({ exported: null });
+    setAsked(false);
+  }, [asked, exported, session]);
+  if (!session)
+    return <div className="screen-body dim">No session to export.</div>;
+  return (
+    <div className="screen-body export">
+      <table>
+        <tbody>
+          <tr>
+            <th>Format</th>
+            <td>
+              <select
+                aria-label="format"
+                value={format}
+                onChange={(e) => setFormat(e.target.value)}
+              >
+                {FORMATS.map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <th>Redact secrets</th>
+            <td>
+              <input
+                type="checkbox"
+                aria-label="redact"
+                checked={redact}
+                onChange={(e) => setRedact(e.target.checked)}
+              />
+            </td>
+          </tr>
+          <tr>
+            <th>Full outputs</th>
+            <td>
+              <input
+                type="checkbox"
+                aria-label="full"
+                checked={full}
+                onChange={(e) => setFull(e.target.checked)}
+              />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      {!redact ? (
+        <p className="status-input">
+          Without redaction the file may hold secrets from command output.
+        </p>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => {
+          setAsked(true);
+          api.send({ type: "export", session, format, redact, full });
+        }}
+      >
+        {asked ? "exporting…" : "Export"}
+      </button>
+    </div>
+  );
+}
+
+const TITLES = { settings: "Settings", sessions: "Sessions", export: "Export" };
+
+/** The open screen, over the board. */
+export function Screens() {
+  const screen = useUi((s) => s.screen);
+  const body = useMemo(
+    () =>
+      screen === "settings" ? (
+        <Settings />
+      ) : screen === "sessions" ? (
+        <Sessions />
+      ) : screen === "export" ? (
+        <Export />
+      ) : null,
+    [screen],
+  );
+  if (!screen) return null;
+  return (
+    <div className="screen" role="dialog" aria-label={TITLES[screen]}>
+      <header className="screen-title">
+        <strong>{TITLES[screen]}</strong>
+        <button
+          type="button"
+          className="screen-close"
+          onClick={() => useUi.setState({ screen: null })}
+        >
+          Esc · close
+        </button>
+      </header>
+      {body}
+    </div>
+  );
+}
+
+/** "replaying <id> at 10× · back to live" while a replay is on the board. */
+export function ReplayBar() {
+  const api = useBoardApi();
+  const replaying = useBoard((s) => s.replaying);
+  if (!replaying) return null;
+  return (
+    <div className="replay-bar">
+      ⟲ replaying {replaying.session.slice(0, 8)} at{" "}
+      {replaying.speed === 0 ? "full speed" : `${replaying.speed}×`} · read-only{" "}
+      <button
+        type="button"
+        onClick={() => {
+          api.send({
+            type: "subscribe",
+            sub: "main",
+            project: null,
+            history: "all",
+          });
+          useBoard.setState({ replaying: null });
+        }}
+      >
+        back to live
+      </button>
+    </div>
+  );
+}
