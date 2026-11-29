@@ -13,4 +13,5 @@ import "./tasks";
 import "./git";
 import "./timeline";
 import "./context";
+import "./system";
 import "./messages";

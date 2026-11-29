@@ -10,7 +10,7 @@ export interface PaneManifest {
   title: string;
   kind: "passive" | "active";
   /** The store slices the pane reads. */
-  slices: (SliceName | "status" | "events" | "session")[];
+  slices: (SliceName | "status" | "events" | "session" | "system")[];
   /** Show the tile when the leaf is smaller than this (CSS px). */
   tileThreshold: { w: number; h: number };
   keys: KeyDef[];

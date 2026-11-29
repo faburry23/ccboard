@@ -605,3 +605,24 @@ a {
   padding-left: 12px;
   overflow-wrap: anywhere;
 }
+.sys-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sys-row .gauge,
+.sys-row .sparkline {
+  flex: 1 1 auto;
+}
+.sys-label {
+  width: 7ch;
+  color: var(--fg-muted);
+}
+.sys-sub {
+  margin-top: 8px;
+}
+.sys-cores {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 4px;
+}

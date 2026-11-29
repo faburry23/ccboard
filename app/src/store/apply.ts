@@ -1,5 +1,5 @@
 // What each frame does to the store. Pure: (state, frame) → the fields that change.
-import { EVENTS_MAX, type BoardState } from "./store";
+import { EVENTS_MAX, SYSTEM_MAX, type BoardState } from "./store";
 import { applyDelta, fromSnapshot } from "./slices";
 import {
   SLICES,
@@ -119,7 +119,12 @@ export function applyFrame(
     case "skipped":
       return { ...touched, skipped: f.counts };
     case "system":
-      return { ...touched, system: f.sample };
+      return {
+        ...touched,
+        system: f.sample,
+        systemHistory: [...s.systemHistory, f.sample].slice(-SYSTEM_MAX),
+        changed: { ...s.changed, system: now },
+      };
     case "notes":
       return { ...touched, notes: f.text };
     case "marks":

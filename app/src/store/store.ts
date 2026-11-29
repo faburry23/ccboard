@@ -6,6 +6,9 @@ import { create } from "zustand";
 import type { BoardEvent, SessionInfo, SliceName, Status } from "./types";
 import type { SliceValue } from "./slices";
 
+/** System samples kept (one a second while a pane shows them). */
+export const SYSTEM_MAX = 120;
+
 /** Events kept in memory; older ones are fetched again through `history`. */
 export const EVENTS_MAX = 5000;
 
@@ -48,6 +51,8 @@ export interface BoardState {
   layouts: string[];
   layout: { name: string; tree: unknown } | null;
   system: Record<string, unknown> | null;
+  /** The newest system samples, oldest first (for sparklines). */
+  systemHistory: Record<string, unknown>[];
   errors: { code: string; message: string }[];
 }
 
@@ -73,6 +78,7 @@ export const initialState = (): BoardState => ({
   layouts: [],
   layout: null,
   system: null,
+  systemHistory: [],
   errors: [],
 });
 

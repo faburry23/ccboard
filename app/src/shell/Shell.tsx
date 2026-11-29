@@ -1,11 +1,12 @@
 // The whole window: the strip, the board, the board's keys, and saving the layout.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Board } from "../layout/Board";
 import { leaves, neighbour, parse } from "../layout/tree";
 import { actionFor, keyName } from "../lib/keys";
 import { sendPaneKey } from "../lib/paneKeys";
 import { applyTheme } from "../lib/theme";
+import { PANES } from "../panes/registry";
 import { entries } from "../store/slices";
 import { useBoard } from "../store/store";
 import type { ClientFrame } from "../store/types";
@@ -134,6 +135,26 @@ export function Shell({
     if (sessionId && connection === "open")
       api.send({ type: "marks_get", sub: "main" });
   }, [api, sessionId, connection]);
+  // system samples only while a pane that shows them is on screen (PLAN 2.2)
+  const zoomed = useUi((s) => s.zoomed);
+  const windowVisible = useUi((s) => s.windowVisible);
+  const wantSystem =
+    windowVisible &&
+    leaves(tree).some(
+      ({ path, leaf }) =>
+        (zoomed == null || zoomed === path) &&
+        (PANES[leaf.view]?.manifest.slices.includes("system") ?? false),
+    );
+  const systemOn = useRef(false); // what the server was told on this connection
+  useEffect(() => {
+    if (connection !== "open") {
+      systemOn.current = false;
+      return;
+    }
+    if (wantSystem === systemOn.current) return;
+    systemOn.current = wantSystem;
+    api.send({ type: wantSystem ? "system_on" : "system_off", sub: "main" });
+  }, [api, connection, wantSystem]);
   useEffect(() => {
     if (layoutRead || layout?.name !== "last") return;
     setLayoutRead(true);

@@ -1,0 +1,90 @@
+import { act } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
+
+import { BoardContext } from "../../shell/context";
+import { Shell } from "../../shell/Shell";
+import { useBoard } from "../../store/store";
+import type { ServerFrame } from "../../store/types";
+import { useUi } from "../../store/ui";
+import { FULL, TILE, reset, showPane, texts } from "../../test/board";
+import { render } from "@testing-library/react";
+
+afterEach(reset);
+
+// the sample's shape (crates/core/src/protocol/system.rs)
+const sample = (load: number): ServerFrame => ({
+  type: "system",
+  sub: "main",
+  sample: {
+    cpu_per_core: [20, 40, 60, 80],
+    mem: { used: 8 * 1024 ** 3, total: 16 * 1024 ** 3 },
+    swap: { used: 0, total: 2 * 1024 ** 3 },
+    load: [load, 1.5, 1.2],
+    claude: { cpu: 12.5, rss: 300 * 1024 ** 2 },
+  },
+});
+
+test("tile: CPU and memory gauges, Claude's CPU and memory", () => {
+  const t = showPane("system", TILE);
+  expect(document.querySelector(".pane-body")?.textContent).toContain(
+    "waiting",
+  );
+  act(() => t.push(sample(2)));
+  expect(
+    texts(".system-tile .sys-row").map((t) => t.replace(/\s+/g, " ")),
+  ).toEqual(["CPU 50 %", "memory 8.0GB / 16.0GB", "claude 13 % CPU · 300.0MB"]);
+  expect(
+    Array.from(document.querySelectorAll(".system-tile .gauge")).map((g) =>
+      g.getAttribute("aria-label"),
+    ),
+  ).toEqual(["50 %", "50 %"]);
+});
+
+test("full: per core, swap, load and the history", () => {
+  const t = showPane("system", FULL);
+  act(() => t.push(sample(2)));
+  act(() => t.push(sample(3)));
+  expect(document.querySelectorAll(".sys-core").length).toBe(4);
+  expect(document.querySelector(".system-full")?.textContent).toContain(
+    "3.00  1.50  1.20",
+  );
+  expect(document.querySelector(".system-full")?.textContent).toContain(
+    "last 2 s",
+  );
+  expect(useBoard.getState().systemHistory.length).toBe(2);
+});
+
+test("samples are asked for only while a system pane is on screen", () => {
+  const sent: string[] = [];
+  useUi.setState({
+    tree: {
+      split: "right",
+      size: 0.5,
+      first: { view: "commands" },
+      second: { view: "system" },
+    },
+    focused: "f",
+  });
+  render(
+    <BoardContext.Provider
+      value={{
+        send: (f) => void sent.push(f.type),
+        copy: () => {},
+        history: async () => [],
+      }}
+    >
+      <Shell />
+    </BoardContext.Provider>,
+  );
+  act(() => useBoard.setState({ connection: "open" }));
+  expect(sent.filter((x) => x.startsWith("system"))).toEqual(["system_on"]);
+  act(() => useUi.setState({ zoomed: "f" })); // the system pane is zoomed away
+  act(() => useUi.setState({ zoomed: null }));
+  act(() => useUi.setState({ windowVisible: false }));
+  expect(sent.filter((x) => x.startsWith("system"))).toEqual([
+    "system_on",
+    "system_off",
+    "system_on",
+    "system_off",
+  ]);
+});
