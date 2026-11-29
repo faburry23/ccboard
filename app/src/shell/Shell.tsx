@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { Board } from "../layout/Board";
 import { leaves, neighbour, parse } from "../layout/tree";
-import { actionFor, keyName } from "../lib/keys";
+import { actionFor, hint, keyName } from "../lib/keys";
+import { notify } from "../lib/notice";
 import { sendPaneKey } from "../lib/paneKeys";
 import { applyTheme } from "../lib/theme";
 import { PANES } from "../panes/registry";
@@ -33,12 +34,19 @@ function toggleMark(send: (f: ClientFrame) => void): void {
     : [...s.marks, turn].sort((a, b) => a - b);
   useBoard.setState({ marks: turns });
   send({ type: "marks_set", sub: "main", turns });
+  notify(
+    `${turns.includes(turn) ? "bookmarked" : "bookmark removed"}: turn ${turn}`,
+  );
 }
 
 /** `B`: select the next bookmarked turn (after the selection, wrapping). */
 function nextMark(send: (f: ClientFrame) => void): void {
   const { marks, selection } = useBoard.getState();
-  if (marks.length === 0) return;
+  if (marks.length === 0) {
+    const keys = useUi.getState().keys;
+    notify(`no bookmarks yet: ${hint("mark", keys)} marks the selected turn`);
+    return;
+  }
   const cur = selection?.turn ?? 0;
   const turn = marks.find((t) => t > cur) ?? marks[0];
   useBoard.setState({ selection: { turn, origin: "here" } });

@@ -3,6 +3,7 @@
 // nothing moves unless Claude is working.
 import { useEffect, useState } from "react";
 
+import { useCurrentNotice } from "../lib/notice";
 import { entries } from "../store/slices";
 import { useBoard } from "../store/store";
 import type { LiveState } from "../store/types";
@@ -29,6 +30,7 @@ export function Strip() {
   const session = useBoard((s) => s.session);
   const meta = useBoard((s) => s.meta);
   const none = useBoard((s) => s.none);
+  const notice = useCurrentNotice();
   const lastTurn = useBoard((s) =>
     Math.max(
       0,
@@ -80,6 +82,7 @@ export function Strip() {
           {lastUpdate ? ` · last update ${elapsed(lastUpdate, now)} ago` : ""}
         </span>
       ) : null}
+      {notice ? <span className="strip-notice">{notice}</span> : null}
       <span className="strip-where">
         {none
           ? "No Claude Code session found in a project yet. Run `ccboard init` to install the hook, or start Claude Code."

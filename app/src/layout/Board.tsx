@@ -10,6 +10,7 @@ import {
 
 import { useEdge } from "../lib/edge";
 import { useFollowState } from "../lib/follow";
+import { copied, notify } from "../lib/notice";
 import { hint } from "../lib/keys";
 import { LeafContext, PANE_KEY } from "../lib/paneKeys";
 import { PANES } from "../panes/registry";
@@ -115,7 +116,10 @@ function Leaf({
             zoomed,
             selection,
             select,
-            copy: api.copy,
+            copy: (text: string) => {
+              api.copy(text);
+              notify(copied(text));
+            },
             requestHistory: api.history,
             filter,
             following,

@@ -2,6 +2,7 @@
 import { cleanup, render } from "@testing-library/react";
 
 import frames from "../../../tests/fixtures/frames/mixed.json";
+import { useNotice } from "../lib/notice";
 import { Shell } from "../shell/Shell";
 import { resetBoard } from "../store/store";
 import type { ServerFrame } from "../store/types";
@@ -29,6 +30,7 @@ export function showPane(
 
 export function reset(): void {
   cleanup();
+  useNotice.setState(null, true);
   resetBoard();
   resetUi();
 }

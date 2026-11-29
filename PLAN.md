@@ -123,8 +123,8 @@ If a step seems to need one of these, stop and ask the owner.
 - **Tile or full view.** A pane shows its tile when its leaf is small (below the
   pane's declared threshold) and its full view when the leaf is large. The user does
   not choose; the size does.
-- **Zoom.** Press `z`, double-click a title row, or tap a tile: that pane fills the
-  board as a full view. Press `Esc` or `z`: back, with the board exactly as it was. The
+- **Zoom.** Press `z` or double-click a title row: that pane fills the board as a full
+  view. A click never zooms: it selects (additions.md section 1). Press `Esc` or `z`: back, with the board exactly as it was. The
   other panes kept updating while zoomed.
 - **Selection.** Click an entry (a command, a turn, a file) in any pane: every other
   pane highlights what it has for that turn and scrolls to it if it is in full view.
@@ -1293,6 +1293,10 @@ One line per decision the plan did not make: date, step, decision, why.
   at start. Tray icons are coloured dots drawn by `scripts/tray-icons.py` (a ring when not
   running). The window-state and autostart plugins' files are listed in section 11 and
   docs/SECURITY.md.
+- 2026-11-29 · owner · additions.md settles what the plan named without saying how
+  (selection, zoom, notifications, history on demand, following, bookmarks, tiles, tasks'
+  output); it binds like this plan. A click never zooms (3.2 "tap a tile" withdrawn). Other
+  devices (7.1) are set aside.
 
 ---
 

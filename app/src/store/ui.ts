@@ -3,7 +3,8 @@
 import { create } from "zustand";
 
 import { PRESETS, leaves, type LayoutNode, type Path } from "../layout/tree";
-import type { Changes } from "../lib/keys";
+import { hint, type Changes } from "../lib/keys";
+import { notify } from "../lib/notice";
 import type { ThemeChoice } from "../lib/theme";
 
 export interface UiState {
@@ -46,7 +47,14 @@ export function resetUi(): void {
 
 /** Zoom the focused leaf, or back when one is zoomed. */
 export function toggleZoom(path?: Path): void {
+  const zoom = useUi.getState().zoomed == null;
   useUi.setState((s) => ({
     zoomed: s.zoomed != null ? null : (path ?? s.focused),
+    focused: s.zoomed == null ? (path ?? s.focused) : s.focused,
   }));
+  notify(
+    zoom
+      ? `zoomed · ${hint("zoom", useUi.getState().keys)} shows every pane`
+      : "every pane",
+  );
 }

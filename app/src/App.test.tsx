@@ -8,6 +8,7 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import App from "./App";
+import { useNotice } from "./lib/notice";
 import frames from "../../tests/fixtures/frames/mixed.json";
 import { leaves } from "./layout/tree";
 import { register } from "./panes/registry";
@@ -25,6 +26,7 @@ import type { PaneProps } from "./panes/types";
 
 afterEach(() => {
   cleanup();
+  useNotice.setState(null, true);
   resetBoard();
   resetUi();
   for (const k of Object.keys(PANES)) delete PANES[k];
@@ -412,4 +414,45 @@ test("#sessions in the address opens the sessions screen (the tray's menu)", () 
   });
   expect(useUi.getState().screen).toBe("sessions");
   expect(window.location.hash).toBe("");
+});
+
+test("notices: zoom and copy say what happened, then go after 3 s", () => {
+  vi.useFakeTimers();
+  try {
+    register({
+      ...quiet("commands"),
+      Tile: (p: PaneProps) => (
+        <button type="button" data-testid="cp" onClick={() => p.copy("a\nb")}>
+          copy
+        </button>
+      ),
+    });
+    render(<Shell />);
+    act(() => void fireEvent.keyDown(window, { key: "z" }));
+    expect(screen.getByTestId("strip").textContent).toContain(
+      "zoomed · z shows every pane",
+    );
+    act(() => void fireEvent.keyDown(window, { key: "z" }));
+    expect(screen.getByTestId("strip").textContent).toContain("every pane");
+    act(() => void fireEvent.click(screen.getByTestId("cp")));
+    expect(screen.getByTestId("strip").textContent).toContain("copied 2 lines");
+    act(() => void vi.advanceTimersByTime(3001));
+    expect(screen.getByTestId("strip").textContent).not.toContain("copied");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a click on a tile never zooms; a double-click on its title row does", () => {
+  register(quiet("commands"));
+  render(<Shell />);
+  act(() => void fireEvent.click(screen.getByTestId("commands-tile")));
+  expect(useUi.getState().zoomed).toBeNull();
+  act(
+    () =>
+      void fireEvent.doubleClick(
+        document.querySelector('[data-view="commands"] .pane-title')!,
+      ),
+  );
+  expect(useUi.getState().zoomed).toBe(leaves(useUi.getState().tree)[0].path);
 });

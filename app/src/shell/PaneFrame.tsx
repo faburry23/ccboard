@@ -78,7 +78,6 @@ export function PaneFrame({
       data-view={view}
       data-mode={mode}
       onMouseDown={onFocus}
-      onClick={() => mode === "tile" && module && onTitleDoubleClick?.()}
     >
       <header className="pane-title" onDoubleClick={onTitleDoubleClick}>
         <span className="pane-name">

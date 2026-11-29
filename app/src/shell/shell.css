@@ -42,6 +42,14 @@
   color: var(--state-input);
   font-size: 0.6em;
 }
+.strip-notice {
+  margin-left: auto;
+  font-size: 0.5em;
+  color: var(--accent);
+}
+.strip-notice + .strip-where {
+  margin-left: 12px;
+}
 .strip-where {
   margin-left: auto;
   color: var(--fg-muted);
