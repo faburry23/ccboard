@@ -62,12 +62,15 @@ pub struct CallEntry {
 #[derive(Debug, Serialize)]
 pub struct Calls {
     calls: Keyed<CallEntry>,
+    /// Calls dropped to stay under [`MAX_ENTRIES`] since the session started.
+    dropped: u64,
 }
 
 impl Default for Calls {
     fn default() -> Self {
         Self {
             calls: Keyed::new(MAX_ENTRIES),
+            dropped: 0,
         }
     }
 }
@@ -132,8 +135,9 @@ impl Slice for Calls {
                     sidechain: event.sidechain,
                     ..CallEntry::default()
                 };
-                let dropped = self.calls.push(&c.id, entry.clone());
-                let mut out = removed(Self::NAME, dropped);
+                let gone = self.calls.push(&c.id, entry.clone());
+                self.dropped = self.calls.dropped();
+                let mut out = removed(Self::NAME, gone, self.dropped);
                 out.push(upsert(Self::NAME, &c.id, &entry));
                 out
             }

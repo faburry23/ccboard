@@ -87,5 +87,6 @@ expression: state.diffs.snapshot()
         }
       ]
     }
-  ]
+  ],
+  "dropped": 0
 }

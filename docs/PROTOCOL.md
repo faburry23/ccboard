@@ -31,6 +31,10 @@ in [the event model](../PLAN.md#appendix-a--events).
   `{"op": "upsert", "key": "<entry key>", "value": {...}}`, `{"op": "remove", "key": "..."}`
   or `{"op": "set", "value": {...}}` (the whole slice replaced). The key is a call id, a
   path or a turn number, depending on the slice.
+- The capped list slices (`calls`, `diffs`) keep the newest 5,000 entries. Their snapshot
+  carries `dropped`, the number of entries dropped since the session started, and a
+  `remove` delta from them carries the new total: `{"op": "remove", "key": "...",
+  "dropped": 3}`. The board shows "N older entries not shown" when it is above 0.
 - The frame types are defined in `crates/core/src/protocol/frames.rs`; a test checks
   that the tables below name every one of them.
 

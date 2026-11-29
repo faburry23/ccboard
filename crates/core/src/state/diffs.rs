@@ -58,6 +58,8 @@ fn entries(diffs: Vec<FileDiff>) -> Vec<FileDiffEntry> {
 #[derive(Debug, Serialize)]
 pub struct Diffs {
     diffs: Keyed<DiffEntry>,
+    /// Diffs dropped to stay under [`MAX_ENTRIES`] since the session started.
+    dropped: u64,
     #[serde(skip)]
     calls: HashMap<String, ToolCall>,
 }
@@ -66,6 +68,7 @@ impl Default for Diffs {
     fn default() -> Self {
         Self {
             diffs: Keyed::new(MAX_ENTRIES),
+            dropped: 0,
             calls: HashMap::new(),
         }
     }
@@ -84,7 +87,9 @@ impl Diffs {
 
     fn push(&mut self, entry: DiffEntry) -> Vec<Delta> {
         let id = entry.call_id.clone();
-        let mut out = removed(Self::NAME, self.diffs.push(&id, entry.clone()));
+        let gone = self.diffs.push(&id, entry.clone());
+        self.dropped = self.diffs.dropped();
+        let mut out = removed(Self::NAME, gone, self.dropped);
         out.push(upsert(Self::NAME, &id, &entry));
         out
     }

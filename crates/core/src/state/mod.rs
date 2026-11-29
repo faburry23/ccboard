@@ -30,8 +30,8 @@ use serde_json::Value;
 use crate::adapter::Skipped;
 use crate::model::Event;
 
-/// The most entries a list slice keeps (calls, diffs, ...); older ones are dropped and
-/// fetched again through history when needed.
+/// The most entries a list slice keeps (calls, diffs); older ones are dropped, counted in
+/// the slice's `dropped`, and only the export still has them (additions.md 9.2).
 pub const MAX_ENTRIES: usize = 5_000;
 
 /// One change to a slice, sent to the board as part of a `state` frame.
@@ -59,6 +59,9 @@ pub enum Op {
     Remove {
         /// The entry's key.
         key: String,
+        /// A capped slice: entries dropped since the session started, this one included.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dropped: Option<u64>,
     },
     /// The whole slice was replaced (small slices).
     Set {
@@ -78,11 +81,14 @@ pub fn upsert(slice: &'static str, key: impl ToString, value: &impl Serialize) -
     }
 }
 
-/// Entries dropped.
-pub fn removed(slice: &'static str, keys: Vec<String>) -> Vec<Delta> {
+/// Entries dropped from a capped slice, which has now dropped `total` in all.
+pub fn removed(slice: &'static str, keys: Vec<String>, total: u64) -> Vec<Delta> {
     let remove = |key| Delta {
         slice,
-        op: Op::Remove { key },
+        op: Op::Remove {
+            key,
+            dropped: Some(total),
+        },
     };
     keys.into_iter().map(remove).collect()
 }

@@ -11,6 +11,7 @@ import { usePaneKey } from "../../lib/paneKeys";
 import { isSelected, useJump } from "../../lib/jump";
 import { TurnBar, usePreview } from "../../lib/TurnBar";
 import { notify } from "../../lib/notice";
+import { OlderNote, olderThanKept, tooOld, useDropped } from "../../lib/older";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { useBoard } from "../../store/store";
@@ -247,6 +248,7 @@ const searchText = (d: DiffEntry, call?: Call) =>
 
 function Full(props: PaneProps) {
   const diffs = useDiffs();
+  const dropped = useDropped("diffs");
   const calls = useCallsById();
   const turns = useBoard((s) => s.slices.turns ?? null);
   // every block open or closed (the button), with per-block exceptions (Enter)
@@ -280,8 +282,9 @@ function Full(props: PaneProps) {
     const known = entries<{ turn: number }>(turns).some(
       (t) => t.turn === sel?.turn,
     );
-    if (missing && sel && props.visible && known)
-      notify(`no file changes in turn ${sel.turn}`);
+    if (!sel || !props.visible) return;
+    if (olderThanKept(diffs, dropped, sel)) notify(tooOld(sel.turn));
+    else if (missing && known) notify(`no file changes in turn ${sel.turn}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel]);
   const current =
@@ -328,6 +331,7 @@ function Full(props: PaneProps) {
   if (diffs.length === 0) return <div className="dim">No file changes yet</div>;
   return (
     <div className="diffs-full">
+      <OlderNote dropped={dropped} />
       <div className="pane-tools">
         <span />
         <button

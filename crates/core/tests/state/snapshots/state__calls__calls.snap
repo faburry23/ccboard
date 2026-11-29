@@ -232,5 +232,6 @@ expression: state.calls.snapshot()
       "risk": null,
       "result_seq": 43
     }
-  ]
+  ],
+  "dropped": 0
 }

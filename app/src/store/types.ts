@@ -33,7 +33,7 @@ export interface Status {
 
 export type DeltaOp =
   | { op: "upsert"; key: string; value: unknown }
-  | { op: "remove"; key: string }
+  | { op: "remove"; key: string; dropped?: number }
   | { op: "set"; value: unknown };
 
 export type ServerFrame =

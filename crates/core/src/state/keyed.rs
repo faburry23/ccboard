@@ -10,6 +10,7 @@ use serde::{Serialize, Serializer};
 pub struct Keyed<T> {
     cap: usize,
     base: usize,
+    dropped: u64,
     entries: VecDeque<(String, T)>,
     index: HashMap<String, usize>,
 }
@@ -20,6 +21,7 @@ impl<T> Keyed<T> {
         Self {
             cap,
             base: 0,
+            dropped: 0,
             entries: VecDeque::new(),
             index: HashMap::new(),
         }
@@ -39,10 +41,16 @@ impl<T> Keyed<T> {
             if let Some((old, _)) = self.entries.pop_front() {
                 self.index.remove(&old);
                 dropped.push(old);
+                self.dropped += 1;
             }
             self.base += 1;
         }
         dropped
+    }
+
+    /// Entries dropped to stay under the cap, ever.
+    pub fn dropped(&self) -> u64 {
+        self.dropped
     }
 
     /// The entry for a key.
@@ -102,5 +110,6 @@ mod tests {
             serde_json::json!([20, 30])
         );
         assert!(k.get("a").is_none());
+        assert_eq!(k.dropped(), 1);
     }
 }

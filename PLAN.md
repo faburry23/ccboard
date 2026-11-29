@@ -1331,6 +1331,12 @@ One line per decision the plan did not make: date, step, decision, why.
   size and have no tile (`tile: false` in the manifest); in a 4 × 3 layout every leaf was a
   tile and no keys or scrolling worked. State panes keep their tile. `lib/tileTurn.tsx` and the
   list panes' tiles are gone; additions 1.4 now applies to no pane.
+- 2026-11-29 · additions 9.2 · The `calls` and `diffs` slices keep the newest 5,000 entries
+  (`MAX_ENTRIES`), and the list panes show all of them; history on demand stays in messages
+  only, where the event ring is much smaller. Their snapshot and `remove` deltas carry
+  `dropped`; commands and diffs then say "N older entries not shown (the export has
+  everything)", and a jump to an older turn says so and leaves the pane where it is. A
+  session needs more than 5,000 commands or file changes to lose any.
 
 ## Appendix A — events
 

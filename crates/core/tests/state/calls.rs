@@ -82,3 +82,32 @@ fn long_output_keeps_head_and_tail() {
     );
     assert_eq!(c.output_lines, 20);
 }
+
+#[test]
+fn a_capped_slice_counts_what_it_dropped() {
+    use ccboard_core::model::{Event, EventBody, ToolCall};
+    use ccboard_core::state::{MAX_ENTRIES, Op};
+    let call = |i: usize| Event {
+        turn: 1,
+        seq: i as u64,
+        ts: None,
+        sidechain: false,
+        uuid: None,
+        body: EventBody::ToolCall(ToolCall {
+            id: format!("t{i}"),
+            name: "Bash".into(),
+            ..Default::default()
+        }),
+    };
+    let (state, deltas, _) = state_of_events((0..MAX_ENTRIES + 3).map(call).collect());
+    assert_eq!(state.calls.snapshot()["dropped"], 3);
+    let last = deltas
+        .iter()
+        .rev()
+        .find_map(|d| match &d.op {
+            Op::Remove { key, dropped } if d.slice == "calls" => Some((key.clone(), *dropped)),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(last, ("t2".to_string(), Some(3)));
+}

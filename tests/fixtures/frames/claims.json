@@ -382,7 +382,8 @@
           "risk": null,
           "result_seq": 9
         }
-      ]
+      ],
+      "dropped": 0
     }
   },
   {
@@ -398,7 +399,8 @@
     "sub": "main",
     "slice": "diffs",
     "snapshot": {
-      "diffs": []
+      "diffs": [],
+      "dropped": 0
     }
   },
   {

@@ -44,7 +44,7 @@
 - Owner decisions of 2026-11-29 evening are in additions.md section 9; build them in this
   order, one commit each:
 - [x] 9.1 List panes show their full view at any size (no tile); state panes keep their tile.
-- [ ] 9.2 Slice panes: the 5,000-entry limit stays; "N older entries not shown" line; a jump to
+- [x] 9.2 Slice panes: the 5,000-entry limit stays; "N older entries not shown" line; a jump to
   an older turn says so. (Closes the history-on-demand question above.)
 - [ ] 9.3 Keyboard resize `Ctrl+Alt+arrows`, 5 % a step, fixed keys.
 - [ ] 9.4 Right-click on a pane title opens the pane menu for that pane.

@@ -1106,7 +1106,7 @@ fn coalesce(deltas: Vec<Delta>) -> Vec<Delta> {
 
 fn op_key(op: &crate::state::Op) -> Option<String> {
     match op {
-        crate::state::Op::Upsert { key, .. } | crate::state::Op::Remove { key } => {
+        crate::state::Op::Upsert { key, .. } | crate::state::Op::Remove { key, .. } => {
             Some(key.clone())
         }
         crate::state::Op::Set { .. } => None,

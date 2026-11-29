@@ -8,6 +8,7 @@ import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useJump } from "../../lib/jump";
+import { OlderNote, useDropped, useTooOld } from "../../lib/older";
 import { TurnBar, usePreview } from "../../lib/TurnBar";
 import { VirtualList } from "../../lib/VirtualList";
 import type { PaneProps } from "../types";
@@ -88,6 +89,8 @@ function Entry({
 
 export function Full(props: PaneProps) {
   const calls = useCalls();
+  const dropped = useDropped("calls");
+  useTooOld(calls, dropped, props.selection, props.visible);
   const [failuresOnly, setFailuresOnly] = useState(false);
   // every block open or closed (the button), with per-block exceptions (Enter)
   const [openAll, setOpenAll] = useState(false);
@@ -141,6 +144,7 @@ export function Full(props: PaneProps) {
   );
   return (
     <div className="commands-full">
+      <OlderNote dropped={dropped} />
       <div className="pane-tools">
         <span className="dim">
           {failuresOnly ? "failures only · x for all" : ""}

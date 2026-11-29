@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import frames from "../../../../tests/fixtures/frames/mixed.json";
 import { leaves } from "../../layout/tree";
+import { useNotice } from "../../lib/notice";
 import { Shell, paneAction } from "../../shell/Shell";
 import { resetBoard, useBoard } from "../../store/store";
 import type { ServerFrame } from "../../store/types";
@@ -201,4 +202,43 @@ test("a selection with a call highlights that command only", () => {
       e.getAttribute("data-call"),
     ),
   ).toEqual(["toolu_sed"]);
+});
+
+test("dropped calls: a line at the top; a jump to an older turn says so (additions 9.2)", () => {
+  one();
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  expect(document.querySelector(".older-note")).toBeNull(); // nothing dropped
+  const kept = (frames as ServerFrame[]).flatMap((f) =>
+    f.type === "state" && f.slice === "calls" && "snapshot" in f
+      ? (f.snapshot as { calls: { turn: number; id: string }[] }).calls.filter(
+          (c) => c.turn >= 2,
+        )
+      : [],
+  );
+  act(() =>
+    transport.push({
+      type: "state",
+      sub: "main",
+      slice: "calls",
+      snapshot: { calls: kept, dropped: 3 },
+    } as ServerFrame),
+  );
+  expect(document.querySelector(".older-note")?.textContent).toBe(
+    "3 older entries not shown (the export has everything)",
+  );
+  act(() =>
+    transport.push({
+      type: "state",
+      sub: "main",
+      slice: "calls",
+      delta: { op: "remove", key: kept[0].id, dropped: 4 },
+    } as ServerFrame),
+  );
+  expect(document.querySelector(".older-note")?.textContent).toContain(
+    "4 older entries",
+  );
+  act(() => useBoard.setState({ selection: { turn: 1, origin: "leaf:x" } }));
+  expect(useNotice.getState()?.text).toBe(
+    "turn 1 is older than this pane keeps (the export has everything)",
+  );
 });

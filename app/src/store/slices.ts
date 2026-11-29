@@ -96,6 +96,11 @@ export function applyDelta(
       ...keyed,
       byKey,
       order: keyed.order.filter((k) => k !== delta.key),
+      // a capped slice's running total of dropped entries (additions.md 9.2)
+      rest:
+        delta.dropped == null
+          ? keyed.rest
+          : { ...keyed.rest, dropped: delta.dropped },
     };
   }
   const known = delta.key in keyed.byKey;
