@@ -391,3 +391,29 @@
 .recap-bits {
   padding-left: 12px;
 }
+.error-block {
+  margin: 4px 0;
+  padding-left: 6px;
+  border-left: 2px solid var(--find-danger);
+  cursor: pointer;
+}
+.error-block.quiet {
+  border-left-color: var(--state-input);
+}
+.error-block.selected {
+  background: var(--panel-2);
+}
+.error-detail {
+  margin: 2px 0;
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+  color: var(--find-danger);
+}
+.error-detail.dim {
+  color: var(--fg-muted);
+}
+.format-note {
+  margin: 4px 0;
+  padding-left: 6px;
+  border-left: 2px solid var(--state-input);
+}

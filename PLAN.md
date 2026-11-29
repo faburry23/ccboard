@@ -895,7 +895,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   goes; filter hides non-matching entries; an active test pane's loop stops when
   `visible` turns false; commands tile and full from the fixture.
   **Done when:** tests pass; `docs/PANES.md` has a twenty-line example pane.
-- [ ] **3.4 Panes, set one** (L)
+- [x] **3.4 Panes, set one** (L)
   **Do:** in this order: **questions**, **messages**, **diffs**, **turns**, **todos**,
   **recap**, **errors**. Each: `manifest.ts`, `Tile.tsx`, `Full.tsx`, a test.
   **Look at:** Appendix D for the tile; the reference pane file for the full view.
