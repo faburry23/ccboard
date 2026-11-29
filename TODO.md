@@ -20,8 +20,10 @@
 - [x] Selection and zoom (additions 1.1–1.3, 1.5): no click-zoom; `seq`/`src` in selections;
   each pane's landing rule; `g`; the notices; the 1.5 s flash. Checked in Chrome.
 - [x] Tiles follow the selection, and a click in a tile selects (additions 1.4). Checked in Chrome.
-- [ ] History on demand (additions 3): "⟲ history from turn N" rebuild, detached panes, back to
-  live on End/f/click.
+- [x] History on demand (additions 3) in messages: an older turn loaded and shown detached, the
+  bar, back to live on End/f/click; "older entries not shown" when the event ring dropped turns.
+- [ ] History on demand in the other timeline panes: question for the owner (they read slices
+  that keep 5,000 entries, not events; see the commit of this change).
 - [ ] Following details (additions 4): filter keeps a pane paused; scroll-down-to-bottom follows;
   the divider also when the window is in the background; strip shows "⏸ N panes paused · f".
 - [ ] Bookmarks carry `seq` and a label (additions 5).

@@ -6,11 +6,12 @@ import Markdown from "react-markdown";
 
 import { useNewDivider } from "../../lib/follow";
 import { TileMark, tileTurn } from "../../lib/tileTurn";
-import { DEFAULT_KEYS } from "../../lib/keys";
+import { DEFAULT_KEYS, hint } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { landing, useJump } from "../../lib/jump";
 import { VirtualList } from "../../lib/VirtualList";
-import { useBoard } from "../../store/store";
+import { EVENTS_MAX, useBoard } from "../../store/store";
+import { useUi } from "../../store/ui";
 import type { BoardEvent } from "../../store/types";
 import { definePane } from "../definePane";
 import type { PaneManifest, PaneProps } from "../types";
@@ -232,9 +233,38 @@ function Full(props: PaneProps) {
   const filter = props.filter.toLowerCase();
   // a command selected elsewhere lands on the progress note just before it, shown even
   // while notes are hidden (additions.md 1.3); it stays shown until the pane rebuilds
-  const withNotes = useRows(true);
+  // history on demand (additions.md 3): a selected turn older than the events kept is
+  // asked for and shown alone ("detached") until the pane follows again
+  const live = useBoard((s) => s.events);
+  const [history, setHistory] = useState<{
+    turn: number;
+    events: BoardEvent[];
+  } | null>(null);
+  const events = history ? history.events : live;
+  const withNotes = useMemo(() => rows(events, true), [events]);
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
   const sel = props.selection;
+  const oldest = live.length ? live[0].turn : 0;
+  useEffect(() => {
+    if (!sel) return;
+    if (sel.turn >= oldest || sel.turn < 1) {
+      if (history) setHistory(null);
+      return;
+    }
+    let gone = false;
+    void props.requestHistory(sel.turn).then((evs) => {
+      if (!gone && evs.length) setHistory({ turn: sel.turn, events: evs });
+    });
+    return () => {
+      gone = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel]);
+  useEffect(() => {
+    if (props.following && history) setHistory(null);
+  }, [props.following, history]);
+  const keys = useUi((s) => s.keys);
+  const cut = live.length >= EVENTS_MAX && oldest > 1;
   useEffect(() => {
     if (!sel || notes || sel.src !== "commands") return;
     const i = landing(withNotes, sel);
@@ -281,6 +311,18 @@ function Full(props: PaneProps) {
   usePaneKey("copy", () => current && props.copy(current.text));
   return (
     <div className="messages-full">
+      {history ? (
+        <button type="button" className="history-note" onClick={props.follow}>
+          ⟲ history from turn {history.turn} (older than shown) · ▼ back to
+          live: click here or press {hint("follow", keys)}
+        </button>
+      ) : cut ? (
+        <div className="dim">
+          older entries not shown ({hint("prev_turn", keys)} /{" "}
+          {hint("next_turn", keys)} bring any turn back; the export has
+          everything)
+        </div>
+      ) : null}
       {notes ? (
         <div className="dim">with progress notes · n to hide</div>
       ) : null}

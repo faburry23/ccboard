@@ -785,3 +785,15 @@ a {
 .timeline-tile {
   cursor: pointer;
 }
+.history-note {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  padding: 2px 6px;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--state-input) 25%, transparent);
+  color: var(--fg);
+}
