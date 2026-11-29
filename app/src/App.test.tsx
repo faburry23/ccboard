@@ -342,3 +342,45 @@ test("b bookmarks the selected turn, B goes to the next bookmark", () => {
   act(() => void fireEvent.keyDown(window, { key: "b" }));
   expect(useBoard.getState().marks).toEqual([3]);
 });
+
+test("the saved layout is asked for once connected, and never overwritten before", () => {
+  vi.useFakeTimers();
+  try {
+    const sent: { type: string; tree?: unknown }[] = [];
+    render(
+      <BoardContext.Provider
+        value={{
+          send: (f) => void sent.push(f as { type: string }),
+          copy: () => {},
+          history: async () => [],
+        }}
+      >
+        <Shell />
+      </BoardContext.Provider>,
+    );
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(sent.map((f) => f.type)).toEqual([]); // not connected: nothing sent, nothing saved
+    act(() => useBoard.setState({ connection: "open" }));
+    expect(sent.map((f) => f.type)).toEqual(["layout_get"]);
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(sent.map((f) => f.type)).toEqual(["layout_get"]); // still not read: no save
+    const saved = {
+      split: "right",
+      size: 0.5,
+      first: { view: "commands" },
+      second: { view: "cost" },
+    };
+    act(() => useBoard.setState({ layout: { name: "last", tree: saved } }));
+    expect(frameViews()).toEqual(["commands", "cost"]);
+    act(() => useUi.setState({ focused: "s" }));
+    act(() => void vi.advanceTimersByTime(600));
+    expect(sent.filter((f) => f.type === "layout_put").pop()?.tree).toEqual(
+      saved,
+    );
+    // the server's echo of a save does not move the focus back
+    act(() => useBoard.setState({ layout: { name: "last", tree: saved } }));
+    expect(useUi.getState().focused).toBe("s");
+  } finally {
+    vi.useRealTimers();
+  }
+});

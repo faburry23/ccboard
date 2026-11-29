@@ -1,7 +1,13 @@
 import { act } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
-import { paneAction } from "../../shell/Shell";
+import { render } from "@testing-library/react";
+
+import frames from "../../../../tests/fixtures/frames/mixed.json";
+import { Shell, paneAction } from "../../shell/Shell";
+import type { ServerFrame } from "../../store/types";
+import { attach } from "../../transport/connect";
+import { FakeTransport } from "../../transport/fake";
 import { useUi } from "../../store/ui";
 import { FULL, TILE, reset, showPane, texts } from "../../test/board";
 
@@ -17,6 +23,7 @@ test("tile: the last prompt, the last answer and the unread count", () => {
   );
   expect(document.querySelector(".unread")).toBeNull(); // a focused pane is being looked at
   act(() => useUi.setState({ focused: "elsewhere" }));
+  expect(document.querySelector(".unread")).toBeNull(); // the loaded history is not unread
   act(() =>
     t.push({
       type: "events",
@@ -121,4 +128,15 @@ test("full: a long prompt collapses to 12 lines; Enter expands it", () => {
   expect(prompt()).toContain("more lines · Enter to expand");
   act(() => paneAction("expand", ""));
   expect(prompt()).toContain("line 20");
+});
+
+test("tile: answers in the history the board loads with are not unread", () => {
+  // the pane is on screen, not focused, before the history arrives
+  const t = new FakeTransport(frames as ServerFrame[]);
+  attach(t);
+  useUi.setState({ tree: { view: "messages" }, focused: "elsewhere" });
+  render(<Shell sizes={{ "": TILE }} />);
+  act(() => t.connect());
+  expect(document.querySelector(".answer-lines")).toBeTruthy();
+  expect(document.querySelector(".unread")).toBeNull();
 });

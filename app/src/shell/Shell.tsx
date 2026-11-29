@@ -1,5 +1,5 @@
 // The whole window: the strip, the board, the board's keys, and saving the layout.
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { Board } from "../layout/Board";
 import { leaves, neighbour, parse } from "../layout/tree";
@@ -120,23 +120,34 @@ export function Shell({
   const layout = useBoard((s) => s.layout);
   useEffect(() => applyTheme(theme, density), [theme, density]);
   const sessionId = useBoard((s) => s.session?.id ?? null);
-  useEffect(() => api.send({ type: "layout_get", name: "last" }), [api]);
+  const connection = useBoard((s) => s.connection);
+  // "last" is read once per connection, and saved only after it was read: a frame
+  // sent before the socket opens is dropped, and saving first would overwrite it
+  const [layoutRead, setLayoutRead] = useState(false);
+  useEffect(() => {
+    if (connection !== "open") return;
+    setLayoutRead(false);
+    api.send({ type: "layout_get", name: "last" });
+  }, [api, connection]);
   useEffect(() => {
     // the session's bookmarks (the turns pane stars them; b and B use them)
-    if (sessionId) api.send({ type: "marks_get", sub: "main" });
-  }, [api, sessionId]);
+    if (sessionId && connection === "open")
+      api.send({ type: "marks_get", sub: "main" });
+  }, [api, sessionId, connection]);
   useEffect(() => {
-    // the saved "last" layout, once, when the server sends it
-    const saved = layout?.name === "last" ? parse(layout.tree) : null;
+    if (layoutRead || layout?.name !== "last") return;
+    setLayoutRead(true);
+    const saved = parse(layout.tree);
     if (saved) useUi.setState({ tree: saved, focused: leaves(saved)[0].path });
-  }, [layout]);
+  }, [layout, layoutRead]);
   useEffect(() => {
+    if (!layoutRead) return;
     const t = setTimeout(
       () => api.send({ type: "layout_put", name: "last", tree }),
       500,
     );
     return () => clearTimeout(t);
-  }, [tree, api]);
+  }, [tree, api, layoutRead]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;

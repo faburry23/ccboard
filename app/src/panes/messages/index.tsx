@@ -105,12 +105,14 @@ const oneLine = (t: unknown) =>
 
 /** Answers that arrived since the pane was last looked at (focused or full). */
 function useUnread(answers: Row[], looking: boolean): number {
-  const [seen, setSeen] = useState(0);
+  // the history the board loads with is not unread: count from the end of it
+  const loading = useBoard((s) => s.loading || s.session == null);
+  const [seen, setSeen] = useState<number | null>(null);
   const newest = answers.length ? answers[answers.length - 1].seq : 0;
   useEffect(() => {
-    if (looking) setSeen(newest);
-  }, [looking, newest]);
-  return answers.filter((a) => a.seq > seen).length;
+    if (looking || (seen == null && !loading)) setSeen(newest);
+  }, [looking, newest, seen, loading]);
+  return seen == null ? 0 : answers.filter((a) => a.seq > seen).length;
 }
 
 function Tile(props: PaneProps) {
