@@ -20,6 +20,8 @@ export interface UiState {
   theme: ThemeChoice;
   density: "comfortable" | "compact";
   windowVisible: boolean;
+  /** Leaves not following now (the strip counts them). */
+  paused: Set<Path>;
   /** The screen over the board, if any (PLAN 3.6). */
   screen: "settings" | "sessions" | "export" | null;
 }
@@ -37,6 +39,7 @@ export const initialUi = (): UiState => ({
   density: "comfortable",
   windowVisible: true,
   screen: null,
+  paused: new Set(),
 });
 
 export const useUi = create<UiState>(() => initialUi());

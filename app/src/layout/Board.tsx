@@ -57,13 +57,34 @@ function Leaf({
   const zoomed = useUi((s) => s.zoomed === path);
   const hidden = useUi((s) => s.zoomed != null && s.zoomed !== path);
   const windowVisible = useUi((s) => s.windowVisible);
-  const filter = useUi((s) => s.filters[path] ?? "");
   const filterOpen = useUi((s) => s.filterOpen === path);
   const seconds = useUi((s) => s.followAgainSeconds);
+  const keys = useUi((s) => s.keys);
   const selection = useBoard((s) => s.selection);
   const api = useBoardApi();
-  const { following, left, pause, follow } = useFollowState(seconds);
+  const filter = useUi((s) => s.filters[path] ?? "");
+  const { following, left, pause, follow } = useFollowState(
+    seconds,
+    filter !== "",
+  );
+  useEffect(() => {
+    // the strip counts the paused panes ("⏸ 2 panes paused · f")
+    useUi.setState((s) => {
+      const paused = new Set(s.paused);
+      if (following) paused.delete(path);
+      else paused.add(path);
+      return { paused };
+    });
+    return () =>
+      useUi.setState((s) => {
+        const paused = new Set(s.paused);
+        paused.delete(path);
+        return { paused };
+      });
+  }, [following, path]);
   const [target] = useState(() => new EventTarget());
+  const filtering = useRef(false);
+  filtering.current = filter !== "";
   useEffect(() => {
     // the shell sends keys to the leaf's element; the pane listens on its context
     const el = ref.current;
@@ -84,7 +105,9 @@ function Leaf({
     if (selection && selection.origin !== me && timeline) pause();
   }, [selection, me, pause, timeline]);
   useEffect(() => {
-    const on = (e: Event) => (e as CustomEvent).detail === "follow" && follow();
+    // f follows every paused pane except one with a filter: Escape clears that first
+    const on = (e: Event) =>
+      (e as CustomEvent).detail === "follow" && !filtering.current && follow();
     target.addEventListener(PANE_KEY, on);
     return () => target.removeEventListener(PANE_KEY, on);
   }, [target, follow]);
@@ -152,8 +175,9 @@ function Leaf({
         ) : null}
         {!following && !tile ? (
           <button type="button" className="paused-marker" onClick={follow}>
-            ⏸ paused · following again in {left} s · click or press{" "}
-            {hint("follow", useUi.getState().keys)}
+            {filter
+              ? "⏸ paused · filter active, Esc"
+              : `⏸ paused · following again in ${left} s · click or press ${hint("follow", keys)}`}
           </button>
         ) : null}
       </LeafContext.Provider>

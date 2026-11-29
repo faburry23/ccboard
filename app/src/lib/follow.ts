@@ -5,6 +5,8 @@
 // a "── new ──" divider.
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useUi } from "../store/ui";
+
 export const FOLLOW_AGAIN_SECONDS = 20;
 
 export interface FollowState {
@@ -18,6 +20,8 @@ export interface FollowState {
 /** A leaf's following state. Each `pause()` starts the countdown over. */
 export function useFollowState(
   seconds: number = FOLLOW_AGAIN_SECONDS,
+  /** An active filter keeps the pane paused: no countdown (the reference). */
+  filtering = false,
 ): FollowState {
   const [following, setFollowing] = useState(true);
   const [touched, setTouched] = useState(0);
@@ -28,7 +32,7 @@ export function useFollowState(
     setTouched((n) => n + 1);
   }, []);
   useEffect(() => {
-    if (following) return;
+    if (following || filtering) return;
     setLeft(seconds);
     const tick = setInterval(() => setLeft((l) => Math.max(0, l - 1)), 1000);
     const back = setTimeout(() => setFollowing(true), seconds * 1000);
@@ -36,7 +40,7 @@ export function useFollowState(
       clearInterval(tick);
       clearTimeout(back);
     };
-  }, [following, touched, seconds]);
+  }, [following, touched, seconds, filtering]);
   return { following, left, pause, follow };
 }
 
@@ -45,16 +49,19 @@ export function useNewDivider(
   count: number,
   following: boolean,
 ): number | null {
+  // entries that arrive while the window is in the background are new too (the reference)
+  const away = useUi((s) => !s.windowVisible);
+  const looking = following && !away;
   const atPause = useRef<number | null>(null);
   const [from, setFrom] = useState<number | null>(null);
   useEffect(() => {
-    if (following) {
+    if (looking) {
       atPause.current = null;
       setFrom(null);
       return;
     }
     if (atPause.current == null) atPause.current = count;
     if (count > atPause.current && from == null) setFrom(atPause.current);
-  }, [count, following, from]);
+  }, [count, looking, from]);
   return from;
 }

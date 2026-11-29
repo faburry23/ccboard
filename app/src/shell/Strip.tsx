@@ -3,7 +3,10 @@
 // nothing moves unless Claude is working.
 import { useEffect, useState } from "react";
 
+import { hint } from "../lib/keys";
 import { useCurrentNotice } from "../lib/notice";
+import { sendPaneKey } from "../lib/paneKeys";
+import { useUi } from "../store/ui";
 import { entries } from "../store/slices";
 import { useBoard } from "../store/store";
 import type { LiveState } from "../store/types";
@@ -31,6 +34,8 @@ export function Strip() {
   const meta = useBoard((s) => s.meta);
   const none = useBoard((s) => s.none);
   const notice = useCurrentNotice();
+  const paused = useUi((s) => s.paused.size);
+  const keys = useUi((s) => s.keys);
   const lastTurn = useBoard((s) =>
     Math.max(
       0,
@@ -81,6 +86,20 @@ export function Strip() {
             : " · disconnected"}
           {lastUpdate ? ` · last update ${elapsed(lastUpdate, now)} ago` : ""}
         </span>
+      ) : null}
+      {paused ? (
+        <button
+          type="button"
+          className="strip-paused"
+          onClick={() =>
+            document
+              .querySelectorAll(".leaf")
+              .forEach((leaf) => sendPaneKey(leaf, "follow"))
+          }
+        >
+          ⏸ {paused} pane{paused === 1 ? "" : "s"} paused ·{" "}
+          {hint("follow", keys)}
+        </button>
       ) : null}
       {notice ? <span className="strip-notice">{notice}</span> : null}
       <span className="strip-where">

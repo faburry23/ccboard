@@ -24,8 +24,9 @@
   bar, back to live on End/f/click; "older entries not shown" when the event ring dropped turns.
 - [ ] History on demand in the other timeline panes: question for the owner (they read slices
   that keep 5,000 entries, not events; see the commit of this change).
-- [ ] Following details (additions 4): filter keeps a pane paused; scroll-down-to-bottom follows;
-  the divider also when the window is in the background; strip shows "⏸ N panes paused · f".
+- [x] Following details (additions 4): filter keeps a pane paused; the divider also when the
+  window is in the background; strip shows "⏸ N panes paused · f". (Scrolling to the bottom
+  already followed again.)
 - [ ] Bookmarks carry `seq` and a label (additions 5).
 - [ ] Replay `space` (additions 6). (Notices and copy feedback: done.)
 - [ ] Tasks live output (additions 6; owner accepted): `task_output` frame, 40 lines / 256 KB,
