@@ -4,13 +4,7 @@
 
 ## Waiting for the owner (nothing here blocks phase 3; keep working)
 - [ ] Run the 1.10 and 1.11 checks below (they read your real sessions, which only you may do).
-- [ ] Choose text colours that reach 4.5:1 (3.2 below).
 - [ ] Chrome's task manager on the board, idle (3.2 below).
-- [ ] Layout `size`: PLAN 9.3 says "the first child's share" and "the reference's format,
-  unchanged, so saved layouts keep working", but the reference reads `size` as the share of the
-  **second** child, or a whole number of terminal cells for it (`ref:src/ccview/ui/workspace.py`
-  lines 5-6, 45, 347-356). A layout you saved with the previous tool opens with its sizes
-  mirrored, and a cell count is clamped to 95 %. Which one should the board follow?
 - [ ] Confirm the name `ccboard` (default in use) and the licence (MIT by default).
 - [ ] Create the GitHub repository and add it as `origin` (needed by CI, PLAN 0.2; until
   then CI simply does not run, and 0.2 is written and committed anyway).
@@ -19,21 +13,18 @@
 - [ ] PLAN 0.2 CI: workflows written and committed; the box stays open until a push is green on
   three OSes and a test tag produces four artefacts (needs `origin`).
 - [ ] PLAN 1.10 CLI: written and tested on fixtures; open for two checks on the owner's machine:
-  `ccboard status --short` during a live Claude Code session, and `ccboard import-ccview` then
-  `ccboard grep <a word you remember>`.
+  `ccboard status --short` during a live Claude Code session, and `ccboard grep <a word you
+  remember>` on a session ccboard recorded (clean slate: nothing is imported from the previous
+  tool, so the plan's "imported archive" means ccboard's own).
 - [ ] PLAN 1.11: written and tested on fixtures; open for the owner's check:
   `ccboard query "SELECT turn, LENGTH(text) - LENGTH(REPLACE(text,'a','')) AS a_count FROM answers
-  WHERE session_id = ? ORDER BY turn" --params <id>` on the imported archive.
+  WHERE session_id = ? ORDER BY turn" --params <id>` on a session ccboard recorded.
 - [ ] PLAN 3.1: checked in Chrome on 2026-11-28 against `ccboard serve` on a made-up session
   (status, events, live lines, reconnect message). Left for the owner: the same with a real
   Claude Code session (`pnpm -C app build`, `cargo run -p ccboard -- serve` in a project folder).
-- [ ] PLAN 3.2: (1) Appendix C asks every text colour to reach 4.5:1 on every surface; these do
-  not as written: dark `--fg-dim` (3.4), `--state-idle` (4.0); light `--fg-dim` (3.4),
-  `--state-yours` (3.0), `--state-approval` (4.1), `--state-input` (3.0), `--state-idle` (2.9),
-  `--find-claim` (3.4), `--accent` (3.6). Pick new values (or say these are not used as text).
-  (2) Chrome's task manager at 0 % CPU once idle: the board makes 0 DOM changes in 20 s idle, but
-  the tab's process showed 0.6-0.9 % CPU with the Chrome extension's scripts in it, so only your
-  task manager can settle it.
+- [ ] PLAN 3.2: Chrome's task manager at 0 % CPU once idle: the board makes 0 DOM changes in 20 s
+  idle, but the tab's process showed 0.6-0.9 % CPU with the Chrome extension's scripts in it, so
+  only your task manager can settle it. (The colours are settled: Appendix C, 2026-11-28.)
 
 ## Gaps found by the audit of 2026-11-28 (not yet fixed)
 - [ ] 3.3: rebuilding a pane from an older turn's history ("⟲ history from turn N · End for

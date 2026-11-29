@@ -8,7 +8,7 @@ test("the system theme is followed unless one is chosen", () => {
   expect(resolveTheme("light", true)).toBe("light");
 });
 
-test("text colours on every surface: which reach 4.5:1", () => {
+test("every text colour reaches 4.5:1 on every surface", () => {
   const below: string[] = [];
   for (const theme of ["dark", "light"] as const) {
     for (const text of TEXT) {
@@ -18,18 +18,7 @@ test("text colours on every surface: which reach 4.5:1", () => {
       if (worst < 4.5) below.push(`${theme} ${text}`);
     }
   }
-  // Appendix C as written: the main text passes; these do not and wait for the owner's
-  // choice of values (TODO.md). The list makes any change visible.
-  expect(below).toEqual([
-    "dark --fg-dim",
-    "dark --state-idle",
-    "light --fg-dim",
-    "light --state-yours",
-    "light --state-approval",
-    "light --state-input",
-    "light --state-idle",
-    "light --find-claim",
-    "light --accent",
-  ]);
+  // Appendix C: every text colour on every surface (owner, 2026-11-28)
+  expect(below).toEqual([]);
   expect(contrast("#000000", "#FFFFFF")).toBeCloseTo(21, 5);
 });

@@ -1278,6 +1278,10 @@ One line per decision the plan did not make: date, step, decision, why.
   read-only, inside the session's folder only (links followed and checked), 20,000 files and
   512 KB at most, no binaries. Section 11 and docs/SECURITY.md list it. This replaces the
   earlier "touched files only" line.
+- 2026-11-28 · 3.2 · Owner: the text colours below 4.5:1 move to the nearest shade of the same
+  hue that reaches it on every surface (Appendix C updated); the contrast test now requires all.
+- 2026-11-28 · 3.2 · Owner: layouts follow 9.3's rule (`size` is the first child's share); nothing
+  is imported from the previous tool's layouts, so they need no conversion.
 
 ---
 
@@ -1365,17 +1369,17 @@ CSS custom properties on `:root`; the light column under `[data-theme="light"]`.
 | token | meaning | dark | light |
 |---|---|---|---|
 | `--state-working` | working | `#4C8DFF` | `#1F5FD6` |
-| `--state-yours` | your turn | `#3DD68C` | `#1E9E5E` |
-| `--state-approval` | needs approval | `#FF5C5C` | `#D63A3A` |
-| `--state-input` | needs input | `#FFB64C` | `#C97A00` |
-| `--state-idle` | not running | `#7A7F8A` | `#8A8F99` |
+| `--state-yours` | your turn | `#3DD68C` | `#177C4A` |
+| `--state-approval` | needs approval | `#FF5C5C` | `#D02B2B` |
+| `--state-input` | needs input | `#FFB64C` | `#9B5E00` |
+| `--state-idle` | not running | `#838892` | `#696E78` |
 | `--find-danger` | dangerous command | same as approval | |
 | `--find-caution` | caution | same as input | |
 | `--find-secret` | secret seen | `#B388FF` | `#6E3FD6` |
-| `--find-claim` | unverified claim | `#FF8F4C` | `#D65F1F` |
-| `--accent` | active edge, focus ring, links | `#39C5CF` | `#0F8C96` |
+| `--find-claim` | unverified claim | `#FF8F4C` | `#B24F1A` |
+| `--accent` | active edge, focus ring, links | `#39C5CF` | `#0D7981` |
 | `--bg` / `--panel` / `--panel-2` / `--border` | surfaces | `#0E1116` / `#151A21` / `#1B2129` / `#2A313B` | `#F6F7F9` / `#FFFFFF` / `#EEF1F5` / `#D5DAE1` |
-| `--fg` / `--fg-muted` / `--fg-dim` | text | `#E6E9EF` / `#A7AEBA` / `#6B7380` | `#14181E` / `#4C5563` / `#7A838F` |
+| `--fg` / `--fg-muted` / `--fg-dim` | text | `#E6E9EF` / `#A7AEBA` / `#818996` | `#14181E` / `#4C5563` / `#656D78` |
 | `--diff-add` / `--diff-del` | diff line backgrounds | `#16351F` / `#3D1A1E` | `#E3F6E8` / `#FBE4E6` |
 
 Fonts: `--font-mono` (JetBrains Mono, bundled), `--font-sans` (Inter, bundled). Sizes:
