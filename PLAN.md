@@ -1248,6 +1248,8 @@ One line per decision the plan did not make: date, step, decision, why.
 - 2026-11-28 · audit (3.3) · A selection from another pane scrolls a full view to the turn's
   first entry (`useReveal`); the turn the pane selected itself does not move it. `[` and `]`
   send `select` like a click.
+- 2026-11-28 · 3.4 · The to-dos sort (Appendix D "sort") gets the pane key `todo_sort`, default
+  `o`: the reference's `s` is the board's `sessions` key here (rule 2 of 3.4).
 
 ---
 

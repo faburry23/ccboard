@@ -123,6 +123,13 @@ export const DEFAULT_KEYS: KeyDef[] = [
     panes: ["todos", "tasks"],
   },
   {
+    id: "todo_sort",
+    key: "o",
+    what: "by priority or by number",
+    scope: "pane",
+    panes: ["todos"],
+  },
+  {
     id: "failures_only",
     key: "x",
     what: "only failures",

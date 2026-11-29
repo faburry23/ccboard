@@ -343,3 +343,33 @@
 .c-running {
   color: var(--state-input);
 }
+.bar {
+  height: 8px;
+  background: var(--panel-2);
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 2px 0 4px;
+}
+.bar-done {
+  height: 100%;
+  background: var(--state-yours);
+}
+.todo-head {
+  margin-bottom: 6px;
+}
+.todo {
+  cursor: pointer;
+}
+.todo.selected {
+  background: var(--panel-2);
+}
+.todo.status-in_progress .todo-text {
+  font-weight: 600;
+}
+.todo.status-completed .todo-text {
+  text-decoration: line-through;
+  color: var(--fg-muted);
+}
+.prio {
+  color: var(--find-secret);
+}
