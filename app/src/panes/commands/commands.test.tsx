@@ -101,6 +101,19 @@ test("the full view: every call, failures only, filter, expand, copy", () => {
   ).toContain("line 1");
   void copied;
   expect(screen.getByText(/Let me fix the greeting/)).toBeTruthy();
+  // the button opens every block; Enter still closes one; the button closes all
+  fireEvent.doubleClick(big); // closed again
+  const bigOut = () =>
+    document.querySelector('[data-call="toolu_big"] .call-output')
+      ?.textContent ?? "";
+  expect(bigOut()).not.toContain("line 1");
+  fireEvent.click(screen.getByText("expand all"));
+  expect(bigOut()).toContain("line 1");
+  fireEvent.doubleClick(big);
+  expect(bigOut()).not.toContain("line 1");
+  fireEvent.click(screen.getByText("collapse all"));
+  expect(screen.getByText("expand all")).toBeTruthy();
+  expect(bigOut()).not.toContain("line 1");
 });
 
 test("following pauses on a click and resumes on f; new entries go under the divider", () => {

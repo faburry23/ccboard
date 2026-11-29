@@ -89,7 +89,10 @@ function Entry({
 export function Full(props: PaneProps) {
   const calls = useCalls();
   const [failuresOnly, setFailuresOnly] = useState(false);
+  // every block open or closed (the button), with per-block exceptions (Enter)
+  const [openAll, setOpenAll] = useState(false);
   const [open, setOpen] = useState<Map<number, boolean>>(new Map());
+  const isOpen = (seq: number) => open.get(seq) ?? openAll;
   const [cursor, setCursor] = useState<string | null>(null);
   const filter = props.filter.toLowerCase();
   const shown = useMemo(
@@ -113,10 +116,10 @@ export function Full(props: PaneProps) {
   const current = shown.find((c) => c.id === cursor) ?? shown[shown.length - 1];
   const toggle = useCallback(
     (c: Call) => {
-      setOpen((m) => new Map(m).set(c.seq, !m.get(c.seq)));
+      setOpen((m) => new Map(m).set(c.seq, !(m.get(c.seq) ?? openAll)));
       props.pause();
     },
-    [props],
+    [props, openAll],
   );
   usePaneKey("failures_only", () => setFailuresOnly((v) => !v));
   usePaneKey("sync", () => {
@@ -138,9 +141,21 @@ export function Full(props: PaneProps) {
   );
   return (
     <div className="commands-full">
-      {failuresOnly ? (
-        <div className="dim">failures only · x for all</div>
-      ) : null}
+      <div className="pane-tools">
+        <span className="dim">
+          {failuresOnly ? "failures only · x for all" : ""}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setOpenAll((v) => !v);
+            setOpen(new Map());
+            props.pause();
+          }}
+        >
+          {openAll ? "collapse all" : "expand all"}
+        </button>
+      </div>
       <VirtualList
         items={shown}
         keyOf={(c) => c.id}
@@ -164,7 +179,7 @@ export function Full(props: PaneProps) {
             ) : null}
             <Entry
               c={c}
-              open={!!open.get(c.seq)}
+              open={isOpen(c.seq)}
               note={notes.get(c.seq)}
               selected={
                 props.selection?.call

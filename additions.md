@@ -252,8 +252,9 @@ PLAN 3.3 has the list; these are the details the reference settled:
   notification. Add to section 11: "a background task's output file, named in the log,
   while its task is expanded in the tasks pane" (the archive already copies these files,
   step 1.8).
-- **Diffs "expand all / collapse all"** was an iPad control; the terminal expands one block.
-  Keep Enter per block.
+- **"Expand all / collapse all"**: an iPad control in the reference; the terminal expanded
+  one block with Enter. **Owner, 2026-11-29: wanted here.** Commands and diffs have a button
+  above the list that opens or closes every block; Enter and double-click still toggle one.
 - **Replay header.** During a replay the header says "▶ replay 10×" / "⏸ replay paused ·
   space" / "replay done"; `space` pauses and resumes a replay (reference `replay_pause`
   key). Add `space` as a board key, active only during a replay, and the pause/resume

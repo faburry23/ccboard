@@ -1,4 +1,4 @@
-import { act, fireEvent } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 
 import { useBoard } from "../../store/store";
 import { afterEach, expect, test } from "vitest";
@@ -82,6 +82,13 @@ test("full: unified diffs by line under turn bars, expand, running and user mark
   expect(big().textContent).toContain("… 6 more lines · Enter to expand");
   fireEvent.doubleClick(big());
   expect(big().querySelectorAll(".dl").length).toBe(30);
+  // the button opens and closes every block
+  fireEvent.doubleClick(big());
+  expect(big().querySelectorAll(".dl").length).toBe(24);
+  fireEvent.click(screen.getByText("expand all"));
+  expect(big().querySelectorAll(".dl").length).toBe(30);
+  fireEvent.click(screen.getByText("collapse all"));
+  expect(big().querySelectorAll(".dl").length).toBe(24);
 });
 
 test("a file selected elsewhere highlights every change of that file", () => {

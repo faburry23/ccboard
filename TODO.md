@@ -40,6 +40,7 @@
 - [x] Turn rules in commands (missing) and diffs (too faint), as the reference's TurnRule: "turn N ·
   prompt", sticky while scrolling, a click selects the turn. The selected entry is visible in dark
   and light (owner, 2026-11-29: "almost invisible").
+- [x] "Expand all / collapse all" button above the commands and diffs lists (owner, 2026-11-29).
 - [ ] Owner question: keyboard resize (reference `ctrl+alt+arrows`, 5 % steps)? PLAN 3.4
   reserves arrows with modifiers; dividers are dragged today.
 - [ ] Owner question: should the pane menu also open with the mouse (a button or a right-click

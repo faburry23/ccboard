@@ -308,7 +308,10 @@ function Full(props: PaneProps) {
   const diffs = useDiffs();
   const calls = useCallsById();
   const turns = useBoard((s) => s.slices.turns ?? null);
+  // every block open or closed (the button), with per-block exceptions (Enter)
+  const [openAll, setOpenAll] = useState(false);
   const [open, setOpen] = useState<Map<number, boolean>>(new Map());
+  const isOpen = (seq: number) => open.get(seq) ?? openAll;
   const [cursor, setCursor] = useState<string | null>(null);
   const filter = props.filter.toLowerCase();
   const shown = useMemo(
@@ -344,10 +347,10 @@ function Full(props: PaneProps) {
     shown.find((d) => d.call_id === cursor) ?? shown[shown.length - 1];
   const toggle = useCallback(
     (d: DiffEntry) => {
-      setOpen((m) => new Map(m).set(d.seq, !m.get(d.seq)));
+      setOpen((m) => new Map(m).set(d.seq, !(m.get(d.seq) ?? openAll)));
       props.pause();
     },
-    [props],
+    [props, openAll],
   );
   usePaneKey("sync", () => {
     if (!current) return;
@@ -384,6 +387,19 @@ function Full(props: PaneProps) {
   if (diffs.length === 0) return <div className="dim">No file changes yet</div>;
   return (
     <div className="diffs-full">
+      <div className="pane-tools">
+        <span />
+        <button
+          type="button"
+          onClick={() => {
+            setOpenAll((v) => !v);
+            setOpen(new Map());
+            props.pause();
+          }}
+        >
+          {openAll ? "collapse all" : "expand all"}
+        </button>
+      </div>
       <VirtualList
         items={shown}
         keyOf={(d) => d.call_id}
@@ -409,7 +425,7 @@ function Full(props: PaneProps) {
             <Block
               d={d}
               call={calls[d.call_id]}
-              open={!!open.get(d.seq)}
+              open={isOpen(d.seq)}
               selected={isSelected(
                 props.selection,
                 d.turn,

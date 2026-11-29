@@ -853,3 +853,22 @@ a {
 .menu-items li .dim {
   text-align: right;
 }
+
+/* the row of controls above a list (failures only, expand all) */
+.pane-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 18px;
+  margin-bottom: 2px;
+}
+.pane-tools button {
+  font: inherit;
+  font-size: 11px;
+  padding: 0 6px;
+  background: var(--panel-2);
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  cursor: pointer;
+}
