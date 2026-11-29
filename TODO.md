@@ -16,16 +16,30 @@
 - [x] 3.1: the board followed a live Claude Code session in Chrome.
 - [x] 3.2: the board idle in an Incognito tab: 0 % CPU, 59 MB in Chrome's task manager.
 
+## From additions.md (owner's answers of 2026-11-29; do these before 4.2)
+- [ ] Selection and zoom (additions 1): a click never zooms (zoom is `z` or a double-click on the
+  title row); a click on an entry in a tile or a full view selects it; `seq` travels with the
+  selection; each pane's behaviour per the table in 1.3 (commands/messages finer jumps, diffs by
+  file, files selects the file, tasks and todos flash); tiles follow the selection (1.4); `g`
+  key; "turn N is not in this session"; the 1.5 s flash.
+- [ ] History on demand (additions 3): "⟲ history from turn N" rebuild, detached panes, back to
+  live on End/f/click.
+- [ ] Following details (additions 4): filter keeps a pane paused; scroll-down-to-bottom follows;
+  the divider also when the window is in the background; strip shows "⏸ N panes paused · f".
+- [ ] Bookmarks carry `seq` and a label (additions 5).
+- [ ] Notices in the strip (additions 6: toasts), copy feedback, replay `space`.
+- [ ] Tasks live output (additions 6; owner accepted): `task_output` frame, 40 lines / 256 KB,
+  only while expanded and visible; section 11 line.
+- [ ] 4.2 notifications per additions 2.2 (option a; none while the window is visible and
+  focused; one per call id or question; state and pane name only).
+- [ ] `docs/LOG_FORMAT.md` line 311: drop "the iPad monitor a note in the title".
+- Other devices (7.1): set aside by the owner, 2026-11-29. Nothing to build.
+
 ## Gaps found by the audit of 2026-11-28 (not yet fixed)
-- [ ] 3.3: rebuilding a pane from an older turn's history ("⟲ history from turn N · End for
-  live", section 3.3). The API exists; no pane uses it yet.
 - [ ] 3.2: the strip shows one session; several sessions as rows need the hub to report them.
 - [ ] Core: the findings slice is not capped (the other list slices keep 5,000) and keys its
   entries by index.
 - [ ] Core: an inferred status (no live file) has no `since`, so the strip shows no time.
-- [ ] 3.5 tasks: "output live" (Appendix D) needs the server to read a task's output file and
-  send it in a frame; the protocol has no such frame, so the pane shows the newest event and the
-  summary only.
 - [ ] The replay-speed test is opt-in (`--ignored`, release); a slowdown can land unnoticed.
   Run it whenever the adapter, watchers or state change.
 

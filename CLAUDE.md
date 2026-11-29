@@ -3,8 +3,11 @@
 ## What this is
 A desktop monitor for Claude Code sessions: Rust core, Tauri 2 shell, React board.
 `PLAN.md` is the complete specification. It was written for you. Read it fully once
-before writing any code. Then work its phases in order (section 14). `TODO.md` is the
-short list of what is open right now.
+before writing any code. Then read `additions.md`: the owner's answers and the reference's
+behaviour for what the plan names without saying how (selection and zoom, notifications,
+history on demand, following, bookmarks, tiles). It binds like `PLAN.md` and wins when the
+two disagree. Then work the phases in order (section 14). `TODO.md` is the short list of
+what is open right now.
 
 ## The reference project
 The previous version of this product, `ccview` (Python), is checked out next to this
