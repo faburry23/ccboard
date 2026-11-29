@@ -96,6 +96,26 @@ export function withSize(n: LayoutNode, path: Path, size: number): LayoutNode {
     : { ...n, second: withSize(n.second, rest, size) };
 }
 
+/** The focused leaf grows by `delta` along an axis (the reference's `resize`, adapted to
+ * `size` being the first child's share): the nearest split above the leaf on that axis
+ * moves its divider. Sizes stay between 0.1 and 0.9; no such split: the same tree. */
+export function resizeLeaf(
+  n: LayoutNode,
+  path: Path,
+  axis: "right" | "down",
+  delta: number,
+): LayoutNode {
+  for (let i = path.length - 1; i >= 0; i--) {
+    const at = path.slice(0, i);
+    const split = nodeAt(n, at);
+    if (!split || !isSplit(split) || split.split !== axis) continue;
+    const grow = path[i] === "f" ? delta : -delta;
+    const size = Math.round((split.size + grow) * 1000) / 1000;
+    return withSize(n, at, Math.min(0.9, Math.max(0.1, size)));
+  }
+  return n;
+}
+
 const leaf = (view: string): LeafNode => ({ view });
 const row = (views: string[]): LayoutNode =>
   views.length === 1

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import {
+  resizeLeaf,
   PRESETS,
   changeView,
   leaves,
@@ -11,6 +12,8 @@ import {
   splitLeaf,
   swapLeaves,
   withSize,
+  type LayoutNode,
+  type SplitNode,
 } from "./tree";
 
 test("the owner's layout loads and saves unchanged", () => {
@@ -135,4 +138,21 @@ test("add, change, move and close panes (the pane menu)", () => {
   // a split path is left alone
   expect(splitLeaf(three, "s", "right", "x").tree).toBe(three);
   expect(changeView(three, "s", "x")).toBe(three);
+});
+
+test("keyboard resize: the focused pane grows on its axis (additions 9.3)", () => {
+  const t = PRESETS.two; // commands | diffs, size 0.5
+  const size = (n: LayoutNode) => (n as SplitNode).size;
+  expect(size(resizeLeaf(t, "f", "right", 0.05))).toBe(0.55);
+  expect(size(resizeLeaf(t, "s", "right", 0.05))).toBe(0.45);
+  let big = t;
+  for (let i = 0; i < 20; i++) big = resizeLeaf(big, "f", "right", 0.05);
+  expect(size(big)).toBe(0.9);
+  expect(resizeLeaf(t, "f", "down", 0.05)).toBe(t); // no split on that axis
+  // four: rows of columns; Down on a leaf in the first row moves the row divider
+  const four = PRESETS.four;
+  expect(size(resizeLeaf(four, "ff", "down", 0.05))).toBe(0.55);
+  expect(size((resizeLeaf(four, "ff", "right", 0.05) as SplitNode).first)).toBe(
+    0.55,
+  );
 });

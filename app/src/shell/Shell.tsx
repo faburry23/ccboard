@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Board } from "../layout/Board";
-import { leaves, neighbour, parse } from "../layout/tree";
+import { leaves, neighbour, parse, resizeLeaf } from "../layout/tree";
 import { actionFor, hint, keyName } from "../lib/keys";
 import { notify } from "../lib/notice";
 import { sendPaneKey } from "../lib/paneKeys";
@@ -102,6 +102,20 @@ export function boardKey(
     focus_up: "up",
     focus_down: "down",
   };
+  const resize: Record<string, ["right" | "down", number]> = {
+    resize_left: ["right", -0.05],
+    resize_right: ["right", 0.05],
+    resize_up: ["down", -0.05],
+    resize_down: ["down", 0.05],
+  };
+  if (action && action in resize) {
+    // additions.md 9.3; zoomed there is nothing to resize. `last` is saved like a drag.
+    if (ui.zoomed == null)
+      useUi.setState({
+        tree: resizeLeaf(ui.tree, ui.focused, ...resize[action]),
+      });
+    return true;
+  }
   switch (action) {
     case "zoom":
       toggleZoom();

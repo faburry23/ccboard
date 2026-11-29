@@ -10,7 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import App from "./App";
 import { useNotice } from "./lib/notice";
 import frames from "../../tests/fixtures/frames/mixed.json";
-import { leaves } from "./layout/tree";
+import { PRESETS, leaves, type SplitNode } from "./layout/tree";
 import { register } from "./panes/registry";
 import { PANES } from "./panes/registry";
 import { BoardContext } from "./shell/context";
@@ -162,6 +162,17 @@ test("focus moves with Alt+arrows", () => {
   expect(useUi.getState().focused).toBe(path("diffs"));
   act(() => void fireEvent.keyDown(window, { key: "ArrowDown", altKey: true }));
   expect(useUi.getState().focused).toBe(path("tests"));
+});
+
+test("Ctrl+Alt+arrows resize the focused pane by 5 % (additions 9.3)", () => {
+  useUi.setState({ tree: PRESETS.two, focused: "f" });
+  render(<Shell />);
+  const right = { key: "ArrowRight", altKey: true, ctrlKey: true };
+  act(() => void fireEvent.keyDown(window, right));
+  expect((useUi.getState().tree as SplitNode).size).toBe(0.55);
+  act(() => void fireEvent.keyDown(window, { ...right, key: "ArrowLeft" }));
+  expect((useUi.getState().tree as SplitNode).size).toBe(0.5);
+  expect(useUi.getState().focused).toBe("f"); // not a focus move
 });
 
 test("a selection reaches every pane", () => {

@@ -174,6 +174,7 @@ and every hint in the interface shows the current key. Defaults:
 | `pane_menu` | `Ctrl+p` | pane menu: add, change, move, close, zoom, layouts (additions.md 6) | board |
 | `close_pane` | `Ctrl+w` | close the focused pane (additions.md 6) | board |
 | `focus_left/right/up/down` | `Alt+arrows` | move focus between panes | board (fixed) |
+| `resize_left/right/up/down` | `Ctrl+Alt+arrows` | the focused pane shrinks (left, up) or grows (right, down) by 5 % (additions.md 9.3) | board (fixed) |
 | `expand` | `Enter` | expand or collapse the entry | entries |
 | `select` | `click` | select the entry | entries (fixed) |
 | `toggle_done` | `d` | todos, tasks: show finished items | pane |
@@ -1337,6 +1338,10 @@ One line per decision the plan did not make: date, step, decision, why.
   `dropped`; commands and diffs then say "N older entries not shown (the export has
   everything)", and a jump to an older turn says so and leaves the pane where it is. A
   session needs more than 5,000 commands or file changes to lose any.
+- 2026-11-29 · additions 9.3 · `Ctrl+Alt+arrows` resize the focused pane by 5 % (the
+  reference's `action_resize`): the nearest split above it on that axis moves, kept between
+  0.1 and 0.9 (a divider drag keeps 0.05–0.95); Right and Down grow it, Left and Up shrink it.
+  Ignored while zoomed. Fixed keys, like `Alt+arrows`.
 
 ## Appendix A — events
 
