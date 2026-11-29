@@ -585,7 +585,8 @@
     "snapshot": {
       "entries": [],
       "counts": {},
-      "drift": ""
+      "drift": "",
+      "rules": ""
     }
   },
   {

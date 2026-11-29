@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use ccboard_core::follow::{Follower, Options, Session, Source};
 use ccboard_core::model::{Event, EventBody, Finding, FindingKind, FindingLevel};
 use ccboard_core::paths::Dirs;
+use ccboard_core::state::Slice;
 use ccboard_core::watch::claims::{ClaimsWatch, claims};
 use ccboard_core::watch::risk::classify;
 use ccboard_core::watch::secrets::SecretsWatch;
@@ -337,4 +338,107 @@ fn a_change_after_the_pass_makes_the_claim_stale() {
         unreachable!()
     };
     assert_eq!(f.text, "claims tests pass · no tests run this turn");
+}
+
+// ---- user rules (step 6.1) --------------------------------------------------------------
+
+#[test]
+fn user_rules_flag_what_the_built_in_rules_do_not() {
+    use ccboard_core::watch::risk::classify_with;
+    use ccboard_core::watch::rules::parse;
+    let rules = parse(
+        r#"
+        [[rule]]
+        name = "terraform-destroy"
+        pattern = 'terraform\s+destroy'
+        reason = "changes real infrastructure"
+
+        [[rule]]
+        name = "npm-publish"
+        level = "caution"
+        command = "npm"
+        flags = ["publish"]
+        "#,
+    );
+    assert_eq!(rules.error, None);
+    let tf = "cd infra && terraform destroy -auto-approve";
+    assert_eq!(
+        classify(tf, Some(PROJECT)),
+        None,
+        "no built-in rule knows it"
+    );
+    let risk = classify_with(tf, Some(PROJECT), &rules.rules).unwrap();
+    assert_eq!(
+        (risk.level, risk.rule.as_str(), risk.reason.as_str()),
+        (
+            FindingLevel::Danger,
+            "terraform-destroy",
+            "changes real infrastructure"
+        )
+    );
+    let npm = classify_with("npm publish --access public", None, &rules.rules).unwrap();
+    assert_eq!(
+        (npm.level, npm.rule.as_str()),
+        (FindingLevel::Caution, "npm-publish")
+    );
+    assert_eq!(classify_with("npm install", None, &rules.rules), None);
+    // a built-in danger still wins over a user caution
+    let both = classify_with("sudo npm publish", None, &rules.rules).unwrap();
+    assert_eq!(both.rule, "sudo");
+}
+
+#[test]
+fn a_bad_rules_file_gives_one_message_and_no_rules() {
+    use ccboard_core::watch::rules::parse;
+    for (text, says) in [
+        ("[[rule]]\nname = \"x\"\npattern = '('", "bad pattern"),
+        (
+            "[[rule]]\nname = \"x\"\nlevel = \"fatal\"\npattern = 'a'",
+            "not danger or caution",
+        ),
+        ("[[rule]]\nname = \"x\"", "needs either"),
+        ("[[rule]\nname = ", "rules.toml"),
+        ("[[rule]]\nname = \"x\"\npatern = 'a'", "patern"),
+    ] {
+        let r = parse(text);
+        assert!(r.rules.is_empty());
+        let error = r.error.unwrap();
+        assert!(error.starts_with("rules.toml: "), "{error}");
+        assert!(error.contains(says), "{error} should mention {says}");
+    }
+}
+
+#[test]
+fn the_follower_reads_the_rules_file_and_its_changes() {
+    let s = setup();
+    let rules = s.dirs.app.join("rules.toml");
+    std::fs::write(
+        &rules,
+        "[[rule]]\nname = \"big-logs\"\ncommand = \"cat\"\nflags = [\"big.log\"]\n",
+    )
+    .unwrap();
+    let mut f = follower(&s, "mixed.jsonl");
+    let events = drain(&mut f);
+    let found = findings(&events, FindingKind::Danger);
+    assert!(
+        found
+            .iter()
+            .any(|(_, x)| x.detail.starts_with("big-logs · $ cat big.log")),
+        "the user's rule flagged the command"
+    );
+    assert_eq!(f.state().errors.rules, "");
+    // a broken file: one errors-pane entry on the next batch, and no rules
+    std::fs::write(&rules, "[[rule]\n").unwrap();
+    let mut g = follower(&s, "mixed.jsonl");
+    let events = drain(&mut g);
+    assert!(
+        findings(&events, FindingKind::Danger)
+            .iter()
+            .all(|(_, x)| !x.detail.starts_with("big-logs"))
+    );
+    assert!(g.state().errors.rules.starts_with("rules.toml: "));
+    assert_eq!(
+        g.state().errors.snapshot()["rules"],
+        serde_json::json!(g.state().errors.rules)
+    );
 }

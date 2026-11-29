@@ -4,6 +4,7 @@
 
 pub mod claims;
 pub mod risk;
+pub mod rules;
 pub mod secrets;
 pub mod shell;
 
@@ -21,6 +22,13 @@ pub struct Watchers {
 }
 
 impl Watchers {
+    /// Watchers whose risk watcher also reads the user's rules in `app_dir` (step 6.1).
+    pub fn with_rules(app_dir: &std::path::Path) -> Self {
+        let mut w = Self::default();
+        w.risk.rules = Some(app_dir.join(rules::FILE));
+        w
+    }
+
     /// Finding events for these events; `project` is the session's folder.
     pub fn feed(&mut self, events: &[Event], project: Option<&str>) -> Vec<Event> {
         let mut out = self.risk.feed(events, project);

@@ -11,6 +11,7 @@ prints the same list with the real paths on your machine and the port in use.
 | `~/.claude/projects/<project>/<session-id>.jsonl` | the session log Claude Code writes |
 | `~/.claude/projects/<project>/<session-id>/tool-results/*.txt` | large tool outputs Claude Code spilled to disk |
 | `~/.claude/sessions/<pid>.json` | whether a Claude Code process is live and what it is doing |
+| `<app dir>/rules.toml` | your own risk rules (step 6.1), when the file exists; read again when it changes |
 
 | the session's project folder | only while a files pane is open: the list of its files (git's list, or a walk that skips hidden and build folders) and the text of the file you select, at most 512 KB; never a file outside the folder, also through a link |
 

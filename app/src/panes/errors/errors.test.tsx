@@ -45,3 +45,25 @@ test("a danger finding turns the edge red", () => {
     "edge-alert",
   );
 });
+
+test("a broken rules.toml is one entry at the top (step 6.1)", () => {
+  showPane("errors", FULL, [
+    {
+      type: "state",
+      sub: "main",
+      slice: "errors",
+      delta: {
+        op: "set",
+        value: {
+          entries: [],
+          counts: {},
+          drift: "",
+          rules: 'rules.toml: rule "x": bad pattern',
+        },
+      },
+    } as ServerFrame,
+  ]);
+  expect(texts(".format-note")).toEqual([
+    '⚠ your rules rules.toml: rule "x": bad pattern. Your own risk rules are off until the file is fixed; the built-in ones still run.',
+  ]);
+});

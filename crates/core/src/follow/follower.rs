@@ -91,7 +91,7 @@ impl Follower {
             answered: false,
             history: VecDeque::new(),
             state: State::default(),
-            watchers: Watchers::default(),
+            watchers: Watchers::with_rules(&dirs.app),
             announced: HashSet::new(),
             session,
         };
@@ -147,6 +147,12 @@ impl Follower {
             batch
                 .deltas
                 .extend(self.state.set_skipped(self.adapter.skipped()));
+            if let Some(path) = &self.watchers.risk.rules {
+                let rules = crate::watch::rules::current(path);
+                batch
+                    .deltas
+                    .extend(self.state.set_rules_problem(rules.error.as_deref()));
+            }
             batch.meta_changed = self.adapter.meta().title != title;
         }
         batch.events = events;
@@ -202,7 +208,9 @@ impl Follower {
         self.adapter = ClaudeAdapter::new();
         self.history.clear();
         self.state = State::default();
+        let rules = self.watchers.risk.rules.take();
         self.watchers = Watchers::default();
+        self.watchers.risk.rules = rules;
         self.announced.clear();
         self.answered = false;
         self.replaying = true;

@@ -546,7 +546,8 @@
         "claim": 2,
         "failed": 1
       },
-      "drift": ""
+      "drift": "",
+      "rules": ""
     }
   },
   {

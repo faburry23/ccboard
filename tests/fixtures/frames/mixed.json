@@ -1385,7 +1385,8 @@
         "failed": 1,
         "interrupted": 1
       },
-      "drift": "3 unknown shapes in this log (bad-json ×2, orphan-result ×1)"
+      "drift": "3 unknown shapes in this log (bad-json ×2, orphan-result ×1)",
+      "rules": ""
     }
   },
   {

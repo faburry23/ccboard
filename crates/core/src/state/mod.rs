@@ -202,6 +202,11 @@ impl State {
         self.errors.set_drift(skipped)
     }
 
+    /// The user's rules file is wrong, or no longer (the errors slice shows it).
+    pub fn set_rules_problem(&mut self, problem: Option<&str>) -> Vec<Delta> {
+        self.errors.set_rules(problem)
+    }
+
     /// One slice's snapshot.
     pub fn snapshot(&self, slice: &str) -> Option<Value> {
         Some(match slice {

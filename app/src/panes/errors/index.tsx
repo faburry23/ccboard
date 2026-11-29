@@ -26,6 +26,8 @@ interface Errors {
   entries: ErrorEntry[];
   counts: Record<string, number>;
   drift: string;
+  /** What is wrong with the user's rules.toml, empty when nothing is (step 6.1). */
+  rules?: string;
 }
 
 /** The label of each kind, and whether it is quiet (amber) rather than red. */
@@ -173,6 +175,13 @@ function Full(props: PaneProps) {
         <div className="format-note">
           <span className="status-input">⚠ log format</span> {e.drift}.{" "}
           {DRIFT_HINT}
+        </div>
+      ) : null}
+      {e?.rules ? (
+        <div className="format-note">
+          <span className="status-input">⚠ your rules</span> {e.rules}. Your own
+          risk rules are off until the file is fixed; the built-in ones still
+          run.
         </div>
       ) : null}
       <VirtualList

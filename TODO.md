@@ -120,7 +120,7 @@
     frame 18 ms). Left for the owner: 60 fps in the desktop app
     (focus a Runner or Snake pane: Ctrl+p → Change pane to…), and keys stay in the game.
   - [x] 5.2 Plot pane (checked in Chrome).
-- Phase 6, alerts: 6.1 user rules · 6.2 webhook.
+- Phase 6, alerts: [x] 6.1 user rules (`<app dir>/rules.toml`, format in the Decisions log) · 6.2 webhook.
 - Phase 7, other devices and systems: 7.1 browser on another device · 7.2 Linux · 7.3 Windows.
 - Phase 8, user panes: 8.1 package and sandbox · 8.2 SDK and dev loop · 8.3 example panes.
 

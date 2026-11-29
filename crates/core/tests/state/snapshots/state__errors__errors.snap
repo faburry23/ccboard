@@ -52,5 +52,6 @@ expression: state.errors.snapshot()
     "failed": 1,
     "interrupted": 1
   },
-  "drift": ""
+  "drift": "",
+  "rules": ""
 }

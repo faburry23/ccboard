@@ -31,9 +31,9 @@ pub struct Risk {
     /// Danger or caution.
     pub level: FindingLevel,
     /// Why, in words.
-    pub reason: &'static str,
+    pub reason: String,
     /// The rule's name.
-    pub rule: &'static str,
+    pub rule: String,
 }
 
 /// One simple command: its words, with `sudo` and `VAR=value` prefixes taken off.
@@ -421,15 +421,25 @@ fn order(level: FindingLevel) -> u8 {
 
 /// The worst risk in a shell command, or None.
 pub fn classify(command: &str, project: Option<&str>) -> Option<Risk> {
+    classify_with(command, project, &[])
+}
+
+/// The worst risk in a shell command by the built-in rules and the user's (step 6.1).
+/// At the same level a built-in rule wins.
+pub fn classify_with(
+    command: &str,
+    project: Option<&str>,
+    user: &[super::rules::UserRule],
+) -> Option<Risk> {
     let mut best: Option<Risk> = None;
-    let mut offer = |level: Option<FindingLevel>, reason, rule| {
+    let mut offer = |level: Option<FindingLevel>, reason: &str, rule: &str| {
         if let Some(level) = level
             && best.as_ref().is_none_or(|b| order(level) > order(b.level))
         {
             best = Some(Risk {
                 level,
-                reason,
-                rule,
+                reason: reason.to_string(),
+                rule: rule.to_string(),
             });
         }
     };
@@ -438,9 +448,15 @@ pub fn classify(command: &str, project: Option<&str>) -> Option<Risk> {
             offer(Some(*level), reason, name);
         }
     }
-    for c in split(command) {
+    let simple = split(command);
+    for c in &simple {
         for (name, reason, check) in RULES {
-            offer(check(&c, project), reason, name);
+            offer(check(c, project), reason, name);
+        }
+    }
+    for r in user {
+        if r.matches(command, &simple) {
+            offer(Some(r.level), &r.reason, &r.name);
         }
     }
     best
@@ -453,12 +469,15 @@ pub struct RiskWatch {
     /// Risky calls by id (the newest 1,000).
     pub risky: HashMap<String, Finding>,
     order: std::collections::VecDeque<String>,
+    /// The user's rules file (`<app dir>/rules.toml`), when this watcher reads one.
+    pub rules: Option<std::path::PathBuf>,
 }
 
 impl RiskWatch {
     /// Findings for the risky Bash calls among `events`.
     pub fn feed(&mut self, events: &[Event], project: Option<&str>) -> Vec<Event> {
         let mut out = Vec::new();
+        let mut user = None;
         for e in events {
             let EventBody::ToolCall(c) = &e.body else {
                 continue;
@@ -466,12 +485,19 @@ impl RiskWatch {
             if c.name != "Bash" {
                 continue;
             }
+            // read (or found unchanged) once per batch that has a command
+            let user = user.get_or_insert_with(|| {
+                self.rules
+                    .as_deref()
+                    .map(super::rules::current)
+                    .unwrap_or_default()
+            });
             let command = c
                 .input
                 .get("command")
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
-            let Some(risk) = classify(command, project) else {
+            let Some(risk) = classify_with(command, project, &user.rules) else {
                 continue;
             };
             let first: String = crate::state::first_line(command)
@@ -481,7 +507,7 @@ impl RiskWatch {
             let finding = Finding {
                 kind: FindingKind::Danger,
                 level: risk.level,
-                text: risk.reason.to_string(),
+                text: risk.reason.clone(),
                 detail: format!("{} · $ {first}", risk.rule),
                 call_id: Some(c.id.clone()),
             };

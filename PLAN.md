@@ -979,7 +979,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
 
 ### Phase 6 — alerts
 
-- [ ] **6.1 User rules** (M)
+- [x] **6.1 User rules** (M)
   **Do:** `<app dir>/rules.toml`: extra risk rules (`name`, `level`, `pattern` regex
   on the raw command, or `command` + `flags`), read by the risk watcher at start and on
   change. Invalid files produce one errors-pane entry and a CLI warning, never a crash.
@@ -1368,6 +1368,14 @@ One line per decision the plan did not make: date, step, decision, why.
   value, so the pane samples it per turn while the board is open and says so. The pick is kept
   in the leaf's args. Checked in Chrome on the mixed fixture: the chart draws with axes and the
   hover legend; the runner game held 60 fps (worst frame 18 ms) in the same board.
+- 2026-11-30 · 6.1 · Owner: the `toml` crate (1.x, no network) reads `<app dir>/rules.toml`.
+  `[[rule]]` tables: `name`, `level` (danger by default, or caution), `reason` (optional), and
+  either `pattern` (a regex on the raw command) or `command` + `flags` (the program, every flag
+  among its arguments); unknown fields are refused. Followers share one copy, re-read when the
+  file's time or size changes (a stat per batch with a command). At the same level a built-in
+  rule wins. A file that cannot be used gives no user rules and one message: the errors slice's
+  `rules` field (shown like the drift entry) and a warning on stderr from `ccboard serve`. The
+  archive's indexer keeps the built-in rules only.
 
 ## Appendix A — events
 

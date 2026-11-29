@@ -318,7 +318,8 @@
       "counts": {
         "danger": 1
       },
-      "drift": ""
+      "drift": "",
+      "rules": ""
     }
   },
   {

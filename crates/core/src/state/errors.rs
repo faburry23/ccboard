@@ -37,6 +37,8 @@ pub struct Errors {
     pub counts: BTreeMap<String, u32>,
     /// "N unknown shapes in this log (...)", empty when the log is fully understood.
     pub drift: String,
+    /// What is wrong with the user's rules file, empty when nothing is (step 6.1).
+    pub rules: String,
     #[serde(skip)]
     calls: HashMap<String, ToolCall>,
 }
@@ -54,6 +56,16 @@ impl Errors {
             return Vec::new();
         }
         self.drift = drift;
+        vec![set(Self::NAME, &*self)]
+    }
+
+    /// The rules-file entry changed.
+    pub fn set_rules(&mut self, problem: Option<&str>) -> Vec<Delta> {
+        let problem = problem.unwrap_or_default();
+        if problem == self.rules {
+            return Vec::new();
+        }
+        self.rules = problem.to_string();
         vec![set(Self::NAME, &*self)]
     }
 

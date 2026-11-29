@@ -34,8 +34,10 @@ pub fn run(a: &Args) -> anyhow::Result<u8> {
         Some(p) => p.clone(),
         None => std::env::current_dir()?,
     };
+    let dirs = Dirs::from_env();
+    warn_rules(&dirs);
     let cfg = ServeConfig {
-        dirs: Dirs::from_env(),
+        dirs,
         project,
         record: !a.no_record,
         port: a.port,
@@ -55,4 +57,16 @@ pub fn run(a: &Args) -> anyhow::Result<u8> {
     };
     running.wait();
     Ok(0)
+}
+
+/// A rules file that cannot be used: say so on stderr (the errors pane says it too); the
+/// built-in rules still run (step 6.1).
+pub fn warn_rules(dirs: &Dirs) {
+    let path = dirs.app.join(ccboard_core::watch::rules::FILE);
+    if let Some(error) = ccboard_core::watch::rules::load(&path).error {
+        eprintln!(
+            "warning: {error} ({}); your own rules are off",
+            path.display()
+        );
+    }
 }
