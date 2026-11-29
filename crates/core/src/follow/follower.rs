@@ -232,7 +232,15 @@ impl Follower {
             return None;
         }
         self.next_status = Some(now + STATUS_EVERY);
-        let status = self.status.read(self.facts());
+        let mut status = self.status.read(self.facts());
+        if status.inferred {
+            // no live file, so no statusUpdatedAt: the state began when the log last
+            // changed into it (a state the log keeps keeps its start)
+            status.since = match &self.live {
+                Some(prev) if prev.inferred && prev.state == status.state => prev.since,
+                _ => modified_ms(&self.session.path),
+            };
+        }
         if self.live.as_ref() == Some(&status) {
             return None;
         }
@@ -321,4 +329,11 @@ impl Follower {
         let rest = self.history.iter().skip(start).cloned();
         Some(rest.take(limit.unwrap_or(usize::MAX)).collect())
     }
+}
+
+/// When a file last changed, in ms since 1970.
+fn modified_ms(path: &std::path::Path) -> Option<i64> {
+    let t = std::fs::metadata(path).ok()?.modified().ok()?;
+    let d = t.duration_since(std::time::UNIX_EPOCH).ok()?;
+    i64::try_from(d.as_millis()).ok()
 }

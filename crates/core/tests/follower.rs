@@ -276,15 +276,28 @@ fn the_follower_infers_from_its_log() {
         "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "make"}}]}});
     append(&path, format!("{call}\n").as_bytes());
     let mut f = Follower::new(session_at(path.clone()), &s.dirs, Options::default());
+    set_mtime(&path, 1_000.0);
     let batch = f.poll();
-    assert_eq!(batch.status.unwrap().state, LiveState::Working);
+    let working = batch.status.unwrap();
+    assert_eq!(working.state, LiveState::Working);
+    assert_eq!(working.since, Some(1_000_000), "when the log last changed");
     assert_eq!(f.doing(), "$ make");
     let result = json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}});
     let answer = json!({"type": "assistant", "message": {"stop_reason": "end_turn", "content": [{"type": "text", "text": "Built."}]}});
     append(&path, format!("{result}\n{answer}\n").as_bytes());
+    set_mtime(&path, 2_000.0);
     touch_wake(&s.dirs.app);
-    assert_eq!(f.poll().status.unwrap().state, LiveState::YourTurn);
+    let turn = f.poll().status.unwrap();
+    assert_eq!(
+        (turn.state, turn.since),
+        (LiveState::YourTurn, Some(2_000_000))
+    );
     assert_eq!(f.doing(), "");
+    // the log grows, the state stays: its start stays too
+    append(&path, b"{}\n");
+    set_mtime(&path, 3_000.0);
+    touch_wake(&s.dirs.app);
+    assert!(f.poll().status.is_none());
 }
 
 fn touch_wake(app: &Path) {
