@@ -1745,6 +1745,10 @@ One line per decision the plan did not make: date, step, decision, why.
   tools' calls, the results for those call ids, whole lists (`newTodos`), carried-over text and
   the last line with a time, and feeds only those to an adapter, in log order. Same answer as
   a full reading (tested on every fixture); 6 ms for 20 MB.
+- 2026-11-30 · review B.10 · The `shell` frame's `notify` action is gone (Appendix B and
+  PROTOCOL.md amended): the board never sent it, and it let any client show any text as a
+  notification, against the rule that notifications carry the state and the pane name only.
+  Notifications are the hub's alone (`protocol/notify.rs`); `open_url`, `save` and `page` stay.
 
 ## Appendix A — events
 
@@ -1796,7 +1800,7 @@ Client → server
 | `export` | `session`, `format`, `redact: bool`, `full: bool`, `turn?` (phase 9) | |
 | `replay` | `session`, `speed: number` | open an archived session as a subscription |
 | `system_on` / `system_off` | `sub` | system samples |
-| `shell` | `action: "notify"\|"open_url"\|"save"`, `args` | native actions through the Shell trait |
+| `shell` | `action: "open_url"\|"save"\|"page"`, `args` | native actions through the Shell trait |
 | `ping` | | every 20 s |
 | `days` | `since?` | phase 9: one row per local day for the heatmap |
 | `approvals` | `sub`, `days?` | phase 9: commands approved by hand and the rules to paste |

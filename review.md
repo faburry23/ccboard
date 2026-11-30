@@ -277,7 +277,7 @@ only, so low.
 
 ### B.10 The `shell notify` action lets any client post arbitrary text (low)
 
-- [ ] **Where.** `requests.rs` `shell()` accepts `{"action": "notify", "args": {title,
+- [x] **Where.** `requests.rs` `shell()` accepts `{"action": "notify", "args": {title,
   body}}` and shows it; the board never sends it (grep), and the notifications' rule is
   "the state and the pane name, never the content" (PLAN 3.7).
 

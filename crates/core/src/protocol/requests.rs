@@ -231,12 +231,6 @@ impl Inner {
             "open_url" if s("url").starts_with("https://") || s("url").starts_with("http://") => {
                 self.cfg.shell.open_url(&s("url"))
             }
-            "notify" => {
-                let turn = args.get("turn").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
-                self.cfg
-                    .shell
-                    .notify(&s("title"), &s("body"), &s("session"), turn);
-            }
             "save" => {
                 if let Err(e) = self
                     .cfg

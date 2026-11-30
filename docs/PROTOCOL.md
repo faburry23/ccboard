@@ -72,7 +72,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `replay_pause` | `sub`, `paused: bool` | pause or resume a replay (the space key) |
 | `task_output` | `sub`, `task_id` | the last 40 lines of a background task's output (from the last 256 KB of the file its log line named, or the archive's copy) |
 | `system_on` / `system_off` | `sub` | system samples |
-| `shell` | `action: "notify"\|"open_url"\|"save"\|"page"`, `args` | native actions through the Shell trait (`page`: a web page pane's webview, step 4.3) |
+| `shell` | `action: "open_url"\|"save"\|"page"`, `args` | native actions through the Shell trait (`page`: a web page pane's webview, step 4.3) |
 | `ping` | | every 20 s |
 
 ## Server to client

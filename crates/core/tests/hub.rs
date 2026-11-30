@@ -964,6 +964,15 @@ fn page_actions_reach_the_shell_and_bad_ones_are_refused() {
     ] {
         assert_eq!(send(bad)[0]["code"], "bad_shell");
     }
+    // review.md B.10: notifications are the hub's alone; a client cannot post text
+    hub.receive(
+        id,
+        &json!({"type": "shell", "action": "notify",
+            "args": {"title": "Anything", "body": "any text", "session": "s1"}})
+        .to_string(),
+    );
+    assert_eq!(drain(&rx)[0]["code"], "bad_shell");
+    assert!(notes.0.lock().unwrap().is_empty(), "nothing was shown");
     let got = notes.1.lock().unwrap().clone();
     assert_eq!(
         got,
