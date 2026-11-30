@@ -4,7 +4,7 @@
 use super::frames::{ClientFrame, MarkWire, ServerFrame};
 use super::hub::{Inner, error, value};
 use crate::export::redact::{Identity, Report, redact};
-use crate::export::{Options, Transcript, default_name, render};
+use crate::export::{Options, Transcript, export_name, render};
 use crate::paths::now_secs;
 use crate::store::search::{SearchOptions, days, history, local_day, search, sessions, stats};
 use crate::store::{archive_dir, layouts, notes, settings};
@@ -205,7 +205,8 @@ impl Inner {
                 format,
                 redact,
                 full,
-            } => self.export(&session, &format, redact, full),
+                turn,
+            } => self.export(&session, &format, redact, full, turn),
             ClientFrame::Shell { action, args } => self.shell(&action, &args),
             _ => return None,
         })
@@ -227,7 +228,14 @@ impl Inner {
         Some(ServerFrame::Marks { sub, turns, marks })
     }
 
-    fn export(&self, session: &str, format: &str, redacted: bool, full: bool) -> ServerFrame {
+    fn export(
+        &self,
+        session: &str,
+        format: &str,
+        redacted: bool,
+        full: bool,
+        turn: Option<u32>,
+    ) -> ServerFrame {
         let path = archive_dir(&self.cfg.dirs.app).join(format!("{session}.jsonl"));
         let Ok(mut t) = Transcript::load(&path) else {
             return error(
@@ -242,6 +250,7 @@ impl Inner {
         }
         let options = Options {
             full,
+            turn,
             ..Options::default()
         };
         let Some(mut content) = render(&t, format, &options) else {
@@ -257,7 +266,7 @@ impl Inner {
         ServerFrame::Export {
             session: session.into(),
             format: format.into(),
-            name: default_name(session, format),
+            name: export_name(session, format, turn),
             content,
         }
     }

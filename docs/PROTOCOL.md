@@ -69,7 +69,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `stats` | `since?`, `project?` | |
 | `panes` | | the installed user panes (step 8.1) |
 | `query` | `pane`, `req`, `sql`, `params?`, `limit?` | read-only SQL for a user pane installed with the database accepted |
-| `export` | `session`, `format`, `redact: bool`, `full: bool` | |
+| `export` | `session`, `format`, `redact: bool`, `full: bool`, `turn?` (one turn only) | |
 | `replay` | `sub?` ("main"), `session`, `speed: number` (0 = at once) | point the subscription at an archived session, played back at that speed |
 | `replay_pause` | `sub`, `paused: bool` | pause or resume a replay (the space key) |
 | `task_output` | `sub`, `task_id` | the last 40 lines of a background task's output (from the last 256 KB of the file its log line named, or the archive's copy) |

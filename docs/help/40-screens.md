@@ -35,7 +35,9 @@ prompts first, from every session, ready to copy.
 ## Export
 
 {key:export}: the session as Markdown, HTML, JSON or a review, with secrets redacted
-(on by default) and full outputs if you want them. The desktop app asks where to save; a
+(on by default) and full outputs if you want them. With a turn selected, "Only turn N"
+(ticked) exports just that turn: its prompt, commands, diffs and answer, in a file named
+`<session>-turn-<N>`. The desktop app asks where to save; a
 browser tab downloads the file.
 
 ## The menu bar (desktop app)

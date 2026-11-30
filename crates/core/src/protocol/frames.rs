@@ -265,6 +265,9 @@ pub enum ClientFrame {
         /// Whole outputs.
         #[serde(default)]
         full: bool,
+        /// Only this turn (phase 9.3d).
+        #[serde(default)]
+        turn: Option<u32>,
     },
     /// Open an archived session as a subscription, replayed at a speed.
     Replay {

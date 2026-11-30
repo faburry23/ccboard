@@ -352,6 +352,7 @@ pub fn export(a: &ExportArgs) -> anyhow::Result<u8> {
         full: a.full,
         lines: a.lines,
         thinking: a.include_thinking,
+        turn: None,
     };
     let mut text = render(&t, &a.format, &options).unwrap_or_default();
     let mut report = Report::default();

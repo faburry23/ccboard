@@ -210,6 +210,8 @@ async fn export(
     };
     let options = Options {
         full: q.get("full").is_some_and(|v| v == "1" || v == "true"),
+        // only one turn (phase 9.3d)
+        turn: q.get("turn").and_then(|v| v.parse().ok()),
         ..Options::default()
     };
     let Some(mut text) = render(&t, &format, &options) else {

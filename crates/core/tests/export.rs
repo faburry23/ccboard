@@ -9,7 +9,7 @@ mod common;
 use std::path::PathBuf;
 
 use ccboard_core::export::redact::{Identity, Report, redact};
-use ccboard_core::export::{Options, Transcript, render};
+use ccboard_core::export::{FORMATS, Options, Transcript, render};
 use common::fixtures;
 
 const FIXTURES: [&str; 5] = ["mixed", "tasks", "todowrite", "claims", "usermod"];
@@ -217,5 +217,48 @@ fn redaction_replaces_secrets_and_anonymizes() {
     assert_eq!(
         out, "~/x and [email] and the dev team",
         "short names only where clearly a user name"
+    );
+}
+
+#[test]
+fn one_turn_only() {
+    // phase 9.3d: every format keeps only the turn asked for; the file is named for it
+    use ccboard_core::export::export_name;
+    let t = transcript("mixed");
+    let prompt = |n: u32| {
+        t.turns
+            .iter()
+            .find(|x| x.number == n)
+            .and_then(|x| x.prompt.as_ref())
+            .map(|(_, p)| p.text.lines().next().unwrap_or("").to_string())
+            .unwrap()
+    };
+    let (first, second) = (prompt(1), prompt(2));
+    assert_ne!(first, second);
+    let o = Options {
+        turn: Some(2),
+        ..Options::default()
+    };
+    for format in FORMATS {
+        let text = render(&t, format, &o).unwrap();
+        // JSON escapes; compare on a few plain words of each prompt
+        let words = |p: &str| p.split_whitespace().take(3).collect::<Vec<_>>().join(" ");
+        assert!(text.contains(&words(&second)), "{format}: turn 2's prompt");
+        assert!(
+            !text.contains(&words(&first)),
+            "{format}: nothing of turn 1"
+        );
+    }
+    // the review keeps the files turn 1 changed out of turn 2's export
+    let whole = render(&t, "review", &Options::default()).unwrap();
+    let one = render(&t, "review", &o).unwrap();
+    assert!(whole.contains("hello.py") && !one.contains("hello.py"));
+    assert_eq!(
+        export_name("11111111-2222", "md", Some(2)),
+        "11111111-turn-2.md"
+    );
+    assert_eq!(
+        export_name("11111111-2222", "review", Some(3)),
+        "11111111-turn-3.review.md"
     );
 }

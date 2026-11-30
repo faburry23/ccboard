@@ -360,3 +360,27 @@ test("sessions: the day view shows a year of days; a click filters the table to 
   });
   vi.useRealTimers();
 });
+
+test("export: only the selected turn when ticked (phase 9.3d)", () => {
+  const { sent } = board();
+  act(() =>
+    useBoard.setState({ selection: { turn: 2, src: "turns", origin: "here" } }),
+  );
+  key("e");
+  const box = screen.getByLabelText("only this turn") as HTMLInputElement;
+  expect(box.checked).toBe(true); // on by default when a turn is selected
+  expect(screen.getByText("Only turn 2")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Export" }));
+  const session = useBoard.getState().session!.id;
+  expect(sent.pop()).toEqual({
+    type: "export",
+    session,
+    format: "md",
+    redact: true,
+    full: false,
+    turn: 2,
+  });
+  fireEvent.click(box);
+  fireEvent.click(screen.getByRole("button", { name: /Export|exporting/ }));
+  expect(sent.pop()).not.toHaveProperty("turn");
+});

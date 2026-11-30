@@ -115,6 +115,7 @@ fn every_client_frame() -> Vec<ClientFrame> {
             format: "md".into(),
             redact: true,
             full: false,
+            turn: Some(2),
         },
         ClientFrame::Replay {
             sub: sub(),

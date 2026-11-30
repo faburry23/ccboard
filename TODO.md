@@ -30,6 +30,14 @@
   around now, a finished turn waits and comes back as "While you were away…" when they end;
   a session where Claude retried a failing command three times shows "↻ loop" in errors
   and on the command.
+- [ ] 9.3: on your archive: S, search for a word you typed last week, Enter on a hit: the
+  replay opens with that turn selected in every pane, "back to live" returns; S with kind
+  "prompts" and no words lists your newest prompts. The approvals pane (Ctrl+p → Change
+  pane to… → Approvals) lists a rule you recognise after you approved a command by hand
+  (approvals are recorded from now on). The sessions screen's squares show your days in
+  local time (a session started late in the evening lands on its own day); a click filters
+  the table. Select a turn, e, "Only turn N": the file opens in a Markdown viewer with that
+  turn only.
 
 ## After the review: phase 9 (PLAN section 14, added by the owner 2026-11-30)
 - [ ] 9.1 menu bar and help screen → 9.2 attention → 9.3 looking back → 9.4 seeing the work

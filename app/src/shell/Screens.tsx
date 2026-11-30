@@ -414,6 +414,9 @@ function Export() {
   const [redact, setRedact] = useState(true);
   const [full, setFull] = useState(false);
   const [asked, setAsked] = useState(false);
+  // phase 9.3d: only the selected turn, ticked by default when a turn is selected
+  const selected = useBoard((s) => s.selection?.turn ?? null);
+  const [oneTurn, setOneTurn] = useState(selected != null);
   useEffect(() => {
     if (!asked || !exported || exported.session !== session) return;
     if (inApp()) {
@@ -459,6 +462,19 @@ function Export() {
               />
             </td>
           </tr>
+          {selected != null ? (
+            <tr>
+              <th>Only turn {selected}</th>
+              <td>
+                <input
+                  type="checkbox"
+                  aria-label="only this turn"
+                  checked={oneTurn}
+                  onChange={(e) => setOneTurn(e.target.checked)}
+                />
+              </td>
+            </tr>
+          ) : null}
           <tr>
             <th>Full outputs</th>
             <td>
@@ -481,7 +497,18 @@ function Export() {
         type="button"
         onClick={() => {
           setAsked(true);
-          api.send({ type: "export", session, format, redact, full });
+          api.send(
+            oneTurn && selected != null
+              ? {
+                  type: "export",
+                  session,
+                  format,
+                  redact,
+                  full,
+                  turn: selected,
+                }
+              : { type: "export", session, format, redact, full },
+          );
         }}
       >
         {asked ? "exporting…" : "Export"}

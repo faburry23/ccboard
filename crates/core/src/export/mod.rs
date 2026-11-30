@@ -29,6 +29,8 @@ pub struct Options {
     pub lines: usize,
     /// Include Claude's visible thinking.
     pub thinking: bool,
+    /// Only this turn: its prompt, commands, diffs and answer (phase 9.3d).
+    pub turn: Option<u32>,
 }
 
 impl Default for Options {
@@ -38,12 +40,21 @@ impl Default for Options {
             full: false,
             lines: 40,
             thinking: false,
+            turn: None,
         }
     }
 }
 
 /// An export of `t` in `format`, or `None` for an unknown format.
 pub fn render(t: &Transcript, format: &str, o: &Options) -> Option<String> {
+    if let Some(turn) = o.turn {
+        let one = t.only_turn(turn);
+        let o = Options {
+            turn: None,
+            ..o.clone()
+        };
+        return render(&one, format, &o);
+    }
     Some(match format {
         "md" => markdown::render(t, o),
         "html" => html::render(t, o),
@@ -63,6 +74,20 @@ pub fn best_copy(archive: &Path, original: Option<&Path>) -> Option<PathBuf> {
     copies
         .max_by_key(|p| (std::fs::metadata(p).map_or(0, |m| m.len()), *p == archive))
         .map(Path::to_path_buf)
+}
+
+/// The file name of an export: one turn's is `<short id>-turn-<n>.<ext>` (phase 9.3d).
+pub fn export_name(session_id: &str, format: &str, turn: Option<u32>) -> String {
+    let Some(turn) = turn else {
+        return default_name(session_id, format);
+    };
+    let ext = if format == "review" {
+        "review.md"
+    } else {
+        format
+    };
+    let short: String = session_id.chars().take(8).collect();
+    format!("{short}-turn-{turn}.{ext}")
 }
 
 /// The file name an export gets by default.

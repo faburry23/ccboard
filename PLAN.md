@@ -1198,7 +1198,7 @@ reads anything new (section 11 stays as it is, except where a step says so).
   tray's first line while Claude works, and a loop finding on a session where Claude
   retried a failing command; help's `50-notifications.md` and `20-panes.md` (errors) say so.
 
-- [ ] **9.3 Looking back** (L; one commit per part)
+- [x] **9.3 Looking back** (L; one commit per part)
   **9.3a Search screen.** Key `search` (`S`), the File menu, screen `"search"`. The
   `search` frame gains `kind?: string` (`prompts`, `commands`, `files`, `answers`,
   `notes`; absent = all) and accepts an empty `query` with a kind, which lists the newest

@@ -72,6 +72,26 @@ impl Transcript {
         Ok(Self::build(path, adapter.meta().clone(), events))
     }
 
+    /// Only one turn of it (phase 9.3d): that turn's events, regrouped, and its notes and
+    /// bookmarks; the session's facts stay.
+    pub fn only_turn(&self, turn: u32) -> Self {
+        let events = self
+            .events
+            .iter()
+            .filter(|e| e.turn == turn)
+            .cloned()
+            .collect();
+        let mut one = Self::build(&self.path, self.meta.clone(), events);
+        one.notes = self.notes.clone();
+        one.marks = self
+            .marks
+            .iter()
+            .filter(|m| m.turn == i64::from(turn))
+            .cloned()
+            .collect();
+        one
+    }
+
     /// Group events into turns.
     pub fn build(path: &Path, meta: SessionMeta, events: Vec<Event>) -> Self {
         let mut turns = vec![Turn {
