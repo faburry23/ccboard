@@ -84,7 +84,7 @@ impl Adapter for ClaudeAdapter {
         match catch_unwind(AssertUnwindSafe(|| self.line(&value))) {
             Ok(events) => events,
             Err(_) => {
-                self.skipped.add("adapter-error");
+                self.skipped.note("adapter-error", &value);
                 Vec::new()
             }
         }
@@ -161,7 +161,7 @@ impl ClaudeAdapter {
             _ => {
                 if d.get("message").is_some() {
                     self.skipped
-                        .add(&format!("line:{}", kind.unwrap_or("None")));
+                        .note(&format!("line:{}", kind.unwrap_or("None")), d);
                 }
                 Vec::new()
             }

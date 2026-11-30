@@ -52,6 +52,8 @@ export interface BoardState {
   none: { project?: string | null; recent: string[] } | null;
   status: Status | null;
   skipped: Record<string, number>;
+  /** Example shapes of what the adapter did not understand, by kind (phase 9.5a). */
+  skippedShapes: Record<string, string[]>;
   recording: { on: boolean; stopped?: string } | null;
   selection: Selection | null;
   connection: Connection;
@@ -128,6 +130,7 @@ export const initialState = (): BoardState => ({
   none: null,
   status: null,
   skipped: {},
+  skippedShapes: {},
   recording: null,
   selection: null,
   connection: "connecting",

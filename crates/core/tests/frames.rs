@@ -231,7 +231,11 @@ fn every_server_frame() -> Vec<ServerFrame> {
         },
         ServerFrame::Skipped {
             sub: sub(),
-            counts: BTreeMap::from([("bad-json".to_string(), 2)]),
+            counts: BTreeMap::from([("block:hologram".to_string(), 2)]),
+            shapes: BTreeMap::from([(
+                "block:hologram".to_string(),
+                vec![r#"{"type": string, "data": string}"#.to_string()],
+            )]),
         },
         ServerFrame::Notes {
             sub: sub(),

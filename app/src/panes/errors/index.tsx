@@ -12,7 +12,7 @@ import { OlderNote, useDropped, useTooOld } from "../../lib/older";
 import { useEntries, useRest } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { entries as entriesOf } from "../../store/slices";
-import type { BoardState } from "../../store/store";
+import { useBoard, type BoardState } from "../../store/store";
 import { definePane } from "../definePane";
 import type { PaneManifest, PaneProps } from "../types";
 
@@ -52,6 +52,21 @@ export const KINDS: Record<string, [string, boolean]> = {
 };
 const label = (kind: string) => KINDS[kind]?.[0] ?? kind;
 const quiet = (kind: string) => KINDS[kind]?.[1] ?? false;
+
+/** The block for docs/LOG_FORMAT.md (PLAN 16: survey, document, add a fixture). */
+export function driftMarkdown(
+  counts: Record<string, number>,
+  shapes: Record<string, string[]>,
+): string {
+  const kinds = Object.keys(shapes).sort();
+  return kinds
+    .map((k) => {
+      const n = counts[k] ?? 0;
+      const body = shapes[k].map((s) => "```\n" + s + "\n```").join("\n\n");
+      return `#### \`${k}\` (seen ${n} time${n === 1 ? "" : "s"}; keys and types only)\n\n${body}`;
+    })
+    .join("\n\n");
+}
 
 export const DRIFT_HINT =
   "A Claude Code update may have changed the log; run " +
@@ -147,6 +162,9 @@ function Full(props: PaneProps) {
   useTooOld(entries, dropped, props.selection, props.visible);
   const counts = useMemo(() => countKinds(entries), [entries]);
   const [open, setOpen] = useState<Map<number, boolean>>(new Map());
+  const skipped = useBoard((s) => s.skipped);
+  const shapes = useBoard((s) => s.skippedShapes);
+  const [shapesOpen, setShapesOpen] = useState(false);
   const [cursor, setCursor] = useState<number | null>(null);
   const filter = props.filter.toLowerCase();
   const shown = useMemo(
@@ -189,6 +207,36 @@ function Full(props: PaneProps) {
         <div className="format-note">
           <span className="status-input">⚠ log format</span> {e.drift}.{" "}
           {DRIFT_HINT}
+          {Object.keys(shapes).length ? (
+            <>
+              {" "}
+              <button
+                type="button"
+                aria-expanded={shapesOpen}
+                onClick={() => setShapesOpen((v) => !v)}
+              >
+                {shapesOpen ? "hide shapes" : "shapes"}
+              </button>{" "}
+              <button
+                type="button"
+                onClick={() => props.copy(driftMarkdown(skipped, shapes))}
+              >
+                copy for docs/LOG_FORMAT.md
+              </button>
+              {shapesOpen ? (
+                <div className="drift-shapes">
+                  {Object.entries(shapes).map(([k, list]) => (
+                    <div key={k}>
+                      <code>{k}</code>
+                      {list.map((s, i) => (
+                        <pre key={i}>{s}</pre>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </>
+          ) : null}
         </div>
       ) : null}
       {e?.rules ? (

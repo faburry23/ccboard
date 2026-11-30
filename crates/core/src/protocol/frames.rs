@@ -482,6 +482,9 @@ pub enum ServerFrame {
         sub: String,
         /// Kind → count.
         counts: BTreeMap<String, u64>,
+        /// Kind → up to three example shapes: keys and JSON types, never values (9.5a).
+        #[serde(default)]
+        shapes: BTreeMap<String, Vec<String>>,
     },
     /// The session's notes.
     Notes {

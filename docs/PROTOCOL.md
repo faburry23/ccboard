@@ -91,7 +91,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `select` | `sub`, `turn`, `call?`, `file?`, `seq?`, `src?`, `origin` | from another client |
 | `recorder` | `sub`, `on: bool`, `stopped?: string` | |
 | `system` | `sub`, `sample{cpu_per_core[], mem, swap, load, claude{cpu, rss}}` | |
-| `skipped` | `sub`, `counts` | drift counters, on change |
+| `skipped` | `sub`, `counts`, `shapes: {kind: [shape]}` (keys and JSON types, never values; up to three per kind) | drift counters, on change |
 | `notes` | `sub`, `text` | reply to `notes_get` and `notes_set` |
 | `marks` | `sub`, `turns: number[]`, `marks: [{turn, line, label}]` | reply to `marks_get` and `marks_set` |
 | `layouts` | `names: string[]` | reply to `layouts_list` |

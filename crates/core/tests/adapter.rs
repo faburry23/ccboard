@@ -543,3 +543,38 @@ fn the_last_todo_list_without_parsing_every_line() {
     assert!(got.as_ref().is_some_and(|u| u.items.len() > 1), "{got:?}");
     assert_eq!(last_todos_in_log(&padded), full(&padded));
 }
+
+#[test]
+fn drift_keeps_shapes_never_values() {
+    // phase 9.5a: what the adapter did not understand, as keys and JSON types, so it can
+    // be written into docs/LOG_FORMAT.md without anything from the log
+    let (adapter, _) = parse("drift.jsonl");
+    let shapes = adapter.skipped().shapes();
+    assert_eq!(
+        shapes.get("block:hologram").map(Vec::as_slice),
+        Some([r#"{"type": string, "data": string}"#.to_string()].as_slice())
+    );
+    let text = format!("{shapes:?}");
+    let log = std::fs::read_to_string(common::fixtures().join("drift.jsonl")).unwrap();
+    for value in ["\"x\"", "slow", "Run the", "msg_1", "toolu_01"] {
+        assert!(log.contains(value.trim_matches('"')));
+        assert!(
+            !text.contains(value.trim_matches('"').trim_matches('\\')),
+            "{value} in {text}"
+        );
+    }
+}
+
+#[test]
+fn a_shape_is_keys_and_types_to_a_few_levels() {
+    use ccboard_core::adapter::shape;
+    let v = json!({"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": "secret words"}]},
+        "n": 3, "ok": true, "none": null, "empty": [], "deep": {"a": {"b": {"c": {"d": 1}}}},
+        "Which test runner?": "pytest"});
+    let s = shape(&v);
+    assert_eq!(
+        s,
+        r#"{"type": string, "message": object{"role": string, "content": array[object{"type": string, "text": string}]}, "n": number, "ok": bool, "none": null, "empty": array[], "deep": object{"a": object{"b": object}}, …: string}"#
+    );
+    assert!(!s.contains("secret") && !s.contains("pytest") && !s.contains("Which"));
+}

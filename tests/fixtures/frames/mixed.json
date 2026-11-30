@@ -1491,6 +1491,7 @@
     "counts": {
       "bad-json": 2,
       "orphan-result": 1
-    }
+    },
+    "shapes": {}
   }
 ]

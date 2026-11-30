@@ -76,7 +76,7 @@ impl ClaudeAdapter {
             Some(k) if ASSISTANT_BLOCKS.contains(&k) => None,
             _ => {
                 self.skipped
-                    .add(&format!("block:{}", kind.unwrap_or("None")));
+                    .note(&format!("block:{}", kind.unwrap_or("None")), b);
                 None
             }
         }

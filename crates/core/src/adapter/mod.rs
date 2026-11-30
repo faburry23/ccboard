@@ -21,6 +21,65 @@ pub trait Adapter {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Skipped {
     counts: Vec<(String, u64)>,
+    /// Up to [`SHAPES_MAX`] example shapes per kind: keys and JSON types, never values
+    /// (phase 9.5a).
+    shapes: Vec<(String, Vec<String>)>,
+}
+
+/// Example shapes kept per kind.
+pub const SHAPES_MAX: usize = 3;
+/// How deep a shape goes into nested objects.
+const SHAPE_DEPTH: usize = 3;
+
+/// A value's shape: its keys and their JSON types, nested objects `object{…}` down to a
+/// few levels, arrays by their first element; never a value. Keys that do not look like
+/// names (a map keyed by text) become `…`.
+pub fn shape(v: &serde_json::Value) -> String {
+    fn named(k: &str) -> bool {
+        let mut chars = k.chars();
+        chars
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+            && k.len() <= 40
+            && k.chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    }
+    fn go(v: &serde_json::Value, depth: usize, top: bool) -> String {
+        use serde_json::Value;
+        match v {
+            Value::Null => "null".into(),
+            Value::Bool(_) => "bool".into(),
+            Value::Number(_) => "number".into(),
+            Value::String(_) => "string".into(),
+            Value::Array(a) => match a.first() {
+                Some(first) => format!("array[{}]", go(first, depth, false)),
+                None => "array[]".into(),
+            },
+            Value::Object(o) if depth == 0 => {
+                let _ = o;
+                "object".into()
+            }
+            Value::Object(o) => {
+                let mut seen_other = false;
+                let mut fields = Vec::new();
+                for (k, v) in o {
+                    if named(k) {
+                        fields.push(format!("\"{k}\": {}", go(v, depth - 1, false)));
+                    } else if !seen_other {
+                        seen_other = true;
+                        fields.push(format!("…: {}", go(v, depth - 1, false)));
+                    }
+                }
+                let body = fields.join(", ");
+                if top {
+                    format!("{{{body}}}")
+                } else {
+                    format!("object{{{body}}}")
+                }
+            }
+        }
+    }
+    go(v, SHAPE_DEPTH, true)
 }
 
 impl Skipped {
@@ -30,6 +89,26 @@ impl Skipped {
             Some((_, n)) => *n += 1,
             None => self.counts.push((kind.to_string(), 1)),
         }
+    }
+
+    /// Count one more of this kind and keep the shape of what was not understood, if it
+    /// is a new one and fewer than [`SHAPES_MAX`] are kept.
+    pub fn note(&mut self, kind: &str, value: &serde_json::Value) {
+        self.add(kind);
+        let s = shape(value);
+        match self.shapes.iter_mut().find(|(k, _)| k == kind) {
+            Some((_, list)) => {
+                if list.len() < SHAPES_MAX && !list.contains(&s) {
+                    list.push(s);
+                }
+            }
+            None => self.shapes.push((kind.to_string(), vec![s])),
+        }
+    }
+
+    /// The example shapes by kind.
+    pub fn shapes(&self) -> std::collections::BTreeMap<String, Vec<String>> {
+        self.shapes.iter().cloned().collect()
     }
 
     /// The count for one kind (0 when never seen).

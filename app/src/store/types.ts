@@ -84,7 +84,12 @@ export type ServerFrame =
     }
   | { type: "recorder"; sub: string; on: boolean; stopped?: string }
   | { type: "system"; sub: string; sample: Record<string, unknown> }
-  | { type: "skipped"; sub: string; counts: Record<string, number> }
+  | {
+      type: "skipped";
+      sub: string;
+      counts: Record<string, number>;
+      shapes?: Record<string, string[]>;
+    }
   | { type: "notes"; sub: string; text: string }
   | {
       type: "marks";

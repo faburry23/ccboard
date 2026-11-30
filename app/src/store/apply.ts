@@ -123,7 +123,7 @@ export function applyFrame(
     case "recorder":
       return { ...touched, recording: { on: f.on, stopped: f.stopped } };
     case "skipped":
-      return { ...touched, skipped: f.counts };
+      return { ...touched, skipped: f.counts, skippedShapes: f.shapes ?? {} };
     case "system":
       return {
         ...touched,

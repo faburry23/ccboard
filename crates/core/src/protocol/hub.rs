@@ -1211,6 +1211,7 @@ impl Inner {
             return;
         };
         let skipped = f.adapter().skipped();
+        let shapes = skipped.shapes();
         let (total, counts) = (
             skipped.total(),
             skipped
@@ -1232,6 +1233,7 @@ impl Inner {
             self.broadcast(key, None, |sub| ServerFrame::Skipped {
                 sub: sub.into(),
                 counts: counts.clone(),
+                shapes: shapes.clone(),
             });
         }
         if let (true, Some((on, stopped))) = (owner_changed, recorder) {

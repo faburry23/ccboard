@@ -22,7 +22,7 @@ impl ClaudeAdapter {
                 let kind = block_type(b);
                 if !kind.is_some_and(|k| USER_BLOCKS.contains(&k)) {
                     self.skipped
-                        .add(&format!("block:{}", kind.unwrap_or("None")));
+                        .note(&format!("block:{}", kind.unwrap_or("None")), b);
                 }
             }
             if blocks.iter().any(|b| block_type(b) == Some("tool_result")) {

@@ -110,3 +110,27 @@ test("a loop finding is amber and says loop (phase 9.2e)", async () => {
   const { KINDS } = await import(".");
   expect(KINDS.loop).toEqual(["↻ loop", true]);
 });
+
+test("the drift entry shows the shapes and copies a block for docs/LOG_FORMAT.md (phase 9.5a)", async () => {
+  const { act } = await import("@testing-library/react");
+  const { driftMarkdown } = await import(".");
+  const t = showPane("errors", FULL);
+  const shapes = {
+    "block:hologram": ['{"type": string, "data": string}'],
+  };
+  act(() =>
+    t.push({
+      type: "skipped",
+      sub: "main",
+      counts: { "block:hologram": 2 },
+      shapes,
+    }),
+  );
+  fireEvent.click(document.querySelector(".format-note button")!);
+  expect(document.querySelector(".drift-shapes")?.textContent).toBe(
+    'block:hologram{"type": string, "data": string}',
+  );
+  expect(driftMarkdown({ "block:hologram": 2 }, shapes)).toBe(
+    '#### `block:hologram` (seen 2 times; keys and types only)\n\n```\n{"type": string, "data": string}\n```',
+  );
+});

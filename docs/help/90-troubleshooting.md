@@ -9,7 +9,10 @@ ccboard at once which session is live.
 ## A "log format" entry in errors
 
 Claude Code wrote lines ccboard does not understand, probably after an update. The rest of
-the board still works; the entry counts the lines by kind. Report it with the counts.
+the board still works; the entry counts the lines by kind. "shapes" shows what those lines
+look like: their keys and the type of each value, never the values themselves. "copy for
+docs/LOG_FORMAT.md" copies them as a ready block to paste into a bug report or the log
+format notes.
 
 ## Refused: open the address the server printed
 

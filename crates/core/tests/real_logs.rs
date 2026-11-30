@@ -80,6 +80,13 @@ fn every_local_log_parses_without_unknown_shapes() {
         let skipped = adapter.skipped().most_common();
         if !skipped.is_empty() {
             failures.push(format!("{name}: skipped {skipped:?}"));
+            // phase 9.5a: the shapes, keys and JSON types only, for docs/LOG_FORMAT.md
+            for (kind, shapes) in adapter.skipped().shapes() {
+                for shape in shapes {
+                    assert!(only_keys_and_types(&shape), "a value in a shape: {kind}");
+                    println!("  shape {kind}: {shape}");
+                }
+            }
         }
         if counts.results > counts.calls {
             failures.push(format!(
@@ -102,4 +109,40 @@ fn every_local_log_parses_without_unknown_shapes() {
         failures.len()
     );
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// True when a shape holds nothing but quoted key names (no longer than 40), type names
+/// and punctuation: no value from a log can be printed by this test.
+fn only_keys_and_types(shape: &str) -> bool {
+    const TYPES: [&str; 6] = ["string", "number", "bool", "null", "object", "array"];
+    let mut rest = shape;
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix('"') {
+            let Some(end) = after.find('"') else {
+                return false;
+            };
+            if end > 40 {
+                return false;
+            }
+            rest = &after[end + 1..];
+        } else if let Some(t) = TYPES.iter().find(|t| rest.starts_with(**t)) {
+            rest = &rest[t.len()..];
+        } else if let Some(c) = rest.chars().next().filter(|c| "{}[]:, …".contains(*c)) {
+            rest = &rest[c.len_utf8()..];
+        } else {
+            return false;
+        }
+    }
+    true
+}
+
+#[test]
+fn the_shape_check_refuses_values() {
+    assert!(only_keys_and_types(
+        r#"{"type": string, "x": array[object{"a": number}], …: bool}"#
+    ));
+    assert!(!only_keys_and_types(
+        r#"{"type": "user"}"#.replace("\"user\"", "user").as_str()
+    ));
+    assert!(!only_keys_and_types(r#"{"type": 42}"#));
 }
