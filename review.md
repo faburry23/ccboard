@@ -404,7 +404,7 @@ Found by the owner while checking 4.3 in the built app. A YouTube page plays, bu
 
 ### B.18 Progress notes belong in messages only, not in the commands pane (the owner, 2026-11-30)
 
-- [ ] **Where.** `app/src/panes/commands/data.ts` `notesBefore`, `Full.tsx` (the `.note`
+- [x] **Where.** `app/src/panes/commands/data.ts` `notesBefore`, `Full.tsx` (the `.note`
   line above a call, and the `note` prop of a row). Appendix D put "progress notes above the
   commands they introduce" in the commands pane, ported from `ref:src/ccview/ui/commands.py`
   (`NoteLine`). The owner, 2026-11-30: the notes belong in the messages pane; the commands

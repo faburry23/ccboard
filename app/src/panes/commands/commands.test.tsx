@@ -11,6 +11,7 @@ import frames from "../../../../tests/fixtures/frames/mixed.json";
 import { leaves } from "../../layout/tree";
 import { useNotice } from "../../lib/notice";
 import { Shell, paneAction } from "../../shell/Shell";
+import { entries } from "../../store/slices";
 import { resetBoard, useBoard } from "../../store/store";
 import type { ServerFrame } from "../../store/types";
 import { resetUi, useUi } from "../../store/ui";
@@ -104,7 +105,8 @@ test("the full view: every call, failures only, filter, expand, copy", () => {
     document.querySelector('[data-call="toolu_big"] .call-output')?.textContent,
   ).toContain("line 1");
   void copied;
-  expect(screen.getByText(/Let me fix the greeting/)).toBeTruthy();
+  // the progress note before the edit is in messages only (review B.18)
+  expect(screen.queryByText(/Let me fix the greeting/)).toBeNull();
   // the button opens every block; Enter still closes one; the button closes all
   fireEvent.doubleClick(big); // closed again
   const bigOut = () =>
@@ -241,4 +243,17 @@ test("dropped calls: a line at the top; a jump to an older turn says so (additio
   expect(useNotice.getState()?.text).toBe(
     "turn 1 is older than this pane keeps (the export has everything)",
   );
+});
+
+test("commands only: no progress notes in this pane (review B.18)", () => {
+  one();
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  const kept = entries(useBoard.getState().slices.calls ?? null).length;
+  expect(
+    useBoard
+      .getState()
+      .events.some((e) => e.kind === "AssistantText" && e.final === false),
+  ).toBe(true); // the fixture has notes
+  expect(document.querySelector(".pane .note")).toBeNull();
+  expect(document.querySelectorAll("[data-call]").length).toBe(kept);
 });

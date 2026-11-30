@@ -1,7 +1,7 @@
 // The commands full view (Appendix D): every call; Bash ones with the first lines of
 // the command and the last lines of the output, status, duration and risk mark;
-// expand shows all of it; x shows failures only; progress notes above the commands
-// they introduce.
+// expand shows all of it; x shows failures only. Commands only: progress notes are in
+// the messages pane (the owner, 2026-11-30; review B.18).
 import { useCallback, useMemo, useState } from "react";
 
 import { duration } from "../../lib/format";
@@ -16,7 +16,6 @@ import {
   FAILED,
   GLYPH,
   fullOutput,
-  notesBefore,
   searchText,
   useCalls,
   type Call,
@@ -27,14 +26,12 @@ const COMMAND_LINES = 3;
 function Entry({
   c,
   open,
-  note,
   selected,
   onSelect,
   onToggle,
 }: {
   c: Call;
   open: boolean;
-  note?: string;
   selected: boolean;
   onSelect(): void;
   onToggle(): void;
@@ -55,7 +52,6 @@ function Entry({
       onClick={onSelect}
       onDoubleClick={onToggle}
     >
-      {note ? <div className="note">{note}</div> : null}
       <div className="call-head">
         {mark}
         {GLYPH[c.status]} {c.name === "Bash" ? "$ " : ""}
@@ -107,7 +103,6 @@ export function Full(props: PaneProps) {
       ),
     [calls, failuresOnly, filter],
   );
-  const notes = useMemo(() => notesBefore(shown.map((c) => c.seq)), [shown]);
   const preview = usePreview();
   const divider = useNewDivider(shown.length, props.following);
   const { reveal, flash, mine } = useJump(
@@ -184,7 +179,6 @@ export function Full(props: PaneProps) {
             <Entry
               c={c}
               open={isOpen(c.seq)}
-              note={notes.get(c.seq)}
               selected={
                 props.selection?.call
                   ? props.selection.call === c.id
