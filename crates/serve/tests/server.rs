@@ -36,6 +36,9 @@ impl Server {
     }
 }
 
+/// The wait for `hello` in these tests (the server's own is 10 s).
+const HELLO: std::time::Duration = std::time::Duration::from_secs(1);
+
 fn server(allow: &[&str]) -> Server {
     use std::sync::atomic::{AtomicU32, Ordering};
     static NEXT: AtomicU32 = AtomicU32::new(0);
@@ -60,6 +63,7 @@ fn server(allow: &[&str]) -> Server {
         port: 0,
         allow: allow.iter().map(|a| a.to_string()).collect(),
         shell: Arc::new(NoopShell),
+        hello_timeout: HELLO,
     };
     Server {
         running: Some(start(cfg).unwrap()),
@@ -156,6 +160,24 @@ fn a_bad_token_is_closed_with_4403() {
             panic!("{msg:?}")
         };
         assert_eq!(u16::from(close.code), 4403);
+    });
+}
+
+#[test]
+fn a_socket_that_never_says_hello_is_closed_with_4408() {
+    // review.md B.9
+    let s = server(&[]);
+    rt().block_on(async {
+        let mut ws = ws_connect(s.port(), None).await.unwrap();
+        let msg = tokio::time::timeout(HELLO * 5, ws.next())
+            .await
+            .expect("closed by the server")
+            .unwrap()
+            .unwrap();
+        let Message::Close(Some(close)) = msg else {
+            panic!("{msg:?}")
+        };
+        assert_eq!(u16::from(close.code), 4408);
     });
 }
 

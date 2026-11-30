@@ -36,6 +36,7 @@ pub struct AppState {
     allow: Arc<Vec<String>>,
     dirs: Arc<Dirs>,
     seen: Arc<Mutex<BTreeSet<String>>>,
+    hello: std::time::Duration,
 }
 
 impl AppState {
@@ -47,7 +48,14 @@ impl AppState {
             allow: Arc::new(allow),
             dirs: Arc::new(dirs),
             seen: Arc::default(),
+            hello: crate::HELLO_TIMEOUT,
         }
+    }
+
+    /// The same state with another wait for `hello`.
+    pub fn with_hello_timeout(mut self, hello: std::time::Duration) -> Self {
+        self.hello = hello;
+        self
     }
 }
 
@@ -220,9 +228,18 @@ async fn ws(State(s): State<AppState>, headers: HeaderMap, upgrade: WebSocketUpg
 
 /// One WebSocket: check `hello`, then move frames between the socket and the hub.
 async fn session(s: AppState, mut socket: WebSocket) {
-    let first = match socket.recv().await {
-        Some(Ok(Message::Text(text))) => parse_client(text.as_str()),
-        _ => None,
+    // a socket that never says hello would be held forever (review.md B.9)
+    let first = match tokio::time::timeout(s.hello, socket.recv()).await {
+        Ok(Some(Ok(Message::Text(text)))) => parse_client(text.as_str()),
+        Ok(_) => None,
+        Err(_) => {
+            let close = CloseFrame {
+                code: 4408,
+                reason: "hello timeout".into(),
+            };
+            let _ = socket.send(Message::Close(Some(close))).await;
+            return;
+        }
     };
     let token_ok =
         matches!(&first, Some(ClientFrame::Hello { token, .. }) if same(token, &s.token));

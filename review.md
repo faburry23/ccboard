@@ -267,7 +267,7 @@ carries over in under 50 ms. **Done when** that test passes in `--release`.
 
 ### B.9 A socket that never says hello is held forever (low)
 
-- [ ] **Where.** `crates/serve/src/routes.rs` `session()` awaits the first frame with no
+- [x] **Where.** `crates/serve/src/routes.rs` `session()` awaits the first frame with no
   timeout; the hub's 60 s silence rule starts only after `connect()`.
 
 **How.** `tokio::time::timeout(Duration::from_secs(10), socket.recv())`; on timeout close

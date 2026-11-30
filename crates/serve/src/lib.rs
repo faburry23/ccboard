@@ -34,7 +34,12 @@ pub struct ServeConfig {
     pub allow: Vec<String>,
     /// Native actions.
     pub shell: Arc<dyn Shell>,
+    /// How long a new socket may take to send `hello` ([`HELLO_TIMEOUT`]; tests pass less).
+    pub hello_timeout: std::time::Duration,
 }
+
+/// A socket that has not said `hello` by then is closed with 4408 (review.md B.9).
+pub const HELLO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// A running server.
 pub struct Running {
@@ -115,7 +120,8 @@ pub fn start(cfg: ServeConfig) -> anyhow::Result<Running> {
         .build()?;
     let listener = runtime.block_on(tokio::net::TcpListener::bind(("127.0.0.1", cfg.port)))?;
     let addr = listener.local_addr()?;
-    let state = routes::AppState::new(hub, token.clone(), cfg.allow, cfg.dirs.clone());
+    let state = routes::AppState::new(hub, token.clone(), cfg.allow, cfg.dirs.clone())
+        .with_hello_timeout(cfg.hello_timeout);
     let (stop, stop_rx) = tokio::sync::oneshot::channel::<()>();
     let thread = std::thread::spawn(move || {
         runtime.block_on(async move {

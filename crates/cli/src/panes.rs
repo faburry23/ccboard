@@ -72,6 +72,7 @@ fn dev(folder: &std::path::Path, port: u16, no_open: bool) -> anyhow::Result<u8>
         port,
         allow: Vec::new(),
         shell: std::sync::Arc::new(ccboard_core::shell::NoopShell),
+        hello_timeout: ccboard_serve::HELLO_TIMEOUT,
     })?;
     running.hub.set_dev_pane(Some(folder.clone()));
     let url = format!("{}&pane={}", running.url(), m.id);

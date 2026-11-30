@@ -9,7 +9,8 @@ in [the event model](../PLAN.md#appendix-a--events).
 1. The client connects to `ws://127.0.0.1:<port>/ws` and sends
    `{"type":"hello","v":1,"token":"<token>","client":"board"}`.
 2. The server answers `{"type":"welcome","v":1,"server":{"version":"0.1.0"}}`, or closes
-   the connection with code 4403 when the token is wrong.
+   the connection with code 4403 when the token is wrong, or 4408 when no `hello` came
+   within 10 s (the board then reconnects as after any other drop).
 3. The client sends `{"type":"subscribe","sub":"main","project":null,"history":"all"}`.
    `project: null` means the session the locator picks for the server's folder; a path
    means that project; `"any": true` means the newest live session anywhere.

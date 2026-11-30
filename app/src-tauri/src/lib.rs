@@ -46,6 +46,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         port: 0,
         allow: Vec::new(),
         shell: Arc::new(shell::AppShell::new(app.handle().clone())),
+        hello_timeout: ccboard_serve::HELLO_TIMEOUT,
     })?;
     let url = board_url(running.addr, &running.token);
     WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse()?))

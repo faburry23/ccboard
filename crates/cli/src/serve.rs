@@ -43,6 +43,7 @@ pub fn run(a: &Args) -> anyhow::Result<u8> {
         port: a.port,
         allow: a.allow.clone(),
         shell: Arc::new(NoopShell),
+        hello_timeout: ccboard_serve::HELLO_TIMEOUT,
     };
     let running = start(cfg).context("could not start the server")?;
     println!("{}", running.url());
