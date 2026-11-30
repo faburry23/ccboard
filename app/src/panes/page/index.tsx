@@ -198,6 +198,18 @@ function Full(props: PaneProps) {
         />
         <button
           type="button"
+          onClick={props.toggleZoom}
+          aria-label={props.zoomed ? "every pane" : "zoom"}
+          title={
+            props.zoomed
+              ? "back to every pane"
+              : "zoom (a click inside the page sends your keys to the page)"
+          }
+        >
+          {props.zoomed ? "⤡" : "⤢"}
+        </button>
+        <button
+          type="button"
           onClick={() => url && openUrl(api, url)}
           disabled={!url}
           aria-label="open in the system browser"

@@ -106,3 +106,17 @@ test("desktop app: the app's webview is shown over the pane, hidden under the me
   act(() => useUi.setState({ windowVisible: false }));
   expect(pages(sent).slice(-1)[0]).toBe("close");
 });
+
+test("the bar's zoom button zooms and focuses the leaf, and goes back (review B.15a)", () => {
+  board(FULL, { url: "https://example.com/" });
+  act(() => useUi.setState({ focused: "elsewhere" }));
+  const zoom = screen.getByLabelText("zoom");
+  act(() => {
+    fireEvent.mouseDown(zoom);
+    fireEvent.click(zoom);
+  });
+  expect(useUi.getState().zoomed).toBe("");
+  expect(useUi.getState().focused).toBe("");
+  act(() => void fireEvent.click(screen.getByLabelText("every pane")));
+  expect(useUi.getState().zoomed).toBeNull();
+});

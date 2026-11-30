@@ -342,7 +342,7 @@ numbers there.
 
 Found by the owner while checking 4.3 in the built app. A YouTube page plays, but:
 
-- [ ] **a. Clicking the page takes the board's keys away.** The page is a native child
+- [x] **a. Clicking the page takes the board's keys away.** The page is a native child
   webview over the pane (`app/src-tauri/src/shell.rs` `page_on_main`). A click inside it
   gives that webview the keyboard focus, so `z`, `Ctrl+p`, `Alt+arrows` and every board key
   go to the page, and the board does not learn the pane was clicked (no focus ring, no

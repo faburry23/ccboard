@@ -166,6 +166,7 @@ function Leaf({
             visible: !hidden && windowVisible,
             focused,
             zoomed,
+            toggleZoom: () => toggleZoom(path),
             selection,
             select,
             copy: (text: string) => {

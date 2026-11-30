@@ -30,6 +30,8 @@ export interface PaneProps {
   focused: boolean;
   /** The leaf is zoomed to fill the board. */
   zoomed: boolean;
+  /** Zoom this leaf, or back to every pane (what a double-click on the title row does). */
+  toggleZoom(): void;
   selection: Selection | null;
   select(sel: Omit<Selection, "origin">): void;
   copy(text: string): void;
