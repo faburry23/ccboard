@@ -150,7 +150,7 @@ the errors pane test still shows its first entries and the counters from a snaps
 
 ### B.4 Retention never runs by itself (high)
 
-- [ ] **Where.** `archive_days` and `archive_max_mb` (PLAN 12: 90 days, 2,000 MB) are saved
+- [x] **Where.** `archive_days` and `archive_max_mb` (PLAN 12: 90 days, 2,000 MB) are saved
   by the settings screen and read by nothing. Only `ccboard clean --archive-days
   --archive-max-mb` (`crates/cli/src/queries.rs`) calls `store::archive::clean_archive`.
   `TODO.md` has had this under 3.6 since phase 3.

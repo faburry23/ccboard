@@ -1726,6 +1726,11 @@ One line per decision the plan did not make: date, step, decision, why.
   its number in the session (entries can share a log line), a new one is one `upsert`, and
   the slice no longer carries `counts` (they could not follow upserts; the board counts the
   entries it holds). `drift` and `rules` still change by `set`.
+- 2026-11-30 · review B.4 · Retention runs in the hub: two minutes after its first tick, then
+  every hour, while recording is on, `clean_archive` with the `archive_days` and
+  `archive_max_mb` settings (PLAN 12's defaults when unset; 0 or less: no limit for that one).
+  `Hub::clean_now` does the same at once; no frame yet. With recording off the archive is
+  left alone.
 - 2026-11-30 · 9.4 · `shell open_url` accepts an allow-list of editor schemes (`vscode`,
   `vscode-insiders`, `cursor`, `zed`, `jetbrains`) next to `http` and `https`, for "open in
   editor"; nothing else, ever.

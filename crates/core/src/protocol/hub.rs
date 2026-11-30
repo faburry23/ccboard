@@ -91,6 +91,14 @@ struct Entry {
 
 /// Git is read at most this often, and only after something happened (a tool result).
 pub const GIT_EVERY: Duration = Duration::from_secs(2);
+/// The archive is swept with the retention settings this often (PLAN 12; review B.4)...
+pub const CLEAN_EVERY: Duration = Duration::from_secs(3600);
+/// ...the first time this long after the hub's first tick, so starting stays fast.
+pub const CLEAN_FIRST: Duration = Duration::from_secs(120);
+/// PLAN 12's defaults for `archive_days` and `archive_max_mb`.
+pub const ARCHIVE_DAYS: f64 = 90.0;
+/// See [`ARCHIVE_DAYS`].
+pub const ARCHIVE_MAX_MB: f64 = 2000.0;
 
 /// The hub. Share it with `Arc`; every method takes `&self`.
 pub struct Hub {
@@ -110,6 +118,8 @@ pub(super) struct Inner {
     started: String,
     system: Option<sysinfo::System>,
     wake_tx: Sender<()>,
+    /// When the archive is swept next (set on the first tick).
+    next_clean: Option<Instant>,
 }
 
 impl Hub {
@@ -131,6 +141,7 @@ impl Hub {
             started: iso(now_secs()),
             system: None,
             wake_tx: wake_tx.clone(),
+            next_clean: None,
         };
         Arc::new(Self {
             inner: Mutex::new(inner),
@@ -258,6 +269,12 @@ impl Hub {
         for c in ids {
             inner.send(c, &frame);
         }
+    }
+
+    /// Sweep the archive now with the retention settings (`archive_days`,
+    /// `archive_max_mb`); the hub also does it once an hour. Returns the sessions removed.
+    pub fn clean_now(&self) -> usize {
+        self.lock().clean()
     }
 
     /// Whether the hub records.
@@ -813,6 +830,48 @@ impl Inner {
             self.tick_entry(&key, now);
         }
         self.system_sample();
+        match self.next_clean {
+            None => self.next_clean = Some(now + CLEAN_FIRST),
+            Some(t) if now >= t => {
+                self.next_clean = Some(now + CLEAN_EVERY);
+                self.clean();
+            }
+            Some(_) => {}
+        }
+    }
+
+    /// Remove archived sessions past the retention settings. Only while recording (with
+    /// recording off the archive is left as the user left it); `clean_archive` never
+    /// takes a session a recorder holds or one updated in the last 24 hours, and keeps
+    /// notes and bookmarks.
+    fn clean(&mut self) -> usize {
+        let Some(db) = self.db.as_ref().filter(|_| self.cfg.record) else {
+            return 0;
+        };
+        let settings = crate::store::settings::get_all(db).unwrap_or_default();
+        // a missing setting is PLAN 12's default; 0 or less means no limit
+        let limit = |key: &str, default: f64| {
+            let v = settings.get(key).and_then(Value::as_f64).unwrap_or(default);
+            (v > 0.0).then_some(v)
+        };
+        let (days, max_mb) = (
+            limit("archive_days", ARCHIVE_DAYS),
+            limit("archive_max_mb", ARCHIVE_MAX_MB),
+        );
+        let dir = crate::store::archive_dir(&self.cfg.dirs.app);
+        let gone =
+            crate::store::archive::clean_archive(&dir, Some(db), days, max_mb, false, now_secs());
+        if !gone.is_empty() {
+            let bytes: u64 = gone.iter().map(|a| a.size).sum();
+            tracing::info!(
+                sessions = gone.len(),
+                bytes,
+                ?days,
+                ?max_mb,
+                "retention: archived sessions removed"
+            );
+        }
+        gone.len()
     }
 
     fn tick_entry(&mut self, key: &str, now: Instant) {

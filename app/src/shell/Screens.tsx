@@ -252,11 +252,12 @@ function Settings() {
         </tbody>
       </table>
       <p className="dim">
-        Saved now, used later: notifications and launch at login act in the
-        desktop app (phase 4). Recording and the archive limits are stored but
-        not read yet: today the server takes <code>--no-record</code> and{" "}
-        <code>ccboard clean</code> takes <code>--archive-days</code> and{" "}
-        <code>--archive-max-mb</code>.
+        Notifications and launch at login act in the desktop app. The archive
+        limits are applied about once an hour while recording is on (0 means no
+        limit for that one); a session used in the last 24 hours is never
+        removed, and notes and bookmarks always stay. Recording: the desktop app
+        reads it when it starts and its tray item switches it at once;{" "}
+        <code>ccboard serve</code> takes <code>--no-record</code>.
       </p>
       <KeysEditor />
     </div>

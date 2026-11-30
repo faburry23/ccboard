@@ -12,9 +12,9 @@ use ccboard_core::follow::LiveState;
 use ccboard_core::follow::locator::encode_project;
 use ccboard_core::paths::Dirs;
 use ccboard_core::protocol::frames::{ServerFrame, parse_server};
-use ccboard_core::protocol::hub::{Hub, HubConfig, QUEUE_MAX};
+use ccboard_core::protocol::hub::{CLEAN_FIRST, Hub, HubConfig, QUEUE_MAX};
 use ccboard_core::shell::{NoopShell, Shell};
-use common::{TempDir, append, fixtures, wait_until};
+use common::{TempDir, append, fixtures, set_mtime, wait_until};
 use serde_json::{Value, json};
 
 struct Setup {
@@ -1178,4 +1178,59 @@ fn a_pane_in_development_is_listed_and_reloaded() {
         (answer.get("error"), answer["result"]["rows"].clone()),
         (None, json!([[2]]))
     );
+}
+
+#[test]
+fn the_archive_is_swept_with_the_retention_settings() {
+    // review.md B.4: archive_days and archive_max_mb were saved and never read
+    let s = setup();
+    let archive = s.dirs.app.join("archive");
+    std::fs::create_dir_all(&archive).unwrap();
+    let now = ccboard_core::paths::now_secs();
+    let old = archive.join("old-session.jsonl");
+    let recent = archive.join("recent-session.jsonl");
+    for (path, age_days) in [(&old, 100.0), (&recent, 3.0)] {
+        std::fs::copy(fixtures().join("mixed.jsonl"), path).unwrap();
+        set_mtime(path, now - age_days * 86_400.0); // explicit ages, never the copy's mtime
+    }
+    let hub = s.hub(true);
+    {
+        let db = ccboard_core::store::db::open(&ccboard_core::store::db_path(&s.dirs.app)).unwrap();
+        ccboard_core::store::notes::notes_set(&db, "old-session", "keep me").unwrap();
+    }
+    let (id, rx) = hub.connect();
+    drain(&rx);
+    hub.receive(
+        id,
+        &json!({"type": "settings_put", "values": {"archive_days": 90}}).to_string(),
+    );
+    let t0 = Instant::now();
+    hub.tick_at(t0); // the first tick only schedules the sweep
+    assert!(old.exists(), "nothing at start: starting stays fast");
+    hub.tick_at(t0 + CLEAN_FIRST + Duration::from_secs(1));
+    assert!(!old.exists(), "older than archive_days: removed");
+    assert!(recent.exists(), "inside the limit: kept");
+    let db = ccboard_core::store::db::open(&ccboard_core::store::db_path(&s.dirs.app)).unwrap();
+    assert_eq!(
+        ccboard_core::store::notes::notes_get(&db, "old-session").unwrap(),
+        "keep me",
+        "notes stay"
+    );
+    // 0 means no limit; the size limit then decides (the default 2,000 MB keeps it)
+    hub.receive(
+        id,
+        &json!({"type": "settings_put", "values": {"archive_days": 0}}).to_string(),
+    );
+    set_mtime(&recent, now - 500.0 * 86_400.0);
+    assert_eq!(hub.clean_now(), 0, "no day limit, under the size limit");
+    // and with recording off nothing is swept
+    hub.receive(
+        id,
+        &json!({"type": "settings_put", "values": {"archive_days": 30}}).to_string(),
+    );
+    hub.set_recording(false);
+    assert_eq!(hub.clean_now(), 0);
+    assert!(recent.exists());
+    hub.set_recording(true);
+    assert_eq!(hub.clean_now(), 1);
 }

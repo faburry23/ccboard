@@ -100,7 +100,8 @@
 - [x] 3.5 history: a row shows that change's diff inline (additions 1.3), from the archived log.
 - [ ] 3.6: the recording and archive-limit settings are stored but nothing reads them yet (the
   server takes `--no-record`, `ccboard clean` its own flags); notifications and launch at login
-  act in phase 4. The archive limits: review.md B.4.
+  act in phase 4. The archive limits: applied by the hub once an hour since review.md B.4
+  (2026-11-30); the `recording` setting is still read only by the desktop app at start.
 - [ ] 3.7: parity done (docs/PARITY.md); the measurement is above, with the owner.
 
 ## Phase 4: the desktop app (PLAN section 14; section 10)
