@@ -307,6 +307,62 @@ numbers there.
   or on the calendar" (the retention test, section A). Added by the review with the owner's
   agreement, 2026-11-30, with a pointer to this file in "Session start".
 
+### B.15 The web page pane in the desktop app (the owner, 2026-11-30)
+
+Found by the owner while checking 4.3 in the built app. A YouTube page plays, but:
+
+- [ ] **a. Clicking the page takes the board's keys away.** The page is a native child
+  webview over the pane (`app/src-tauri/src/shell.rs` `page_on_main`). A click inside it
+  gives that webview the keyboard focus, so `z`, `Ctrl+p`, `Alt+arrows` and every board key
+  go to the page, and the board does not learn the pane was clicked (no focus ring, no
+  zoom). Only a click on the title row reaches the board. **How:** in the pane's own bar
+  (`panes/page/index.tsx` `.page-bar`, board HTML above the webview) add two buttons: zoom
+  and back from zoom (a new `PaneProps.toggleZoom()` that calls the leaf's existing
+  double-click handler; PaneProps already has `zoomed`), and "close page" (see b). A
+  `mousedown` on the bar focuses the leaf like a click anywhere else. Help (rule 13, once
+  9.1 exists) says: "a click inside the page sends your keys to the page; use the pane's
+  bar or its title". Test: `page.test.tsx` the zoom button toggles zoom and focuses the
+  leaf. **Done when** the owner zooms and un-zooms the page pane without the title row.
+- [ ] **b. No way to clear the page.** Once an address is set it stays (it is saved in the
+  leaf's `args`). Add a "✕" button in the bar that clears `args.url` (the webview closes:
+  `useNativePage` sends `close` when `url` is empty) and focuses the address field. Also
+  check with the owner that the address field is visible while zoomed (it is board HTML
+  above `.page-slot`; the owner reported "no way to add a new url", which may be (a): the
+  keys went to the page, and a click on the field may have been taken for the page's).
+  Test: the ✕ empties the address and sends `close`.
+- [ ] **c. The board freezes for a few seconds, several times.** Not confirmed, two likely
+  causes to measure first (debug log with `CCBOARD_DEBUG=1`, Activity Monitor): (1) the
+  pane's `tileThreshold` (260 × 160) switches it between tile and full when it is zoomed
+  and un-zoomed or the window is resized; the tile has no webview, so each switch closes
+  the webview and the next full view creates a new one and loads the whole page again
+  (YouTube takes seconds and runs on the app's main thread for its layout); (2)
+  `useNativePage` sends a `show` frame for every ResizeObserver callback while a divider or
+  the window moves, each a main-thread call. **How:** add a `debug!` line per `page` op in
+  `AppShell::page` with the op and a monotonic time, reproduce with the owner, and read
+  which op precedes each freeze. If it is (1), keep the webview across the tile/full switch
+  (hide it in tile mode instead of closing it; close only when the leaf is hidden or gone,
+  which is what PLAN 3.5 asks). If it is (2), coalesce `show` to one per animation frame.
+  **Done when** zooming the page pane in and out three times while a video plays freezes
+  nothing for more than a frame or two.
+- [ ] **d. YouTube's `/embed/` addresses fail** with "video player configuration error"
+  (YouTube error 153): since 2025 YouTube refuses an embedded player without an HTTP
+  Referer naming the embedding site, and the pane opens the embed address on its own. The
+  watch page (`https://www.youtube.com/watch?v=<id>` or `youtu.be/<id>`) plays. **How:**
+  `pageUrl()` turns `youtube.com/embed/<id>` into `youtube.com/watch?v=<id>`; PLAN 4.3's
+  done-when becomes "a YouTube page plays" with a Decisions-log line saying why. Test:
+  `pageUrl` maps an embed address and leaves others alone.
+
+### B.16 The pane menu lists views by their id (the owner, 2026-11-30)
+
+- [ ] `shell/PaneMenu.tsx` labels each view with its id and takes the line under it from
+  `VIEW_HELP`, which has no entry for `page`, `runner`, `snake` and `plot`: the owner looked
+  for "Web page" and found only `page`, described as "your pane: Web page" (as if a user
+  pane). **How:** the label is the manifest's `title` (typing filters on the title and the
+  id); add `VIEW_HELP` lines for the four (page: "a web page, for docs or a video; unloaded
+  while hidden"; runner and snake: "a game for while Claude works"; plot: "one series per
+  turn: tokens, cost, duration, context"); a test checks every registered built-in pane has
+  a `VIEW_HELP` line. TODO.md's 5.1 instructions already say "Runner"; they then match.
+
 ---
 
 ## C. The order for today (2026-11-30, agreed with the owner)

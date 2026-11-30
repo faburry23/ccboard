@@ -10,7 +10,8 @@
   promised by the plan, never built), B.2 settings without recording, B.3 the errors slice as
   a keyed list (the audit gap below), B.4 retention on a timer (the 3.6 gap below), B.5
   keyboard resize minimum (the 9.3 gap below), B.6–B.8 the three "big log" costs, B.9–B.14
-  small ones. Today: B.1–B.4, then stop and tell the owner (review.md section C).
+  small ones; B.15 the web page pane's problems the owner found in the app, B.16 the
+  pane menu's names. B.1–B.4 done 2026-11-30.
 
 ## After the review: phase 9 (PLAN section 14, added by the owner 2026-11-30)
 - [ ] 9.1 menu bar and help screen → 9.2 attention → 9.3 looking back → 9.4 seeing the work
