@@ -122,3 +122,11 @@ The same, as a snake.
 ## Plot (`plot`)
 
 One series per turn, as a chart: tokens, cost, duration or context use.
+
+## Approvals (`approvals`)
+
+The commands you approved by hand in the last 30 days, most often first, each with the
+allow rule to paste into Claude Code's `settings.json` so it stops asking
+(`Bash(npm test:*)`). {key:copy} copies the selected rule, {key:copy_more} every rule as a
+ready `"permissions"` block. Only sessions ccboard was watching are counted, and only
+while recording is on.

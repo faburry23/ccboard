@@ -112,6 +112,7 @@ export type ServerFrame =
       done: boolean;
     }
   | { type: "file_history"; sub: string; path: string; rows: unknown[] }
+  | { type: "approvals"; sub: string; rows: unknown[] }
   | {
       type: "file_change";
       sub: string;

@@ -209,6 +209,14 @@ pub enum ClientFrame {
         #[serde(default)]
         limit: Option<usize>,
     },
+    /// The commands approved by hand and the allow rules for them (phase 9.3b).
+    Approvals {
+        /// The subscription asking.
+        sub: String,
+        /// Over this many days (30 when absent).
+        #[serde(default)]
+        days: Option<f64>,
+    },
     /// The installed user panes (step 8.1).
     Panes,
     /// Read-only SQL for a user pane whose install accepted the database (step 8.1).
@@ -580,6 +588,13 @@ pub enum ServerFrame {
         /// The rows.
         rows: Value,
     },
+    /// Reply to `approvals`: `[{rule, example, count, last}]`, most often first.
+    Approvals {
+        /// The subscription.
+        sub: String,
+        /// The rows.
+        rows: Value,
+    },
     /// The installed user panes: each `{manifest, accepted}`.
     Panes {
         /// The panes.
@@ -662,7 +677,7 @@ fn main_sub() -> String {
 }
 
 /// The `type` names of every client frame.
-pub const CLIENT_TYPES: [&str; 33] = [
+pub const CLIENT_TYPES: [&str; 34] = [
     "hello",
     "subscribe",
     "unsubscribe",
@@ -686,6 +701,7 @@ pub const CLIENT_TYPES: [&str; 33] = [
     "file_change",
     "file_history",
     "stats",
+    "approvals",
     "panes",
     "query",
     "export",
@@ -699,7 +715,7 @@ pub const CLIENT_TYPES: [&str; 33] = [
 ];
 
 /// The `type` names of every server frame.
-pub const SERVER_TYPES: [&str; 31] = [
+pub const SERVER_TYPES: [&str; 32] = [
     "welcome",
     "session",
     "none",
@@ -725,6 +741,7 @@ pub const SERVER_TYPES: [&str; 31] = [
     "file_change",
     "file_history",
     "stats",
+    "approvals",
     "panes",
     "pane_reload",
     "query",

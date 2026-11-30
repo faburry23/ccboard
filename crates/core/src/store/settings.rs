@@ -131,6 +131,8 @@ pub struct Suggestion {
     pub rule: String,
     /// One command it was approved for.
     pub example: String,
+    /// The last time it was approved, in seconds since 1970.
+    pub last: f64,
 }
 
 /// Allow rules for the commands approved by hand in the last `days`, most often first.
@@ -140,32 +142,35 @@ pub fn suggest(
     now: f64,
 ) -> rusqlite::Result<Vec<Suggestion>> {
     let since = days.map_or(f64::MIN, |d| now - d * 86_400.0);
-    let mut stmt = conn.prepare("SELECT command FROM approvals WHERE time >= ?1 ORDER BY time")?;
-    let commands: Vec<String> = stmt
-        .query_map([since], |r| r.get(0))?
+    let mut stmt =
+        conn.prepare("SELECT command, time FROM approvals WHERE time >= ?1 ORDER BY time")?;
+    let commands: Vec<(String, f64)> = stmt
+        .query_map([since], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
     let mut order: Vec<String> = Vec::new();
-    let mut counts: BTreeMap<String, (u64, String)> = BTreeMap::new();
-    for command in commands {
+    let mut counts: BTreeMap<String, (u64, String, f64)> = BTreeMap::new();
+    for (command, time) in commands {
         let p = prefix(&command);
         if p.is_empty() {
             continue;
         }
         let entry = counts.entry(p.clone()).or_insert_with(|| {
             order.push(p.clone());
-            (0, command.clone())
+            (0, command.clone(), time)
         });
         entry.0 += 1;
+        entry.2 = entry.2.max(time);
     }
     let mut out: Vec<Suggestion> = order
         .into_iter()
         .map(|p| {
-            let (count, example) = counts[&p].clone();
+            let (count, example, last) = counts[&p].clone();
             Suggestion {
                 rule: rule(&p),
                 prefix: p,
                 count,
                 example,
+                last,
             }
         })
         .collect();

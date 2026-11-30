@@ -87,6 +87,8 @@ struct Entry {
     git_at: Option<Instant>,
     /// The system notifications of the session followed (session id, its notifier).
     notifier: (String, Notifier),
+    /// The call a permission prompt asked about, until its result (phase 9.3b).
+    asked: Option<String>,
 }
 
 /// Git is read at most this often, and only after something happened (a tool result).
@@ -678,6 +680,7 @@ impl Inner {
             pace: None,
             replay_sent: None,
             notifier: Default::default(),
+            asked: None,
         }
     }
 
@@ -908,9 +911,20 @@ impl Inner {
         {
             entry.git_due = true;
         }
+        let approved = Self::approved(entry, &batch.events);
         let notices = Self::notifier(entry).map_or_else(Vec::new, |n| n.events(&batch.events));
         self.send_batch(key, batch.events, batch.replay, batch.deltas);
         self.notify(key, notices);
+        if let (Some((project, command)), true, Some(db)) =
+            (approved, self.cfg.record, self.db.as_ref())
+        {
+            let at = crate::paths::now_secs();
+            if let Err(e) =
+                crate::store::settings::record_approval(db, project.as_deref(), &command, at)
+            {
+                tracing::warn!(error = %e, "an approval was not recorded");
+            }
+        }
         self.send_replay_state(key);
         self.refresh_git(key, now);
         self.send_status(key, now);
@@ -1045,6 +1059,11 @@ impl Inner {
         if tray.as_deref() == Some(key) {
             shell.set_tray(&tray_info(f, &live));
         }
+        // a permission prompt for a call: if its result comes and was not denied, the user
+        // approved it by hand (phase 9.3b)
+        if live.state == crate::follow::LiveState::NeedsApproval && call.is_some() {
+            entry.asked = call.clone();
+        }
         if changed && let Some(n) = Self::notifier(entry) {
             notices.extend(n.status(live.state, call.as_deref(), live.since, turn));
         }
@@ -1067,6 +1086,26 @@ impl Inner {
             .and_then(|c| crate::store::settings::get_all(c).ok())
             .and_then(|s| s.get(key).and_then(Value::as_f64))
             .map_or(0, |v| v.max(0.0) as u64)
+    }
+
+    /// A Bash command the user approved by hand: the prompt asked about it, and its
+    /// result came without a denial. (project, command); never for a replay.
+    fn approved(entry: &mut Entry, events: &[Event]) -> Option<(Option<String>, String)> {
+        let id = entry.asked.clone()?;
+        let result = events.iter().find_map(|e| match &e.body {
+            EventBody::ToolResult(r) if r.tool_use_id == id => Some(r),
+            _ => None,
+        })?;
+        entry.asked = None;
+        let f = entry.follower.as_ref()?;
+        if entry.pace.is_some()
+            || f.replaying()
+            || result.error_kind == crate::model::ErrorKind::Denied
+        {
+            return None;
+        }
+        let command = f.state().calls.get(&id)?.command.clone()?;
+        Some((f.adapter().meta().cwd.clone(), command))
     }
 
     /// The live entry whose log changed last: the only one that moves the tray, so two

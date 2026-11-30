@@ -96,6 +96,10 @@ fn every_client_frame() -> Vec<ClientFrame> {
             since: Some(7.0),
             project: None,
         },
+        ClientFrame::Approvals {
+            sub: sub(),
+            days: Some(30.0),
+        },
         ClientFrame::Panes,
         ClientFrame::Query {
             pane: "letters".into(),
@@ -289,6 +293,10 @@ fn every_server_frame() -> Vec<ServerFrame> {
             rows: json!([]),
         },
         ServerFrame::Stats { rows: json!([]) },
+        ServerFrame::Approvals {
+            sub: sub(),
+            rows: json!([{"rule": "Bash(npm test:*)", "example": "npm test", "count": 2, "last": 1.0}]),
+        },
         ServerFrame::Panes { panes: json!([]) },
         ServerFrame::PaneReload {
             id: "letters".into(),

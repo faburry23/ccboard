@@ -60,6 +60,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `settings_get` / `settings_put` | `values?` | includes changed keys |
 | `sessions` | `query?` | archived sessions |
 | `search` | `query`, `kind?`, `limit` | full-text search; `kind`: `prompts`, `commands`, `files`, `answers` or `notes`; an empty `query` with a `kind` lists that kind's newest entries |
+| `approvals` | `sub`, `days?` (30) | the commands approved by hand and their allow rules (phase 9.3b) |
 | `project_files` | `sub` | the files of the session's project folder (files pane) |
 | `file_read` | `sub`, `path` | one project file's text, inside the project folder only (files pane) |
 | `file_change` | `sub`, `session`, `call_id`, `path` | one change from an archived session (a history row's diff) |
@@ -97,6 +98,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `settings` | `values` | reply to `settings_get` and `settings_put` |
 | `sessions` | `rows[]` | reply to `sessions` |
 | `search` | `hits[]` | reply to `search` |
+| `approvals` | `sub`, `rows: [{rule, example, count, last}]` | reply to `approvals`, most often first; `last` in seconds since 1970 |
 | `replay_state` | `sub`, `speed`, `paused`, `done` | a replay started, paused, resumed or reached its end |
 | `task_output` | `sub`, `task_id`, `lines[]`, `note` | reply to `task_output` |
 | `project_files` | `sub`, `root`, `paths[]`, `truncated` | reply to `project_files` (git's list, else a walk; 20,000 at most) |

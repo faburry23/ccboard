@@ -44,6 +44,7 @@ export const VIEW_HELP: Record<string, string> = {
   runner: "a game for while Claude works",
   snake: "a game for while Claude works",
   plot: "one series per turn: tokens, cost, duration, context",
+  approvals: "commands you approved by hand, with the allow rules to paste",
 };
 
 const SIDES: [Side, string][] = [

@@ -1376,6 +1376,62 @@ fn the_tray_gets_a_glance_without_content() {
 }
 
 #[test]
+fn a_command_approved_by_hand_is_counted_with_its_rule() {
+    // phase 9.3b: a permission prompt for a Bash call, then its result without a
+    // denial: the user approved it by hand; the approvals frame lists its allow rule
+    let s = setup();
+    let log = s.logs().join("s1.jsonl");
+    let prompt = json!({"type": "user", "cwd": "/Users/dev/demo", "message": {"role": "user", "content": "test it"}});
+    let call = json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "a1", "name": "Bash", "input": {"command": "npm test -- --watch=false"}}]}});
+    std::fs::write(&log, format!("{prompt}\n{call}\n")).unwrap();
+    let live = |status: &str, waiting: Option<&str>| {
+        std::fs::write(
+            s.dirs.claude.join("sessions/1.json"),
+            json!({"pid": std::process::id(), "sessionId": "s1", "status": status,
+                "waitingFor": waiting})
+            .to_string(),
+        )
+        .unwrap();
+    };
+    live("waiting", Some("permission prompt"));
+    let hub = s.hub(true);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    let seen = |state: &str| {
+        let mut got = false;
+        wait_until(
+            || {
+                hub.tick();
+                got |= drain(&rx)
+                    .iter()
+                    .any(|f| f["type"] == "status" && f["state"] == state);
+                got
+            },
+            Duration::from_secs(5),
+            state,
+        );
+    };
+    seen("needs_approval");
+    live("busy", None);
+    let result = json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "a1", "content": "4 passed"}]}});
+    append(&log, format!("{result}\n").as_bytes());
+    seen("working");
+    hub.receive(
+        id,
+        &json!({"type": "approvals", "sub": "main", "days": 30}).to_string(),
+    );
+    let frames = drain(&rx);
+    let reply = frames.iter().find(|f| f["type"] == "approvals").unwrap();
+    assert_eq!(reply["sub"], "main");
+    let rows = reply["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(rows[0]["rule"], "Bash(npm test:*)");
+    assert_eq!(rows[0]["count"], 1);
+    assert_eq!(rows[0]["example"], "npm test -- --watch=false");
+    assert!(rows[0]["last"].as_f64().unwrap() > 0.0);
+}
+
+#[test]
 fn a_pane_in_development_is_listed_and_reloaded() {
     let s = setup();
     let hub = s.hub(true); // a database: the pane's query has something to read

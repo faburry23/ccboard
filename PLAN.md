@@ -1765,6 +1765,11 @@ One line per decision the plan did not make: date, step, decision, why.
   `app/src/shell/menu-actions.json`, read by the Rust test (every item is in it) and the
   TypeScript test (the grammar accepts all of it). Menu items carry no accelerators: the
   board's keys are the user's to change, so the menu shows none.
+- 2026-11-30 · 9.3b · Hand approvals were never recorded: `store::settings::record_approval`
+  existed (with its table and `ccboard approvals`) but nothing called it. The hub now
+  records one when a permission prompt asked about a Bash call and that call's result came
+  without a denial, while recording is on and never for a replay. The command is the
+  call's own (the index already holds it); the project is the log's `cwd`.
 
 ## Appendix A — events
 

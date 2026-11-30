@@ -157,6 +157,25 @@ impl Inner {
                     rows: value(&rows),
                 }
             }
+            ClientFrame::Approvals { sub, days } => {
+                let found = settings::suggest(
+                    self.db.as_ref()?,
+                    Some(days.unwrap_or(30.0).max(0.0)),
+                    now_secs(),
+                )
+                .logged()?;
+                let rows: Vec<serde_json::Value> = found
+                    .into_iter()
+                    .map(|s| {
+                        serde_json::json!({"rule": s.rule, "example": s.example,
+                            "count": s.count, "last": s.last})
+                    })
+                    .collect();
+                ServerFrame::Approvals {
+                    sub,
+                    rows: serde_json::Value::Array(rows),
+                }
+            }
             ClientFrame::Stats { since, project } => ServerFrame::Stats {
                 rows: value(
                     &stats(self.db.as_ref()?, since, project.as_deref(), now_secs()).logged()?,

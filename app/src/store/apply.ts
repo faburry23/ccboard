@@ -183,6 +183,8 @@ export function applyFrame(
       return { ...touched, sessions: f.rows };
     case "search":
       return { ...touched, searchHits: f.hits };
+    case "approvals":
+      return { ...touched, approvals: f.rows };
     case "export":
       return {
         ...touched,

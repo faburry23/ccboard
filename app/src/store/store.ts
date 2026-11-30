@@ -101,6 +101,8 @@ export interface BoardState {
   } | null;
   /** The newest `file_history` reply. */
   fileHistory: { path: string; rows: unknown[] } | null;
+  /** The newest reply to `approvals` (the approvals pane, phase 9.3b). */
+  approvals: unknown[] | null;
   /** The installed user panes (reply to `panes`, step 8.1). */
   userPanes: UserPaneInfo[];
   /** Answers to user panes' `query`, by "<pane>:<req>". */
@@ -136,6 +138,7 @@ export const initialState = (): BoardState => ({
   settings: {},
   layouts: [],
   fileHistory: null,
+  approvals: null,
   userPanes: [],
   queryReplies: {},
   paneReloads: {},
