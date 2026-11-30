@@ -50,11 +50,73 @@
   `CCBOARD_DIR=/tmp/fresh ccboard config import ~/Desktop/c.json`: your settings and
   layouts arrive.
 
-## After the review: phase 9 (PLAN section 14, added by the owner 2026-11-30)
-- [ ] 9.1 menu bar and help screen → 9.2 attention → 9.3 looking back → 9.4 seeing the work
-  → 9.5 health, in that order, one commit per lettered part. Rule 13: the help screen shows
-  each change before its box is ticked. Deferred: budget alerts, compaction warning, cost
-  outliers (PLAN, end of phase 9).
+## Done: phase 9 (PLAN section 14), 2026-11-30
+- [x] 9.1 → 9.5, every lettered part, one commit each; the help screen shows each. Deferred
+  by the owner: budget alerts, compaction warning, cost outliers (PLAN, end of phase 9).
+
+## Report of the unattended run (2026-11-30 afternoon)
+
+Every box in review.md section B and in PLAN phase 9 is ticked; nothing is blocked.
+`make lint && make test` exit 0 on the last commit. "Owner" means built and tested here,
+with a check only you can make (the list above, under "Owner checks left by the
+unattended run").
+
+| Item | Commit | Status |
+|---|---|---|
+| B.6 paced replay keeps offsets | 61f699d | done |
+| B.7 history from the turn's offset | 2a8078a | done |
+| B.8 carry-over parses only to-do lines | 38d646a | done |
+| B.9 hello timeout | 829d11e | done |
+| B.10 shell notify removed | 03679b7 | done |
+| B.11 newest live session owns the tray | 797ca4f | done |
+| B.12 make bench, CI job ready | f1c207b | done (the CI job runs once 0.2 has an origin) |
+| B.13 canvas stub in tests | 5599282 | done |
+| B.14 pane policy in USER_PANES.md | 966dd31 | done |
+| B.14 tokenless /panes/ in SECURITY.md | 9a11f9c | done |
+| B.14 keys skip editable elements | b0327f3 | done |
+| B.14 measure a 228 MB first subscription | e78e44e | done (701 MB peak RSS during catch-up, docs/MEASURE.md) |
+| B.14 questions risks capped at 50 | 7237b76 | done |
+| B.14 taskOutput cleared on a switch | 3dcf490 | done |
+| B.15a page pane zoom button | ab3c10d | owner |
+| B.15b page pane ✕ | 8d8fb23 | owner |
+| B.15c page webview kept across zoom, show per frame, op log | 5c00963 | owner (the freeze needs your Mac) |
+| B.15d YouTube embed → watch page | 495bc20 | done |
+| B.16 pane menu by title | 4d0945c | done |
+| B.18 notes out of commands | c9e8a0a | done |
+| 9.1 menu bar and help screen | 274b8ce | owner |
+| 9.2a idle reminder | 097606e | owner |
+| 9.2b background task finished | fed0f3e | done |
+| 9.2c tray quick glance | d4bc33c | owner |
+| 9.2d do-not-disturb | 2b2c105 | owner |
+| 9.2e loop detector | e2132a2 | owner |
+| 9.3a search screen | 65d909c | owner |
+| 9.3b approvals pane | e655d2a | owner |
+| 9.3c day view | 34aaf92 | owner |
+| 9.3d export one turn | eb1bbdb | owner |
+| 9.4a agents pane | 92ef363 | owner |
+| 9.4b open in editor | f5c37cf | owner |
+| 9.4c side-by-side diffs | d223c08 | owner |
+| 9.4d copy board as text | 46ed1f8 | owner |
+| 9.5a drift report | 10d430f | owner |
+| 9.5b settings and layouts as a file | 8ce774a | owner |
+
+Decided where the plan did not say (each has its Decisions-log line in PLAN 18 unless noted):
+- B.8: the carry-over reads every line that can make a to-do list (two regex scans), not the
+  last 1 MB the review proposed: the task tools build the list from every create, so a
+  tail would lose items.
+- B.15c: the page pane's webview id lives in the leaf's args and survives the tile/full
+  switch; a close waits one tick.
+- B.15d: YouTube embed addresses open as watch pages; 4.3's done-when now says "a YouTube
+  page plays".
+- 9.1: `#screen/help/<section>` added to the hash grammar (Help → Keys); no accelerators in
+  the menu bar.
+- 9.2b: the plan named tasks.jsonl for the test; it holds task-tool to-dos, so the test
+  uses mixed.jsonl and web.jsonl (in the commit message only).
+- 9.3b: hand approvals were never recorded (record_approval had no caller); the hub now
+  records one when a permission prompt's Bash call gets a result without a denial.
+- 9.4a: subagent calls are counted by when they ran (events have no agent id).
+- One commit (9.3a) was first made with a failing frames test and amended before anything
+  else; the history has only the green one.
 
 ## Waiting for the owner (nothing here blocks the next phase; keep working)
 - [ ] PLAN 3.7: the server's numbers are in docs/MEASURE.md (0.2 % CPU, 15 MB while Claude
