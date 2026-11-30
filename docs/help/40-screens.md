@@ -24,3 +24,11 @@ browser tab downloads the file.
 ccboard (About, Settings…, Quit), File (Export…, Sessions…, Close Window), Edit, View (Zoom
 pane, Pane menu…, Layouts, Follow all, Theme, Density), Window and Help (ccboard Help,
 Keys, Open data folder, Open debug log). Every item does what its key does.
+
+## The menu bar icon (desktop app)
+
+The icon's colour is Claude's state. Its menu starts with a glance at the newest live
+session: the state, for how long, the project folder, the turn ("WORKING · 1m20s · demo
+· turn 14"), and on a second line what Claude waits for ("Question open · 3 options",
+"Approval needed"). The icon's tooltip says the same. Never a command or a question's
+text. Below: Open board, Sessions…, Recording, Launch at login, Quit.

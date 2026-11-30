@@ -60,8 +60,9 @@ pub trait Shell: Send + Sync {
     fn notify(&self, title: &str, body: &str, session: &str, turn: u32);
     /// Open a URL in the system browser.
     fn open_url(&self, url: &str);
-    /// Show Claude's state in the tray icon.
-    fn set_tray_state(&self, state: LiveState);
+    /// Show Claude's state in the tray: the icon, and a quick glance in its menu and
+    /// tooltip (phase 9.2c).
+    fn set_tray(&self, info: &TrayInfo);
     /// Ask where to save a file and save it; `None` when the user cancelled.
     fn save_file(&self, suggested_name: &str, content: &[u8]) -> std::io::Result<Option<PathBuf>>;
     /// A web page pane's webview (`id`: letters, digits, `-` and `_`). Hosts without
@@ -72,6 +73,48 @@ pub trait Shell: Send + Sync {
     fn alert(&self, _alert: &Alert) {}
 }
 
+/// What the tray shows of the newest live session (phase 9.2c): its state, since when,
+/// the project folder's name, the turn, and what it waits for. Never a command or a
+/// question's text (the notifications' rule).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrayInfo {
+    /// Claude's state.
+    pub state: LiveState,
+    /// When it began, in ms since 1970, when known.
+    pub since: Option<i64>,
+    /// The project folder's name ("" when unknown).
+    pub project: String,
+    /// The turn.
+    pub turn: u32,
+    /// What Claude waits for, if anything.
+    pub waiting: Option<Waiting>,
+}
+
+/// What Claude waits for (the tray's second line).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Waiting {
+    /// A permission prompt is open.
+    Approval,
+    /// A question is open, with this many options (its first question's).
+    Question {
+        /// How many options.
+        options: usize,
+    },
+}
+
+impl TrayInfo {
+    /// Just a state (nothing known yet).
+    pub fn of(state: LiveState) -> Self {
+        Self {
+            state,
+            since: None,
+            project: String::new(),
+            turn: 0,
+            waiting: None,
+        }
+    }
+}
+
 /// A shell that does nothing (the browser downloads exports itself).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct NoopShell;
@@ -79,7 +122,7 @@ pub struct NoopShell;
 impl Shell for NoopShell {
     fn notify(&self, _title: &str, _body: &str, _session: &str, _turn: u32) {}
     fn open_url(&self, _url: &str) {}
-    fn set_tray_state(&self, _state: LiveState) {}
+    fn set_tray(&self, _info: &TrayInfo) {}
     fn save_file(
         &self,
         _suggested_name: &str,

@@ -1026,7 +1026,7 @@ impl Inner {
         let frame = ServerFrame::Status {
             sub: String::new(),
             state: live.state,
-            detail: live.detail,
+            detail: live.detail.clone(),
             since: live.since,
             doing: f.doing(),
         };
@@ -1040,14 +1040,13 @@ impl Inner {
             return;
         }
         let mut notices = Vec::new();
-        if changed {
-            // the tray shows the newest live session's state, never a replay's (review B.11)
-            if tray.as_deref() == Some(key) {
-                shell.set_tray_state(live.state);
-            }
-            if let Some(n) = Self::notifier(entry) {
-                notices.extend(n.status(live.state, call.as_deref(), live.since, turn));
-            }
+        // the tray shows the newest live session, never a replay (review B.11), on each
+        // status frame so its elapsed time moves (phase 9.2c)
+        if tray.as_deref() == Some(key) {
+            shell.set_tray(&tray_info(f, &live));
+        }
+        if changed && let Some(n) = Self::notifier(entry) {
+            notices.extend(n.status(live.state, call.as_deref(), live.since, turn));
         }
         if idle_minutes > 0 {
             let now_ms = (crate::paths::now_secs() * 1000.0) as i64;
@@ -1268,6 +1267,39 @@ fn greeting(f: &Follower, sub: &str, history: &HistorySpec, switched: bool) -> V
         });
     }
     out
+}
+
+/// The tray's glance at a session (phase 9.2c): no command, no question text.
+fn tray_info(f: &Follower, live: &crate::follow::LiveStatus) -> crate::shell::TrayInfo {
+    use crate::shell::Waiting;
+    let waiting = match live.state {
+        crate::follow::LiveState::NeedsApproval => Some(Waiting::Approval),
+        crate::follow::LiveState::NeedsInput => {
+            let open = f.state().questions.open.last();
+            let options = open
+                .and_then(|q| q.questions.first())
+                .and_then(|q| q.get("options"))
+                .and_then(Value::as_array)
+                .map_or(0, Vec::len);
+            Some(Waiting::Question { options })
+        }
+        _ => None,
+    };
+    let project = f
+        .adapter()
+        .meta()
+        .cwd
+        .as_deref()
+        .and_then(|c| std::path::Path::new(c).file_name())
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    crate::shell::TrayInfo {
+        state: live.state,
+        since: live.since,
+        project,
+        turn: f.adapter().meta().turns,
+        waiting,
+    }
 }
 
 /// Keep only the last change per (slice, key): during a burst the board needs the

@@ -9,7 +9,6 @@ use std::sync::Arc;
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::time::Duration;
 
-use ccboard_core::follow::LiveState;
 use ccboard_core::shell::{Alert, PageOp, Shell};
 
 /// The JSON body of an alert.
@@ -59,8 +58,8 @@ impl Shell for WebhookShell {
     fn open_url(&self, url: &str) {
         self.inner.open_url(url);
     }
-    fn set_tray_state(&self, state: LiveState) {
-        self.inner.set_tray_state(state);
+    fn set_tray(&self, info: &ccboard_core::shell::TrayInfo) {
+        self.inner.set_tray(info);
     }
     fn save_file(&self, name: &str, content: &[u8]) -> std::io::Result<Option<PathBuf>> {
         self.inner.save_file(name, content)

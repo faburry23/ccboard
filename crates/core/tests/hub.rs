@@ -907,7 +907,7 @@ struct Notes(
     Mutex<Vec<(String, String, String)>>,
     Mutex<Vec<(String, ccboard_core::shell::PageOp)>>,
     Mutex<Vec<ccboard_core::shell::Alert>>,
-    Mutex<Vec<LiveState>>,
+    Mutex<Vec<ccboard_core::shell::TrayInfo>>,
 );
 
 impl Shell for Notes {
@@ -918,8 +918,8 @@ impl Shell for Notes {
             .push((title.into(), body.into(), session.into()));
     }
     fn open_url(&self, _url: &str) {}
-    fn set_tray_state(&self, state: LiveState) {
-        self.3.lock().unwrap().push(state);
+    fn set_tray(&self, info: &ccboard_core::shell::TrayInfo) {
+        self.3.lock().unwrap().push(info.clone());
     }
     fn save_file(&self, _name: &str, _content: &[u8]) -> std::io::Result<Option<PathBuf>> {
         Ok(None)
@@ -1299,7 +1299,8 @@ fn only_the_newest_live_session_moves_the_tray() {
     };
     seen(&arx, "working");
     seen(&brx, "your_turn");
-    assert_eq!(notes.3.lock().unwrap().last(), Some(&LiveState::YourTurn));
+    let tray = || notes.3.lock().unwrap().last().map(|t| t.state);
+    assert_eq!(tray(), Some(LiveState::YourTurn));
     // the older session changes state: the tray does not move
     let before = notes.3.lock().unwrap().len();
     live(1, "s1", "idle");
@@ -1307,11 +1308,71 @@ fn only_the_newest_live_session_moves_the_tray() {
     live(1, "s1", "busy");
     seen(&arx, "working");
     let after = notes.3.lock().unwrap()[before..].to_vec();
-    assert!(after.iter().all(|s| *s == LiveState::YourTurn), "{after:?}");
+    assert!(
+        after.iter().all(|t| t.state == LiveState::YourTurn),
+        "{after:?}"
+    );
     // the newer one does
     live(2, "s2", "busy");
     seen(&brx, "working");
-    assert_eq!(notes.3.lock().unwrap().last(), Some(&LiveState::Working));
+    assert_eq!(tray(), Some(LiveState::Working));
+}
+
+#[test]
+fn the_tray_gets_a_glance_without_content() {
+    // phase 9.2c: state, since, the project folder's name, the turn, and what Claude
+    // waits for (a question's option count); never a command or a question's text
+    use ccboard_core::shell::{TrayInfo, Waiting};
+    let s = setup();
+    let log = s.logs().join("s1.jsonl");
+    let prompt = json!({"type": "user", "cwd": "/Users/dev/demo", "message": {"role": "user", "content": "pick one"}});
+    let ask = json!({"type": "assistant", "cwd": "/Users/dev/demo", "message": {"content": [{"type": "tool_use", "id": "q1", "name": "AskUserQuestion",
+        "input": {"questions": [{"question": "Which runner?", "header": "Runner", "multiSelect": false,
+            "options": [{"label": "pytest"}, {"label": "unittest"}, {"label": "nose"}]}]}}]}});
+    std::fs::write(&log, format!("{prompt}\n{ask}\n")).unwrap();
+    std::fs::write(
+        s.dirs.claude.join("sessions/1.json"),
+        json!({"pid": std::process::id(), "sessionId": "s1", "status": "waiting",
+            "waitingFor": "question", "statusUpdatedAt": 1_700_000_000_000_i64})
+        .to_string(),
+    )
+    .unwrap();
+    let notes = Arc::new(Notes::default());
+    let hub = Hub::new(HubConfig {
+        dirs: s.dirs.clone(),
+        project: s.project.clone(),
+        record: false,
+        shell: notes.clone(),
+    });
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    wait_until(
+        || {
+            hub.tick();
+            drain(&rx);
+            notes
+                .3
+                .lock()
+                .unwrap()
+                .last()
+                .is_some_and(|t| t.state == LiveState::NeedsInput)
+        },
+        Duration::from_secs(5),
+        "needs input in the tray",
+    );
+    let got = notes.3.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(
+        got,
+        TrayInfo {
+            state: LiveState::NeedsInput,
+            since: Some(1_700_000_000_000),
+            project: "demo".into(),
+            turn: 1,
+            waiting: Some(Waiting::Question { options: 3 }),
+        }
+    );
+    let text = format!("{got:?}");
+    assert!(!text.contains("Which runner") && !text.contains("pytest"));
 }
 
 #[test]

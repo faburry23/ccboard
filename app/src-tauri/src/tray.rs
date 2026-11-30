@@ -5,6 +5,7 @@ use std::sync::Arc;
 use ccboard_core::follow::LiveState;
 use ccboard_core::paths::Dirs;
 use ccboard_core::protocol::hub::Hub;
+use ccboard_core::shell::{TrayInfo, Waiting};
 use ccboard_core::store::{db, db_path, settings};
 use serde_json::{Value, json};
 use tauri::image::Image;
@@ -27,6 +28,53 @@ pub fn icon(state: LiveState) -> Image<'static> {
     };
     Image::from_bytes(bytes).expect("a tray icon is a valid PNG")
 }
+
+/// A state in capitals, as the strip says it.
+fn word(state: LiveState) -> &'static str {
+    match state {
+        LiveState::Working => "WORKING",
+        LiveState::YourTurn => "YOUR TURN",
+        LiveState::NeedsApproval => "NEEDS APPROVAL",
+        LiveState::NeedsInput => "NEEDS INPUT",
+        LiveState::NotRunning => "NOT RUNNING",
+    }
+}
+
+/// "45s", "1m20s", "2h05m".
+fn elapsed(ms: i64) -> String {
+    let s = (ms / 1000).max(0);
+    match s {
+        0..60 => format!("{s}s"),
+        60..3600 => format!("{}m{:02}s", s / 60, s % 60),
+        _ => format!("{}h{:02}m", s / 3600, (s % 3600) / 60),
+    }
+}
+
+/// The tray's two glance lines (phase 9.2c): "WORKING · 1m20s · claude_visual · turn 14"
+/// and "Question open · 3 options", "Approval needed" or "". Built from the TrayInfo's
+/// fields only: never a command or a question's text.
+pub fn glance(info: &TrayInfo, now_ms: i64) -> (String, String) {
+    let mut first = vec![word(info.state).to_string()];
+    if let Some(since) = info.since {
+        first.push(elapsed(now_ms - since));
+    }
+    if !info.project.is_empty() {
+        first.push(info.project.clone());
+    }
+    if info.turn > 0 {
+        first.push(format!("turn {}", info.turn));
+    }
+    let second = match info.waiting {
+        Some(Waiting::Approval) => "Approval needed".to_string(),
+        Some(Waiting::Question { options: 1 }) => "Question open · 1 option".to_string(),
+        Some(Waiting::Question { options }) => format!("Question open · {options} options"),
+        None => String::new(),
+    };
+    (first.join(" · "), second)
+}
+
+/// The tray menu's two glance lines, kept to change their text.
+pub struct Glance<R: tauri::Runtime>(pub MenuItem<R>, pub MenuItem<R>);
 
 /// The words a state shows as the icon's tooltip.
 pub fn tooltip(state: LiveState) -> &'static str {
@@ -77,10 +125,17 @@ pub fn create(app: &AppHandle, hub: Arc<Hub>, dirs: Dirs) -> tauri::Result<()> {
         CheckMenuItem::with_id(app, "login", "Launch at login", true, login, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit ccboard", true, None::<&str>)?;
     let line = PredefinedMenuItem::separator(app)?;
+    // phase 9.2c: two disabled lines on top, changed by AppShell::set_tray
+    let state = MenuItem::with_id(app, "glance-1", "NOT RUNNING", false, None::<&str>)?;
+    let waiting = MenuItem::with_id(app, "glance-2", "", false, None::<&str>)?;
+    let line2 = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(
         app,
-        &[&open, &sessions, &line, &recording, &at_login, &quit],
+        &[
+            &state, &waiting, &line2, &open, &sessions, &line, &recording, &at_login, &quit,
+        ],
     )?;
+    app.manage(Glance(state, waiting));
     TrayIconBuilder::with_id(TRAY)
         .icon(icon(LiveState::NotRunning))
         .tooltip(tooltip(LiveState::NotRunning))
@@ -116,4 +171,52 @@ pub fn create(app: &AppHandle, hub: Arc<Hub>, dirs: Dirs) -> tauri::Result<()> {
         })
         .build(app)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_glance_says_the_state_and_where_only() {
+        let at = 1_700_000_000_000;
+        let info = TrayInfo {
+            state: LiveState::Working,
+            since: Some(at),
+            project: "claude_visual".into(),
+            turn: 14,
+            waiting: None,
+        };
+        assert_eq!(
+            glance(&info, at + 80_000),
+            (
+                "WORKING · 1m20s · claude_visual · turn 14".to_string(),
+                String::new()
+            )
+        );
+        let asking = TrayInfo {
+            state: LiveState::NeedsInput,
+            waiting: Some(Waiting::Question { options: 3 }),
+            ..info.clone()
+        };
+        assert_eq!(
+            glance(&asking, at + 7_500_000).1,
+            "Question open · 3 options"
+        );
+        assert_eq!(
+            glance(&asking, at + 7_500_000).0,
+            "NEEDS INPUT · 2h05m · claude_visual · turn 14"
+        );
+        let approval = TrayInfo {
+            state: LiveState::NeedsApproval,
+            waiting: Some(Waiting::Approval),
+            since: None,
+            project: String::new(),
+            turn: 0,
+        };
+        assert_eq!(
+            glance(&approval, at),
+            ("NEEDS APPROVAL".to_string(), "Approval needed".to_string())
+        );
+    }
 }

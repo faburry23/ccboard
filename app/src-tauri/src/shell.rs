@@ -9,15 +9,14 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use ccboard_core::follow::LiveState;
-use ccboard_core::shell::{PageOp, Shell};
+use ccboard_core::shell::{PageOp, Shell, TrayInfo};
 use tauri::webview::WebviewBuilder;
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::tray::{TRAY, icon, tooltip};
+use crate::tray::{Glance, TRAY, glance, icon};
 
 /// The Shell the server calls from its own threads.
 pub struct AppShell {
@@ -64,13 +63,25 @@ impl Shell for AppShell {
         }
     }
 
-    fn set_tray_state(&self, state: LiveState) {
+    fn set_tray(&self, info: &TrayInfo) {
         // the hub's thread calls this; the tray belongs to the main thread
         let app = self.app.clone();
+        let state = info.state;
+        let now_ms = (ccboard_core::paths::now_secs() * 1000.0) as i64;
+        let (first, second) = glance(info, now_ms);
         let _ = self.app.run_on_main_thread(move || {
             if let Some(tray) = app.tray_by_id(TRAY) {
                 let _ = tray.set_icon(Some(icon(state)));
-                let _ = tray.set_tooltip(Some(tooltip(state)));
+                let tip = if second.is_empty() {
+                    first.clone()
+                } else {
+                    format!("{first}\n{second}")
+                };
+                let _ = tray.set_tooltip(Some(tip));
+            }
+            if let Some(lines) = app.try_state::<Glance<tauri::Wry>>() {
+                let _ = lines.0.set_text(&first);
+                let _ = lines.1.set_text(&second);
             }
         });
     }
