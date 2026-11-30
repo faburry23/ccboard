@@ -402,6 +402,35 @@ Found by the owner while checking 4.3 in the built app. A YouTube page plays, bu
   turn: tokens, cost, duration, context"); a test checks every registered built-in pane has
   a `VIEW_HELP` line. TODO.md's 5.1 instructions already say "Runner"; they then match.
 
+### B.18 Progress notes in the commands pane: too long, and no way to hide them (the owner, 2026-11-30)
+
+- [ ] **Where.** `app/src/panes/commands/data.ts` `notesBefore`, `Full.tsx` (the `.note`
+  line above a call). Appendix D puts "progress notes above the commands they introduce"
+  in the commands pane, ported from `ref:src/ccview/ui/commands.py` (`NoteLine(e,
+  max_lines=2)`). The owner expected commands only and read the notes as "thinking
+  messages" (they are non-final `AssistantText`, not `Thinking`).
+
+**What is wrong.** (1) The reference cut a note to 2 lines; here the whole note is shown,
+so a long one pushes the commands apart. (2) `notesBefore` keeps only the first note before
+each call and drops later ones (the reference showed each note in order). (3) It scans
+every event and does a `find` over the calls for each note on every render: O(notes ×
+calls) on a 5,000-call session. (4) Nothing hides them.
+
+**How.** The pane key `notes_toggle` (`n`) gets `panes: ["messages", "commands"]` (pane keys
+clash per pane, so no clash); in commands it hides or shows the notes, **hidden by
+default** (owner, 2026-11-30: "I thought this was only for the commands"); the choice is
+kept in the leaf's `args` like the diff view's, and the header says "notes shown · n hides
+them" while on. Each note is cut to 2 lines with "…" (Enter on the call below expands it
+with the call). `notesBefore` walks the notes and the sorted call seqs once (two pointers)
+and keeps every note in order, joined by a newline, for the call that follows; memoize it
+on the events array, not on each render. One Decisions-log line: notes hidden by default in
+commands, unlike Appendix D, by the owner's choice. Help (once 9.1 exists): the commands
+section says what `n` does there.
+
+**Test.** `commands.test.tsx`: from the fixture, no `.note` by default; after `n`, the note
+before a call shows, at most 2 lines; two notes before one call both show; a 5,000-call,
+5,000-note store renders the notes map in under 50 ms.
+
 ---
 
 ## C. The order for today (2026-11-30, agreed with the owner)
