@@ -57,23 +57,43 @@ test("addresses: https added, only http and https, never the board itself", () =
   expect(pageUrl("  ", "http://127.0.0.1:5")).toBeNull();
 });
 
+test("a YouTube embed address becomes its watch page (review B.15d)", () => {
+  const o = "http://127.0.0.1:5";
+  expect(pageUrl("https://www.youtube.com/embed/dQw4w9WgXcQ", o)).toBe(
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  );
+  expect(pageUrl("youtube.com/embed/a_b-1?start=42", o)).toBe(
+    "https://www.youtube.com/watch?v=a_b-1&t=42s",
+  );
+  expect(pageUrl("https://www.youtube-nocookie.com/embed/x1", o)).toBe(
+    "https://www.youtube.com/watch?v=x1",
+  );
+  // others are left alone
+  expect(pageUrl("https://www.youtube.com/watch?v=x1", o)).toBe(
+    "https://www.youtube.com/watch?v=x1",
+  );
+  expect(pageUrl("https://example.com/embed/x1", o)).toBe(
+    "https://example.com/embed/x1",
+  );
+});
+
 test("browser tab: a sandboxed iframe, kept in the layout; back; unloaded when hidden", () => {
   board();
   type("www.youtube.com/embed/abc");
   const frame = () => document.querySelector(".page-slot iframe");
   expect(frame()?.getAttribute("src")).toBe(
-    "https://www.youtube.com/embed/abc",
+    "https://www.youtube.com/watch?v=abc",
   );
   expect(frame()?.getAttribute("sandbox")).not.toContain("top-navigation");
   expect(useUi.getState().tree).toEqual({
     view: "page",
-    args: { url: "https://www.youtube.com/embed/abc" },
+    args: { url: "https://www.youtube.com/watch?v=abc" },
   });
   type("example.com");
   expect(frame()?.getAttribute("src")).toBe("https://example.com/");
   act(() => void fireEvent.click(screen.getByLabelText("back")));
   expect(frame()?.getAttribute("src")).toBe(
-    "https://www.youtube.com/embed/abc",
+    "https://www.youtube.com/watch?v=abc",
   );
   type("javascript:alert(1)");
   expect(screen.getByText(/not an http or https address/)).toBeTruthy();

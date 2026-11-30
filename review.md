@@ -383,7 +383,7 @@ Found by the owner while checking 4.3 in the built app. A YouTube page plays, bu
   costs what a browser tab costs) and make sure it is unloaded whenever it is not shown.
   **Done when** zooming the page pane in and out three times while a video plays freezes
   nothing for more than a frame or two.
-- [ ] **d. YouTube's `/embed/` addresses fail** with "video player configuration error"
+- [x] **d. YouTube's `/embed/` addresses fail** with "video player configuration error"
   (YouTube error 153): since 2025 YouTube refuses an embedded player without an HTTP
   Referer naming the embedding site, and the pane opens the embed address on its own. The
   watch page (`https://www.youtube.com/watch?v=<id>` or `youtu.be/<id>`) plays. **How:**

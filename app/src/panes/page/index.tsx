@@ -42,7 +42,22 @@ export function pageUrl(
   }
   if (u.protocol !== "https:" && u.protocol !== "http:") return null;
   if (u.origin === origin) return null;
-  return u.href;
+  return youtubeWatch(u) ?? u.href;
+}
+
+/** YouTube refuses an embedded player opened on its own (no Referer naming the embedding
+ * site: "video player configuration error", error 153), so `/embed/<id>` becomes the
+ * watch page, which plays (review B.15d). */
+function youtubeWatch(u: URL): string | null {
+  const host = u.hostname.replace(/^www\./, "");
+  if (host !== "youtube.com" && host !== "youtube-nocookie.com") return null;
+  const m = /^\/embed\/([A-Za-z0-9_-]+)\/?$/.exec(u.pathname);
+  if (!m) return null;
+  const watch = new URL("https://www.youtube.com/watch");
+  watch.searchParams.set("v", m[1]);
+  const start = u.searchParams.get("start");
+  if (start && /^\d+$/.test(start)) watch.searchParams.set("t", `${start}s`);
+  return watch.href;
 }
 
 const hostOf = (url: string) => {
@@ -267,7 +282,7 @@ function Full(props: PaneProps) {
           ref={field}
           aria-label="address"
           value={draft}
-          placeholder="an address: https://www.youtube.com/embed/…"
+          placeholder="an address: https://www.youtube.com/watch?v=…"
           spellCheck={false}
           onChange={(e) => {
             setDraft(e.target.value);

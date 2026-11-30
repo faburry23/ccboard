@@ -977,7 +977,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   **Do:** on yes, the web pane is a child webview shown and hidden with its leaf. On
   no, an always-on-top window the pane opens and closes; Decisions-log line. URL
   field, back, reload, open in system browser.
-  **Done when:** a YouTube embed URL plays; hiding the pane frees its memory (check in
+  **Done when:** a YouTube page plays (an embed address opens as its watch page, review B.15d); hiding the pane frees its memory (check in
   Activity Monitor and note the numbers).
 - [ ] **4.4 Release build and updater** (M)
   **Do:** `release.yml` builds the `.dmg` on a tag. The owner provides release
@@ -1755,6 +1755,10 @@ One line per decision the plan did not make: date, step, decision, why.
   still closed when the leaf is hidden or gone (PLAN 3.5). `show` is sent at most once per
   animation frame and only when the rectangle moved. The app logs each page op (name, wait
   and time on the main thread) to the debug log, never the address.
+- 2026-11-30 · review B.15d · The web page pane opens a YouTube `/embed/<id>` address as its
+  watch page (`/watch?v=<id>`, `start` kept as `t`): since 2025 YouTube refuses an embedded
+  player opened without a Referer naming the embedding site (error 153), and the pane opens
+  pages on their own. 4.3's done-when is now "a YouTube page plays".
 
 ## Appendix A — events
 
