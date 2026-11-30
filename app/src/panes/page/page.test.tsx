@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { BoardContext } from "../../shell/context";
 import { Shell } from "../../shell/Shell";
@@ -12,6 +12,7 @@ import { pageUrl } from ".";
 
 afterEach(() => {
   reset();
+  vi.useRealTimers();
   window.history.replaceState(null, "", "/");
 });
 
@@ -155,8 +156,19 @@ test("✕ closes the page and empties the address (review B.15b)", () => {
   expect(args.url).toBeUndefined();
 });
 
-test("in the app, a switch to the tile and back keeps the page loaded (review B.15c)", async () => {
+test("in the app, a switch to the tile and back keeps the page loaded (review B.15c)", () => {
   window.history.replaceState(null, "", "/?app=1");
+  // the deferred close (a 0 ms timer) and the per-frame show: fake timers run them
+  // on demand, no waiting on the clock
+  vi.useFakeTimers({
+    toFake: [
+      "setTimeout",
+      "clearTimeout",
+      "requestAnimationFrame",
+      "cancelAnimationFrame",
+    ],
+  });
+  const settle = () => act(() => void vi.runAllTimers());
   const sent: ClientFrame[] = [];
   useBoard.setState({ connection: "open" });
   useUi.setState({
@@ -185,7 +197,7 @@ test("in the app, a switch to the tile and back keeps the page loaded (review B.
   rerender(at(TILE));
   rerender(at(FULL));
   rerender(at(TILE));
-  await new Promise((r) => setTimeout(r, 20));
+  settle();
   expect(pages(sent)).not.toContain("close");
   expect(pages(sent).slice(-1)[0]).toBe("hide");
   expect(ids().size).toBe(1); // one webview all along
@@ -194,11 +206,11 @@ test("in the app, a switch to the tile and back keeps the page loaded (review B.
   rerender(at(FULL));
   const after = pages(sent).filter((o) => o === "show").length;
   for (let i = 0; i < 10; i++) window.dispatchEvent(new Event("resize"));
-  await new Promise((r) => setTimeout(r, 50));
+  settle();
   expect(pages(sent).filter((o) => o === "show").length).toBe(after);
   expect(after).toBe(shows + 1);
   // gone from the board: closed
   act(() => useUi.setState({ tree: { view: "cost", args: {} } }));
-  await new Promise((r) => setTimeout(r, 20));
+  settle();
   expect(pages(sent).slice(-1)[0]).toBe("close");
 });
