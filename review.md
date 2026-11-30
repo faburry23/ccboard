@@ -371,6 +371,34 @@ Found by the owner while checking 4.3 in the built app. A YouTube page plays, bu
   turn: tokens, cost, duration, context"); a test checks every registered built-in pane has
   a `VIEW_HELP` line. TODO.md's 5.1 instructions already say "Runner"; they then match.
 
+### B.17 A fast dangerous command without a prompt never notifies (the owner, 2026-11-30; high)
+
+- [ ] **Where.** `crates/core/src/protocol/notify.rs` `Notifier::events` and
+  `follow/follower.rs` `poll`. The follower appends the watchers' findings **after** the
+  events they were made from, in the same batch. The notifier holds a danger finding until
+  its call's result arrives (to merge it with an approval prompt into one notification). A
+  fast command whose call and result arrive in one poll comes as `[ToolCall, ToolResult,
+  Finding]`: the result passes before the finding is held, the finding then waits for a
+  result that already came, and nothing is ever sent.
+
+**Seen.** With Claude Code in auto mode, `rm -rf /Users/<owner>/ccboard-check-does-not-exist`
+ran without a prompt; the errors pane showed "☠ danger" and the commands pane the red
+mark, but no "ccboard found something" notification. With a prompt the approval
+notification said "a dangerous command", as designed. The unprompted case is the one that
+matters most: nobody was asked.
+
+**How.** In `Notifier::events`, when a danger finding names a call whose result is already
+in the same slice of events (or was seen earlier: keep the set of call ids with a result,
+bounded like `sent`), send the finding at once instead of holding it. Do not reorder the
+follower's batch (the board and the archive rely on log order).
+
+**Test.** `notify.rs`: `[call c1, result c1, danger finding c1]` in one `events` call gives
+one "ccboard found something" notice; the existing case (finding, then a permission prompt,
+then the result) still gives one approval notice and no second one. A hub test with
+`risky.jsonl` written in one append (call and result together) and the notifier live
+(not during replay) records one `notify` in the test shell. **Done when** the owner's
+auto-mode test above notifies.
+
 ---
 
 ## C. The order for today (2026-11-30, agreed with the owner)

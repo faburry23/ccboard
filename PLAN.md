@@ -966,7 +966,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   the commit body.
   **Done when:** the app opens the board from its own server; closing the window keeps
   the tray; the tray icon changes within 1 s of Claude's state changing.
-- [ ] **4.2 Shell: notifications, open URL, save** (S)
+- [x] **4.2 Shell: notifications, open URL, save** (S)
   **Do:** `TauriShell`; the four notifications with their settings; clicking one brings
   the board to the front on that session (additions.md 2.2).
   **Test:** the payload builder never includes session content (unit test); manual run.
