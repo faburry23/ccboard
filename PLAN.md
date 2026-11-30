@@ -1613,7 +1613,7 @@ One line per decision the plan did not make: date, step, decision, why.
   session needs more than 5,000 commands or file changes to lose any.
 - 2026-11-29 · additions 9.3 · `Ctrl+Alt+arrows` resize the focused pane by 5 % (the
   reference's `action_resize`): the nearest split above it on that axis moves, kept between
-  0.1 and 0.9 (a divider drag keeps 0.05–0.95); Right and Down grow it, Left and Up shrink it.
+  0.1 and 0.9 and, since review B.5, never below the 120 × 80 px a divider drag keeps; Right and Down grow it, Left and Up shrink it.
   Ignored while zoomed. Fixed keys, like `Alt+arrows`.
 - 2026-11-29 · additions 9.5 · Owner: unverified claims do not notify and there is no
   `notify.claim` setting: claims are frequent and not urgent; a banner each time would drown

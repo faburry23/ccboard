@@ -98,12 +98,15 @@ export function withSize(n: LayoutNode, path: Path, size: number): LayoutNode {
 
 /** The focused leaf grows by `delta` along an axis (the reference's `resize`, adapted to
  * `size` being the first child's share): the nearest split above the leaf on that axis
- * moves its divider. Sizes stay between 0.1 and 0.9; no such split: the same tree. */
+ * moves its divider. Sizes stay between 0.1 and 0.9, and between `minOf(split)` and
+ * `1 - minOf(split)` when given (the 120 × 80 px a divider drag keeps, as a share of that
+ * split on screen; review B.5). No such split, or no room: the same tree. */
 export function resizeLeaf(
   n: LayoutNode,
   path: Path,
   axis: "right" | "down",
   delta: number,
+  minOf: (split: Path) => number = () => 0,
 ): LayoutNode {
   for (let i = path.length - 1; i >= 0; i--) {
     const at = path.slice(0, i);
@@ -111,7 +114,11 @@ export function resizeLeaf(
     if (!split || !isSplit(split) || split.split !== axis) continue;
     const grow = path[i] === "f" ? delta : -delta;
     const size = Math.round((split.size + grow) * 1000) / 1000;
-    return withSize(n, at, Math.min(0.9, Math.max(0.1, size)));
+    const min = Math.max(0.1, minOf(at));
+    const max = Math.min(0.9, 1 - minOf(at));
+    if (min > max) return n; // the split is too small for two panes: leave it
+    const clamped = Math.min(max, Math.max(min, size));
+    return clamped === split.size ? n : withSize(n, at, clamped);
   }
   return n;
 }

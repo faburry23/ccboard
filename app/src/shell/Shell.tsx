@@ -1,7 +1,7 @@
 // The whole window: the strip, the board, the board's keys, and saving the layout.
 import { useEffect, useRef, useState } from "react";
 
-import { Board } from "../layout/Board";
+import { Board, splitMin } from "../layout/Board";
 import { leaves, neighbour, parse, resizeLeaf } from "../layout/tree";
 import { actionFor, hint, keyName } from "../lib/keys";
 import { notify } from "../lib/notice";
@@ -112,10 +112,14 @@ export function boardKey(
   };
   if (action && action in resize) {
     // additions.md 9.3; zoomed there is nothing to resize. `last` is saved like a drag.
-    if (ui.zoomed == null)
+    if (ui.zoomed == null) {
+      const [axis, delta] = resize[action];
       useUi.setState({
-        tree: resizeLeaf(ui.tree, ui.focused, ...resize[action]),
+        tree: resizeLeaf(ui.tree, ui.focused, axis, delta, (at) =>
+          splitMin(at, axis),
+        ),
       });
+    }
     return true;
   }
   switch (action) {

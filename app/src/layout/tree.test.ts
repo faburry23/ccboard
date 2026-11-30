@@ -149,6 +149,18 @@ test("keyboard resize: the focused pane grows on its axis (additions 9.3)", () =
   for (let i = 0; i < 20; i++) big = resizeLeaf(big, "f", "right", 0.05);
   expect(size(big)).toBe(0.9);
   expect(resizeLeaf(t, "f", "down", 0.05)).toBe(t); // no split on that axis
+  // review B.5: the on-screen minimum (120 px of a 400 px split = 0.3) clamps both ways
+  const min = () => 0.3;
+  let grown = t;
+  for (let i = 0; i < 20; i++)
+    grown = resizeLeaf(grown, "f", "right", 0.05, min);
+  expect(size(grown)).toBe(0.7);
+  let shrunk = t;
+  for (let i = 0; i < 20; i++)
+    shrunk = resizeLeaf(shrunk, "f", "right", -0.05, min);
+  expect(size(shrunk)).toBe(0.3);
+  // a split too small for two panes is left alone
+  expect(resizeLeaf(t, "f", "right", 0.05, () => 0.6)).toBe(t);
   // four: rows of columns; Down on a leaf in the first row moves the row divider
   const four = PRESETS.four;
   expect(size(resizeLeaf(four, "ff", "down", 0.05))).toBe(0.55);

@@ -207,7 +207,7 @@ notes. **Done when** an archive over the limit shrinks within an hour of the app
 
 ### B.5 Keyboard resize keeps the 120 × 80 px minimum (medium)
 
-- [ ] **Where.** `app/src/layout/tree.ts` `resizeLeaf` clamps shares to 0.1–0.9;
+- [x] **Where.** `app/src/layout/tree.ts` `resizeLeaf` clamps shares to 0.1–0.9;
   `Board.tsx` `Divider` clamps a drag by `MIN_LEAF` in pixels. `TODO.md` (found 2026-11-30:
   a pane went down to 80 px wide in Chrome).
 

@@ -7,7 +7,8 @@
   that made `make test` red, the tray following replays, `query` refused for the dev pane, a
   board memory leak, a stale state word, user panes without an edge, SECURITY.md's table).
 - [ ] Section B is the work, in order, one commit each. B.17 (a fast dangerous command
-  without a prompt never notifies; moved first by the owner) done 2026-11-30. **Next: B.5**, then: B.1 the debug log (`CCBOARD_DEBUG=1`,
+  without a prompt never notifies; moved first by the owner) done 2026-11-30; B.5 done 2026-11-30.
+  **Next: B.6**, then: B.1 the debug log (`CCBOARD_DEBUG=1`,
   promised by the plan, never built), B.2 settings without recording, B.3 the errors slice as
   a keyed list (the audit gap below), B.4 retention on a timer (the 3.6 gap below), B.5
   keyboard resize minimum (the 9.3 gap below), B.6–B.8 the three "big log" costs, B.9–B.14
@@ -93,8 +94,8 @@
   turn, which sends no second "finished" anyway (one per turn), so it would pass with the
   setting ignored. Needs a new turn before that check.
 
-- [ ] Keyboard resize (9.3) keeps shares between 0.1 and 0.9 but not the 120 × 80 px minimum a
-  divider drag keeps: in Chrome a pane went down to 80 px wide (found 2026-11-30; review.md B.5).
+- [x] Keyboard resize (9.3) keeps shares between 0.1 and 0.9 but not the 120 × 80 px minimum a
+  divider drag keeps: in Chrome a pane went down to 80 px wide (found 2026-11-30; fixed the same day, review.md B.5).
 - [x] Test gap (found by the review 2026-11-30, fixed): `retention_removes_only_what_it_should`
   read a fixture copy's mtime (kept by `fs::copy` on macOS) as its age and failed once the
   fixtures were a day old. Tests never depend on a file's mtime or the calendar from here on.

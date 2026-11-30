@@ -175,6 +175,17 @@ test("Ctrl+Alt+arrows resize the focused pane by 5 % (additions 9.3)", () => {
   expect(useUi.getState().focused).toBe("f"); // not a focus move
 });
 
+test("Ctrl+Alt+arrows stop at the 120 px a divider keeps (review B.5)", () => {
+  useUi.setState({ tree: PRESETS.two, focused: "f" });
+  render(<Shell />);
+  // the root split is 400 px wide on screen: a pane keeps at least 120 px, a share of 0.3
+  const split = document.querySelector('[data-split=""]') as HTMLElement;
+  split.getBoundingClientRect = () => ({ width: 400, height: 300 }) as DOMRect;
+  const left = { key: "ArrowLeft", altKey: true, ctrlKey: true };
+  for (let i = 0; i < 10; i++) act(() => void fireEvent.keyDown(window, left));
+  expect((useUi.getState().tree as SplitNode).size).toBe(0.3);
+});
+
 test("a selection reaches every pane", () => {
   register(quiet("commands", { w: 0, h: 0 }));
   register(quiet("diffs", { w: 0, h: 0 }));

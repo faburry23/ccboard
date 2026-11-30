@@ -29,6 +29,17 @@ import {
 
 export const MIN_LEAF = { w: 120, h: 80 };
 
+/** The smallest share a split's first or second part may have on screen: MIN_LEAF over the
+ * split's own size (0 when the split is not on screen, as in tests). Used by a divider drag
+ * and by the resize keys alike. */
+export function splitMin(at: Path, axis: "right" | "down"): number {
+  const el = document.querySelector(`[data-split="${at}"]`);
+  const box = el?.getBoundingClientRect();
+  const total = axis === "right" ? (box?.width ?? 0) : (box?.height ?? 0);
+  if (total <= 0) return 0;
+  return (axis === "right" ? MIN_LEAF.w : MIN_LEAF.h) / total;
+}
+
 /** An element's size, kept current with ResizeObserver where there is one. */
 export function useSize<T extends HTMLElement>(): [
   React.RefObject<T>,
@@ -269,7 +280,7 @@ function Node({
       ? { flexBasis: fill ? "100%" : `${share * 100}%` }
       : { display: "none" };
   return (
-    <div className={`split split-${node.split}`}>
+    <div className={`split split-${node.split}`} data-split={path}>
       <div className="split-part" style={part(node.size, !toSecond, toFirst)}>
         <Node
           node={node.first}
