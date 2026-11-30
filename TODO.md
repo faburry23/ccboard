@@ -8,8 +8,9 @@
   board memory leak, a stale state word, user panes without an edge, SECURITY.md's table).
 - [ ] Section B is the work, in order, one commit each: B.1 the debug log (`CCBOARD_DEBUG=1`,
   promised by the plan, never built), B.2 settings without recording, B.3 the errors slice as
-  a keyed list (the audit gap below), B.4 keyboard resize minimum (the 9.3 gap below),
-  B.5–B.7 the three "big log" costs, B.8–B.13 small ones.
+  a keyed list (the audit gap below), B.4 retention on a timer (the 3.6 gap below), B.5
+  keyboard resize minimum (the 9.3 gap below), B.6–B.8 the three "big log" costs, B.9–B.14
+  small ones.
 
 ## Waiting for the owner (nothing here blocks the next phase; keep working)
 - [ ] PLAN 3.7: the server's numbers are in docs/MEASURE.md (0.2 % CPU, 15 MB while Claude
@@ -82,7 +83,7 @@
   setting ignored. Needs a new turn before that check.
 
 - [ ] Keyboard resize (9.3) keeps shares between 0.1 and 0.9 but not the 120 × 80 px minimum a
-  divider drag keeps: in Chrome a pane went down to 80 px wide (found 2026-11-30; review.md B.4).
+  divider drag keeps: in Chrome a pane went down to 80 px wide (found 2026-11-30; review.md B.5).
 - [x] Test gap (found by the review 2026-11-30, fixed): `retention_removes_only_what_it_should`
   read a fixture copy's mtime (kept by `fs::copy` on macOS) as its age and failed once the
   fixtures were a day old. Tests never depend on a file's mtime or the calendar from here on.
@@ -91,7 +92,7 @@
 - [x] 3.5 history: a row shows that change's diff inline (additions 1.3), from the archived log.
 - [ ] 3.6: the recording and archive-limit settings are stored but nothing reads them yet (the
   server takes `--no-record`, `ccboard clean` its own flags); notifications and launch at login
-  act in phase 4.
+  act in phase 4. The archive limits: review.md B.4.
 - [ ] 3.7: parity done (docs/PARITY.md); the measurement is above, with the owner.
 
 ## Phase 4: the desktop app (PLAN section 14; section 10)

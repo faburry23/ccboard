@@ -147,7 +147,33 @@ the last delta, and the delta for one new entry is an `upsert` smaller than 2 KB
 the errors pane test still shows its first entries and the counters from a snapshot.
 **Done when** the 5,000-findings case in the test above runs under 2 s.
 
-### B.4 Keyboard resize keeps the 120 × 80 px minimum (medium)
+### B.4 Retention never runs by itself (high)
+
+- [ ] **Where.** `archive_days` and `archive_max_mb` (PLAN 12: 90 days, 2,000 MB) are saved
+  by the settings screen and read by nothing. Only `ccboard clean --archive-days
+  --archive-max-mb` (`crates/cli/src/queries.rs`) calls `store::archive::clean_archive`.
+  `TODO.md` has had this under 3.6 since phase 3.
+
+**Why.** The app is meant to run all day for months (PLAN 1, 15). Every session is copied
+into the archive and indexed; without a sweep the archive and the database grow without
+bound and the settings the owner sees in the screen do nothing. Found by looking for who
+reads them; the owner would find it on the day the disk fills.
+
+**How.** In `Hub::tick`, once an hour (an `Instant` in `Inner`, first run two minutes after
+start so startup stays fast), when `cfg.record` is on and the database is open: read
+`archive_days` and `archive_max_mb` from the settings (defaults from PLAN 12 when absent;
+`0` or negative means "no limit" for that one) and call `clean_archive(dir, Some(db),
+days, max_mb, false, now_secs())`. `clean_archive` already skips sessions a recorder holds
+and anything updated in the last 24 hours, so the live session is safe. Log what went
+(B.1's `tracing::info!`, counts only, never titles). Expose the same through
+`Hub::clean_now()` for a test and for the sessions screen later; no new frame now.
+
+**Test.** `tests/hub.rs`: two archived sessions, one with its mtime set 100 days back
+(`set_mtime`, an explicit time, never the clock), settings `archive_days = 90`; a tick
+with the hub's "now" moved past the hour removes the old one, keeps the other and its
+notes. **Done when** an archive over the limit shrinks within an hour of the app starting.
+
+### B.5 Keyboard resize keeps the 120 × 80 px minimum (medium)
 
 - [ ] **Where.** `app/src/layout/tree.ts` `resizeLeaf` clamps shares to 0.1–0.9;
   `Board.tsx` `Divider` clamps a drag by `MIN_LEAF` in pixels. `TODO.md` (found 2026-11-30:
@@ -160,7 +186,7 @@ when the element is not on screen, as in tests). **Test.** `tree.test.ts`: `resi
 with an explicit `min` of 0.3 clamps there. **Done when** `Ctrl+Alt+←` held down stops at
 120 px.
 
-### B.5 `Tailer::paced` holds the whole archive and parses every line twice (medium)
+### B.6 `Tailer::paced` holds the whole archive and parses every line twice (medium)
 
 - [ ] **Where.** `crates/core/src/follow/tailer.rs` `paced` reads the file into memory,
   parses each line as `serde_json::Value` to find its `timestamp`, and keeps every line as
@@ -179,7 +205,7 @@ fixture lines at speed 0 and asserts the tailer's resident data stays under 10 M
 (`lines.len() * size_of::<(u64, u32, i64)>`). **Done when** a 220 MB archive starts
 replaying in under 2 s in `--release`.
 
-### B.6 `history` re-reads the log from the start under the lock (medium)
+### B.7 `history` re-reads the log from the start under the lock (medium)
 
 - [ ] **Where.** `hub.rs` `reread_turn`: when the turn is older than `HISTORY_MAX` events,
   it reads the whole log and parses it from line 1 until the turn is passed. PLAN 2.2 said
@@ -195,7 +221,7 @@ state of its `pending_calls` only inside the turn, so a fresh adapter per turn i
 than the file (count with a wrapped reader or a `read` counter on the follower). **Done
 when** `[` on turn 1 of a 200 MB log answers in under 200 ms.
 
-### B.7 `ccboard hook --carry-over` parses the whole previous log (medium)
+### B.8 `ccboard hook --carry-over` parses the whole previous log (medium)
 
 - [ ] **Where.** `crates/cli/src/hook.rs` `carry_over` reads and parses the previous
   session's full log to find its last `TodoUpdate`. PLAN 7.8: the hook must finish in under
@@ -207,7 +233,7 @@ last one in the file. Fall back to the whole file only when the tail has none an
 is under 8 MB. **Test.** `cli.rs`: a 20 MB generated log with a to-do update near the end
 carries over in under 50 ms. **Done when** that test passes in `--release`.
 
-### B.8 A socket that never says hello is held forever (low)
+### B.9 A socket that never says hello is held forever (low)
 
 - [ ] **Where.** `crates/serve/src/routes.rs` `session()` awaits the first frame with no
   timeout; the hub's 60 s silence rule starts only after `connect()`.
@@ -217,7 +243,7 @@ with 4408 ("hello timeout") and return. **Test.** `tests/server.rs`: a socket th
 nothing is closed by the server (use a 1 s timeout in the test through a constant). Local
 only, so low.
 
-### B.9 The `shell notify` action lets any client post arbitrary text (low)
+### B.10 The `shell notify` action lets any client post arbitrary text (low)
 
 - [ ] **Where.** `requests.rs` `shell()` accepts `{"action": "notify", "args": {title,
   body}}` and shows it; the board never sends it (grep), and the notifications' rule is
@@ -228,7 +254,7 @@ notifications are the hub's alone (`protocol/notify.rs`). Keep `open_url`, `save
 **Test.** `tests/hub.rs`: `shell notify` gets `bad_shell`. One Decisions-log line (Appendix
 B lists `notify` among the shell actions; say why it went).
 
-### B.10 Two live entries fight over the tray (low)
+### B.11 Two live entries fight over the tray (low)
 
 - [ ] **Where.** `hub.rs` `send_status` sets the tray for every live entry: the app's `any`
   entry and a browser tab's `project:` entry (or two projects) each push their state.
@@ -237,7 +263,7 @@ B lists `notify` among the shell actions; say why it went).
 session file is newest (`Locator`'s `any` order) and only that entry sets the tray. **Test.**
 Two subscriptions to two sessions; the tray gets the newer one's state only.
 
-### B.11 The replay-speed test is opt-in and nothing runs it (low)
+### B.12 The replay-speed test is opt-in and nothing runs it (low)
 
 - [ ] **Where.** `crates/core/tests/follower.rs` `replay_of_a_220_mb_log` is `#[ignore]`
   (release only). `TODO.md` asks to run it by hand after adapter, watcher or state changes.
@@ -245,17 +271,17 @@ Two subscriptions to two sessions; the tray gets the newer one's state only.
 **How.** Add a `make bench` target that runs it (`cargo test --release -p ccboard-core --
 --ignored replay_of_a_220_mb_log`) and a CI job on `macos-latest` that runs `make bench`
 when a push touches `crates/core/src/{adapter,follow,state,watch}` (0.2 is set aside until
-the owner has a GitHub origin; write the job now so it is ready). Also run B.5 and B.6's
+the owner has a GitHub origin; write the job now so it is ready). Also run B.6 and B.7's
 numbers there.
 
-### B.12 Test noise: jsdom has no canvas (low)
+### B.13 Test noise: jsdom has no canvas (low)
 
 - [ ] `pnpm -C app test` prints "Not implemented: HTMLCanvasElement.prototype.getContext"
   eighteen times (cost, system, plot and the games draw on a canvas). Stub it in the vitest
   setup (`HTMLCanvasElement.prototype.getContext = () => null` with a type cast) so a real
   failure is visible in the output.
 
-### B.13 Small things seen while reading (do with the step they belong to)
+### B.14 Small things seen while reading (do with the step they belong to)
 
 - [ ] `panes.rs` `csp`: `script-src 'self' 'unsafe-inline'` is needed for inline handlers
   in simple panes; say so in `docs/USER_PANES.md` ("what the page may do") so a pane author
@@ -266,7 +292,7 @@ numbers there.
 - [ ] `Shell.tsx` `onKey` skips `INPUT`, `TEXTAREA`, `SELECT` but not `contentEditable`
   elements; the notes editor is a textarea today, so this is a note for whoever changes it.
 - [ ] `hub.rs` `subscribe` → `locate` catches up on a whole log under the hub lock (by
-  design: PLAN 1.5's 2 s budget). B.5 and B.6 are the two places where that lock is held
+  design: PLAN 1.5's 2 s budget). B.6 and B.7 are the two places where that lock is held
   longer than the budget; after them, measure `make measure` with a 200 MB log once.
 - [ ] `apply.ts`: `taskOutput` is keyed by task id and never pruned; bounded by the tasks of
   one session, so fine, but clear it on `session{switched}` like the slices.
@@ -292,7 +318,7 @@ ccboard-core --test real_logs` following a Claude Code update.
 
 ## D. Already in TODO.md, confirmed open
 
-- 3.2 strip rows for several sessions (needs the hub to report them; B.10 is a first step:
+- 3.2 strip rows for several sessions (needs the hub to report them; B.11 is a first step:
   the hub knows which entry is newest).
 - 3.6 the recording and archive-limit settings are stored but nothing reads them
   (`archive_days`, `archive_max_mb` → `clean_archive` on a timer in the hub, once an hour;
