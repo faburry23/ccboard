@@ -960,7 +960,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
 
 ### Phase 4 — the desktop app
 
-- [ ] **4.1 Window, server, tray** (M)
+- [x] **4.1 Window, server, tray** (M)
   **Do:** section 10 items 1, 2, 3, 5.
   **Test:** a Rust unit test for the token and URL building; manual checks listed in
   the commit body.

@@ -105,7 +105,9 @@
 - [ ] 3.7: parity done (docs/PARITY.md); the measurement is above, with the owner.
 
 ## Phase 4: the desktop app (PLAN section 14; section 10)
-- [ ] 4.1 Window, server, tray (M). Do: section 10 items 1, 2, 3, 5: the app starts the
+- [x] 4.1 Window, server, tray (M). Checked by the owner 2026-11-30: the window closes to the
+  tray and the tray reopens it; the icon blue while working, green when done; Sessions… lists
+  every session. Do: section 10 items 1, 2, 3, 5: the app starts the
   ccboard-serve server in a thread on 127.0.0.1:0 with a random 32-byte token; opens its window
   on `http://127.0.0.1:<port>/?token=<token>`; tray icon and menu (Open board, Sessions,
   Recording on/off, Launch at login, Quit), the icon follows the state through
