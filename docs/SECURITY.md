@@ -36,6 +36,18 @@ If `CLAUDE_CONFIG_DIR` is set, ccboard reads under that folder instead of `~/.cl
 directory on Linux and Windows, or `$CCBOARD_DIR` when that is set. Nothing else is
 written.
 
+## What it deletes
+
+- **Old archived sessions**, while recording is on: about two minutes after the app or
+  `ccboard serve` starts and then once an hour, the archived sessions older than "Keep the
+  archive (days)" (90 by default) are removed, then the oldest ones until the archive is
+  under "Keep the archive (MB)" (2,000 by default), with their rows in the database. Set
+  either to 0 for no limit. A session used in the last 24 hours, or one another ccboard
+  is still recording, is never removed; your notes and bookmarks always stay. Only
+  ccboard's own copies are removed, never Claude Code's logs. `ccboard clean
+  --archive-days N --archive-max-mb N --dry-run` shows what would go.
+- Its own temporary and lock files.
+
 ## What it listens on
 
 - `127.0.0.1` on a random free port: the local server the board connects to. Every

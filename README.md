@@ -6,4 +6,44 @@ with a state strip that says from across the room whether Claude is working or
 waiting for you. It reads the session log Claude Code already writes and never sends
 anything back. Built with Rust and Tauri; the same board also opens in a browser tab.
 
-Status: in development. `PLAN.md` is the specification.
+Status: in development, macOS first. There is no installer yet: build it from source.
+
+## Getting started
+
+You need Rust (stable), Node 22 with pnpm 9, and on macOS the Xcode command line tools.
+
+1. **Build the board, then the command** (the command carries the board inside it, so
+   build the board first), and put the command on your path:
+   ```
+   pnpm -C app install && pnpm -C app build
+   cargo install --path crates/cli
+   ```
+2. **Install the hook** so ccboard knows at once which session is live (it shows the
+   change to `~/.claude/settings.json` and asks before writing it):
+   ```
+   ccboard init
+   ```
+3. **Open the board**, one of:
+   - the desktop app: `make build`, then open `target/release/bundle/macos/ccboard.app`.
+     It lives in the menu bar, follows the Claude Code session that started most recently,
+     and notifies you when Claude needs approval, asks a question, finishes, or does
+     something dangerous;
+   - a browser tab: `ccboard serve` in your project folder, then open the address it
+     prints. It follows that folder's session.
+4. Start `claude` in a project. Within a second the strip shows its state and the panes
+   fill.
+
+On the board: `Ctrl+p` opens the pane menu (add, change, move, close panes; layouts), `z`
+zooms the focused pane, `,` opens the settings (keys included), `s` the archived sessions,
+`e` export.
+
+## More
+
+- `ccboard --help` lists every command: status, search (`grep`), statistics, export,
+  read-only SQL (`query`), cleaning the archive, your own panes (`panes`).
+- [docs/SECURITY.md](docs/SECURITY.md): everything ccboard reads, writes, deletes and
+  listens on, and what it never does. `ccboard audit` prints it with your real paths.
+- [docs/USER_PANES.md](docs/USER_PANES.md): write your own pane.
+- Something wrong? Start ccboard with `CCBOARD_DEBUG=1` in the environment and look at
+  `debug.log` in its data folder (`~/Library/Application Support/ccboard` on macOS). It
+  holds ids, paths and errors, never your session's content.
