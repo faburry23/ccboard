@@ -4,6 +4,7 @@
 //! runs once, and can start at login (step 4.1); it shows notifications, opens links in
 //! the system browser and saves exports (step 4.2). The board never uses Tauri IPC (PLAN 4.1).
 
+mod menu;
 mod shell;
 mod tray;
 
@@ -55,6 +56,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .min_inner_size(480.0, 320.0)
         .build()?;
     tray::create(app.handle(), running.hub.clone(), dirs)?;
+    menu::create(app.handle())?;
     app.manage(Server(Mutex::new(Some(running))));
     Ok(())
 }

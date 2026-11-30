@@ -1091,7 +1091,7 @@ named `9.2b Attention: background task finished`. Rule 13 applies to every part:
 screen shows it before the box is ticked. Nothing here sends anything to Claude Code or
 reads anything new (section 11 stays as it is, except where a step says so).
 
-- [ ] **9.1 Menu bar and help screen** (M)
+- [x] **9.1 Menu bar and help screen** (M)
   **Do (menu):** `app/src-tauri/src/menu.rs`: a `tauri::menu::Menu` set on the app with
   the submenus of section 3.6 ("The menu bar"). Edit and Window are `PredefinedMenuItem`s.
   Each other item has an id and acts the way the tray's Sessions item does: no Tauri IPC
@@ -1759,6 +1759,12 @@ One line per decision the plan did not make: date, step, decision, why.
   watch page (`/watch?v=<id>`, `start` kept as `t`): since 2025 YouTube refuses an embedded
   player opened without a Referer naming the embedding site (error 153), and the pane opens
   pages on their own. 4.3's done-when is now "a YouTube page plays".
+- 2026-11-30 · 9.1 · The hash grammar has one more form than the plan lists:
+  `#screen/help/<section>` opens help at a heading's anchor, for the Help menu's "Keys"
+  item (`#screen/help/keys`). The menu's hashes are listed once, in
+  `app/src/shell/menu-actions.json`, read by the Rust test (every item is in it) and the
+  TypeScript test (the grammar accepts all of it). Menu items carry no accelerators: the
+  board's keys are the user's to change, so the menu shows none.
 
 ## Appendix A — events
 

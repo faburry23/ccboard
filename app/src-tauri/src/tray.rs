@@ -39,16 +39,17 @@ pub fn tooltip(state: LiveState) -> &'static str {
     }
 }
 
-/// Show the board's window, and open a screen on it ("sessions") when asked.
-pub fn show(app: &AppHandle, screen: Option<&str>) {
+/// Show the board's window, and act on it by its `#fragment` when asked ("sessions", or
+/// the menu bar's grammar: `#screen/help`, `#key/zoom`… PLAN 9.1).
+pub fn show<R: tauri::Runtime>(app: &AppHandle<R>, action: Option<&str>) {
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
     let _ = window.show();
     let _ = window.unminimize();
     let _ = window.set_focus();
-    if let Some(screen) = screen {
-        let _ = window.eval(format!("location.hash = {}", json!(screen)));
+    if let Some(action) = action {
+        let _ = window.eval(format!("location.hash = {}", json!(action)));
     }
 }
 

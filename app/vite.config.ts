@@ -17,6 +17,8 @@ export default defineConfig(() => ({
   server: {
     port: 1420,
     strictPort: true,
+    // the help screen bundles ../docs/help (PLAN 9.1)
+    fs: { allow: [".", "../docs/help"] },
     host: host || false,
     hmr: host
       ? {

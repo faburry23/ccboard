@@ -17,6 +17,13 @@
   with `waited_ms` and `took_ms`; send the lines around the freeze, and note Activity
   Monitor's Memory Pressure graph and the page process's memory at that moment.
 
+- [ ] 9.1: in the app (`make build`): every menu bar item does something visible (Settings…,
+  Export…, Sessions…, Zoom pane, Pane menu…, Follow all, each layout, theme and density;
+  About shows the version; Close Window hides to the tray); `?` and Help → ccboard Help open
+  the help screen, Help → Keys opens it at the keys table; Help → Open data folder opens
+  Finder there; Help → Open debug log opens `debug.log` (started with `CCBOARD_DEBUG=1`),
+  or says there is none yet.
+
 ## After the review: phase 9 (PLAN section 14, added by the owner 2026-11-30)
 - [ ] 9.1 menu bar and help screen → 9.2 attention → 9.3 looking back → 9.4 seeing the work
   → 9.5 health, in that order, one commit per lettered part. Rule 13: the help screen shows

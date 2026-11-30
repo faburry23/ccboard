@@ -19,6 +19,7 @@ import { useBoard } from "../store/store";
 import { useUi } from "../store/ui";
 import { inApp, liveSubscribe } from "../transport/live";
 import { useBoardApi } from "./context";
+import { Help } from "./Help";
 
 /** PLAN section 12: the settings and their defaults. */
 export const DEFAULTS: Record<string, unknown> = {
@@ -451,7 +452,12 @@ function Export() {
   );
 }
 
-const TITLES = { settings: "Settings", sessions: "Sessions", export: "Export" };
+const TITLES = {
+  settings: "Settings",
+  sessions: "Sessions",
+  export: "Export",
+  help: "Help",
+};
 
 /** The open screen, over the board. */
 export function Screens() {
@@ -464,6 +470,8 @@ export function Screens() {
         <Sessions />
       ) : screen === "export" ? (
         <Export />
+      ) : screen === "help" ? (
+        <Help />
       ) : null,
     [screen],
   );

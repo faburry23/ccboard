@@ -1,0 +1,59 @@
+# Getting started
+
+ccboard shows what Claude Code is doing in the current session, as a board of panes
+you arrange yourself. It reads the session log Claude Code already writes and never sends
+anything back to Claude.
+
+## The strip
+
+The line at the top says Claude's state in a word you can read from across the room:
+**WORKING**, **YOUR TURN**, **NEEDS APPROVAL** or **NEEDS INPUT**, with how long it has
+been so. Next to it: the project, the turn, and the panes you paused.
+
+## Panes, tiles and full views
+
+Each pane shows one thing: commands, diffs, cost, to-dos, and so on
+([the panes](20-panes.md)). A small pane that holds a state (cost, git, system, a game)
+shows a short **tile**; a list pane shows its full view at any size. The focused pane has
+a ring; {key:focus_left} {key:focus_right} {key:focus_up} {key:focus_down} move the focus,
+and a click in a pane focuses it.
+
+## Zoom
+
+{key:zoom} zooms the focused pane to fill the board, and again brings every pane back. A
+double-click on a pane's title row does the same.
+
+## Selection
+
+A click on an entry selects it, and every pane lands on its part of it: the command, its
+diff, the turn, the message. {key:prev_turn} and {key:next_turn} move the selection a turn
+back or forward; {key:sync} shows the selected entry in the other panes.
+
+## Following
+
+While Claude works each pane follows the newest entry. Scroll up and the pane pauses; the
+strip says how many are paused. {key:follow} follows again everywhere, `End` in the
+focused pane. After a while without a key or a scroll the panes follow again by themselves
+(Settings → Follow again after).
+
+## The pane menu
+
+{key:pane_menu}, or a right-click on a pane's title, opens the pane menu: add a pane on a
+side, change what a pane shows, move it, close it ({key:close_pane}), zoom, and save, load
+or reset layouts. Drag a divider, or use {key:resize_left} {key:resize_right}
+{key:resize_up} {key:resize_down}, to resize.
+
+## Layouts
+
+The layout you leave is kept as `last` and comes back next time. The menu's Load layout
+lists the presets (one, two, four, eight, twelve, default) and the layouts you saved. The
+desktop app's View menu has the presets too.
+
+## Copy and bookmarks
+
+{key:copy} copies the selected entry, {key:copy_more} its output or diff. {key:mark}
+bookmarks the selected turn with a label, {key:next_mark} jumps to the next bookmark.
+
+## Help
+
+{key:help} opens this help; the filter box above hides what does not match.

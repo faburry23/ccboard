@@ -86,6 +86,7 @@ export const DEFAULT_KEYS: KeyDef[] = [
   },
   { id: "settings", key: ",", what: "settings screen", scope: "board" },
   { id: "sessions", key: "s", what: "sessions screen", scope: "board" },
+  { id: "help", key: "?", what: "the help screen", scope: "board" },
   {
     id: "replay_pause",
     key: " ",

@@ -1,0 +1,33 @@
+# Troubleshooting
+
+## No session found
+
+The board follows the newest Claude Code session in its folder (the desktop app: the
+newest anywhere). Start `claude` in a project, or run `ccboard init` so the hook tells
+ccboard at once which session is live.
+
+## A "log format" entry in errors
+
+Claude Code wrote lines ccboard does not understand, probably after an update. The rest of
+the board still works; the entry counts the lines by kind. Report it with the counts.
+
+## Refused: open the address the server printed
+
+The board needs the token in its address. Open the exact address `ccboard serve`
+printed, or the desktop app.
+
+## Which port?
+
+`ccboard audit` prints the port in use. `ccboard ps` lists the running ccboard processes.
+
+## The debug log
+
+Start ccboard with `CCBOARD_DEBUG=1` in the environment and look at `debug.log` in its
+data folder (on macOS `~/Library/Application Support/ccboard`; the desktop app's Help →
+Open debug log). It holds ids, paths, counts and errors, never your session's content.
+
+## The board freezes with a web page open
+
+A web page costs what a browser tab costs; a video on a small Mac can push the system
+into memory pressure, and everything slows. Close the page (✕ in its bar) or hide the
+pane: its memory is freed.

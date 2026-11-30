@@ -1,0 +1,121 @@
+# The panes
+
+One section per pane, in the order the pane menu adds them. Keys listed here work while
+the pane has the focus. Every pane also takes the board's keys ([keys](30-keys.md)).
+
+## Commands (`commands`)
+
+Every command Claude ran, with the first lines of the command and the last lines of the
+output, its status (✓, ✗, ~ for a harmless non-zero exit), its duration and a mark when it
+was risky (⚠ caution, ☠ danger). Other tools are one line each. A rule per turn shows the
+prompt; a click on it selects the turn. {key:expand} opens an entry, {key:failures_only}
+shows failures only. Progress notes are in the messages pane, not here.
+
+## Questions (`questions`)
+
+What Claude is waiting on you for: an open question with its options, the permission
+prompt and what it asks for, and your last answers.
+
+## Diffs (`diffs`)
+
+Every file change as a diff, coloured by line, with a mark when you edited the change
+yourself before accepting it. {key:expand} opens or closes a change.
+
+## Turns (`turns`)
+
+One line per turn: the prompt, the time, how many commands and files. Bookmarked turns
+have a star. A click selects the turn everywhere.
+
+## To-dos (`todos`)
+
+Claude's to-do list as it keeps it. {key:toggle_done} shows finished items,
+{key:todo_sort} sorts by priority or by number.
+
+## Recap (`recap`)
+
+One card per turn: time, commands, files changed, tests, cost and anything flagged.
+
+## Errors (`errors`)
+
+Everything that needed you: failed commands, denied ones, interruptions, findings (a
+dangerous command, a secret in the output, a claim of success with nothing to show for
+it) and, when the log has lines ccboard does not understand, one "log format" entry.
+
+## Tests (`tests`)
+
+Test runs found in the commands: passed and failed counts per run and the names of the
+failing tests.
+
+## Cost (`cost`)
+
+What `/cost` shows, live: total cost, tokens per model, the context's use with a forecast,
+API and wall time, lines added and removed.
+
+## Web (`web`)
+
+Every web fetch and search Claude made, with its address.
+
+## Tasks (`tasks`)
+
+Background commands and monitors, with their status. Open one to see its last lines of
+output while it runs. {key:toggle_done} shows finished ones, {key:failures_only} failed
+ones only.
+
+## Git (`git`)
+
+The branch, the uncommitted files (those Claude changed are marked) and the commits made
+during this session. Read-only: ccboard never runs a git command that changes anything.
+
+## Timeline (`timeline`)
+
+One bar per turn: thinking, time in tools by kind, and the time Claude waited for you.
+
+## Context (`context`)
+
+The model, the mode, the MCP servers, the skills used and the memory files loaded.
+
+## System (`system`)
+
+CPU and memory of the machine, and Claude Code's own CPU and memory.
+
+## Notes (`notes`)
+
+Your notes for the session, kept with it. {key:new_entry} starts a new timestamped entry.
+Bookmarks are listed here too.
+
+## Files (`files`)
+
+The project's files, marked with what Claude read and changed. Select one to read it.
+{key:files_touched} shows touched files only, {key:files_view} switches between the file
+and its changes, {key:files_history} lists its versions in this session.
+
+## History (`history`)
+
+The earlier sessions that changed the file selected in the files pane. A row shows that
+change's diff.
+
+## Messages (`messages`)
+
+Your prompts and Claude's answers, as Markdown. {key:notes_toggle} shows Claude's progress
+notes between the answers.
+
+## Web page (`page`)
+
+A web page inside the board, for documentation or a video. Type an address in the pane's
+bar and press Enter; ✕ closes the page, the ⤢ button zooms the pane. In the desktop app a
+click inside the page sends your keys to the page: use the pane's bar or its title to
+come back to the board. A video costs what a browser tab costs; the page is unloaded
+whenever the pane is hidden. A YouTube embed address opens as its watch page.
+
+## Runner (`runner`)
+
+A small game for while Claude works. It runs only while the pane is focused or zoomed, and
+stops when Claude needs you.
+
+## Snake (`snake`)
+
+The same, as a snake.
+
+## Plot (`plot`)
+
+One series per turn, as a chart: tokens, cost, duration or context use.

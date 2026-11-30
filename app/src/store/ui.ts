@@ -13,6 +13,9 @@ import { hint, type Changes } from "../lib/keys";
 import { notify } from "../lib/notice";
 import type { ThemeChoice } from "../lib/theme";
 
+/** The screens over the board (PLAN 3.6). */
+export type Screen = "settings" | "sessions" | "export" | "help";
+
 export interface UiState {
   tree: LayoutNode;
   layoutName: string;
@@ -29,7 +32,9 @@ export interface UiState {
   /** Leaves not following now (the strip counts them). */
   paused: Set<Path>;
   /** The screen over the board, if any (PLAN 3.6). */
-  screen: "settings" | "sessions" | "export" | null;
+  screen: Screen | null;
+  /** The help section to show when the help screen opens (a heading's slug). */
+  helpAt: string | null;
   /** The pane menu is open (additions.md 6). */
   menu: boolean;
   /** A saved layout asked from the server, applied when its frame arrives. */
@@ -49,6 +54,7 @@ export const initialUi = (): UiState => ({
   density: "comfortable",
   windowVisible: true,
   screen: null,
+  helpAt: null,
   menu: false,
   pendingLayout: null,
   paused: new Set(),

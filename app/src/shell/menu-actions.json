@@ -1,0 +1,25 @@
+{
+  "comment": "What the desktop app's menu bar sends as the window's #fragment (PLAN 9.1). Read by app/src-tauri/src/menu.rs's test and app/src/shell/hash.test.ts: every menu item maps to one of these, and the board's grammar accepts every one.",
+  "hashes": [
+    "#screen/settings",
+    "#screen/export",
+    "#screen/sessions",
+    "#screen/help",
+    "#screen/help/keys",
+    "#key/zoom",
+    "#key/pane_menu",
+    "#key/follow",
+    "#layout/one",
+    "#layout/two",
+    "#layout/four",
+    "#layout/eight",
+    "#layout/twelve",
+    "#layout/default",
+    "#theme/system",
+    "#theme/dark",
+    "#theme/light",
+    "#density/comfortable",
+    "#density/compact",
+    "#sessions"
+  ]
+}

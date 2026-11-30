@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Board, splitMin } from "../layout/Board";
-import { leaves, neighbour, parse, resizeLeaf } from "../layout/tree";
+import { PRESETS, leaves, neighbour, parse, resizeLeaf } from "../layout/tree";
 import { actionFor, hint, keyName } from "../lib/keys";
 import { notify } from "../lib/notice";
 import { sendPaneKey } from "../lib/paneKeys";
@@ -15,6 +15,7 @@ import { closePane, setLayout, toggleZoom, useUi } from "../store/ui";
 import { devPane } from "../transport/live";
 import { registerUserPanes } from "../userPanes";
 import { useBoardApi } from "./context";
+import { type HashAction, parseHash } from "./hash";
 import { PaneMenu } from "./PaneMenu";
 import { ReplayBar, Screens, applySettings } from "./Screens";
 import { Strip } from "./Strip";
@@ -147,7 +148,11 @@ export function boardKey(
     case "settings":
     case "sessions":
     case "export":
-      useUi.setState({ screen: ui.screen === action ? null : action });
+    case "help":
+      useUi.setState({
+        screen: ui.screen === action ? null : action,
+        helpAt: null,
+      });
       return true;
     case "replay_pause": {
       // only while a replay is on the board; otherwise space is not the board's
@@ -170,6 +175,41 @@ export function boardKey(
         return true;
       }
       return false;
+  }
+}
+
+/** Do what a #fragment asked for (the desktop app's menu bar and tray, PLAN 9.1). */
+export function runHashAction(
+  action: HashAction,
+  send: (f: ClientFrame) => void,
+): void {
+  switch (action.kind) {
+    case "screen":
+      useUi.setState({
+        screen: action.screen,
+        helpAt: action.section ?? null,
+        menu: false,
+      });
+      return;
+    case "key":
+      if (!boardKey(action.id, send))
+        paneAction(action.id, useUi.getState().focused);
+      return;
+    case "layout":
+      setLayout(PRESETS[action.preset], action.preset);
+      notify(`layout: ${action.preset}`);
+      return;
+    case "theme":
+    case "density": {
+      const values = {
+        ...useBoard.getState().settings,
+        [action.kind]: action.value,
+      };
+      applySettings(values);
+      useBoard.setState({ settings: values });
+      send({ type: "settings_put", values: { [action.kind]: action.value } });
+      return;
+    }
   }
 }
 
@@ -317,21 +357,16 @@ export function Shell({
         e.preventDefault();
       }
     };
-    // the desktop app's tray opens a screen by the address's #fragment (#sessions)
+    // the desktop app's tray and menu bar act by the address's #fragment (PLAN 9.1)
     const onHash = () => {
-      const screen = window.location.hash.slice(1);
-      if (
-        screen === "sessions" ||
-        screen === "settings" ||
-        screen === "export"
-      ) {
-        useUi.setState({ screen });
-        history.replaceState(
-          null,
-          "",
-          window.location.pathname + window.location.search,
-        );
-      }
+      if (!window.location.hash) return;
+      const action = parseHash(window.location.hash);
+      history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search,
+      );
+      if (action) runHashAction(action, api.send);
     };
     onHash();
     window.addEventListener("hashchange", onHash);

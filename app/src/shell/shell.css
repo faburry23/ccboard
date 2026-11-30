@@ -991,3 +991,55 @@ a {
   border-radius: 3px;
   cursor: pointer;
 }
+
+/* The help screen (PLAN 9.1): contents and filter on the left, the text on the right. */
+.screen-body.help {
+  display: flex;
+  gap: 16px;
+  min-height: 0;
+  flex: 1;
+}
+.help-toc {
+  flex: 0 0 220px;
+  overflow: auto;
+}
+.help-toc input {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.help-toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.help-toc .toc-2 {
+  padding-left: 12px;
+}
+.help-toc a {
+  color: var(--fg);
+  text-decoration: none;
+}
+.help-text {
+  flex: 1;
+  overflow: auto;
+  max-width: 72ch;
+}
+.help-text h1 {
+  font-size: 1.3em;
+  margin: 16px 0 6px;
+}
+.help-text h2 {
+  font-size: 1.05em;
+  margin: 12px 0 4px;
+}
+.help kbd {
+  border: 1px solid var(--fg-muted);
+  border-radius: 3px;
+  padding: 0 4px;
+  font-family: inherit;
+}
+.help-keys td,
+.help-keys th {
+  padding: 2px 8px 2px 0;
+  text-align: left;
+}
