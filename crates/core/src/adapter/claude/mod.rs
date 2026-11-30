@@ -26,6 +26,7 @@ use bounded::BoundedMap;
 use result::PendingCall;
 pub use result::{DATA_KEYS, RAW_DATA_KEY};
 use text::{opt_str, str_of, truthy, u64_of};
+pub use todo::last_in_log as last_todos_in_log;
 
 /// The adapter for one Claude Code session log.
 #[derive(Debug, Default)]

@@ -255,7 +255,7 @@ when** `[` on turn 1 of a 200 MB log answers in under 200 ms.
 
 ### B.8 `ccboard hook --carry-over` parses the whole previous log (medium)
 
-- [ ] **Where.** `crates/cli/src/hook.rs` `carry_over` reads and parses the previous
+- [x] **Where.** `crates/cli/src/hook.rs` `carry_over` reads and parses the previous
   session's full log to find its last `TodoUpdate`. PLAN 7.8: the hook must finish in under
   50 ms (Claude Code waits with a 5 s timeout; the opt-in flag is the only path affected).
 

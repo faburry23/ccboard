@@ -269,6 +269,41 @@ fn carry_over_prints_the_previous_sessions_open_todos_only_when_asked() {
     assert_eq!(out, "", "only on a fresh start or /clear");
 }
 
+#[test]
+fn carry_over_of_a_20_mb_log_is_fast() {
+    // review.md B.8: only the lines that can make a to-do list are parsed. Under 50 ms
+    // in --release (process start included); a debug build only has to finish.
+    let env = Env::new();
+    let path = env.log("mixed.jsonl", "previous");
+    let fixture = std::fs::read(&path).unwrap();
+    let pad = json!({"type": "user", "timestamp": "2026-11-24T09:00:00.000Z",
+        "message": {"content": [{"type": "tool_result", "tool_use_id": "other", "content": "x".repeat(10_000)}]}});
+    let pad = format!("{pad}\n");
+    let mut data = pad.repeat(20_000_000 / pad.len());
+    data.push_str(std::str::from_utf8(&fixture).unwrap());
+    std::fs::write(&path, data).unwrap();
+    // the first read of a 20 MB file the test has just written costs macOS about 300 ms
+    // whatever reads it; Claude's log was written long before the hook runs
+    let warm = env
+        .cmd()
+        .args(["hook", "--carry-over"])
+        .write_stdin(payload(&env, "next", "clear"))
+        .output()
+        .unwrap();
+    assert!(warm.status.success());
+    let start = Instant::now();
+    let (out, code) = stdout(
+        env.cmd()
+            .args(["hook", "--carry-over"])
+            .write_stdin(payload(&env, "next", "clear")),
+    );
+    let took = start.elapsed();
+    assert_eq!(code, 0);
+    assert!(out.contains("- [in_progress] Ship it"), "{out}");
+    let limit = if cfg!(debug_assertions) { 5_000 } else { 50 };
+    assert!(took.as_millis() < limit, "the hook took {took:?}");
+}
+
 // ---- init -----------------------------------------------------------------------------
 
 #[test]

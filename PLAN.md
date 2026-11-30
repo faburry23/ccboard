@@ -1739,6 +1739,12 @@ One line per decision the plan did not make: date, step, decision, why.
 - 2026-11-30 · 9.4 · `shell open_url` accepts an allow-list of editor schemes (`vscode`,
   `vscode-insiders`, `cursor`, `zed`, `jetbrains`) next to `http` and `https`, for "open in
   editor"; nothing else, ever.
+- 2026-11-30 · review B.8 · The carry-over hook does not read only the last 1 MB, as the review
+  suggested: the task tools (`TaskCreate`, `TaskUpdate`) build the list from every create and
+  update, so a tail would lose items. `todo::last_in_log` finds, with two regex scans, the to-do
+  tools' calls, the results for those call ids, whole lists (`newTodos`), carried-over text and
+  the last line with a time, and feeds only those to an adapter, in log order. Same answer as
+  a full reading (tested on every fixture); 6 ms for 20 MB.
 
 ## Appendix A — events
 

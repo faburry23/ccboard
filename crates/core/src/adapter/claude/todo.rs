@@ -211,6 +211,103 @@ fn carried_item(line: &str) -> Option<TodoItem> {
     })
 }
 
+/// The last to-do list in a whole log and the log's last time, without parsing every
+/// line (review.md B.8: the hook must stay under 50 ms). Only the lines that can make a
+/// list are fed to an adapter, in log order: the to-do tools' calls, the results for
+/// those calls (found by their ids), whole lists (`newTodos`), carried-over text, and
+/// the last line with a time (for the log's last time) and those after it. The task tools build the list from every create
+/// and update, so reading only the tail would lose items.
+pub fn last_in_log(bytes: &[u8]) -> (Option<TodoUpdate>, Option<String>) {
+    use crate::adapter::Adapter;
+    use regex::bytes::Regex;
+    let marks = Regex::new(
+        r#""(?:TodoWrite|TaskCreate|TaskUpdate)"|"newTodos"|Open to-dos carried over by"#,
+    )
+    .expect("a valid pattern");
+    let mut starts: Vec<usize> = marks
+        .find_iter(bytes)
+        .map(|m| line_at(bytes, m.start()).0)
+        .collect();
+    starts.dedup();
+    let ids: Vec<String> = starts
+        .iter()
+        .filter_map(|&at| serde_json::from_slice::<Value>(line(bytes, at)).ok())
+        .flat_map(|v| todo_call_ids(&v))
+        .collect();
+    if !ids.is_empty() {
+        let quoted: Vec<String> = ids
+            .iter()
+            .map(|id| regex::escape(&format!("\"{id}\"")))
+            .collect();
+        if let Ok(results) = Regex::new(&quoted.join("|")) {
+            starts.extend(
+                results
+                    .find_iter(bytes)
+                    .map(|m| line_at(bytes, m.start()).0),
+            );
+        }
+    }
+    // the last line with a time, and any after it, for the log's last time
+    let time = Regex::new(r#""timestamp"\s*:"#).expect("a valid pattern");
+    let mut end = bytes.len();
+    while end > 0 {
+        let at = line_at(bytes, end - 1).0;
+        starts.push(at);
+        if time.is_match(line(bytes, at)) {
+            break;
+        }
+        end = at;
+    }
+    starts.sort_unstable();
+    starts.dedup();
+    let mut adapter = super::ClaudeAdapter::new();
+    let mut last = None;
+    for at in starts {
+        for e in adapter.feed(line(bytes, at)) {
+            if let crate::model::EventBody::TodoUpdate(u) = e.body {
+                last = Some(u);
+            }
+        }
+    }
+    (last, adapter.meta().last.clone())
+}
+
+/// The start of the line holding byte `at`, and the index of its newline (or the end).
+fn line_at(bytes: &[u8], at: usize) -> (usize, usize) {
+    let start = bytes[..at]
+        .iter()
+        .rposition(|b| *b == b'\n')
+        .map_or(0, |i| i + 1);
+    let end = bytes[at..]
+        .iter()
+        .position(|b| *b == b'\n')
+        .map_or(bytes.len(), |i| at + i);
+    (start, end)
+}
+
+/// The line starting at `at`, newline included.
+fn line(bytes: &[u8], at: usize) -> &[u8] {
+    let end = line_at(bytes, at).1;
+    &bytes[at..(end + 1).min(bytes.len())]
+}
+
+/// The ids of the to-do tools' calls in one log line.
+fn todo_call_ids(v: &Value) -> Vec<String> {
+    let content = v.pointer("/message/content").and_then(Value::as_array);
+    content
+        .into_iter()
+        .flatten()
+        .filter(|c| c.get("type").and_then(Value::as_str) == Some("tool_use"))
+        .filter(|c| {
+            matches!(
+                c.get("name").and_then(Value::as_str),
+                Some("TodoWrite" | "TaskCreate" | "TaskUpdate")
+            )
+        })
+        .filter_map(|c| c.get("id").and_then(Value::as_str).map(str::to_string))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

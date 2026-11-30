@@ -8,10 +8,7 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use ccboard_core::adapter::Adapter;
-use ccboard_core::adapter::claude::ClaudeAdapter;
 use ccboard_core::follow::locator::encode_project;
-use ccboard_core::model::{EventBody, TodoUpdate};
 use ccboard_core::paths::{Dirs, mtime, now_secs};
 use ccboard_core::store::archive::write_atomic;
 use ccboard_core::store::{archive_dir, db, db_path, notes};
@@ -126,15 +123,8 @@ pub fn carry_over(dirs: &Dirs, payload: &Value) -> String {
     let Ok(bytes) = std::fs::read(&prev) else {
         return String::new();
     };
-    let mut adapter = ClaudeAdapter::new();
-    let mut last: Option<TodoUpdate> = None;
-    for line in bytes.split_inclusive(|b| *b == b'\n') {
-        for e in adapter.feed(line) {
-            if let EventBody::TodoUpdate(u) = e.body {
-                last = Some(u);
-            }
-        }
-    }
+    // only the lines that can make a to-do list are parsed (review.md B.8)
+    let (last, last_time) = ccboard_core::adapter::claude::last_todos_in_log(&bytes);
     let prev_id = stem(&prev);
     copy_notes(dirs, &prev_id, new_id);
     let open: Vec<_> = last
@@ -146,14 +136,7 @@ pub fn carry_over(dirs: &Dirs, payload: &Value) -> String {
     if open.is_empty() {
         return String::new();
     }
-    let when: String = adapter
-        .meta()
-        .last
-        .clone()
-        .unwrap_or_default()
-        .chars()
-        .take(10)
-        .collect();
+    let when: String = last_time.unwrap_or_default().chars().take(10).collect();
     let short: String = prev_id.chars().take(8).collect();
     let mut out = vec![format!(
         "Open to-dos carried over by ccboard from the previous session in this folder ({short}, {when}). Recreate them with TaskCreate (same subjects and priorities, in_progress ones as pending) before other work, and keep TODO.md in sync:"

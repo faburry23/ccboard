@@ -505,3 +505,41 @@ fn answered_and_pending_ids_are_bounded() {
     }
     assert_eq!(adapter.answered_ids(), ["t3", "t4", "t9"]);
 }
+
+#[test]
+fn the_last_todo_list_without_parsing_every_line() {
+    // review.md B.8: the hook reads only the lines that can make a to-do list; it must
+    // find the same list as a full reading, task tools (built from every create and
+    // update) included, with unrelated lines in between
+    use ccboard_core::adapter::claude::last_todos_in_log;
+    let full = |bytes: &[u8]| {
+        let mut a = ClaudeAdapter::new();
+        let mut last = None;
+        for line in bytes.split_inclusive(|b| *b == b'\n') {
+            for e in a.feed(line) {
+                if let EventBody::TodoUpdate(u) = e.body {
+                    last = Some(u);
+                }
+            }
+        }
+        (last, a.meta().last.clone())
+    };
+    let dir = common::fixtures();
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|e| e == "jsonl") {
+            let bytes = std::fs::read(&path).unwrap();
+            assert_eq!(last_todos_in_log(&bytes), full(&bytes), "{path:?}");
+        }
+    }
+    let tasks = std::fs::read(dir.join("tasks.jsonl")).unwrap();
+    let pad = json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "other", "content": "x".repeat(100_000)}]}});
+    let mut padded = Vec::new();
+    for line in tasks.split_inclusive(|b| *b == b'\n') {
+        padded.extend_from_slice(line);
+        padded.extend_from_slice(format!("{pad}\n").as_bytes());
+    }
+    let (got, _) = last_todos_in_log(&padded);
+    assert!(got.as_ref().is_some_and(|u| u.items.len() > 1), "{got:?}");
+    assert_eq!(last_todos_in_log(&padded), full(&padded));
+}
