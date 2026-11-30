@@ -58,7 +58,7 @@ browser tab downloads the file.
 ## The menu bar (desktop app)
 
 ccboard (About, Settings…, Quit), File (Export…, Sessions…, Search…, Close Window), Edit, View (Zoom
-pane, Pane menu…, Layouts, Follow all, Theme, Density), Window and Help (ccboard Help,
+pane, Pane menu…, Layouts, Follow all, Copy board as text, Theme, Density), Window and Help (ccboard Help,
 Keys, Open data folder, Open debug log). Every item does what its key does.
 
 ## The menu bar icon (desktop app)

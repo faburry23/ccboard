@@ -10,6 +10,7 @@
     "#key/zoom",
     "#key/pane_menu",
     "#key/follow",
+    "#key/copy_board",
     "#layout/one",
     "#layout/two",
     "#layout/four",

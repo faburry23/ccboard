@@ -1252,7 +1252,7 @@ reads anything new (section 11 stays as it is, except where a step says so).
   days in local time (a late-evening session lands on the right day); a one-turn export
   opens in a Markdown viewer. Help pages 40 (search, day view, export) and 20 (approvals).
 
-- [ ] **9.4 Seeing the work** (M; one commit per part)
+- [x] **9.4 Seeing the work** (M; one commit per part)
   **9.4a Agents pane.** A list pane `agents` (no tile) over the `calls` slice: every
   `Agent` and `Task` call (the subagent's description is the call's summary already), with
   its state (running, done, failed), duration, and under it, collapsed, the first and last

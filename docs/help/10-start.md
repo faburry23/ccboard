@@ -54,6 +54,10 @@ desktop app's View menu has the presets too.
 {key:copy} copies the selected entry, {key:copy_more} its output or diff. {key:mark}
 bookmarks the selected turn with a label, {key:next_mark} jumps to the next bookmark.
 
+{key:copy_board} (and View → Copy board as text in the desktop app) copies the whole board
+as plain text, ready to paste in a chat: the state, what Claude waits for, the last five
+commands, the files changed, the tests, the cost and the findings. 40 lines at most.
+
 ## Help
 
 {key:help} opens this help; the filter box above hides what does not match.

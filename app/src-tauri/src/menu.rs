@@ -31,6 +31,11 @@ pub fn items() -> Vec<(&'static str, String, String)> {
         ("View", "Zoom pane".into(), "#key/zoom".into()),
         ("View", "Pane menu…".into(), "#key/pane_menu".into()),
         ("View", "Follow all".into(), "#key/follow".into()),
+        (
+            "View",
+            "Copy board as text".into(),
+            "#key/copy_board".into(),
+        ),
     ];
     for name in LAYOUTS {
         out.push(("Layouts", name.into(), format!("#layout/{name}")));

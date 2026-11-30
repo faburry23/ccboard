@@ -88,6 +88,12 @@ export const DEFAULT_KEYS: KeyDef[] = [
   { id: "sessions", key: "s", what: "sessions screen", scope: "board" },
   { id: "help", key: "?", what: "the help screen", scope: "board" },
   {
+    id: "copy_board",
+    key: "Ctrl+y",
+    what: "copy the board as text",
+    scope: "board",
+  },
+  {
     id: "search",
     key: "S",
     what: "search every recorded session",

@@ -5,6 +5,7 @@ import { Board, splitMin } from "../layout/Board";
 import { PRESETS, leaves, neighbour, parse, resizeLeaf } from "../layout/tree";
 import { actionFor, hint, keyName } from "../lib/keys";
 import { notify } from "../lib/notice";
+import { boardText } from "../lib/summary";
 import { sendPaneKey } from "../lib/paneKeys";
 import { applyTheme } from "../lib/theme";
 import { PANES } from "../panes/registry";
@@ -97,6 +98,7 @@ function lastTurn(): number {
 export function boardKey(
   action: string | null,
   send: (f: ClientFrame) => void = () => {},
+  copy: (text: string) => void = () => {},
 ): boolean {
   const ui = useUi.getState();
   const dirs: Record<string, "left" | "right" | "up" | "down"> = {
@@ -165,6 +167,13 @@ export function boardKey(
     case "mark":
       toggleMark(send);
       return true;
+    case "copy_board": {
+      // phase 9.4d: the board as plain text, for a chat
+      const text = boardText(useBoard.getState(), Date.now());
+      copy(text);
+      notify(`copied board (${text.split("\n").length} lines)`);
+      return true;
+    }
     case "next_mark":
       nextMark(send);
       return true;
@@ -183,6 +192,7 @@ export function boardKey(
 export function runHashAction(
   action: HashAction,
   send: (f: ClientFrame) => void,
+  copy: (text: string) => void = () => {},
 ): void {
   switch (action.kind) {
     case "screen":
@@ -193,7 +203,7 @@ export function runHashAction(
       });
       return;
     case "key":
-      if (!boardKey(action.id, send))
+      if (!boardKey(action.id, send, copy))
         paneAction(action.id, useUi.getState().focused);
       return;
     case "layout":
@@ -352,7 +362,7 @@ export function Shell({
       }
       const action =
         name === "Escape" ? "back" : actionFor(name, ui.keys, view);
-      if (boardKey(action, api.send)) e.preventDefault();
+      if (boardKey(action, api.send, api.copy)) e.preventDefault();
       else if (action) {
         paneAction(action, ui.focused);
         e.preventDefault();
@@ -367,7 +377,7 @@ export function Shell({
         "",
         window.location.pathname + window.location.search,
       );
-      if (action) runHashAction(action, api.send);
+      if (action) runHashAction(action, api.send, api.copy);
     };
     onHash();
     window.addEventListener("hashchange", onHash);

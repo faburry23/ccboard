@@ -38,6 +38,10 @@
   local time (a session started late in the evening lands on its own day); a click filters
   the table. Select a turn, e, "Only turn N": the file opens in a Markdown viewer with that
   turn only.
+- [ ] 9.4: the agents pane (Ctrl+p → Change pane to… → Agents) shows an Agent call from
+  one of your sessions; Settings → Open in editor → VS Code, then Ctrl+o on a change in
+  the diffs pane opens VS Code at that line; v in the diffs pane shows a real diff side by
+  side; Ctrl+y (or View → Copy board as text) and paste in a chat: it reads well.
 
 ## After the review: phase 9 (PLAN section 14, added by the owner 2026-11-30)
 - [ ] 9.1 menu bar and help screen → 9.2 attention → 9.3 looking back → 9.4 seeing the work
