@@ -475,17 +475,39 @@ fn requests_read_and_write_the_store() {
 }
 
 #[test]
-fn without_recording_requests_say_so() {
+fn without_recording_settings_and_layouts_still_work() {
+    // review.md B.2: recording is the archive and the index (PLAN 12), not the settings
     let s = setup();
+    s.log("mixed.jsonl", "s1");
     let hub = s.hub(false);
     let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick();
     drain(&rx);
-    hub.receive(id, r#"{"type": "layouts_list"}"#);
-    let got = drain(&rx);
+    let ask = |frame: Value| {
+        hub.receive(id, &frame.to_string());
+        drain(&rx)
+    };
+    let put = ask(json!({"type": "settings_put", "values": {"theme": "light"}}));
+    assert_eq!(put[0]["values"]["theme"], "light");
+    let got = ask(json!({"type": "settings_get"}));
     assert_eq!(
-        (got[0]["type"].clone(), got[0]["code"].clone()),
-        (json!("error"), json!("no_store"))
+        (got[0]["type"].clone(), got[0]["values"]["theme"].clone()),
+        (json!("settings"), json!("light"))
     );
+    let tree = json!({"view": "commands"});
+    ask(json!({"type": "layout_put", "name": "last", "tree": tree}));
+    let layout = ask(json!({"type": "layout_get", "name": "last"}));
+    assert_eq!(layout[0]["tree"], tree);
+    let notes = ask(json!({"type": "notes_set", "sub": "main", "text": "kept"}));
+    assert_eq!(notes[0]["text"], "kept");
+    // and still nothing is archived
+    hub.tick();
+    let archive = s.dirs.app.join("archive");
+    let archived = std::fs::read_dir(&archive)
+        .map(|d| d.flatten().count())
+        .unwrap_or(0);
+    assert_eq!(archived, 0, "recording off archives nothing");
 }
 
 #[test]

@@ -39,7 +39,7 @@ impl Inner {
             None if matches!(frame, ClientFrame::Shell { .. }) => self.answer(id, frame),
             None => Some(error(
                 "no_store",
-                "this server keeps no database (recording is off)",
+                "the database could not be opened (see the debug log)",
                 None,
             )),
         };

@@ -95,7 +95,7 @@ owner can send `debug.log` with a bug report.
 
 ### B.2 Settings, layouts, notes and bookmarks must not depend on recording (high)
 
-- [ ] **Where.** `crates/core/src/protocol/hub.rs` `Hub::new` opens the database only when
+- [x] **Where.** `crates/core/src/protocol/hub.rs` `Hub::new` opens the database only when
   `cfg.record` is true; `requests.rs` `request()` answers `no_store` for every store request
   when there is no database. `app/src-tauri/src/lib.rs` reads the saved `recording` setting
   at start and passes it as `record`.

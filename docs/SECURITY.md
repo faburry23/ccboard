@@ -23,7 +23,7 @@ If `CLAUDE_CONFIG_DIR` is set, ccboard reads under that folder instead of `~/.cl
 | Path | When | What |
 |---|---|---|
 | `~/.claude/settings.json` | once, only when you run `ccboard init` and answer `y` | the hook registration |
-| `<app dir>/ccboard.sqlite` | while recording is on | the index used for search and statistics |
+| `<app dir>/ccboard.sqlite` | while the app or `ccboard serve` runs | your settings, layouts, notes and bookmarks; and, while recording is on, the index used for search and statistics |
 | `<app dir>/archive/<session-id>.jsonl` and `<app dir>/archive/<session-id>/tool-results/` | while recording is on | copies of the session logs |
 | `<app dir>/sessions/<session-id>.json` | when the hook runs | which log belongs to the live session |
 | `<app dir>/wake` | when the hook runs | touched so the board refreshes at once |

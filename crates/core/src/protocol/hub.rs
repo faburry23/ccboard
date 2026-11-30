@@ -116,13 +116,11 @@ impl Hub {
     /// A hub with no clients yet.
     pub fn new(cfg: HubConfig) -> Arc<Self> {
         let (wake_tx, wake_rx) = channel();
-        let db = if cfg.record {
-            crate::store::db::open(&crate::store::db_path(&cfg.dirs.app))
-                .map_err(|e| tracing::warn!(error = %e, "cannot open the database"))
-                .ok()
-        } else {
-            None
-        };
+        // always open: settings, layouts, notes and bookmarks live there whether or not
+        // sessions are recorded; `record` gates the archive and the index only (review B.2)
+        let db = crate::store::db::open(&crate::store::db_path(&cfg.dirs.app))
+            .map_err(|e| tracing::warn!(error = %e, "cannot open the database"))
+            .ok();
         let inner = Inner {
             cfg,
             clients: BTreeMap::new(),
@@ -220,13 +218,11 @@ impl Hub {
     }
 
     /// Turn recording (the archive and the index) on or off for every session followed now
-    /// and later (the tray's "Recording" item). Replays are never recorded.
+    /// and later (the tray's "Recording" item). Replays are never recorded. The database
+    /// stays open either way: it also holds the settings.
     pub fn set_recording(&self, on: bool) {
         let mut inner = self.lock();
         inner.cfg.record = on;
-        if on && inner.db.is_none() {
-            inner.db = crate::store::db::open(&crate::store::db_path(&inner.cfg.dirs.app)).ok();
-        }
         let archive = crate::store::archive_dir(&inner.cfg.dirs.app);
         for entry in inner.entries.values_mut() {
             if !on {

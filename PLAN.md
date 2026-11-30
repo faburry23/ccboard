@@ -1634,7 +1634,7 @@ One line per decision the plan did not make: date, step, decision, why.
   `requestAnimationFrame` through `useActiveLoop` and steps the rules at that fixed rate. While
   a game has the focus every key stays in it except Escape, Tab and anything with Ctrl, Alt or
   Cmd (focus moves, the pane menu). Best scores: settings `games.runner.best`,
-  `games.snake.best` (kept only until a reload when recording is off: no database).
+  `games.snake.best` (the database is open with recording off too, review B.2).
 - 2026-11-30 · 5.2 · The plot pane's series: output tokens per turn (`cost.per_turn`), cost and
   duration per turn (`turns`), and context size, which the slices keep only as the current
   value, so the pane samples it per turn while the board is open and says so. The pick is kept
