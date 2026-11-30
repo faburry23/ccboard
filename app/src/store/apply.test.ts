@@ -250,14 +250,29 @@ describe("each frame type", () => {
           type: "state",
           sub: "main",
           slice: "errors",
-          snapshot: { entries: [], counts: { denied: 1 }, drift: "" },
+          snapshot: {
+            entries: [{ id: 0, kind: "denied", turn: 1, seq: 4 }],
+            dropped: 0,
+            drift: "",
+          },
+        },
+        {
+          type: "state",
+          sub: "main",
+          slice: "errors",
+          delta: {
+            op: "upsert",
+            key: "1",
+            value: { id: 1, kind: "failed", turn: 2, seq: 9 },
+          },
         },
       ],
       s,
     );
+    // a keyed list since review.md B.3: one entry per delta, not the whole slice
     expect(
-      (s.slices.errors as { counts: Record<string, number> }).counts.denied,
-    ).toBe(1);
+      entries<{ kind: string }>(s.slices.errors ?? null).map((e) => e.kind),
+    ).toEqual(["denied", "failed"]);
     s = replay(
       [{ type: "state", sub: "main", slice: "no_such_slice", snapshot: {} }],
       s,

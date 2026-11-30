@@ -1338,6 +1338,7 @@
     "snapshot": {
       "entries": [
         {
+          "id": 0,
           "kind": "failed",
           "turn": 1,
           "seq": 14,
@@ -1346,6 +1347,7 @@
           "call_id": "toolu_bash_fail"
         },
         {
+          "id": 1,
           "kind": "denied",
           "turn": 1,
           "seq": 18,
@@ -1354,6 +1356,7 @@
           "call_id": "toolu_denied"
         },
         {
+          "id": 2,
           "kind": "interrupted",
           "turn": 2,
           "seq": 32,
@@ -1362,6 +1365,7 @@
           "call_id": null
         },
         {
+          "id": 3,
           "kind": "api-error",
           "turn": 2,
           "seq": 33,
@@ -1370,6 +1374,7 @@
           "call_id": null
         },
         {
+          "id": 4,
           "kind": "compacted",
           "turn": 2,
           "seq": 34,
@@ -1378,13 +1383,7 @@
           "call_id": null
         }
       ],
-      "counts": {
-        "api-error": 1,
-        "compacted": 1,
-        "denied": 1,
-        "failed": 1,
-        "interrupted": 1
-      },
+      "dropped": 0,
       "drift": "3 unknown shapes in this log (bad-json ×2, orphan-result ×1)",
       "rules": ""
     }

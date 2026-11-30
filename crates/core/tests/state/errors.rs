@@ -6,16 +6,11 @@ use super::{common, state_of};
 #[test]
 fn everything_that_needed_the_user() {
     let (state, _, _) = state_of("mixed.jsonl");
-    let kinds: Vec<&str> = state.errors.all().iter().map(|e| e.kind.as_str()).collect();
+    let kinds: Vec<&str> = state.errors.all().map(|e| e.kind.as_str()).collect();
     for kind in ["failed", "denied", "api-error", "interrupted", "compacted"] {
         assert!(kinds.contains(&kind), "{kind} in {kinds:?}");
     }
-    let failed = state
-        .errors
-        .all()
-        .iter()
-        .find(|e| e.kind == "failed")
-        .unwrap();
+    let failed = state.errors.all().find(|e| e.kind == "failed").unwrap();
     assert!(
         failed.title.starts_with("$ ") && failed.title.ends_with("(exit 2)"),
         "{}",
@@ -27,7 +22,78 @@ fn everything_that_needed_the_user() {
 #[test]
 fn a_second_result_interruption_shows() {
     let (state, _, _) = state_of("interrupted.jsonl");
-    assert!(state.errors.all().iter().any(|e| e.kind == "interrupted"));
+    assert!(state.errors.all().any(|e| e.kind == "interrupted"));
+}
+
+#[test]
+fn errors_are_a_capped_keyed_list_and_each_new_one_is_small() {
+    // review.md B.3: the slice was sent whole on every entry (O(n²) bytes over a session)
+    use ccboard_core::model::{Event, EventBody, Finding, FindingKind, FindingLevel};
+    use ccboard_core::state::{MAX_ENTRIES, Op, State};
+    let finding = |i: u64| Event {
+        turn: 1 + (i / 100) as u32,
+        seq: i,
+        ts: None,
+        sidechain: false,
+        uuid: None,
+        body: EventBody::Finding(Finding {
+            kind: FindingKind::Danger,
+            level: FindingLevel::Danger,
+            text: "rm -rf outside the project".into(),
+            detail: "rm -rf /tmp/elsewhere".into(),
+            call_id: Some(format!("toolu_{i}")),
+        }),
+    };
+    // through the whole State, as in the case that took 59 s (TODO.md, 2026-11-29); each
+    // call gets its result, as in a real log (the questions slice holds danger findings
+    // only until their call's result: review.md B.14)
+    let result = |i: u64| Event {
+        seq: i,
+        body: EventBody::ToolResult(ccboard_core::model::ToolResult {
+            tool_use_id: format!("toolu_{i}"),
+            ..Default::default()
+        }),
+        ..finding(i)
+    };
+    let mut state = State::default();
+    let started = std::time::Instant::now();
+    let mut last = Vec::new();
+    for i in 0..(MAX_ENTRIES + 3) as u64 {
+        last = state.apply(&finding(i));
+        last.retain(|d| d.slice == "errors");
+        state.apply(&result(i));
+    }
+    let errors = &state.errors;
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(2),
+        "{} entries took {:?}",
+        MAX_ENTRIES + 3,
+        started.elapsed()
+    );
+    assert_eq!(errors.all().count(), MAX_ENTRIES);
+    assert_eq!(errors.dropped(), 3);
+    let snap = errors.snapshot();
+    assert_eq!(snap["dropped"], 3);
+    assert_eq!(snap["entries"][0]["id"], 3, "the oldest kept is number 3");
+    assert!(snap.get("counts").is_none(), "the board counts the entries");
+    // the last apply: one remove (with the new total) and one upsert of the new entry
+    assert!(matches!(
+        &last[0].op,
+        Op::Remove { key, dropped: Some(3) } if key == "2"
+    ));
+    let Op::Upsert { key, value } = &last[1].op else {
+        panic!("{:?}", last[1]);
+    };
+    assert_eq!(key, &(MAX_ENTRIES + 2).to_string());
+    assert!(value.to_string().len() < 2048, "one entry, not the slice");
+}
+
+#[test]
+fn a_finding_and_a_failed_result_on_one_line_are_two_entries() {
+    // the key is the entry's number: entries that share a log line do not overwrite
+    let (state, _, _) = state_of("mixed.jsonl");
+    let ids: Vec<u64> = state.errors.all().map(|e| e.id).collect();
+    assert_eq!(ids, (0..ids.len() as u64).collect::<Vec<_>>());
 }
 
 #[test]

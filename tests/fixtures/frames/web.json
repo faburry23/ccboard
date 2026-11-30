@@ -584,7 +584,7 @@
     "slice": "errors",
     "snapshot": {
       "entries": [],
-      "counts": {},
+      "dropped": 0,
       "drift": "",
       "rules": ""
     }

@@ -2,18 +2,22 @@
 //! errors, API errors, interruptions, compactions, findings; plus one entry for log
 //! format drift from the adapter's Skipped counters (port of the errors pane).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 use serde::Serialize;
 
+use super::keyed::Keyed;
 use super::status::{CallStatus, result_status};
-use super::{Delta, Slice, set};
+use super::{Delta, MAX_ENTRIES, Slice, removed, set, upsert};
 use crate::adapter::Skipped;
 use crate::model::{Event, EventBody, FindingKind, FindingLevel, ToolCall};
 
 /// One thing that needed the user.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ErrorEntry {
+    /// The entry's number in the session, from 0: its key (several entries can share a
+    /// log line: a finding and a failed result, two secrets in one output).
+    pub id: u64,
     /// `denied`, `failed`, `tool-error`, `api-error`, `interrupted`, `compacted`,
     /// `danger`, `caution`, `secret`, `claim`.
     pub kind: String,
@@ -29,24 +33,46 @@ pub struct ErrorEntry {
     pub call_id: Option<String>,
 }
 
-/// The errors slice.
-#[derive(Debug, Default, Serialize)]
+/// The errors slice: a keyed list capped at [`MAX_ENTRIES`] like calls and findings, so a
+/// new entry is one small `upsert`, not the whole slice again (review.md B.3). The board
+/// counts entries per kind from the entries it holds.
+#[derive(Debug, Serialize)]
 pub struct Errors {
-    entries: Vec<ErrorEntry>,
-    /// Entries per kind.
-    pub counts: BTreeMap<String, u32>,
+    entries: Keyed<ErrorEntry>,
+    /// Entries dropped to stay under [`MAX_ENTRIES`] since the session started.
+    dropped: u64,
     /// "N unknown shapes in this log (...)", empty when the log is fully understood.
     pub drift: String,
     /// What is wrong with the user's rules file, empty when nothing is (step 6.1).
     pub rules: String,
     #[serde(skip)]
     calls: HashMap<String, ToolCall>,
+    #[serde(skip)]
+    next: u64,
+}
+
+impl Default for Errors {
+    fn default() -> Self {
+        Self {
+            entries: Keyed::new(MAX_ENTRIES),
+            dropped: 0,
+            drift: String::new(),
+            rules: String::new(),
+            calls: HashMap::new(),
+            next: 0,
+        }
+    }
 }
 
 impl Errors {
-    /// Every entry, oldest first.
-    pub fn all(&self) -> &[ErrorEntry] {
-        &self.entries
+    /// Every entry kept, oldest first.
+    pub fn all(&self) -> impl DoubleEndedIterator<Item = &ErrorEntry> {
+        self.entries.values()
+    }
+
+    /// Entries dropped to stay under the cap, since the session started.
+    pub fn dropped(&self) -> u64 {
+        self.dropped
     }
 
     /// The drift entry changed.
@@ -78,6 +104,7 @@ impl Errors {
         call_id: Option<String>,
     ) -> Vec<Delta> {
         let entry = ErrorEntry {
+            id: self.next,
             kind: kind.to_string(),
             turn: event.turn,
             seq: event.seq,
@@ -85,10 +112,13 @@ impl Errors {
             detail,
             call_id,
         };
-        *self.counts.entry(kind.to_string()).or_default() += 1;
-        self.entries.push(entry);
-        // the whole slice: the counts change with every entry (errors are few)
-        vec![set(Self::NAME, &*self)]
+        self.next += 1;
+        let key = entry.id.to_string();
+        let gone = self.entries.push(&key, entry.clone());
+        self.dropped = self.entries.dropped();
+        let mut out = removed(Self::NAME, gone, self.dropped);
+        out.push(upsert(Self::NAME, key, &entry));
+        out
     }
 
     fn result(&mut self, event: &Event, r: &crate::model::ToolResult) -> Vec<Delta> {

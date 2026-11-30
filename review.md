@@ -121,7 +121,7 @@ works in a board served with `--no-record`.
 
 ### B.3 The errors slice: a keyed list, not the whole slice per entry (high)
 
-- [ ] **Where.** `crates/core/src/state/errors.rs` (`add` returns `set(self)`),
+- [x] **Where.** `crates/core/src/state/errors.rs` (`add` returns `set(self)`),
   `app/src/store/slices.ts` (`errors: whole`), `app/src/panes/errors/index.tsx`,
   `docs/PROTOCOL.md`. Listed in `TODO.md` since 2026-11-29 ("5,000 findings through `State`
   took 59 s").
@@ -295,6 +295,12 @@ numbers there.
 - [ ] `hub.rs` `subscribe` → `locate` catches up on a whole log under the hub lock (by
   design: PLAN 1.5's 2 s budget). B.6 and B.7 are the two places where that lock is held
   longer than the budget; after them, measure `make measure` with a 200 MB log once.
+- [ ] `state/questions.rs` (found while doing B.3): `risks` holds every danger finding whose
+  call has no result yet, uncapped, and the slice is sent whole (`set`) on each change. A
+  result or the next prompt clears them, so in a real log it stays small; but 5,000 danger
+  findings for calls that never finish took 41 s through `State` (that, not the errors
+  slice, was most of TODO.md's "59 s"). Cap `risks` at 50 (the newest) and test that case
+  under 1 s.
 - [ ] `apply.ts`: `taskOutput` is keyed by task id and never pruned; bounded by the tasks of
   one session, so fine, but clear it on `session{switched}` like the slices.
 - [x] `CLAUDE.md` "Rules that are never broken": "a test never depends on a file's mtime

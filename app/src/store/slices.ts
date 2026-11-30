@@ -36,7 +36,7 @@ export const SHAPES: Record<SliceName, Shape> = {
   context: { kind: "whole" },
   questions: { kind: "whole" },
   background: { kind: "listIn", field: "tasks", key: by("task_id") },
-  errors: { kind: "whole" },
+  errors: { kind: "listIn", field: "entries", key: by("id") },
   web: { kind: "listIn", field: "entries", key: by("call_id") },
   git: { kind: "whole" },
   timing: { kind: "map", field: "turns" },

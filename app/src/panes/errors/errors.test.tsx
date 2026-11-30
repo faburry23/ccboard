@@ -56,7 +56,7 @@ test("a broken rules.toml is one entry at the top (step 6.1)", () => {
         op: "set",
         value: {
           entries: [],
-          counts: {},
+          dropped: 0,
           drift: "",
           rules: 'rules.toml: rule "x": bad pattern',
         },
@@ -66,4 +66,42 @@ test("a broken rules.toml is one entry at the top (step 6.1)", () => {
   expect(texts(".format-note")).toEqual([
     '⚠ your rules rules.toml: rule "x": bad pattern. Your own risk rules are off until the file is fixed; the built-in ones still run.',
   ]);
+});
+
+test("counts per kind come from the entries; dropped ones are said (review B.3)", () => {
+  const entry = (id: number, kind: string, turn: number) => ({
+    id,
+    kind,
+    turn,
+    seq: 10 + id,
+    title: `t${id}`,
+    detail: "",
+    call_id: null,
+  });
+  showPane("errors", FULL, [
+    {
+      type: "state",
+      sub: "main",
+      slice: "errors",
+      snapshot: {
+        entries: [entry(3, "failed", 4), entry(4, "denied", 4)],
+        dropped: 3,
+        drift: "",
+        rules: "",
+      },
+    } as ServerFrame,
+    {
+      type: "state",
+      sub: "main",
+      slice: "errors",
+      delta: { op: "upsert", key: "5", value: entry(5, "failed", 5) },
+    } as ServerFrame,
+  ]);
+  expect(document.querySelector(".errors-head")?.textContent).toBe(
+    "✗ failed 2 · ⊘ denied 1",
+  );
+  expect(document.querySelector(".older-note")?.textContent).toBe(
+    "3 older entries not shown (the export has everything)",
+  );
+  expect(document.querySelector(".pane-counters")?.textContent).toBe("3");
 });

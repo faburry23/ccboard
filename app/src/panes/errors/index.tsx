@@ -8,13 +8,17 @@ import { DEFAULT_KEYS } from "../../lib/keys";
 import { useNewDivider } from "../../lib/follow";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useJump } from "../../lib/jump";
-import { useWhole } from "../../lib/slice";
+import { OlderNote, useDropped, useTooOld } from "../../lib/older";
+import { useEntries, useRest } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
+import { entries as entriesOf } from "../../store/slices";
 import type { BoardState } from "../../store/store";
 import { definePane } from "../definePane";
 import type { PaneManifest, PaneProps } from "../types";
 
 export interface ErrorEntry {
+  /** Its number in the session: the key (entries can share a log line). */
+  id: number;
   kind: string;
   turn: number;
   seq: number;
@@ -22,12 +26,13 @@ export interface ErrorEntry {
   detail: string;
   call_id: string | null;
 }
-interface Errors {
-  entries: ErrorEntry[];
-  counts: Record<string, number>;
-  drift: string;
+/** The slice's fields beside its entries (a keyed list since review.md B.3). */
+interface ErrorsRest {
+  drift?: string;
   /** What is wrong with the user's rules.toml, empty when nothing is (step 6.1). */
   rules?: string;
+  /** Entries dropped to stay under 5,000 (additions.md 9.2). */
+  dropped?: number;
 }
 
 /** The label of each kind, and whether it is quiet (amber) rather than red. */
@@ -61,8 +66,14 @@ const manifest: PaneManifest = {
   keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
 };
 
-const EMPTY: ErrorEntry[] = [];
-const useErrors = () => useWhole<Errors>("errors");
+const useErrors = () => useEntries<ErrorEntry>("errors");
+
+/** Entries per kind, in the order the kinds first appear. */
+export function countKinds(entries: ErrorEntry[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const e of entries) out[e.kind] = (out[e.kind] ?? 0) + 1;
+  return out;
+}
 
 function Counts({ counts }: { counts: Record<string, number> }) {
   const kinds = Object.entries(counts).filter(([, n]) => n > 0);
@@ -81,8 +92,7 @@ function Counts({ counts }: { counts: Record<string, number> }) {
 }
 
 function Counters() {
-  const e = useErrors();
-  const n = (e?.entries ?? EMPTY).length;
+  const n = useErrors().length;
   return n ? <span className="status-error">{n}</span> : null;
 }
 
@@ -130,8 +140,11 @@ function Block({
 }
 
 function Full(props: PaneProps) {
-  const e = useErrors();
-  const entries = e?.entries ?? EMPTY;
+  const entries = useErrors();
+  const e = useRest("errors") as ErrorsRest;
+  const dropped = useDropped("errors");
+  useTooOld(entries, dropped, props.selection, props.visible);
+  const counts = useMemo(() => countKinds(entries), [entries]);
   const [open, setOpen] = useState<Map<number, boolean>>(new Map());
   const [cursor, setCursor] = useState<number | null>(null);
   const filter = props.filter.toLowerCase();
@@ -146,11 +159,10 @@ function Full(props: PaneProps) {
   );
   const divider = useNewDivider(shown.length, props.following);
   const { reveal, flash, mine } = useJump(shown, props.selection);
-  const current =
-    shown.find((x) => x.seq === cursor) ?? shown[shown.length - 1];
+  const current = shown.find((x) => x.id === cursor) ?? shown[shown.length - 1];
   const toggle = useCallback(
     (x: ErrorEntry) => {
-      setOpen((m) => new Map(m).set(x.seq, !m.get(x.seq)));
+      setOpen((m) => new Map(m).set(x.id, !m.get(x.id)));
       props.pause();
     },
     [props],
@@ -169,8 +181,9 @@ function Full(props: PaneProps) {
   return (
     <div className="errors-full">
       <div className="errors-head">
-        <Counts counts={e?.counts ?? {}} />
+        <Counts counts={counts} />
       </div>
+      <OlderNote dropped={dropped} />
       {e?.drift ? (
         <div className="format-note">
           <span className="status-input">⚠ log format</span> {e.drift}.{" "}
@@ -186,7 +199,7 @@ function Full(props: PaneProps) {
       ) : null}
       <VirtualList
         items={shown}
-        keyOf={(x) => `${x.seq}:${x.kind}:${x.title}`}
+        keyOf={(x) => String(x.id)}
         following={props.following}
         dividerAt={divider}
         reveal={reveal}
@@ -203,11 +216,11 @@ function Full(props: PaneProps) {
             ) : null}
             <Block
               e={x}
-              open={!!open.get(x.seq)}
+              open={!!open.get(x.id)}
               selected={props.selection?.turn === x.turn}
               onToggle={() => toggle(x)}
               onSelect={() => {
-                setCursor(x.seq);
+                setCursor(x.id);
                 const sel = { turn: x.turn, call: x.call_id, seq: x.seq };
                 mine(sel);
                 props.select(sel);
@@ -223,8 +236,7 @@ function Full(props: PaneProps) {
 
 /** Red edge: a dangerous command or a secret is on the list. */
 function alert(s: BoardState): boolean {
-  const e = s.slices.errors as Errors | null | undefined;
-  return (e?.entries ?? EMPTY).some(
+  return entriesOf<ErrorEntry>(s.slices.errors ?? null).some(
     (x) => x.kind === "danger" || x.kind === "secret",
   );
 }

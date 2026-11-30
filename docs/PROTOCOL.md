@@ -30,8 +30,13 @@ in [the event model](../PLAN.md#appendix-a--events).
 - A `state` frame carries either `snapshot` (the whole slice) or `delta`, one change:
   `{"op": "upsert", "key": "<entry key>", "value": {...}}`, `{"op": "remove", "key": "..."}`
   or `{"op": "set", "value": {...}}` (the whole slice replaced). The key is a call id, a
-  path or a turn number, depending on the slice.
-- The capped list slices (`calls`, `diffs`) keep the newest 5,000 entries. Their snapshot
+  path, a turn number, or (`findings`, `errors`) the entry's number in the session,
+  depending on the slice.
+- The capped list slices (`calls`, `diffs`, `findings`, `errors`) keep the newest 5,000
+  entries. `errors` is `{"entries": [{"id", "kind", "turn", "seq", "title", "detail",
+  "call_id"}], "dropped", "drift", "rules"}`: a new entry is an `upsert` keyed by its `id`;
+  a change of `drift` or `rules` is a `set` of the whole slice. It has no counts: the board
+  counts the entries it holds. Their snapshot
   carries `dropped`, the number of entries dropped since the session started, and a
   `remove` delta from them carries the new total: `{"op": "remove", "key": "...",
   "dropped": 3}`. The board shows "N older entries not shown" when it is above 0.

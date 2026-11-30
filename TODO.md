@@ -74,10 +74,12 @@
 - [ ] 3.2: the strip shows one session; several sessions as rows need the hub to report them.
 - [x] Core: the findings slice is not capped (the other list slices keep 5,000) and keys its
   entries by index. Now capped like calls and diffs, keyed by its number in the session.
-- [ ] Core: the errors slice is sent whole ("set") on every new entry, so a session with
+- [x] Core: the errors slice is sent whole ("set") on every new entry, so a session with
   thousands of failed commands sends ever-larger frames (found 2026-11-29: 5,000 findings
-  through `State` took 59 s in a test). Make it a keyed list like calls (review.md B.3 has
-  the design).
+  through `State` took 59 s in a test). Make it a keyed list like calls. Done 2026-11-30
+  (review.md B.3): 5,003 findings through `State`, each call with its result, take well
+  under 1 s; each new entry is one upsert. Without results the questions slice is still
+  slow (review.md B.14).
 - [x] Core: an inferred status (no live file) has no `since`, so the strip shows no time.
   Now the log's modification time when the state began.
 - [ ] The replay-speed test is opt-in (`--ignored`, release); a slowdown can land unnoticed.

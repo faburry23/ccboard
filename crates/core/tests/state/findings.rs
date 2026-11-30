@@ -20,7 +20,7 @@ fn findings_are_listed_with_their_turn() {
     assert!(deltas.iter().any(|d| d.slice == "findings"));
     assert_eq!(state.findings.all().next().unwrap().turn, 2);
     assert_eq!(state.context.secrets, 1, "the context slice counts secrets");
-    assert_eq!(state.errors.all()[0].kind, "secret");
+    assert_eq!(state.errors.all().next().unwrap().kind, "secret");
     insta::assert_json_snapshot!("findings", state.findings.snapshot());
 }
 

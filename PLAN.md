@@ -1721,6 +1721,11 @@ One line per decision the plan did not make: date, step, decision, why.
   browser's console: sending error text from the board to the server would be a new path for
   session content. Log lines carry ids, paths, counts and error messages, never a frame's
   content, a command or a webhook URL past its host.
+- 2026-11-30 · review B.3 · The errors slice is a keyed list capped at 5,000 like calls and
+  findings (replaces the 3.1 line "the errors slice now sends `set`"): an entry is keyed by
+  its number in the session (entries can share a log line), a new one is one `upsert`, and
+  the slice no longer carries `counts` (they could not follow upserts; the board counts the
+  entries it holds). `drift` and `rules` still change by `set`.
 - 2026-11-30 · 9.4 · `shell open_url` accepts an allow-list of editor schemes (`vscode`,
   `vscode-insiders`, `cursor`, `zed`, `jetbrains`) next to `http` and `https`, for "open in
   editor"; nothing else, ever.

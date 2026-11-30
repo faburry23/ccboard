@@ -518,6 +518,7 @@
     "snapshot": {
       "entries": [
         {
+          "id": 0,
           "kind": "failed",
           "turn": 2,
           "seq": 5,
@@ -526,6 +527,7 @@
           "call_id": "toolu_01PytestFail000000000001"
         },
         {
+          "id": 1,
           "kind": "claim",
           "turn": 1,
           "seq": 2,
@@ -534,6 +536,7 @@
           "call_id": "a1"
         },
         {
+          "id": 2,
           "kind": "claim",
           "turn": 2,
           "seq": 6,
@@ -542,10 +545,7 @@
           "call_id": "a5"
         }
       ],
-      "counts": {
-        "claim": 2,
-        "failed": 1
-      },
+      "dropped": 0,
       "drift": "",
       "rules": ""
     }
