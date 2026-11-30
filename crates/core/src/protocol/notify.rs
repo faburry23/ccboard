@@ -24,6 +24,8 @@ pub enum Kind {
     Idle,
     /// A background task finished or failed (phase 9.2b).
     Task,
+    /// What was held during quiet hours, in one notice (phase 9.2d).
+    Away,
 }
 
 impl Kind {
@@ -36,6 +38,7 @@ impl Kind {
             Kind::Finding => "finding",
             Kind::Idle => "idle",
             Kind::Task => "task",
+            Kind::Away => "away",
         }
     }
 
@@ -49,6 +52,43 @@ impl Kind {
             // a number of minutes, 0 for off: the hub reads it before asking
             Kind::Idle => IDLE_MINUTES,
             Kind::Task => "notify.task",
+            // never a bool: the summary goes whenever something was held
+            Kind::Away => QUIET_FROM,
+        }
+    }
+}
+
+/// Quiet hours' settings: local "HH:MM", empty for off (phase 9.2d).
+pub const QUIET_FROM: &str = "notify.quiet_from";
+/// See [`QUIET_FROM`].
+pub const QUIET_TO: &str = "notify.quiet_to";
+
+/// Quiet hours: from one local minute of the day to another, across midnight when the
+/// start is later than the end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Quiet {
+    from: u32,
+    to: u32,
+}
+
+impl Quiet {
+    /// From the two settings; None when either is empty or not `HH:MM`, or they are equal.
+    pub fn parse(from: &str, to: &str) -> Option<Self> {
+        let minute = |t: &str| {
+            let (h, m) = t.trim().split_once(':')?;
+            let (h, m) = (h.parse::<u32>().ok()?, m.parse::<u32>().ok()?);
+            (h < 24 && m < 60).then_some(h * 60 + m)
+        };
+        let (from, to) = (minute(from)?, minute(to)?);
+        (from != to).then_some(Self { from, to })
+    }
+
+    /// Whether a local minute of the day (0..1440) is inside.
+    pub fn contains(self, minute: u32) -> bool {
+        if self.from < self.to {
+            (self.from..self.to).contains(&minute)
+        } else {
+            minute >= self.from || minute < self.to
         }
     }
 }
@@ -81,6 +121,27 @@ fn notice(kind: Kind, title: &str, body: &str, turn: u32) -> Notice {
     }
 }
 
+/// "While you were away: 2 turns finished, 1 question".
+fn away(held: &[Notice]) -> Notice {
+    let count = |k: Kind| held.iter().filter(|n| n.kind == k).count();
+    let parts: Vec<String> = [
+        (Kind::Finished, "turn finished", "turns finished"),
+        (Kind::Question, "question", "questions"),
+        (Kind::Approval, "approval", "approvals"),
+        (Kind::Task, "background task", "background tasks"),
+        (Kind::Idle, "reminder", "reminders"),
+    ]
+    .into_iter()
+    .filter_map(|(k, one, many)| match count(k) {
+        0 => None,
+        1 => Some(format!("1 {one}")),
+        n => Some(format!("{n} {many}")),
+    })
+    .collect();
+    let turn = held.last().map_or(0, |n| n.turn);
+    notice(Kind::Away, "While you were away", &parts.join(", "), turn)
+}
+
 fn found(what: &'static str, body: &str, turn: u32) -> Notice {
     Notice {
         finding: Some(what),
@@ -101,6 +162,8 @@ pub struct Notifier {
     state: Option<LiveState>,
     sent: HashSet<String>,
     held: Vec<(String, u32)>,
+    /// Notices held during quiet hours (phase 9.2d).
+    away: Vec<Notice>,
     /// The newest calls that have their result, at most [`FINISHED_MAX`].
     finished: VecDeque<String>,
 }
@@ -166,6 +229,35 @@ impl Notifier {
             }
             _ => None,
         }
+    }
+
+    /// Quiet hours (phase 9.2d): what to show now. Inside the window every notice but a
+    /// finding (safety goes through) is held; outside it, what was held comes back as one
+    /// "While you were away" notice with the counts per kind, never their content.
+    /// `minute` is the local minute of the day, given by the caller.
+    pub fn quiet(
+        &mut self,
+        notices: Vec<Notice>,
+        quiet: Option<Quiet>,
+        minute: u32,
+    ) -> Vec<Notice> {
+        if quiet.is_some_and(|q| q.contains(minute)) {
+            let (now, later): (Vec<_>, Vec<_>) =
+                notices.into_iter().partition(|n| n.kind == Kind::Finding);
+            self.away.extend(later);
+            return now;
+        }
+        let mut out = Vec::new();
+        if !self.away.is_empty() {
+            out.push(away(&std::mem::take(&mut self.away)));
+        }
+        out.extend(notices);
+        out
+    }
+
+    /// Whether notices are held for after quiet hours.
+    pub fn holding(&self) -> bool {
+        !self.away.is_empty()
     }
 
     /// The idle reminder (phase 9.2a): once the state has been your turn, needs approval
@@ -472,6 +564,64 @@ mod tests {
         assert!(
             n.events(&mixed).iter().all(|x| x.kind != Kind::Task),
             "once"
+        );
+    }
+
+    #[test]
+    fn quiet_hours_hold_all_but_findings_and_sum_up_after() {
+        // phase 9.2d: 23:00–07:00 crosses midnight; times are given, never read
+        let quiet = Quiet::parse("23:00", "07:00");
+        let at = |h: u32, m: u32| h * 60 + m;
+        let finished = notice(Kind::Finished, "Claude finished", "Your turn", 4);
+        let question = notice(Kind::Question, "Claude asks a question", "Needs input", 5);
+        let danger = found("danger", DANGER, 5);
+        let mut n = Notifier::default();
+        let shown = n.quiet(vec![finished.clone(), danger.clone()], quiet, at(23, 30));
+        assert_eq!(
+            shown,
+            std::slice::from_ref(&danger),
+            "a finding goes through"
+        );
+        assert!(n.holding());
+        assert!(
+            n.quiet(vec![finished.clone(), question], quiet, at(2, 0))
+                .is_empty()
+        );
+        assert!(n.quiet(Vec::new(), quiet, at(6, 59)).is_empty());
+        let after = n.quiet(Vec::new(), quiet, at(7, 0));
+        assert_eq!(after.len(), 1);
+        assert_eq!(
+            (
+                after[0].kind,
+                after[0].title.as_str(),
+                after[0].body.as_str()
+            ),
+            (
+                Kind::Away,
+                "While you were away",
+                "2 turns finished, 1 question"
+            )
+        );
+        assert!(!n.holding());
+        assert!(n.quiet(Vec::new(), quiet, at(7, 5)).is_empty(), "once");
+        // a window inside one day
+        let lunch = Quiet::parse("12:00", "13:30").unwrap();
+        assert!(lunch.contains(at(12, 0)) && lunch.contains(at(13, 29)));
+        assert!(!lunch.contains(at(13, 30)) && !lunch.contains(at(11, 59)));
+        // no window when a setting is empty or wrong
+        for (from, to) in [
+            ("", "07:00"),
+            ("23:00", ""),
+            ("25:00", "07:00"),
+            ("7", "8"),
+            ("08:00", "08:00"),
+        ] {
+            assert_eq!(Quiet::parse(from, to), None, "{from}–{to}");
+        }
+        let mut n = Notifier::default();
+        assert_eq!(
+            n.quiet(vec![finished.clone()], None, at(23, 30)),
+            [finished]
         );
     }
 

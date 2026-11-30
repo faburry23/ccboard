@@ -32,6 +32,8 @@ export const DEFAULTS: Record<string, unknown> = {
   "notify.finding": true,
   "notify.idle_minutes": 0,
   "notify.task": true,
+  "notify.quiet_from": "",
+  "notify.quiet_to": "",
   webhook_url: "",
   launch_at_login: false,
   recording: true,
@@ -183,6 +185,14 @@ function Settings() {
       onChange={(e) => set(key, Number(e.target.value))}
     />
   );
+  const time = (key: string) => (
+    <input
+      type="time"
+      aria-label={key}
+      value={String(setting(values, key) ?? "")}
+      onChange={(e) => set(key, e.target.value)}
+    />
+  );
   return (
     <div className="screen-body settings">
       <table>
@@ -218,6 +228,12 @@ function Settings() {
           <tr>
             <th>Notify: a background task ended</th>
             <td>{toggle("notify.task")}</td>
+          </tr>
+          <tr>
+            <th>Quiet hours (local; findings still notify)</th>
+            <td>
+              {time("notify.quiet_from")} to {time("notify.quiet_to")}
+            </td>
           </tr>
           <tr>
             <th>Remind me after Claude waited (min, 0: never)</th>

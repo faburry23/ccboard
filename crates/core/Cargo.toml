@@ -21,6 +21,8 @@ sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 # the debug log, <app dir>/debug.log when CCBOARD_DEBUG=1 (PLAN 4, 11; review.md B.1)
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+# the local wall clock for quiet hours and the local day (phase 9; PLAN 4, Decisions log)
+chrono = "0.4"
 
 [dev-dependencies]
 insta = { version = "1", features = ["json"] }

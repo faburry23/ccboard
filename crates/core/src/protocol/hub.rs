@@ -1096,14 +1096,16 @@ impl Inner {
         Some(&mut entry.notifier.1)
     }
 
-    /// System notifications through the shell, unless their setting is off (PLAN 12).
-    fn notify(&self, key: &str, notices: Vec<Notice>) {
-        if notices.is_empty() {
-            return;
-        }
+    /// System notifications through the shell, unless their setting is off (PLAN 12),
+    /// held during quiet hours (phase 9.2d). Called with none on the status heartbeat, so
+    /// what was held goes out once the quiet hours end.
+    fn notify(&mut self, key: &str, notices: Vec<Notice>) {
         let Some(entry) = self.entries.get(key) else {
             return;
         };
+        if notices.is_empty() && !entry.notifier.1.holding() {
+            return;
+        }
         let settings = self
             .db
             .as_ref()
@@ -1119,7 +1121,7 @@ impl Inner {
             .and_then(|f| f.live())
             .map(|l| serde_json::to_value(l.state).ok())
             .and_then(|v| v.and_then(|v| v.as_str().map(str::to_string)));
-        for n in notices {
+        for n in &notices {
             // the webhook gets every event (step 6.2); the notify.* settings are the
             // system notifications' own
             if let Some(url) = webhook {
@@ -1133,7 +1135,8 @@ impl Inner {
                         super::notify::Kind::Finished => "your_turn".into(),
                         super::notify::Kind::Finding
                         | super::notify::Kind::Idle
-                        | super::notify::Kind::Task => {
+                        | super::notify::Kind::Task
+                        | super::notify::Kind::Away => {
                             state.clone().unwrap_or_else(|| "working".into())
                         }
                     },
@@ -1141,14 +1144,22 @@ impl Inner {
                     url: url.to_string(),
                 });
             }
-            if n.kind != super::notify::Kind::Idle
-                && settings.get(n.kind.setting()) == Some(&Value::Bool(false))
-            {
-                continue;
-            }
-            self.cfg
-                .shell
-                .notify(&n.title, &n.body, &entry.notifier.0, n.turn);
+        }
+        let shown: Vec<Notice> = notices
+            .into_iter()
+            .filter(|n| settings.get(n.kind.setting()) != Some(&Value::Bool(false)))
+            .collect();
+        let text = |k: &str| settings.get(k).and_then(Value::as_str).unwrap_or("");
+        let quiet = super::notify::Quiet::parse(
+            text(super::notify::QUIET_FROM),
+            text(super::notify::QUIET_TO),
+        );
+        let Some(entry) = self.entries.get_mut(key) else {
+            return;
+        };
+        let session = entry.notifier.0.clone();
+        for n in entry.notifier.1.quiet(shown, quiet, local_minute()) {
+            self.cfg.shell.notify(&n.title, &n.body, &session, n.turn);
         }
     }
 
@@ -1267,6 +1278,14 @@ fn greeting(f: &Follower, sub: &str, history: &HistorySpec, switched: bool) -> V
         });
     }
     out
+}
+
+/// The local minute of the day (quiet hours, phase 9.2d): the machine's own offset, read
+/// here and nowhere else; the notifier takes it as a parameter.
+fn local_minute() -> u32 {
+    use chrono::Timelike;
+    let now = chrono::Local::now();
+    now.hour() * 60 + now.minute()
 }
 
 /// The tray's glance at a session (phase 9.2c): no command, no question text.

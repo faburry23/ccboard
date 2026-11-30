@@ -21,6 +21,13 @@ Settings ({key:settings}) → Notify: needs approval, a question, finished, a fi
 background task ended. All on by default. "Remind me after Claude waited" sets the minutes for the reminder; 0 (the
 default) means never. macOS asks once whether ccboard may notify.
 
+## Quiet hours
+
+Settings → Quiet hours: from and to, in your local time; the window may cross midnight
+(23:00 to 07:00). During it notifications are held, except a dangerous command or a secret,
+which always go through. When it ends you get one notification instead: "While you were
+away: 2 turns finished, 1 question". Leave either time empty for none.
+
 ## A webhook
 
 Settings → Webhook URL: ccboard posts the same events to that address as JSON
