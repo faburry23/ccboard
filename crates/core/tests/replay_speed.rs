@@ -92,3 +92,40 @@ fn replay_of_a_220_mb_log() {
     assert!(bytes > 220_000_000 && lines == 30_000);
     assert!(total.as_secs_f64() < 2.0, "replay took {total:?}");
 }
+
+#[test]
+#[ignore]
+fn a_paced_replay_of_a_220_mb_archive_starts_in_under_2_s() {
+    // review.md B.6: what the hub does for `replay {speed: 0}` before greeting anyone
+    use ccboard_core::follow::tailer::Tailer;
+    let tmp = TempDir::new();
+    let path = tmp.join("big.jsonl");
+    let (bytes, _) = write_log(&path, 10_000, 11_000);
+    let dirs = Dirs {
+        claude: tmp.join("claude"),
+        app: tmp.join("app"),
+    };
+    let session = Session {
+        path,
+        session_id: "big".into(),
+        source: Source::Explicit,
+        started: 0.0,
+        active: 0.0,
+    };
+    let start = Instant::now();
+    let mut follower = Follower::with_tailer(session, &dirs, Options::default(), |p, _| {
+        Tailer::paced(p, 0.0)
+    });
+    let mut events = 0;
+    while follower.replaying() {
+        events += follower.poll().events.len();
+    }
+    let total = start.elapsed();
+    println!(
+        "{:.0} MB paced: {events} events in {:.2} s",
+        bytes as f64 / 1e6,
+        total.as_secs_f64()
+    );
+    assert!(events > 0);
+    assert!(total.as_secs_f64() < 2.0, "paced replay took {total:?}");
+}

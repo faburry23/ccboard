@@ -30,20 +30,74 @@ pub struct Tailer {
 }
 
 /// An archived log played back at its own pace times `speed` (PLAN 3.6, replay).
+///
+/// Only where each line is and when it happened is kept; a line is read from the file
+/// when it is due (review.md B.6: a 220 MB archive is not held in memory).
 #[derive(Debug)]
 struct Pace {
-    /// Lines not yet given out, with their time (ms since the first line's).
-    lines: VecDeque<(i64, Vec<u8>)>,
+    /// Lines not yet given out.
+    lines: VecDeque<PacedLine>,
+    /// The archive, kept open while lines remain.
+    file: Option<File>,
     started: Instant,
     speed: f64,
     /// Since when it is paused (the replay's space key).
     paused_at: Option<Instant>,
 }
 
-/// The log time of a raw line (its `timestamp`), when it has one.
+/// One line of a paced replay: its time (ms since the first line's), where it starts in
+/// the file and its length (newline included).
+#[derive(Debug, Clone, Copy)]
+struct PacedLine {
+    ms: i64,
+    at: u64,
+    len: u32,
+}
+
+/// The log time of a raw line (its `timestamp`), when it has one. A cheap scan for the
+/// key rather than a JSON parse: the adapter parses the line once, later. The first
+/// `"timestamp"` key is the line's own in Claude Code's logs; inside a JSON string the
+/// quotes would be escaped, so text never matches.
 fn line_ms(line: &[u8]) -> Option<i64> {
-    let v: serde_json::Value = serde_json::from_slice(line).ok()?;
-    crate::adapter::claude::time::parse_ms(v.get("timestamp")?.as_str()?)
+    const KEY: &[u8] = b"\"timestamp\"";
+    let at = line.windows(KEY.len()).position(|w| w == KEY)? + KEY.len();
+    let rest = &line[at..];
+    let rest = &rest[rest.iter().position(|b| !b.is_ascii_whitespace())?..];
+    let rest = rest.strip_prefix(b":")?;
+    let rest = &rest[rest.iter().position(|b| !b.is_ascii_whitespace())?..];
+    let rest = rest.strip_prefix(b"\"")?;
+    let end = rest.iter().position(|b| *b == b'"')?;
+    crate::adapter::claude::time::parse_ms(std::str::from_utf8(&rest[..end]).ok()?)
+}
+
+/// Where each complete line of `path` is and when it happened.
+fn index_lines(path: &Path) -> (Option<File>, VecDeque<PacedLine>) {
+    use std::io::BufRead;
+    let Ok(file) = File::open(path) else {
+        return (None, VecDeque::new());
+    };
+    let mut reader = std::io::BufReader::with_capacity(1 << 20, &file);
+    let mut lines = VecDeque::new();
+    let (mut first, mut last, mut at) = (None::<i64>, 0, 0u64);
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        let Ok(n) = reader.read_until(b'\n', &mut line) else {
+            break;
+        };
+        if n == 0 || !line.ends_with(b"\n") {
+            break;
+        }
+        if let Some(ms) = line_ms(&line) {
+            let start = *first.get_or_insert(ms);
+            last = last.max(ms - start);
+        }
+        let len = u32::try_from(n).unwrap_or(u32::MAX);
+        lines.push_back(PacedLine { ms: last, at, len });
+        at += n as u64;
+    }
+    drop(reader);
+    (Some(file), lines)
 }
 
 impl Tailer {
@@ -70,22 +124,10 @@ impl Tailer {
     /// faster (0 = all at once). A line without a time goes out with the one before.
     pub fn paced(path: &Path, speed: f64) -> Self {
         let mut t = Self::new(path, 0);
-        let data = std::fs::read(path).unwrap_or_default();
-        let mut first: Option<i64> = None;
-        let mut last = 0;
-        let lines = data
-            .split_inclusive(|b| *b == b'\n')
-            .filter(|l| l.ends_with(b"\n"))
-            .map(|l| {
-                if let Some(ms) = line_ms(l) {
-                    let start = *first.get_or_insert(ms);
-                    last = last.max(ms - start);
-                }
-                (last, l.to_vec())
-            })
-            .collect();
+        let (file, lines) = index_lines(path);
         t.pace = Some(Pace {
             lines,
+            file,
             started: Instant::now(),
             speed,
             paused_at: None,
@@ -109,6 +151,13 @@ impl Tailer {
         }
     }
 
+    /// For a paced replay: the bytes it keeps per line not yet given out (review.md B.6).
+    pub fn paced_resident_bytes(&self) -> Option<usize> {
+        self.pace
+            .as_ref()
+            .map(|p| p.lines.len() * std::mem::size_of::<PacedLine>())
+    }
+
     /// For a paced replay: (paused, every line given out). None for a live tailer.
     pub fn replay_state(&self) -> Option<(bool, bool)> {
         self.pace
@@ -124,7 +173,9 @@ impl Tailer {
     /// The new complete lines since the last poll.
     pub fn poll(&mut self) -> Vec<Vec<u8>> {
         if let Some(pace) = self.pace.as_mut() {
-            return pace.due(&mut self.offset);
+            let (lines, more) = pace.due(&mut self.offset, self.chunk);
+            self.more = more;
+            return lines;
         }
         self.reset = false;
         let Ok(meta) = std::fs::metadata(&self.path) else {
@@ -184,22 +235,42 @@ impl Tailer {
 }
 
 impl Pace {
-    /// The lines whose time has come.
-    fn due(&mut self, offset: &mut u64) -> Vec<Vec<u8>> {
+    /// The lines whose time has come, at most about `chunk` bytes of them; and whether
+    /// more are due already.
+    fn due(&mut self, offset: &mut u64, chunk: usize) -> (Vec<Vec<u8>>, bool) {
         if self.paused_at.is_some() {
-            return Vec::new();
+            return (Vec::new(), false);
         }
         let now = self.started.elapsed().as_secs_f64() * 1000.0 * self.speed;
+        let speed = self.speed;
+        let is_due = move |l: &PacedLine| speed <= 0.0 || (l.ms as f64) <= now;
         let mut out = Vec::new();
-        while let Some((ms, _)) = self.lines.front() {
-            if self.speed > 0.0 && (*ms as f64) > now {
+        let mut read = 0usize;
+        while let Some(line) = self.lines.front().copied() {
+            if !is_due(&line) || (read > 0 && read + line.len as usize > chunk) {
                 break;
             }
-            let (_, line) = self.lines.pop_front().expect("front exists");
-            *offset += line.len() as u64;
-            out.push(line);
+            self.lines.pop_front();
+            *offset += u64::from(line.len);
+            read += line.len as usize;
+            if let Some(bytes) = self.read(line) {
+                out.push(bytes);
+            }
         }
-        out
+        if self.lines.is_empty() {
+            self.file = None;
+        }
+        let more = self.lines.front().is_some_and(is_due);
+        (out, more)
+    }
+
+    /// One line's bytes from the archive.
+    fn read(&mut self, line: PacedLine) -> Option<Vec<u8>> {
+        let file = self.file.as_mut()?;
+        let mut bytes = vec![0; line.len as usize];
+        file.seek(SeekFrom::Start(line.at)).ok()?;
+        file.read_exact(&mut bytes).ok()?;
+        Some(bytes)
     }
 }
 

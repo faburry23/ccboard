@@ -111,3 +111,78 @@ fn end_offset_is_after_the_last_complete_line() {
     assert_eq!(end_offset(&p), 8);
     assert_eq!(end_offset(&dir.join("missing")), 0);
 }
+
+#[test]
+fn a_paced_replay_keeps_offsets_not_lines() {
+    // review.md B.6: 50,000 fixture lines at speed 0 come out byte for byte, while the
+    // tailer keeps only (time, offset, length) per line, never the bytes
+    let dir = TempDir::new();
+    let p = dir.join("big.jsonl");
+    let fixture = std::fs::read(common::fixtures().join("mixed.jsonl")).unwrap();
+    let lines: Vec<&[u8]> = fixture
+        .split_inclusive(|b| *b == b'\n')
+        .filter(|l| l.ends_with(b"\n"))
+        .collect();
+    let mut data = Vec::new();
+    let mut want = Vec::new();
+    for i in 0..50_000 {
+        let line = lines[i % lines.len()];
+        data.extend_from_slice(line);
+        want.push(line.to_vec());
+    }
+    append(&p, &data);
+    let mut t = Tailer::paced(&p, 0.0);
+    let resident = t.paced_resident_bytes().unwrap();
+    assert!(resident < 10 << 20, "{resident} bytes kept");
+    assert!(
+        resident < data.len() / 10,
+        "{resident} of {} bytes",
+        data.len()
+    );
+    let mut got = Vec::new();
+    for _ in 0..10_000 {
+        got.extend(t.poll());
+        if !t.more {
+            break;
+        }
+    }
+    assert_eq!(got.len(), want.len());
+    assert!(got == want, "the lines differ from the file");
+    assert_eq!(t.offset, data.len() as u64);
+    assert_eq!(t.replay_state(), Some((false, true)));
+    assert_eq!(t.paced_resident_bytes(), Some(0));
+}
+
+#[test]
+fn a_paced_replay_gives_lines_by_their_time() {
+    // the time comes from a scan for the "timestamp" key, spaced or not; a key inside a
+    // string (escaped quotes) is not one; a line without one goes with the line before
+    let dir = TempDir::new();
+    let p = dir.join("t.jsonl");
+    append(
+        &p,
+        concat!(
+            "{\"timestamp\":\"2026-11-24T10:00:00.000Z\",\"a\":1}\n",
+            "{\"text\":\"say \\\"timestamp\\\":\\\"2030-01-01T00:00:00Z\\\"\",\"b\":2}\n",
+            "{\"x\":{\"y\":1}, \"timestamp\" : \"2026-11-24T10:01:40.000Z\"}\n",
+            "{\"no\":\"time\"}\n",
+            "partial"
+        )
+        .as_bytes(),
+    );
+    // 100 times faster: the first two lines are due at once; the spaced one 100 s later
+    // is a second of replay, and the line without a time goes with it
+    let mut t = Tailer::paced(&p, 100.0);
+    assert_eq!(t.poll().len(), 2);
+    assert_eq!(t.replay_state(), Some((false, false)));
+    common::wait_until(
+        || t.poll().len() == 2,
+        std::time::Duration::from_secs(5),
+        "the last line",
+    );
+    assert_eq!(
+        t.replay_state(),
+        Some((false, true)),
+        "the partial line is not given"
+    );
+}

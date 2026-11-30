@@ -220,7 +220,7 @@ with an explicit `min` of 0.3 clamps there. **Done when** `Ctrl+Alt+←` held do
 
 ### B.6 `Tailer::paced` holds the whole archive and parses every line twice (medium)
 
-- [ ] **Where.** `crates/core/src/follow/tailer.rs` `paced` reads the file into memory,
+- [x] **Where.** `crates/core/src/follow/tailer.rs` `paced` reads the file into memory,
   parses each line as `serde_json::Value` to find its `timestamp`, and keeps every line as
   its own `Vec<u8>`; the adapter then parses the same lines again. All of it under the hub's
   lock in `subscribe` → `locate`.
