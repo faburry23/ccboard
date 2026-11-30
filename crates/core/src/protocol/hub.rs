@@ -771,7 +771,7 @@ impl Inner {
         };
         let kept = f.events_of_turn(turn, None);
         let kept = kept.map(|events| events.into_iter().filter(|e| e.turn == turn).collect());
-        let events = kept.unwrap_or_else(|| reread_turn(f, turn));
+        let events = kept.unwrap_or_else(|| f.reread_turn(turn).events);
         let frames: Vec<ServerFrame> = chunks(&events)
             .into_iter()
             .map(|events| ServerFrame::Events {
@@ -1223,26 +1223,6 @@ fn greeting(f: &Follower, sub: &str, history: &HistorySpec, switched: bool) -> V
             snapshot,
             delta: None,
         });
-    }
-    out
-}
-
-/// A turn no longer in memory, read again from the log.
-fn reread_turn(f: &Follower, turn: u32) -> Vec<Event> {
-    let Ok(bytes) = std::fs::read(&f.session().path) else {
-        return Vec::new();
-    };
-    let mut adapter = crate::adapter::claude::ClaudeAdapter::new();
-    let mut out = Vec::new();
-    for line in bytes.split_inclusive(|b| *b == b'\n') {
-        for e in adapter.feed(line) {
-            if e.turn == turn {
-                out.push(e);
-            }
-        }
-        if adapter.meta().turns > turn {
-            break;
-        }
     }
     out
 }

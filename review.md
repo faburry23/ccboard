@@ -239,7 +239,7 @@ replaying in under 2 s in `--release`.
 
 ### B.7 `history` re-reads the log from the start under the lock (medium)
 
-- [ ] **Where.** `hub.rs` `reread_turn`: when the turn is older than `HISTORY_MAX` events,
+- [x] **Where.** `hub.rs` `reread_turn`: when the turn is older than `HISTORY_MAX` events,
   it reads the whole log and parses it from line 1 until the turn is passed. PLAN 2.2 said
   "history on demand with cached turn offsets"; the 2.2 decision chose re-reading.
 

@@ -129,3 +129,37 @@ fn a_paced_replay_of_a_220_mb_archive_starts_in_under_2_s() {
     assert!(events > 0);
     assert!(total.as_secs_f64() < 2.0, "paced replay took {total:?}");
 }
+
+#[test]
+#[ignore]
+fn history_of_turn_1_of_a_220_mb_log_in_under_200_ms() {
+    // review.md B.7: `[` on turn 1 reads that turn only, from where it starts
+    let tmp = TempDir::new();
+    let path = tmp.join("big.jsonl");
+    write_log(&path, 10_000, 11_000);
+    let dirs = Dirs {
+        claude: tmp.join("claude"),
+        app: tmp.join("app"),
+    };
+    let session = Session {
+        path,
+        session_id: "big".into(),
+        source: Source::Explicit,
+        started: 0.0,
+        active: 0.0,
+    };
+    let mut follower = Follower::new(session, &dirs, Options::default());
+    while follower.replaying() {
+        follower.poll();
+    }
+    let start = Instant::now();
+    let turn = follower.reread_turn(1);
+    let took = start.elapsed();
+    println!(
+        "turn 1: {} events, {} bytes read in {took:?}",
+        turn.events.len(),
+        turn.read
+    );
+    assert_eq!(turn.events.len(), 3);
+    assert!(took.as_millis() < 200, "{took:?}");
+}

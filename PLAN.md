@@ -1492,7 +1492,8 @@ One line per decision the plan did not make: date, step, decision, why.
   sockets and queues. A new follower catches up before the first greeting, so a subscription
   always gets `session`, `snapshot` chunks, a snapshot of every slice, then live frames. Deltas
   of one tick are coalesced to the newest per (slice, key). A turn no longer in memory is read
-  again from the log (instead of cached offsets). `replay` answers "not yet" until step 3.6. The
+  again from the log, from the offset where it starts (the follower remembers each turn's
+  offset and line count since review B.7; before that, from line 1). `replay` answers "not yet" until step 3.6. The
   hub runs the recorder for each followed session when recording is on, and calls
   `Shell::set_tray_state` when a status changes. A client silent for 60 s is dropped by the
   hub. New dependency: `notify` is used directly for one shared wake channel (already in

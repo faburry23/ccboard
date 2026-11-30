@@ -63,6 +63,29 @@ pub struct Follower {
     state: State,
     watchers: Watchers,
     announced: HashSet<String>,
+    /// Where each turn's first line starts (review.md B.7), in turn order.
+    turn_starts: Vec<TurnStart>,
+}
+
+/// Where a turn starts in the log: its first line's byte offset and how many lines came
+/// before it (the `seq` an adapter resumed there continues from).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TurnStart {
+    /// The turn.
+    pub turn: u32,
+    /// The byte offset of its first line.
+    pub offset: u64,
+    /// The lines before it.
+    pub lines: u64,
+}
+
+/// One turn read again from the log: its events and the bytes read to get them.
+#[derive(Debug, Default)]
+pub struct Reread {
+    /// The turn's events, as a reading from line 1 gives them.
+    pub events: Vec<Event>,
+    /// The bytes read.
+    pub read: u64,
 }
 
 impl Follower {
@@ -93,6 +116,7 @@ impl Follower {
             state: State::default(),
             watchers: Watchers::with_rules(&dirs.app),
             announced: HashSet::new(),
+            turn_starts: Vec::new(),
             session,
         };
         if options.tail {
@@ -110,10 +134,12 @@ impl Follower {
             return;
         };
         let end = (offset as usize).min(bytes.len());
-        let events: Vec<Event> = bytes[..end]
-            .split_inclusive(|b| *b == b'\n')
-            .flat_map(|line| self.adapter.feed(line))
-            .collect();
+        let mut at = 0;
+        let mut events: Vec<Event> = Vec::new();
+        for line in bytes[..end].split_inclusive(|b| *b == b'\n') {
+            events.extend(self.feed(line, at));
+            at += line.len() as u64;
+        }
         let cwd = self.adapter.meta().cwd.clone();
         let findings = self.watchers.feed(&events, cwd.as_deref());
         let events = [events, findings].concat();
@@ -127,10 +153,13 @@ impl Follower {
         let lines = self.read_lines(&mut batch);
         batch.replay = self.replaying;
         let title = self.adapter.meta().title.clone();
-        let mut events: Vec<Event> = lines
-            .iter()
-            .flat_map(|line| self.adapter.feed(line))
-            .collect();
+        let size: u64 = lines.iter().map(|l| l.len() as u64).sum();
+        let mut at = self.tailer.offset.saturating_sub(size);
+        let mut events: Vec<Event> = Vec::new();
+        for line in &lines {
+            events.extend(self.feed(line, at));
+            at += line.len() as u64;
+        }
         let cwd = self.adapter.meta().cwd.clone();
         events.extend(self.watchers.feed(&events, cwd.as_deref()));
         if !self.tailer.more {
@@ -157,6 +186,78 @@ impl Follower {
         }
         batch.events = events;
         batch
+    }
+
+    /// Feed one line that starts at byte `at`, remembering where a new turn starts.
+    fn feed(&mut self, line: &[u8], at: u64) -> Vec<Event> {
+        let (turns, lines) = (self.adapter.meta().turns, self.adapter.lines_seen());
+        let events = self.adapter.feed(line);
+        let turn = self.adapter.meta().turns;
+        if turn > turns {
+            self.turn_starts.push(TurnStart {
+                turn,
+                offset: at,
+                lines,
+            });
+        }
+        events
+    }
+
+    /// Where `turn` starts in the log; turn 0 (before the first prompt) starts at 0.
+    pub fn turn_start(&self, turn: u32) -> Option<TurnStart> {
+        if turn == 0 {
+            return Some(TurnStart {
+                turn: 0,
+                offset: 0,
+                lines: 0,
+            });
+        }
+        let i = self
+            .turn_starts
+            .binary_search_by_key(&turn, |t| t.turn)
+            .ok()?;
+        Some(self.turn_starts[i])
+    }
+
+    /// Read `turn` again from the log, from where it starts to where the next one does
+    /// (history on demand for a turn no longer kept; review.md B.7). Empty when the turn
+    /// was never seen.
+    pub fn reread_turn(&self, turn: u32) -> Reread {
+        use std::io::{BufRead, Seek};
+        let mut out = Reread::default();
+        let Some(start) = self.turn_start(turn) else {
+            return out;
+        };
+        let Ok(mut file) = std::fs::File::open(&self.session.path) else {
+            return out;
+        };
+        if file.seek(std::io::SeekFrom::Start(start.offset)).is_err() {
+            return out;
+        }
+        let end = self.turn_start(turn + 1).map(|t| t.offset);
+        let mut reader = std::io::BufReader::new(file);
+        // the turn's prompt is the first line: the adapter counts it as `turn`
+        let mut adapter = ClaudeAdapter::resume(turn.saturating_sub(1), start.lines);
+        let mut line = Vec::new();
+        loop {
+            if end.is_some_and(|end| start.offset + out.read >= end) {
+                break;
+            }
+            line.clear();
+            match reader.read_until(b'\n', &mut line) {
+                Ok(n) if n > 0 && line.ends_with(b"\n") => out.read += n as u64,
+                _ => break,
+            }
+            for e in adapter.feed(&line) {
+                if e.turn == turn {
+                    out.events.push(e);
+                }
+            }
+            if adapter.meta().turns > turn {
+                break;
+            }
+        }
+        out
     }
 
     /// The permission prompt is open: if the newest pending Bash call is risky, say so
@@ -206,6 +307,7 @@ impl Follower {
 
     fn restart(&mut self) {
         self.adapter = ClaudeAdapter::new();
+        self.turn_starts.clear();
         self.history.clear();
         self.state = State::default();
         let rules = self.watchers.risk.rules.take();

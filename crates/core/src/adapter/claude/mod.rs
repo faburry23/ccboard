@@ -104,6 +104,21 @@ impl ClaudeAdapter {
         Self::default()
     }
 
+    /// An adapter that goes on from the start of a turn in the middle of a log: `turns`
+    /// turns and `lines` lines came before, so turn numbers and `seq` match the ones a
+    /// reading from line 1 gives (review.md B.7: history from a remembered offset).
+    pub fn resume(turns: u32, lines: u64) -> Self {
+        let mut a = Self::default();
+        a.meta.turns = turns;
+        a.lines = lines;
+        a
+    }
+
+    /// Log lines seen so far, malformed ones included.
+    pub fn lines_seen(&self) -> u64 {
+        self.lines
+    }
+
     /// An adapter that remembers at most `max` pending and `max` answered call ids
     /// (10,000 by default).
     pub fn with_max_ids(max: usize) -> Self {

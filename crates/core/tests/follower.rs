@@ -340,3 +340,36 @@ fn skipped_counts_reach_the_caller() {
     drain(&mut f);
     assert!(f.adapter().skipped().total() > 0);
 }
+
+#[test]
+fn a_turn_is_read_again_from_where_it_starts() {
+    // review.md B.7: the follower remembers where each turn starts; reading one turn
+    // again gives exactly the events a reading from line 1 gives, and reads only it
+    let s = setup();
+    let path = s.tmp.join("three.jsonl");
+    // three copies of the fixture, with their own call ids (a result pairs once)
+    let fixture = std::fs::read_to_string(fixtures().join("mixed.jsonl")).unwrap();
+    let copies: String = (0..3)
+        .map(|k| fixture.replace("toolu_", &format!("toolu_{k}_")))
+        .collect();
+    std::fs::write(&path, &copies).unwrap();
+    let size = copies.len() as u64;
+    let mut f = Follower::new(session_at(path.clone()), &s.dirs, Options::default());
+    drain(&mut f);
+    let all = direct(&path);
+    let turns = f.adapter().meta().turns;
+    assert!(turns >= 6);
+    for turn in 0..=turns {
+        let want: Vec<Event> = all.iter().filter(|e| e.turn == turn).cloned().collect();
+        let got = f.reread_turn(turn);
+        assert_eq!(got.events, want, "turn {turn}");
+    }
+    let first = f.reread_turn(1);
+    assert!(!first.events.is_empty());
+    assert!(first.read < size / 3, "{} of {size} bytes", first.read);
+    assert!(f.reread_turn(turns + 1).events.is_empty());
+    // a follower that started at the end knows the turns before it too
+    let mut tail = Follower::new(session_at(path.clone()), &s.dirs, Options { tail: true });
+    drain(&mut tail);
+    assert_eq!(tail.reread_turn(2).events, f.reread_turn(2).events);
+}

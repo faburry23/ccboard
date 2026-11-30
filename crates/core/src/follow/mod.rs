@@ -8,6 +8,6 @@ pub mod tailer;
 pub mod wake;
 pub mod watch;
 
-pub use follower::{Batch, Follower, Options};
+pub use follower::{Batch, Follower, Options, Reread, TurnStart};
 pub use locator::{Locator, Session, Source, Target};
 pub use status::{LiveState, LiveStatus};

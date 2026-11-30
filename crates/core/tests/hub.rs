@@ -315,6 +315,53 @@ fn a_big_history_comes_in_chunks_under_a_megabyte() {
 }
 
 #[test]
+fn history_of_a_turn_no_longer_kept_reads_it_from_the_log() {
+    // review.md B.7: turn 1 is older than the follower keeps; it is read again from
+    // where it starts, with the same turn and seq as a reading from line 1
+    use ccboard_core::follow::follower::HISTORY_MAX;
+    let s = setup();
+    let path = s.logs().join("long.jsonl");
+    let prompt =
+        |text: String| json!({"type": "user", "message": {"role": "user", "content": text}});
+    let answer = json!({"type": "assistant", "message": {"content": [{"type": "text", "text": "first answer"}]}});
+    let mut data = format!("{}\n{answer}\n", prompt("first".into()));
+    for i in 0..HISTORY_MAX + 50 {
+        data.push_str(&format!("{}\n", prompt(format!("p{i}"))));
+    }
+    std::fs::write(&path, data).unwrap();
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    drain(&rx);
+    hub.receive(
+        id,
+        &json!({"type": "history", "sub": "main", "turn": 1}).to_string(),
+    );
+    let frames = drain(&rx);
+    let events: Vec<&Value> = frames
+        .iter()
+        .flat_map(|f| f["events"].as_array().unwrap())
+        .collect();
+    assert_eq!(events.len(), 2, "{events:?}");
+    assert!(events.iter().all(|e| e["turn"] == 1));
+    assert_eq!(events[0]["seq"], 1);
+    assert_eq!(events[0]["text"], "first");
+    assert_eq!(events[1]["seq"], 2);
+    // and one far in the middle
+    hub.receive(
+        id,
+        &json!({"type": "history", "sub": "main", "turn": 101}).to_string(),
+    );
+    let frames = drain(&rx);
+    let e = &frames[0]["events"][0];
+    assert_eq!(
+        (e["turn"].as_u64(), e["seq"].as_u64()),
+        (Some(101), Some(102))
+    );
+    assert_eq!(e["text"], "p99");
+}
+
+#[test]
 fn live_events_and_deltas() {
     let s = setup();
     let log = s.log("mixed.jsonl", "s1");
