@@ -26,7 +26,10 @@ coding the first unticked step.
 
 ## Session start
 1. `git status` and `git log -3 --oneline`.
-2. Read `TODO.md`. Find the first unticked step in `PLAN.md` section 14.
+2. Read `TODO.md`. While `review.md` has an unticked item in its section B, that item comes
+   first, in the order written there (the lead's review of 2026-11-30; each item says where,
+   why, how, test and done when). Otherwise, find the first unticked step in `PLAN.md`
+   section 14.
 3. Say in one line which step you are starting. Do that step and only that step.
 
 ## Rules that are never broken
@@ -48,6 +51,9 @@ coding the first unticked step.
   a real log differs from `docs/LOG_FORMAT.md`, or you need something only the owner
   has. Report the exact command and the exact error.
 - **No fixed sleeps in tests.** Wait on conditions with a timeout.
+- **A test never depends on the clock or on a file's mtime.** Set every time explicitly
+  (`set_mtime`, a `now` parameter). `fs::copy` keeps a fixture's mtime on macOS, and a test
+  that read it as "recent" passed for a day and then failed for good (review.md, section A).
 - **No new dependencies** outside `PLAN.md` section 4 without a Decisions-log line.
 
 ## Environment (checked 2026-11-28 on the owner's Mac)

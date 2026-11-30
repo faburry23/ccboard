@@ -6,9 +6,10 @@
 - Section A says what the review fixed (read those diffs first: a calendar-dependent test
   that made `make test` red, the tray following replays, `query` refused for the dev pane, a
   board memory leak, a stale state word, user panes without an edge, SECURITY.md's table).
-- [ ] Section B is the work, in order, one commit each: B.1 settings without recording,
-  B.2 the errors slice as a keyed list (the audit gap below), B.3 keyboard resize minimum
-  (the 9.3 gap below), B.4–B.6 the three "big log" costs, B.7–B.12 small ones.
+- [ ] Section B is the work, in order, one commit each: B.1 the debug log (`CCBOARD_DEBUG=1`,
+  promised by the plan, never built), B.2 settings without recording, B.3 the errors slice as
+  a keyed list (the audit gap below), B.4 keyboard resize minimum (the 9.3 gap below),
+  B.5–B.7 the three "big log" costs, B.8–B.13 small ones.
 
 ## Waiting for the owner (nothing here blocks the next phase; keep working)
 - [ ] PLAN 3.7: the server's numbers are in docs/MEASURE.md (0.2 % CPU, 15 MB while Claude
@@ -68,7 +69,7 @@
   entries by index. Now capped like calls and diffs, keyed by its number in the session.
 - [ ] Core: the errors slice is sent whole ("set") on every new entry, so a session with
   thousands of failed commands sends ever-larger frames (found 2026-11-29: 5,000 findings
-  through `State` took 59 s in a test). Make it a keyed list like calls (review.md B.2 has
+  through `State` took 59 s in a test). Make it a keyed list like calls (review.md B.3 has
   the design).
 - [x] Core: an inferred status (no live file) has no `since`, so the strip shows no time.
   Now the log's modification time when the state began.
@@ -81,7 +82,7 @@
   setting ignored. Needs a new turn before that check.
 
 - [ ] Keyboard resize (9.3) keeps shares between 0.1 and 0.9 but not the 120 × 80 px minimum a
-  divider drag keeps: in Chrome a pane went down to 80 px wide (found 2026-11-30; review.md B.3).
+  divider drag keeps: in Chrome a pane went down to 80 px wide (found 2026-11-30; review.md B.4).
 - [x] Test gap (found by the review 2026-11-30, fixed): `retention_removes_only_what_it_should`
   read a fixture copy's mtime (kept by `fs::copy` on macOS) as its age and failed once the
   fixtures were a day old. Tests never depend on a file's mtime or the calendar from here on.
