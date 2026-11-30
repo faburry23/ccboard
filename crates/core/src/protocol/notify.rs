@@ -20,6 +20,8 @@ pub enum Kind {
     Finished,
     /// The watchers found a dangerous command or a secret.
     Finding,
+    /// Claude has been waiting for you for a while (phase 9.2a, `notify.idle_minutes`).
+    Idle,
 }
 
 impl Kind {
@@ -30,6 +32,7 @@ impl Kind {
             Kind::Question => "question",
             Kind::Finished => "finished",
             Kind::Finding => "finding",
+            Kind::Idle => "idle",
         }
     }
 
@@ -40,9 +43,14 @@ impl Kind {
             Kind::Question => "notify.question",
             Kind::Finished => "notify.finished",
             Kind::Finding => "notify.finding",
+            // a number of minutes, 0 for off: the hub reads it before asking
+            Kind::Idle => IDLE_MINUTES,
         }
     }
 }
+
+/// The idle reminder's setting: minutes, 0 (the default) for off.
+pub const IDLE_MINUTES: &str = "notify.idle_minutes";
 
 /// One notification: what kind, its two lines, and the turn it is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -154,6 +162,37 @@ impl Notifier {
             }
             _ => None,
         }
+    }
+
+    /// The idle reminder (phase 9.2a): once the state has been your turn, needs approval
+    /// or needs input for at least `minutes` (since `since`, in ms since 1970, compared
+    /// with `now_ms`), one notice, once per `since`. Never while working; never with
+    /// `minutes` 0.
+    pub fn idle(
+        &mut self,
+        state: LiveState,
+        since: Option<i64>,
+        now_ms: i64,
+        minutes: u64,
+        turn: u32,
+    ) -> Option<Notice> {
+        let word = match state {
+            LiveState::YourTurn => "Your turn",
+            LiveState::NeedsApproval => "Needs approval",
+            LiveState::NeedsInput => "Needs input",
+            LiveState::Working | LiveState::NotRunning => return None,
+        };
+        let since = since?;
+        let waited = now_ms.saturating_sub(since) / 60_000;
+        if minutes == 0 || waited < minutes as i64 || !self.once(format!("idle:{since}")) {
+            return None;
+        }
+        Some(notice(
+            Kind::Idle,
+            "Claude is waiting for you",
+            &format!("{word} for {waited} min"),
+            turn,
+        ))
     }
 
     /// New events: danger and secret findings, once per call and kind. The "awaiting your
@@ -345,6 +384,41 @@ mod tests {
         assert!(n.events(&[result("c8")]).is_empty());
         let late = finding(FindingKind::Danger, FindingLevel::Danger, "rm -rf", "c8");
         assert_eq!(n.events(&[late]).len(), 1);
+    }
+
+    #[test]
+    fn the_idle_reminder_comes_once_per_wait() {
+        // phase 9.2a: nothing before the limit, once after, not again for the same wait,
+        // again for a new one; never while working; never when off
+        let mut n = Notifier::default();
+        let at = 1_700_000_000_000_i64;
+        let min = 60_000;
+        let idle = |n: &mut Notifier, state, since, now, minutes| {
+            n.idle(state, Some(since), now, minutes, 3)
+        };
+        assert!(idle(&mut n, LiveState::YourTurn, at, at + 9 * min, 10).is_none());
+        let got = idle(&mut n, LiveState::YourTurn, at, at + 10 * min, 10).unwrap();
+        assert_eq!(
+            (got.kind, got.title.as_str(), got.body.as_str()),
+            (
+                Kind::Idle,
+                "Claude is waiting for you",
+                "Your turn for 10 min"
+            )
+        );
+        assert!(idle(&mut n, LiveState::YourTurn, at, at + 30 * min, 10).is_none());
+        let later = at + 60 * min;
+        let again = idle(
+            &mut n,
+            LiveState::NeedsApproval,
+            later,
+            later + 12 * min,
+            10,
+        );
+        assert_eq!(again.unwrap().body, "Needs approval for 12 min");
+        assert!(idle(&mut n, LiveState::Working, at - min, later, 10).is_none());
+        assert!(idle(&mut n, LiveState::NeedsInput, at + min, later, 0).is_none());
+        assert!(n.idle(LiveState::YourTurn, None, later, 1, 3).is_none());
     }
 
     #[test]

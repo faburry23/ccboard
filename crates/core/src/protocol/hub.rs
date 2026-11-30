@@ -1006,6 +1006,16 @@ impl Inner {
     fn send_status(&mut self, key: &str, now: Instant) {
         let shell = self.cfg.shell.clone();
         let tray = self.tray_owner();
+        // the idle reminder's setting, read on the 5 s heartbeat only (phase 9.2a)
+        let heartbeat = self.entries.get(key).is_some_and(|e| {
+            e.status_sent
+                .is_none_or(|t| now.duration_since(t) >= STATUS_EVERY)
+        });
+        let idle_minutes = if heartbeat {
+            self.setting_u64(super::notify::IDLE_MINUTES)
+        } else {
+            0
+        };
         let Some(entry) = self.entries.get_mut(key) else {
             return;
         };
@@ -1020,6 +1030,8 @@ impl Inner {
             since: live.since,
             doing: f.doing(),
         };
+        let call = f.waiting_on();
+        let turn = f.adapter().meta().turns;
         let changed = entry.last_status.as_ref() != Some(&frame);
         let due = entry
             .status_sent
@@ -1033,16 +1045,29 @@ impl Inner {
             if tray.as_deref() == Some(key) {
                 shell.set_tray_state(live.state);
             }
-            let call = f.waiting_on();
-            let turn = f.adapter().meta().turns;
             if let Some(n) = Self::notifier(entry) {
                 notices.extend(n.status(live.state, call.as_deref(), live.since, turn));
+            }
+        }
+        if idle_minutes > 0 {
+            let now_ms = (crate::paths::now_secs() * 1000.0) as i64;
+            if let Some(n) = Self::notifier(entry) {
+                notices.extend(n.idle(live.state, live.since, now_ms, idle_minutes, turn));
             }
         }
         entry.last_status = Some(frame.clone());
         entry.status_sent = Some(now);
         self.broadcast(key, None, |sub| with_sub(frame.clone(), sub));
         self.notify(key, notices);
+    }
+
+    /// A whole-number setting, 0 when unset or not a number.
+    fn setting_u64(&self, key: &str) -> u64 {
+        self.db
+            .as_ref()
+            .and_then(|c| crate::store::settings::get_all(c).ok())
+            .and_then(|s| s.get(key).and_then(Value::as_f64))
+            .map_or(0, |v| v.max(0.0) as u64)
     }
 
     /// The live entry whose log changed last: the only one that moves the tray, so two
@@ -1107,7 +1132,7 @@ impl Inner {
                         super::notify::Kind::Approval => "needs_approval".into(),
                         super::notify::Kind::Question => "needs_input".into(),
                         super::notify::Kind::Finished => "your_turn".into(),
-                        super::notify::Kind::Finding => {
+                        super::notify::Kind::Finding | super::notify::Kind::Idle => {
                             state.clone().unwrap_or_else(|| "working".into())
                         }
                     },
@@ -1115,7 +1140,9 @@ impl Inner {
                     url: url.to_string(),
                 });
             }
-            if settings.get(n.kind.setting()) == Some(&Value::Bool(false)) {
+            if n.kind != super::notify::Kind::Idle
+                && settings.get(n.kind.setting()) == Some(&Value::Bool(false))
+            {
                 continue;
             }
             self.cfg

@@ -64,8 +64,8 @@ written.
 ## What it sends
 
 - Only when you set a webhook URL in the settings (`webhook_url`): the server posts
-  `{"event", "session", "turn", "state", "kind"}` to it for the four notification events
-  (approval, question, finished, finding). Nothing else of the session; the session field
+  `{"event", "session", "turn", "state", "kind"}` to it for the notification events
+  (approval, question, finished, finding, idle). Nothing else of the session; the session field
   is the session's id. The posts come from the server (`ccboard-serve`), never from the
   core.
 
