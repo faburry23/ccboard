@@ -326,7 +326,7 @@ numbers there.
 - [x] `hub.rs` `subscribe` → `locate` catches up on a whole log under the hub lock (by
   design: PLAN 1.5's 2 s budget). B.6 and B.7 are the two places where that lock is held
   longer than the budget; after them, measure `make measure` with a 200 MB log once.
-- [ ] `state/questions.rs` (found while doing B.3): `risks` holds every danger finding whose
+- [x] `state/questions.rs` (found while doing B.3): `risks` holds every danger finding whose
   call has no result yet, uncapped, and the slice is sent whole (`set`) on each change. A
   result or the next prompt clears them, so in a real log it stays small; but 5,000 danger
   findings for calls that never finish took 41 s through `State` (that, not the errors
