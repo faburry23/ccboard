@@ -120,3 +120,15 @@ test("the bar's zoom button zooms and focuses the leaf, and goes back (review B.
   act(() => void fireEvent.click(screen.getByLabelText("every pane")));
   expect(useUi.getState().zoomed).toBeNull();
 });
+
+test("✕ closes the page and empties the address (review B.15b)", () => {
+  window.history.replaceState(null, "", "/?app=1");
+  const sent = board(FULL, { url: "https://example.com/" });
+  expect(pages(sent).slice(-1)[0]).toBe("show");
+  act(() => void fireEvent.click(screen.getByLabelText("close page")));
+  expect(pages(sent).slice(-1)[0]).toBe("close");
+  const box = screen.getByLabelText("address") as HTMLInputElement;
+  expect(box.value).toBe("");
+  expect(document.activeElement).toBe(box);
+  expect(useUi.getState().tree).toEqual({ view: "page", args: {} });
+});

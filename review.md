@@ -354,7 +354,7 @@ Found by the owner while checking 4.3 in the built app. A YouTube page plays, bu
   9.1 exists) says: "a click inside the page sends your keys to the page; use the pane's
   bar or its title". Test: `page.test.tsx` the zoom button toggles zoom and focuses the
   leaf. **Done when** the owner zooms and un-zooms the page pane without the title row.
-- [ ] **b. No way to clear the page.** Once an address is set it stays (it is saved in the
+- [x] **b. No way to clear the page.** Once an address is set it stays (it is saved in the
   leaf's `args`). Add a "✕" button in the bar that clears `args.url` (the webview closes:
   `useNativePage` sends `close` when `url` is empty) and focuses the address field. Also
   check with the owner that the address field is visible while zoomed (it is board HTML

@@ -136,6 +136,7 @@ function Full(props: PaneProps) {
   const [earlier, setEarlier] = useState<string[]>([]);
   const [reloads, setReloads] = useState(0);
   const slot = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const id = useNativePage(api, slot, app ? url : "", props.visible);
   useEffect(() => setDraft(url), [url]);
   const go = (to: string) => {
@@ -158,6 +159,16 @@ function Full(props: PaneProps) {
     if (!prev) return;
     setEarlier((e) => e.slice(0, -1));
     props.setArgs({ ...props.args, url: prev });
+  };
+  // review B.15b: the page goes (its webview closes), the field is ready for a new one
+  const clear = () => {
+    if (url) setEarlier((e) => [...e.slice(-49), url]);
+    const rest = { ...props.args };
+    delete rest.url;
+    props.setArgs(rest);
+    setDraft("");
+    setWrong(false);
+    field.current?.focus();
   };
   const reload = () => {
     if (app)
@@ -186,6 +197,7 @@ function Full(props: PaneProps) {
           ⟳
         </button>
         <input
+          ref={field}
           aria-label="address"
           value={draft}
           placeholder="an address: https://www.youtube.com/embed/…"
@@ -196,6 +208,15 @@ function Full(props: PaneProps) {
           }}
           onKeyDown={(e) => e.stopPropagation()} // typing is not board keys
         />
+        <button
+          type="button"
+          onClick={clear}
+          disabled={!url}
+          aria-label="close page"
+          title="close the page"
+        >
+          ✕
+        </button>
         <button
           type="button"
           onClick={props.toggleZoom}
