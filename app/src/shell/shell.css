@@ -1043,3 +1043,25 @@ a {
   padding: 2px 8px 2px 0;
   text-align: left;
 }
+
+/* The search screen (phase 9.3a). */
+.search-bar {
+  margin-bottom: 8px;
+}
+.search-bar input {
+  width: 40ch;
+}
+.search-hits td {
+  padding: 1px 10px 1px 0;
+  white-space: nowrap;
+}
+.search-hits td:last-child {
+  white-space: normal;
+}
+.search-hits tr.selected {
+  background: var(--panel-2);
+}
+.search-hits mark {
+  background: var(--accent);
+  color: var(--bg);
+}

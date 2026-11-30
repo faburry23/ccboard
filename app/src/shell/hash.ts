@@ -1,6 +1,6 @@
 // The board's actions by the address's #fragment (PLAN 9.1): the desktop app's tray and
 // menu bar act through `location.hash`, never through Tauri IPC (section 4.1).
-//   #screen/<help|settings|sessions|export>   a screen (#screen/help/<section> scrolls)
+//   #screen/<help|settings|sessions|export|search>   a screen (#screen/help/<s> scrolls)
 //   #key/<id>                                  a board key by its id (zoom, pane_menu…)
 //   #layout/<preset>                           a preset layout
 //   #theme/<system|dark|light>, #density/<comfortable|compact>
@@ -16,7 +16,7 @@ export type HashAction =
   | { kind: "theme"; value: "system" | "dark" | "light" }
   | { kind: "density"; value: "comfortable" | "compact" };
 
-const SCREENS: Screen[] = ["help", "settings", "sessions", "export"];
+const SCREENS: Screen[] = ["help", "settings", "sessions", "export", "search"];
 const THEMES = ["system", "dark", "light"] as const;
 const DENSITIES = ["comfortable", "compact"] as const;
 

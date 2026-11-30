@@ -27,6 +27,7 @@ pub fn items() -> Vec<(&'static str, String, String)> {
         ("ccboard", "Settings…".into(), "#screen/settings".into()),
         ("File", "Export…".into(), "#screen/export".into()),
         ("File", "Sessions…".into(), "#screen/sessions".into()),
+        ("File", "Search…".into(), "#screen/search".into()),
         ("View", "Zoom pane".into(), "#key/zoom".into()),
         ("View", "Pane menu…".into(), "#key/pane_menu".into()),
         ("View", "Follow all".into(), "#key/follow".into()),

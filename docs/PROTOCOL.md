@@ -59,7 +59,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `layouts_list` / `layout_get` / `layout_put` / `layout_delete` | `name?`, `tree?` | |
 | `settings_get` / `settings_put` | `values?` | includes changed keys |
 | `sessions` | `query?` | archived sessions |
-| `search` | `query`, `limit` | full-text search |
+| `search` | `query`, `kind?`, `limit` | full-text search; `kind`: `prompts`, `commands`, `files`, `answers` or `notes`; an empty `query` with a `kind` lists that kind's newest entries |
 | `project_files` | `sub` | the files of the session's project folder (files pane) |
 | `file_read` | `sub`, `path` | one project file's text, inside the project folder only (files pane) |
 | `file_change` | `sub`, `session`, `call_id`, `path` | one change from an archived session (a history row's diff) |

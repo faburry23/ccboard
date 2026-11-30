@@ -218,3 +218,86 @@ test("export: asks the server, then downloads the file in the browser", () => {
   expect(clicks).toHaveBeenCalledTimes(1);
   expect(urls.length).toBe(1);
 });
+
+const HIT = {
+  started: "2026-11-24T10:00:01Z",
+  session_id: "abc123456",
+  project: "/Users/dev/demo",
+  turn: 2,
+  kind: "commands",
+  line: "python -m pytest -q",
+};
+
+test("search: S opens it; a reply renders rows with the words marked (phase 9.3a)", () => {
+  const { t, sent } = board();
+  key("S");
+  expect(screen.getByRole("dialog", { name: "Search" })).toBeTruthy();
+  expect(sent.some((f) => f.type === "search")).toBe(false); // nothing asked yet
+  fireEvent.change(screen.getByLabelText("search words"), {
+    target: { value: "pytest" },
+  });
+  expect(sent.filter((f) => f.type === "search").pop()).toEqual({
+    type: "search",
+    query: "pytest",
+    limit: 50,
+  });
+  act(() => t.push({ type: "search", hits: [HIT] }));
+  const rows = document.querySelectorAll(".search-hits tbody tr");
+  expect(rows.length).toBe(1);
+  expect(rows[0].textContent).toBe(
+    "2026-11-24demoabc123452commandspython -m pytest -q",
+  );
+  expect(rows[0].querySelector("mark")?.textContent).toBe("pytest");
+});
+
+test("search: the prompt library is a kind with no words", () => {
+  const { sent } = board();
+  key("S");
+  fireEvent.change(screen.getByLabelText("search kind"), {
+    target: { value: "prompts" },
+  });
+  expect(sent.filter((f) => f.type === "search").pop()).toEqual({
+    type: "search",
+    kind: "prompts",
+    limit: 50,
+  });
+});
+
+test("search: Enter on a hit replays its session, then selects its turn once the session arrives", () => {
+  const { t, sent } = board();
+  key("S");
+  fireEvent.change(screen.getByLabelText("search words"), {
+    target: { value: "pytest" },
+  });
+  act(() => t.push({ type: "search", hits: [HIT] }));
+  act(
+    () =>
+      void fireEvent.keyDown(screen.getByLabelText("search words"), {
+        key: "Enter",
+      }),
+  );
+  expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
+  expect(sent.filter((f) => f.type === "replay").pop()).toEqual({
+    type: "replay",
+    sub: "main",
+    session: "abc123456",
+    speed: 0,
+  });
+  expect(sent.some((f) => f.type === "select")).toBe(false); // not before the session
+  act(() =>
+    t.push({
+      type: "session",
+      sub: "main",
+      session: { id: "abc123456", path: "abc123456.jsonl" },
+      meta: {},
+      switched: true,
+    } as ServerFrame),
+  );
+  expect(sent.filter((f) => f.type === "select").pop()).toEqual({
+    type: "select",
+    sub: "main",
+    turn: 2,
+    src: "search",
+  });
+  expect(useBoard.getState().selection?.turn).toBe(2);
+});

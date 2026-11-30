@@ -20,6 +20,7 @@ import { useUi } from "../store/ui";
 import { inApp, liveSubscribe } from "../transport/live";
 import { useBoardApi } from "./context";
 import { Help } from "./Help";
+import { Search } from "./Search";
 
 /** PLAN section 12: the settings and their defaults. */
 export const DEFAULTS: Record<string, unknown> = {
@@ -483,6 +484,7 @@ const TITLES = {
   sessions: "Sessions",
   export: "Export",
   help: "Help",
+  search: "Search",
 };
 
 /** The open screen, over the board. */
@@ -498,6 +500,8 @@ export function Screens() {
         <Export />
       ) : screen === "help" ? (
         <Help />
+      ) : screen === "search" ? (
+        <Search />
       ) : null,
     [screen],
   );

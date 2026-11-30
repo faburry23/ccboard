@@ -13,6 +13,17 @@ limit), and the keys.
 to replay it on the board at a speed you choose; {key:replay_pause} pauses and resumes; the
 bar's "back to live" returns to the live session.
 
+## Search
+
+{key:search}: search every session ccboard recorded: your prompts, the commands, the files,
+Claude's answers and your notes. Type words (or a regular expression) and pick a kind if
+you want only one. Enter or a click on a hit opens that session as a replay with the hit's
+turn selected, so every pane shows it; the replay bar's "back to live" returns. `y` on a
+hit copies its line; "more" shows the next fifty.
+
+**The prompt library** is this screen with the kind "prompts" and no words: your newest
+prompts first, from every session, ready to copy.
+
 ## Export
 
 {key:export}: the session as Markdown, HTML, JSON or a review, with secrets redacted
@@ -21,7 +32,7 @@ browser tab downloads the file.
 
 ## The menu bar (desktop app)
 
-ccboard (About, Settings…, Quit), File (Export…, Sessions…, Close Window), Edit, View (Zoom
+ccboard (About, Settings…, Quit), File (Export…, Sessions…, Search…, Close Window), Edit, View (Zoom
 pane, Pane menu…, Layouts, Follow all, Theme, Density), Window and Help (ccboard Help,
 Keys, Open data folder, Open debug log). Every item does what its key does.
 

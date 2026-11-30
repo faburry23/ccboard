@@ -69,6 +69,8 @@ export interface BoardState {
   layouts: string[];
   /** The archived sessions (reply to `sessions`). */
   sessions: unknown[];
+  /** The newest reply to `search` (the search screen, phase 9.3a). */
+  searchHits: unknown[];
   /** The newest export (reply to `export`), waiting to be saved. */
   exported: {
     session: string;
@@ -142,6 +144,7 @@ export const initialState = (): BoardState => ({
   project: null,
   file: null,
   sessions: [],
+  searchHits: [],
   exported: null,
   replaying: null,
   layout: null,

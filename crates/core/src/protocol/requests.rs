@@ -128,11 +128,15 @@ impl Inner {
             ClientFrame::Sessions { query } => ServerFrame::Sessions {
                 rows: value(&sessions(self.db.as_ref()?, query.as_deref(), 500).logged()?),
             },
-            ClientFrame::Search { query, limit } => {
-                let opts = SearchOptions {
+            ClientFrame::Search { query, kind, limit } => {
+                let mut opts = SearchOptions {
                     limit: limit.unwrap_or(50).min(500),
                     ..SearchOptions::default()
                 };
+                if let Some(kind) = kind {
+                    // an unknown kind finds nothing rather than everything
+                    opts.kinds = vec![kind];
+                }
                 ServerFrame::Search {
                     hits: value(&search(self.db.as_ref()?, &query, &opts).logged()?),
                 }

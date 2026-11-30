@@ -163,10 +163,15 @@ pub enum ClientFrame {
         #[serde(default)]
         query: Option<String>,
     },
-    /// Full-text search.
+    /// Full-text search; with an empty query and a kind, the newest entries of that kind
+    /// (phase 9.3a: the prompt library is `kind: "prompts"` with no query).
     Search {
-        /// Words or a regular expression.
+        /// Words or a regular expression ("" with a kind: the newest).
+        #[serde(default)]
         query: String,
+        /// `prompts`, `commands`, `files`, `answers` or `notes`; absent: all.
+        #[serde(default)]
+        kind: Option<String>,
         /// At most this many hits.
         #[serde(default)]
         limit: Option<usize>,

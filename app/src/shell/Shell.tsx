@@ -149,6 +149,7 @@ export function boardKey(
     case "sessions":
     case "export":
     case "help":
+    case "search":
       useUi.setState({
         screen: ui.screen === action ? null : action,
         helpAt: null,
@@ -380,6 +381,19 @@ export function Shell({
       window.removeEventListener("hashchange", onHash);
     };
   }, [api]);
+  // a search hit opened: once its replay's session is on the board, select the turn so
+  // every pane lands there (phase 9.3a)
+  const jump = useUi((s) => s.jumpTo);
+  const onBoard = useBoard((s) => s.session?.id);
+  const replayed = useBoard((s) => s.replaying?.session);
+  useEffect(() => {
+    if (!jump || onBoard !== jump.session || replayed !== jump.session) return;
+    useBoard.setState({
+      selection: { turn: jump.turn, src: "search", origin: "here" },
+    });
+    api.send({ type: "select", sub: "main", turn: jump.turn, src: "search" });
+    useUi.setState({ jumpTo: null });
+  }, [jump, onBoard, replayed, api]);
   return (
     <div className="shell">
       <Strip />

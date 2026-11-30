@@ -73,6 +73,7 @@ fn every_client_frame() -> Vec<ClientFrame> {
         },
         ClientFrame::Search {
             query: "pytest".into(),
+            kind: Some("commands".into()),
             limit: Some(10),
         },
         ClientFrame::ProjectFiles { sub: sub() },

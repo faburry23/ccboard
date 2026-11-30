@@ -137,6 +137,42 @@ fn index_and_search_by_kind() {
 }
 
 #[test]
+fn an_empty_query_with_a_kind_lists_the_newest() {
+    // phase 9.3a: the prompt library is the prompts kind with no query; no FTS, newest
+    // session first, then its latest line
+    let s = store();
+    s.add("mixed.jsonl", MIXED);
+    s.add("tasks.jsonl", TASKS);
+    index::ensure(&s.conn, &s.archive).unwrap();
+    let all = search(&s.conn, "", &kinds(&["prompts"])).unwrap();
+    assert!(all.len() >= 3, "{all:?}");
+    assert!(
+        all.iter()
+            .all(|h| h.kind == "prompts" && !h.line.is_empty())
+    );
+    let newest = all.iter().map(|h| h.started.clone()).max().unwrap();
+    assert_eq!(all[0].started, newest);
+    for pair in all.windows(2) {
+        assert!(
+            pair[0].started > pair[1].started
+                || (pair[0].started == pair[1].started && pair[0].turn >= pair[1].turn),
+            "{pair:?}"
+        );
+    }
+    let two = search(
+        &s.conn,
+        "  ",
+        &SearchOptions {
+            limit: 2,
+            ..kinds(&["prompts"])
+        },
+    )
+    .unwrap();
+    assert_eq!(two, all[..2]);
+    assert!(search(&s.conn, "", &kinds(&["nope"])).unwrap().is_empty());
+}
+
+#[test]
 fn a_second_run_does_not_reparse_and_a_grown_archive_is_reindexed() {
     let s = store();
     s.add("mixed.jsonl", MIXED);

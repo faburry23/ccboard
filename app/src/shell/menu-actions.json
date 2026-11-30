@@ -4,6 +4,7 @@
     "#screen/settings",
     "#screen/export",
     "#screen/sessions",
+    "#screen/search",
     "#screen/help",
     "#screen/help/keys",
     "#key/zoom",

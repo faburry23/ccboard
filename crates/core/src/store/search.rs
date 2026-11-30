@@ -130,6 +130,9 @@ pub fn search(
     pattern: &str,
     opts: &SearchOptions,
 ) -> rusqlite::Result<Vec<Hit>> {
+    if pattern.trim().is_empty() {
+        return newest(conn, opts);
+    }
     let regex = pattern.chars().any(|c| REGEX_CHARS.contains(c));
     let source = if regex {
         pattern.to_string()
@@ -208,6 +211,69 @@ pub fn search(
         }
     }
     Ok(hits)
+}
+
+/// With no query: the newest entries of the kinds asked for, newest session first, then
+/// the latest line (phase 9.3a, the prompt library). No FTS: a plain ORDER BY with LIMIT.
+fn newest(conn: &Connection, opts: &SearchOptions) -> rusqlite::Result<Vec<Hit>> {
+    let mut rows = Vec::new();
+    for (kind, table) in KINDS
+        .iter()
+        .filter(|(k, _)| opts.kinds.iter().any(|x| x == k))
+    {
+        let mut where_ = Vec::new();
+        let mut args: Vec<Sql> = Vec::new();
+        session_filters(
+            opts.project.as_deref(),
+            opts.since_days,
+            opts.now,
+            &mut where_,
+            &mut args,
+        );
+        let filter = if where_.is_empty() {
+            String::new()
+        } else {
+            format!("WHERE {}", where_.join(" AND "))
+        };
+        args.push(Sql::Integer(opts.limit as i64));
+        let sql = format!(
+            "SELECT s.started, e.session_id, s.project, e.turn, e.seq, e.text FROM {table} e
+             LEFT JOIN sessions s ON s.id = e.session_id {filter}
+             ORDER BY s.started DESC, e.seq DESC LIMIT ?"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let found = stmt.query_map(params_from_iter(args), |r| {
+            Ok((
+                r.get::<_, Option<String>>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, i64>(3)?,
+                r.get::<_, i64>(4)?,
+                r.get::<_, String>(5)?,
+                kind.to_string(),
+            ))
+        })?;
+        rows.extend(found.collect::<Result<Vec<_>, _>>()?);
+    }
+    rows.sort_by(|a, b| b.0.cmp(&a.0).then(b.4.cmp(&a.4)));
+    rows.truncate(opts.limit);
+    Ok(rows
+        .into_iter()
+        .map(|(started, session_id, project, turn, _, text, kind)| Hit {
+            started,
+            session_id,
+            project,
+            turn,
+            kind,
+            line: text
+                .lines()
+                .find(|l| !l.trim().is_empty())
+                .unwrap_or("")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" "),
+        })
+        .collect())
 }
 
 /// One row of the sessions list.

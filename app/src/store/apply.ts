@@ -181,6 +181,8 @@ export function applyFrame(
         : touched;
     case "sessions":
       return { ...touched, sessions: f.rows };
+    case "search":
+      return { ...touched, searchHits: f.hits };
     case "export":
       return {
         ...touched,
