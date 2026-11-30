@@ -318,7 +318,7 @@ numbers there.
 - [x] `panes.rs` `csp`: `script-src 'self' 'unsafe-inline'` is needed for inline handlers
   in simple panes; say so in `docs/USER_PANES.md` ("what the page may do") so a pane author
   knows inline scripts are allowed and remote ones are not.
-- [ ] `routes.rs` `pane_file` sets `Access-Control-Allow-Origin: *` and needs no token: only
+- [x] `routes.rs` `pane_file` sets `Access-Control-Allow-Origin: *` and needs no token: only
   pane code is ever served there. Add one sentence to `docs/SECURITY.md` and a comment in the
   route: nothing from a session may ever be served under `/panes/`.
 - [ ] `Shell.tsx` `onKey` skips `INPUT`, `TEXTAREA`, `SELECT` but not `contentEditable`

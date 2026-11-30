@@ -172,7 +172,9 @@ async fn pane_file(
         HeaderValue::from_static("nosniff"),
     );
     // the sandboxed page has an opaque origin, so its module scripts are cross-origin
-    // requests: they load only with this (the files are the pane's own code)
+    // requests: they load only with this. It is safe because this route serves the pane's
+    // own files and nothing else, with no token: NOTHING FROM A SESSION MAY EVER BE SERVED
+    // UNDER /panes/ (review.md B.14; docs/SECURITY.md, "What it listens on")
     h.insert(
         header::ACCESS_CONTROL_ALLOW_ORIGIN,
         HeaderValue::from_static("*"),

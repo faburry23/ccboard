@@ -52,7 +52,11 @@ written.
 
 - `127.0.0.1` on a random free port: the local server the board connects to. Every
   WebSocket connection must present a random token created at start. Requests whose
-  `Origin` does not match their `Host` are refused.
+  `Origin` does not match their `Host` are refused. Two paths need no token: `/api/health`
+  (the version) and `/panes/<id>/…`, your installed panes' own files, served with
+  `Access-Control-Allow-Origin: *` because a sandboxed pane loads its scripts from an opaque
+  origin. Nothing from a session is ever served there: a pane gets the session only through
+  the board, inside its sandbox.
 - With `--tailscale` only: `tailscale serve` on top of the local server, so devices on
   your own tailnet can open the board. Requests must carry a Tailscale login, and
   `--allow LOGIN` limits which logins are accepted.
