@@ -337,11 +337,19 @@ Found by the owner while checking 4.3 in the built app. A YouTube page plays, bu
   the webview and the next full view creates a new one and loads the whole page again
   (YouTube takes seconds and runs on the app's main thread for its layout); (2)
   `useNativePage` sends a `show` frame for every ResizeObserver callback while a divider or
-  the window moves, each a main-thread call. **How:** add a `debug!` line per `page` op in
+  the window moves, each a main-thread call; (3) memory: the owner's feeling is that the
+  video "asks for too much memory". The page's own content process holds YouTube (several
+  hundred MB) on an 8 GB M1 Air next to Claude Code and a browser; under memory pressure
+  macOS compresses and swaps and every process stalls, the board included. The other panes'
+  data does not wait on the video (the hub has its own thread, the board its own content
+  process); only the main thread and the memory are shared. Check with Activity Monitor's
+  Memory Pressure graph during a freeze, and note the page process's memory. **How:** add a `debug!` line per `page` op in
   `AppShell::page` with the op and a monotonic time, reproduce with the owner, and read
   which op precedes each freeze. If it is (1), keep the webview across the tile/full switch
   (hide it in tile mode instead of closing it; close only when the leaf is hidden or gone,
   which is what PLAN 3.5 asks). If it is (2), coalesce `show` to one per animation frame.
+  If it is (3), nothing in ccboard can make the page smaller; say so in help (a video pane
+  costs what a browser tab costs) and make sure it is unloaded whenever it is not shown.
   **Done when** zooming the page pane in and out three times while a video plays freezes
   nothing for more than a frame or two.
 - [ ] **d. YouTube's `/embed/` addresses fail** with "video player configuration error"
