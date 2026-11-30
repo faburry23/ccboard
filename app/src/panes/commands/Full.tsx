@@ -6,7 +6,13 @@ import { useCallback, useMemo, useState } from "react";
 
 import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
+import { firstChanged, openInEditor } from "../../lib/editor";
+import { notify } from "../../lib/notice";
 import { usePaneKey } from "../../lib/paneKeys";
+import { useBoardApi } from "../../shell/context";
+import { entries } from "../../store/slices";
+import { useBoard } from "../../store/store";
+import type { DiffEntry } from "../diffs";
 import { useJump } from "../../lib/jump";
 import { OlderNote, useDropped, useTooOld } from "../../lib/older";
 import { TurnBar, usePreview } from "../../lib/TurnBar";
@@ -135,6 +141,15 @@ export function Full(props: PaneProps) {
     props.select(sel);
   });
   usePaneKey("expand", () => current && toggle(current));
+  // phase 9.4b: a file edit opens its file at the first changed line
+  const api = useBoardApi();
+  usePaneKey("open_editor", () => {
+    if (!current) return;
+    const diffs = entries<DiffEntry>(useBoard.getState().slices.diffs ?? null);
+    const f = diffs.find((d) => d.call_id === current.id)?.files[0];
+    if (f) openInEditor(api, f.path, f.hunks[0] ? firstChanged(f.hunks[0]) : 1);
+    else notify("not a file edit");
+  });
   usePaneKey(
     "copy",
     () => current && props.copy(current.command ?? current.summary),

@@ -19,7 +19,8 @@ prompt and what it asks for, and your last answers.
 ## Diffs (`diffs`)
 
 Every file change as a diff, coloured by line, with a mark when you edited the change
-yourself before accepting it. {key:expand} opens or closes a change.
+yourself before accepting it. {key:expand} opens or closes a change; {key:open_editor}
+opens the file in your editor at the first changed line.
 
 ## Turns (`turns`)
 
@@ -90,7 +91,8 @@ Bookmarks are listed here too.
 
 The project's files, marked with what Claude read and changed. Select one to read it.
 {key:files_touched} shows touched files only, {key:files_view} switches between the file
-and its changes, {key:files_history} lists its versions in this session.
+and its changes, {key:files_history} lists its versions in this session. {key:open_editor}
+opens the file in your editor ([open in editor](40-screens.md#open-in-editor)).
 
 ## History (`history`)
 

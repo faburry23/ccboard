@@ -175,6 +175,12 @@ export const DEFAULT_KEYS: KeyDef[] = [
     fixed: true,
   },
   {
+    id: "open_editor",
+    key: "Ctrl+o",
+    what: "open the file in your editor (files, diffs, commands)",
+    scope: "entries",
+  },
+  {
     id: "toggle_done",
     key: "d",
     what: "show finished items",

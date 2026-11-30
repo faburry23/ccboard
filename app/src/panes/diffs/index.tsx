@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS } from "../../lib/keys";
+import { firstChanged, openInEditor } from "../../lib/editor";
 import { usePaneKey } from "../../lib/paneKeys";
 import { isSelected, useJump } from "../../lib/jump";
 import { TurnBar, usePreview } from "../../lib/TurnBar";
@@ -14,6 +15,7 @@ import { notify } from "../../lib/notice";
 import { OlderNote, olderThanKept, tooOld, useDropped } from "../../lib/older";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
+import { useBoardApi } from "../../shell/context";
 import { useBoard } from "../../store/store";
 import { entries } from "../../store/slices";
 import { definePane } from "../definePane";
@@ -303,6 +305,12 @@ function Full(props: PaneProps) {
     props.select(sel);
   });
   usePaneKey("expand", () => current && toggle(current));
+  // phase 9.4b: the change's file at its first changed line
+  const api = useBoardApi();
+  usePaneKey("open_editor", () => {
+    const f = current?.files[0];
+    if (f) openInEditor(api, f.path, f.hunks[0] ? firstChanged(f.hunks[0]) : 1);
+  });
   usePaneKey(
     "copy",
     () => current && props.copy(current.files.map((f) => f.path).join("\n")),

@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { DEFAULT_KEYS, hint } from "../../lib/keys";
+import { openInEditor } from "../../lib/editor";
 import { usePaneKey } from "../../lib/paneKeys";
 import { VirtualList } from "../../lib/VirtualList";
 import { useBoardApi } from "../../shell/context";
@@ -285,6 +286,9 @@ function Full(props: PaneProps) {
     [...touchedList].sort((a, b) => b.last_seq - a.last_seq)[0]?.path ?? null;
   const current = picked ?? newest;
   const currentTouch = current ? touched.get(current) : undefined;
+  // phase 9.4b: the file at its first line
+  const api = useBoardApi();
+  usePaneKey("open_editor", () => current && openInEditor(api, current, 1));
   usePaneKey("copy", () => {
     if (!current) return;
     props.copy(`@${rel(current, root)}`);

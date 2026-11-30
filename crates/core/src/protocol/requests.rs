@@ -279,9 +279,7 @@ impl Inner {
                 .to_string()
         };
         match action {
-            "open_url" if s("url").starts_with("https://") || s("url").starts_with("http://") => {
-                self.cfg.shell.open_url(&s("url"))
-            }
+            "open_url" if openable(&s("url")) => self.cfg.shell.open_url(&s("url")),
             "save" => {
                 if let Err(e) = self
                     .cfg
@@ -400,4 +398,21 @@ impl Inner {
 fn local_offset() -> chrono::FixedOffset {
     use chrono::Offset;
     chrono::Local::now().offset().fix()
+}
+
+/// The schemes `shell open_url` opens: the web, and the editors "open in editor" uses
+/// (phase 9.4b). Nothing else, ever (no `file:`, no `javascript:`).
+pub const OPEN_SCHEMES: [&str; 7] = [
+    "http",
+    "https",
+    "vscode",
+    "vscode-insiders",
+    "cursor",
+    "zed",
+    "jetbrains",
+];
+
+fn openable(url: &str) -> bool {
+    url.split_once("://")
+        .is_some_and(|(scheme, rest)| !rest.is_empty() && OPEN_SCHEMES.contains(&scheme))
 }

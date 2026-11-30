@@ -908,6 +908,7 @@ struct Notes(
     Mutex<Vec<(String, ccboard_core::shell::PageOp)>>,
     Mutex<Vec<ccboard_core::shell::Alert>>,
     Mutex<Vec<ccboard_core::shell::TrayInfo>>,
+    Mutex<Vec<String>>,
 );
 
 impl Shell for Notes {
@@ -917,7 +918,9 @@ impl Shell for Notes {
             .unwrap()
             .push((title.into(), body.into(), session.into()));
     }
-    fn open_url(&self, _url: &str) {}
+    fn open_url(&self, url: &str) {
+        self.4.lock().unwrap().push(url.into());
+    }
     fn set_tray(&self, info: &ccboard_core::shell::TrayInfo) {
         self.3.lock().unwrap().push(info.clone());
     }
@@ -1429,6 +1432,50 @@ fn a_command_approved_by_hand_is_counted_with_its_rule() {
     assert_eq!(rows[0]["count"], 1);
     assert_eq!(rows[0]["example"], "npm test -- --watch=false");
     assert!(rows[0]["last"].as_f64().unwrap() > 0.0);
+}
+
+#[test]
+fn open_url_takes_the_web_and_the_editors_only() {
+    // phase 9.4b: "open in editor" needs the editors' schemes; nothing else, ever
+    let s = setup();
+    let notes = Arc::new(Notes::default());
+    let hub = Hub::new(HubConfig {
+        dirs: s.dirs.clone(),
+        project: s.project.clone(),
+        record: false,
+        shell: notes.clone(),
+    });
+    let (id, rx) = hub.connect();
+    drain(&rx);
+    let open = |url: &str| {
+        hub.receive(
+            id,
+            &json!({"type": "shell", "action": "open_url", "args": {"url": url}}).to_string(),
+        );
+        drain(&rx)[0]["type"].as_str().unwrap().to_string()
+    };
+    let good = [
+        "https://example.com/",
+        "http://localhost:3000/",
+        "vscode://file/Users/dev/my%20demo/a.py:12",
+        "vscode-insiders://file/a.py:1",
+        "cursor://file/a.py:1",
+        "zed://file/a.py:1",
+        "jetbrains://idea/navigate/reference?project=demo&path=a.py:1",
+    ];
+    for url in good {
+        assert_eq!(open(url), "pong", "{url}");
+    }
+    for url in [
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        "vscode:",
+        "ssh://host",
+        "",
+    ] {
+        assert_eq!(open(url), "error", "{url}");
+    }
+    assert_eq!(*notes.4.lock().unwrap(), good);
 }
 
 #[test]

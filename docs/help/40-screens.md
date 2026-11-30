@@ -7,6 +7,21 @@ following again, which notifications you get ([notifications](50-notifications.m
 webhook, launch at login, recording, how long the archive is kept (days and MB, 0 for no
 limit), and the keys.
 
+## Open in editor
+
+Settings → Open in editor picks your editor; then {key:open_editor} on a file (files pane),
+a change (diffs pane) or a file edit (commands pane) opens it at the right line. What each
+needs:
+
+- **VS Code**: nothing; it registers `vscode://` when installed.
+- **Cursor** and **Zed**: nothing; they register `cursor://` and `zed://`.
+- **JetBrains** IDEs: JetBrains Toolbox, which handles `jetbrains://`; the project must be
+  open under the same folder name.
+- **custom**: your own address with `{path}`, `{line}` and `{project}`; only these
+  editors' schemes are opened.
+
+In a browser tab the browser asks once whether it may open the editor.
+
 ## Sessions and replay
 
 {key:sessions}: every session ccboard recorded, newest first, with a search box. Open one

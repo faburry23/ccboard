@@ -20,6 +20,7 @@ import { useUi } from "../store/ui";
 import { inApp, liveSubscribe } from "../transport/live";
 import { useBoardApi } from "./context";
 import { Help } from "./Help";
+import { EDITORS } from "../lib/editor";
 import { Search } from "./Search";
 import { DayView, type DayRow } from "./DayView";
 
@@ -36,6 +37,7 @@ export const DEFAULTS: Record<string, unknown> = {
   "notify.task": true,
   "notify.quiet_from": "",
   "notify.quiet_to": "",
+  editor_url: "",
   webhook_url: "",
   launch_at_login: false,
   recording: true,
@@ -151,7 +153,50 @@ function KeysEditor() {
   );
 }
 
+/** The editor for "open in editor" (phase 9.4b): a preset, or a template of your own. */
+function EditorPicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange(v: string): void;
+}) {
+  const preset =
+    value === ""
+      ? "off"
+      : (Object.entries(EDITORS).find(([, t]) => t === value)?.[0] ?? "custom");
+  const [custom, setCustom] = useState(preset === "custom");
+  const shown = custom ? "custom" : preset;
+  return (
+    <>
+      <select
+        aria-label="editor"
+        value={shown}
+        onChange={(e) => {
+          const v = e.target.value;
+          setCustom(v === "custom");
+          if (v === "off") onChange("");
+          else if (v !== "custom") onChange(EDITORS[v]);
+        }}
+      >
+        {["off", ...Object.keys(EDITORS), "custom"].map((k) => (
+          <option key={k}>{k}</option>
+        ))}
+      </select>
+      {shown === "custom" ? (
+        <input
+          aria-label="editor_url"
+          placeholder="vscode://file/{path}:{line}"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function Settings() {
+  const keys = useUi((s) => s.keys);
   const values = useBoard((s) => s.settings);
   const save = useSave();
   const set = (key: string, value: unknown) => {
@@ -240,6 +285,15 @@ function Settings() {
           <tr>
             <th>Remind me after Claude waited (min, 0: never)</th>
             <td>{number("notify.idle_minutes")}</td>
+          </tr>
+          <tr>
+            <th>Open in editor ({hint("open_editor", keys)})</th>
+            <td>
+              <EditorPicker
+                value={String(setting(values, "editor_url") ?? "")}
+                onChange={(v) => set("editor_url", v)}
+              />
+            </td>
           </tr>
           <tr>
             <th>Webhook URL</th>
