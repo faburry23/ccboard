@@ -119,7 +119,7 @@ The board opens with your pane alone; save a file and it reloads. Make the windo
 small to see the tile. Ctrl+C stops.
 
 **6.** Install it for good: `ccboard panes install ./letter-count`, then on the board
-`Ctrl+p` → Change pane to… → `letter-count`.
+`Ctrl+p` → Change pane to… → Letter count (its title; typing `letter` finds it).
 
 This file's three code blocks are the SDK's test files (`sdk/pane-sdk/test/tutorial/`): a
 test checks they are the same here, and runs them against a fake board.
@@ -169,7 +169,7 @@ ccboard panes remove letter-count
 
 Only what you accept is allowed; it is kept next to the copy, where the pane's own files
 cannot change it. Then on the board: `Ctrl+p` (or a right-click on a pane's title) →
-Change pane to… → `letter-count`.
+Change pane to… → Letter count.
 
 ## What the page may do
 

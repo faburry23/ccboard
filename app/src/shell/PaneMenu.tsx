@@ -40,6 +40,10 @@ export const VIEW_HELP: Record<string, string> = {
   questions: "what Claude is waiting on you for",
   recap: "one card per turn: time, commands, files, tests, cost, flags",
   history: "earlier sessions that changed the file selected in files",
+  page: "a web page, for docs or a video; unloaded while hidden",
+  runner: "a game for while Claude works",
+  snake: "a game for while Claude works",
+  plot: "one series per turn: tokens, cost, duration, context",
 };
 
 const SIDES: [Side, string][] = [
@@ -69,6 +73,8 @@ type Step =
 interface Item {
   label: string;
   help?: string;
+  /** Also matched by the filter (a view's id). */
+  also?: string;
   run(): void;
 }
 
@@ -85,7 +91,10 @@ function List({
   const [index, setIndex] = useState(0);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? items.filter((i) => i.label.toLowerCase().includes(q)) : items;
+    const hit = (i: Item) =>
+      i.label.toLowerCase().includes(q) ||
+      (i.also ?? "").toLowerCase().includes(q);
+    return q ? items.filter(hit) : items;
   }, [items, query]);
   const at = Math.min(index, Math.max(0, shown.length - 1));
   return (
@@ -304,9 +313,11 @@ export function PaneMenu() {
     const items: Item[] = views
       .filter((v) => how !== "change" || v !== current)
       .map((v) => ({
-        label: v,
-        // a user pane says its own title (step 8.1)
-        help: VIEW_HELP[v] ?? `your pane: ${PANES[v]?.manifest.title ?? v}`,
+        // by its title, as the frame shows it; typing also finds the id (review B.16)
+        label: PANES[v]?.manifest.title ?? v,
+        also: v,
+        // a user pane is one you installed (step 8.1)
+        help: VIEW_HELP[v] ?? `your pane (${v})`,
         run: () => (how === "change" ? change(v) : add(how, v)),
       }));
     const where =

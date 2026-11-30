@@ -1,7 +1,7 @@
 // The pane menu (ctrl+p) and close pane (ctrl+w), as the reference has them
 // (additions.md 6): add a pane on a side, change a pane's view, move it, close it, zoom,
 // save, load and reset layouts.
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import frames from "../../../tests/fixtures/frames/mixed.json";
@@ -41,8 +41,9 @@ const key = (k: string, extra: object = {}) =>
   act(() => void fireEvent.keyDown(window, { key: k, ...extra }));
 const menu = () => screen.queryByRole("dialog", { name: "Pane menu" });
 const views = () => leaves(useUi.getState().tree).map((l) => l.leaf.view);
+// inside the menu (a pane's own title can have the same text)
 const pick = (label: string) =>
-  act(() => void fireEvent.click(screen.getByText(label)));
+  act(() => void fireEvent.click(within(menu()!).getByText(label)));
 const typed = (text: string) =>
   fireEvent.change(screen.getByLabelText("menu filter"), {
     target: { value: text },
@@ -69,15 +70,15 @@ test("ctrl+p opens the menu; add a pane on a side, then change its view", () => 
   // the second step starts with an empty filter; Enter takes the highlighted item
   expect(screen.getAllByRole("option").length).toBeGreaterThan(5);
   typed("tod");
-  expect(screen.getByRole("option").textContent).toContain("todos");
+  expect(screen.getByRole("option").textContent).toContain("To-dos");
   enter();
   expect(menu()).toBeNull();
   expect(views()).toEqual(["commands", "todos", "diffs"]);
   expect(useUi.getState().focused).toBe("fs"); // the new pane has the focus
   key("p", { ctrlKey: true });
   pick("Change pane to…");
-  expect(screen.queryByText("todos")).toBeNull(); // not the view it shows
-  pick("messages");
+  expect(within(menu()!).queryByText("To-dos")).toBeNull(); // not the view it shows
+  pick("Messages");
   expect(views()).toEqual(["commands", "messages", "diffs"]);
   expect(useUi.getState().focused).toBe("fs");
 });
@@ -179,6 +180,23 @@ test("a right-click on a pane's title opens the menu for that pane (additions 9.
   expect(menu()).toBeTruthy();
   expect(useUi.getState().focused).toBe("s");
   pick("Change pane to…");
-  pick("messages");
+  pick("Messages");
   expect(views()).toEqual(["commands", "messages"]);
+});
+
+test("views are listed by their title, and every built-in one says what it is (review B.16)", async () => {
+  const { PANES } = await import("../panes/registry");
+  const { VIEW_HELP } = await import("./PaneMenu");
+  const builtIn = Object.entries(PANES).filter(
+    ([, p]) => !(p as { user?: boolean }).user,
+  );
+  expect(builtIn.length).toBeGreaterThan(20);
+  for (const [id] of builtIn) expect(VIEW_HELP[id], id).toBeTruthy();
+  board();
+  key("p", { ctrlKey: true });
+  pick("Change pane to…");
+  typed("page"); // the id finds it too
+  const option = screen.getByRole("option");
+  expect(option.textContent).toContain("Web page");
+  expect(option.textContent).toContain("a web page, for docs or a video");
 });

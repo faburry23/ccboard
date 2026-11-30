@@ -393,7 +393,7 @@ Found by the owner while checking 4.3 in the built app. A YouTube page plays, bu
 
 ### B.16 The pane menu lists views by their id (the owner, 2026-11-30)
 
-- [ ] `shell/PaneMenu.tsx` labels each view with its id and takes the line under it from
+- [x] `shell/PaneMenu.tsx` labels each view with its id and takes the line under it from
   `VIEW_HELP`, which has no entry for `page`, `runner`, `snake` and `plot`: the owner looked
   for "Web page" and found only `page`, described as "your pane: Web page" (as if a user
   pane). **How:** the label is the manifest's `title` (typing filters on the title and the
