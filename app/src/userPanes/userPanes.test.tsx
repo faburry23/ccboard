@@ -144,6 +144,8 @@ test("query is refused without the permission, asked for with it", () => {
     req: 8,
     value: { columns: ["1"], rows: [[1]] },
   });
+  // delivered answers are forgotten: a pane asking every second must not grow the store
+  expect(useBoard.getState().queryReplies).toEqual({});
 });
 
 test("settings are the pane's own, 64 KB at most", () => {

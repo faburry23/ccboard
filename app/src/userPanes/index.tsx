@@ -200,6 +200,12 @@ export function useBridge(
             value: v.result,
             error: v.error,
           });
+          // delivered: forget it, or a pane that asks every second grows the store all day
+          useBoard.setState((cur) => {
+            const rest = { ...cur.queryReplies };
+            delete rest[k];
+            return { queryReplies: rest };
+          });
         }
       }),
     [id],
@@ -313,7 +319,8 @@ export function registerUserPanes(list: UserPaneInfo[]): string[] {
         id: m.id,
         title: m.title,
         kind: m.kind,
-        slices: [],
+        // what it reads: its edge lights up and its unread dot shows like a built-in's
+        slices: m.slices as PaneModule["manifest"]["slices"],
         tileThreshold: m.tileThreshold ?? { w: 0, h: 0 },
         keys: [],
         timeline: false,

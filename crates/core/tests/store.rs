@@ -41,6 +41,8 @@ impl Store {
     fn add(&self, fixture: &str, id: &str) -> PathBuf {
         let path = self.archive.join(format!("{id}.jsonl"));
         std::fs::copy(fixtures().join(fixture), &path).unwrap();
+        // fs::copy keeps the fixture's mtime on macOS; retention reads it as the age
+        set_mtime(&path, now_secs());
         path
     }
 

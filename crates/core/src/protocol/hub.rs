@@ -953,7 +953,10 @@ impl Inner {
         }
         let mut notices = Vec::new();
         if changed {
-            shell.set_tray_state(live.state);
+            // the tray shows the live session's state, never a replay's
+            if entry.pace.is_none() {
+                shell.set_tray_state(live.state);
+            }
             let call = f.waiting_on();
             let turn = f.adapter().meta().turns;
             if let Some(n) = Self::notifier(entry) {

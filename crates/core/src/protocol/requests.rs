@@ -295,8 +295,14 @@ impl Inner {
             result,
             error,
         };
-        let allowed =
-            crate::panes::get(&self.cfg.dirs.app, &pane).is_some_and(|p| p.accepted.query);
+        // the pane `ccboard pane dev` serves gets what its manifest asks for (step 8.2)
+        let dev_allows = self
+            .dev_pane
+            .as_deref()
+            .and_then(|f| crate::panes::dev(f).ok())
+            .is_some_and(|p| p.manifest.id == pane && p.accepted.query);
+        let allowed = dev_allows
+            || crate::panes::get(&self.cfg.dirs.app, &pane).is_some_and(|p| p.accepted.query);
         if !allowed {
             return answer(
                 serde_json::Value::Null,

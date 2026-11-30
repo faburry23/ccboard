@@ -92,11 +92,20 @@ describe("each frame type", () => {
     ]).toEqual([0, 4, 0, true]);
   });
 
-  test("none says there is no session yet", () => {
+  test("none says there is no session yet, and forgets the last state", () => {
     const s = replay([
+      {
+        type: "status",
+        sub: "main",
+        state: "your_turn",
+        detail: null,
+        since: 1,
+        doing: "",
+      },
       { type: "none", sub: "main", project: "/p", recent: ["/q"] },
     ]);
     expect(s.none).toEqual({ project: "/p", recent: ["/q"] });
+    expect(s.status).toBeNull();
   });
 
   test("snapshot and events append; the ring keeps the newest", () => {

@@ -13,10 +13,8 @@ prints the same list with the real paths on your machine and the port in use.
 | `~/.claude/sessions/<pid>.json` | whether a Claude Code process is live and what it is doing |
 | `<app dir>/panes/<id>/` | your installed panes' files, served to the board under a strict Content-Security-Policy (step 8.1) |
 | `<app dir>/rules.toml` | your own risk rules (step 6.1), when the file exists; read again when it changes |
-
 | the session's project folder | only while a files pane is open: the list of its files (git's list, or a walk that skips hidden and build folders) and the text of the file you select, at most 512 KB; never a file outside the folder, also through a link |
-
-| a background task's output file, as Claude Code named it in the log (or the archive's copy) | only while that task is open in the tasks pane | its last 40 lines, read from its last 256 KB once a second |
+| a background task's output file, as Claude Code named it in the log (or the archive's copy) | only while that task is open in the tasks pane: its last 40 lines, read from its last 256 KB once a second |
 
 If `CLAUDE_CONFIG_DIR` is set, ccboard reads under that folder instead of `~/.claude`.
 

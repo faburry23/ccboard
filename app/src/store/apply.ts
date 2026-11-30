@@ -60,6 +60,7 @@ export function applyFrame(
         ...touched,
         none: { project: f.project, recent: f.recent },
         session: null,
+        status: null, // no session: the strip says NOT RUNNING, not the last state
         slices: {},
         events: [],
         loading: false,

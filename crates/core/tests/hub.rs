@@ -831,12 +831,14 @@ fn a_change_from_an_archived_session_is_rebuilt_for_the_history_pane() {
     assert_eq!(escape[0]["files"], json!([]));
 }
 
-/// A shell that keeps the notifications it was asked to show, and the page actions.
+/// A shell that keeps the notifications it was asked to show, the page actions, the
+/// webhook alerts and the tray states.
 #[derive(Default)]
 struct Notes(
     Mutex<Vec<(String, String, String)>>,
     Mutex<Vec<(String, ccboard_core::shell::PageOp)>>,
     Mutex<Vec<ccboard_core::shell::Alert>>,
+    Mutex<Vec<LiveState>>,
 );
 
 impl Shell for Notes {
@@ -847,7 +849,9 @@ impl Shell for Notes {
             .push((title.into(), body.into(), session.into()));
     }
     fn open_url(&self, _url: &str) {}
-    fn set_tray_state(&self, _state: LiveState) {}
+    fn set_tray_state(&self, state: LiveState) {
+        self.3.lock().unwrap().push(state);
+    }
     fn save_file(&self, _name: &str, _content: &[u8]) -> std::io::Result<Option<PathBuf>> {
         Ok(None)
     }
@@ -1082,9 +1086,44 @@ fn user_panes_are_listed_and_query_needs_the_accepted_permission() {
 }
 
 #[test]
+fn a_replay_never_moves_the_tray() {
+    // review 2026-11-30: the tray icon is the live session's; an archived session played
+    // back used to flip it (its status is inferred from the old log)
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let notes = Arc::new(Notes::default());
+    let hub = Hub::new(HubConfig {
+        dirs: s.dirs.clone(),
+        project: s.project.clone(),
+        record: true,
+        shell: notes.clone(),
+    });
+    let (live, live_rx) = hub.connect();
+    subscribe(&hub, live, "main");
+    hub.tick(); // the recorder archives s1
+    drain(&live_rx);
+    let before = notes.3.lock().unwrap().len();
+    assert!(before >= 1, "the live session sets the tray");
+    let (id, rx) = hub.connect();
+    hub.receive(id, r#"{"type": "replay", "session": "s1", "speed": 0}"#);
+    hub.tick();
+    hub.tick();
+    let frames = drain(&rx);
+    assert!(
+        frames.iter().any(|f| f["type"] == "status"),
+        "the replay's subscriber still gets its status"
+    );
+    assert_eq!(
+        notes.3.lock().unwrap().len(),
+        before,
+        "the tray did not move"
+    );
+}
+
+#[test]
 fn a_pane_in_development_is_listed_and_reloaded() {
     let s = setup();
-    let hub = s.hub(false);
+    let hub = s.hub(true); // a database: the pane's query has something to read
     let (id, rx) = hub.connect();
     drain(&rx);
     let folder = s.project.join("dev-pane");
@@ -1106,4 +1145,15 @@ fn a_pane_in_development_is_listed_and_reloaded() {
     );
     hub.pane_changed("mine");
     assert_eq!(drain(&rx), [json!({"type": "pane_reload", "id": "mine"})]);
+    // review 2026-11-30: its query was refused because only installed panes were checked
+    hub.receive(
+        id,
+        &json!({"type": "query", "pane": "mine", "req": 1, "sql": "SELECT 1 + 1 AS two"})
+            .to_string(),
+    );
+    let answer = drain(&rx).remove(0);
+    assert_eq!(
+        (answer.get("error"), answer["result"]["rows"].clone()),
+        (None, json!([[2]]))
+    );
 }

@@ -1,0 +1,252 @@
+# Review of 2026-11-30 (the lead)
+
+Scope: everything committed up to `738d322` (phases 0–8 as built), read against `PLAN.md`
+and `additions.md`. The owner's manual checks (4.1, 4.2, 4.3, 5.1, 8.2) are not repeated
+here. This file is for the engineer: section A says what the review changed in the code so
+you can read the diff with its reason; section B is the work left, in priority order, each
+with where, why, how, test and done-when, like `additions.md` 9. Work section B top down,
+one commit each (`Review B.n: …` as the subject), `make lint && make test` green, and tick
+the box here in the same commit. Nothing here reopens a decision in `PLAN.md` 18.
+
+Overall: the shape is right. The core has no network code (checked with `cargo tree`), the
+read-only promise holds (git commands, project folder, task output, `init` only), the
+notifications and the webhook carry state only (tests prove it), user panes are sandboxed
+as the plan says, and the decisions log explains every departure. The problems below are
+mostly bounded-growth and "works until the session is big" problems, plus one test that
+depended on the calendar.
+
+---
+
+## A. Changed by the review (read these diffs)
+
+Commit `Review: …` of 2026-11-30. Each line: the file, what was wrong, what changed.
+
+- **`make test` was red.** `crates/core/tests/store.rs` `retention_removes_only_what_it_should`
+  failed every run since 2026-11-29 14:32: `Store::add` copies a fixture with `fs::copy`,
+  which on macOS keeps the fixture's mtime (2026-11-28), and retention reads the mtime as
+  the archive's age when there is no `meta.json`. 24 hours after the fixtures were written
+  the "recent" session was old enough to be removed over the size limit. Fix: `add` sets the
+  copy's mtime to now (`set_mtime`). Rule for every test from here on: **a test never depends
+  on a fixture file's mtime or on the wall clock**; give times explicitly.
+- **The tray followed replays.** `crates/core/src/protocol/hub.rs` `send_status` called
+  `Shell::set_tray_state` for every entry whose status changed, replays included (a replay's
+  status is inferred from the old log, so the icon turned blue while an archive played).
+  Now only live entries (`entry.pace.is_none()`) move the tray; replay subscribers still get
+  their `status` frames. Test: `a_replay_never_moves_the_tray` in `tests/hub.rs`; the test
+  shell `Notes` now records tray states too (its fourth field).
+- **`query` was refused for the pane under development.** `requests.rs` `pane_query` checked
+  installed panes only, so `ccboard pane dev` on `letter-count-sql` (or any pane with
+  `permissions.query`) got "this pane may not query the database" although the decision for
+  8.2 says the dev pane gets what it asks for. Now the dev pane's manifest counts. Test:
+  `a_pane_in_development_is_listed_and_reloaded` asks a query (the hub now records, so the
+  database exists).
+- **A memory leak in the board.** `app/src/store/apply.ts` kept every `query` answer ever in
+  `queryReplies` (one key per request); a pane that asks on every turn, or every second, grows
+  the store all day (PLAN 15: eight-hour run). `userPanes/index.tsx` now deletes an answer
+  once it has been posted to the pane. Test: the query test checks `queryReplies` is `{}`
+  after delivery.
+- **A stale state word.** A `none` frame left `status` as it was, so the strip could say
+  "YOUR TURN" next to "No Claude Code session found". `apply.ts` resets `status` on `none`;
+  test in `apply.test.ts`.
+- **User panes had no edge or unread dot.** `registerUserPanes` registered every user pane
+  with `slices: []`, so `useEdge` never saw a change for it. The manifest's slices are passed
+  through now (a pane that lists `system` also turns system samples on, which is right).
+- **`docs/SECURITY.md`**: two rows of the "What it reads" table were orphaned into their
+  own broken tables (and one had three columns). Merged into the table.
+
+---
+
+## B. Open work, in order
+
+### B.1 Settings, layouts, notes and bookmarks must not depend on recording (high)
+
+- [ ] **Where.** `crates/core/src/protocol/hub.rs` `Hub::new` opens the database only when
+  `cfg.record` is true; `requests.rs` `request()` answers `no_store` for every store request
+  when there is no database. `app/src-tauri/src/lib.rs` reads the saved `recording` setting
+  at start and passes it as `record`.
+
+**Why.** With recording off (the tray's "Recording" unticked once, `ccboard serve
+--no-record`, or `--no-record` in a browser tab) the app has no settings, no `last` layout,
+no notes, no bookmarks, no saved keys, and the `notify.*` and `webhook_url` settings cannot
+be read: `notify()` sees an empty map and shows every notification, and the webhook never
+fires. PLAN 12 says `recording` is "the archive and index"; nothing says the user loses the
+settings screen. `set_recording(false)` keeps the open database, so the behaviour also
+differs between "started off" and "turned off": inconsistent.
+
+**How.** Open the database always (`Hub::new`, unconditionally; `set_recording` no longer
+opens it). `record` gates only the `Recorder` (archive copies and the indexer), exactly as
+`set_recording` already does for running entries. Keep the `no_store` error for the one
+case the file cannot be opened. The games' best-score note in the 5.2 decision ("kept only
+until a reload when recording is off") then goes away: amend that line.
+
+**Test.** `tests/hub.rs`: a hub with `record: false` answers `settings_put` and
+`settings_get` with the values, and `layout_put`/`layout_get`; `followers()` still runs no
+recorder (the archive folder stays empty after a tick). **Done when** the settings screen
+works in a board served with `--no-record`.
+
+### B.2 The errors slice: a keyed list, not the whole slice per entry (high)
+
+- [ ] **Where.** `crates/core/src/state/errors.rs` (`add` returns `set(self)`),
+  `app/src/store/slices.ts` (`errors: whole`), `app/src/panes/errors/index.tsx`,
+  `docs/PROTOCOL.md`. Listed in `TODO.md` since 2026-11-29 ("5,000 findings through `State`
+  took 59 s").
+
+**Why.** Every failed command, denial, finding or compaction serializes and sends the
+entire slice again: O(n²) bytes over a session, and `entries` is the one list with no cap.
+A long session with a few thousand errors makes each new one cost hundreds of KB on the
+wire and a full re-render of the pane.
+
+**How.** `Errors.entries` becomes `Keyed<ErrorEntry>` with `MAX_ENTRIES`, keyed by `seq`
+(unique: one entry per log line; the awaiting-approval finding has the last event's seq,
+so key findings by `format!("{seq}:{kind}")` to be safe), with `dropped` like `calls`.
+`add` returns `upsert(NAME, key, &entry)` plus `removed(...)` for what fell off; `counts`
+is dropped from the slice (the board counts the entries it has: the errors pane's
+`Counters` reads `entries(slice)`), or kept and sent only with the snapshot. `drift` and
+`rules` stay fields and keep using `set` (they change rarely; a `set` carries the whole
+slice, which `fromSnapshot` handles). Board: `SHAPES.errors = { kind: "listIn", field:
+"entries", key: by("key") }` (add a `key` field to `ErrorEntry`), the pane reads
+`entries()` and shows the "N older entries not shown" line from `rest.dropped` like
+commands. PROTOCOL.md: the snapshot shape and the `dropped` field.
+
+**Test.** Core: `MAX_ENTRIES + 3` failed results give `dropped == 3` in the snapshot and
+the last delta, and the delta for one new entry is an `upsert` smaller than 2 KB. Board:
+the errors pane test still shows its first entries and the counters from a snapshot.
+**Done when** the 5,000-findings case in the test above runs under 2 s.
+
+### B.3 Keyboard resize keeps the 120 × 80 px minimum (medium)
+
+- [ ] **Where.** `app/src/layout/tree.ts` `resizeLeaf` clamps shares to 0.1–0.9;
+  `Board.tsx` `Divider` clamps a drag by `MIN_LEAF` in pixels. `TODO.md` (found 2026-11-30:
+  a pane went down to 80 px wide in Chrome).
+
+**How.** `boardKey` for `resize_*` knows the focused leaf's element (`.leaf[data-path]`)
+and its split parent's size on screen: compute `min = MIN_LEAF / parentSize` like
+`Divider.move` does and pass it to `resizeLeaf` as the clamp (keep 0.1–0.9 as the fallback
+when the element is not on screen, as in tests). **Test.** `tree.test.ts`: `resizeLeaf`
+with an explicit `min` of 0.3 clamps there. **Done when** `Ctrl+Alt+←` held down stops at
+120 px.
+
+### B.4 `Tailer::paced` holds the whole archive and parses every line twice (medium)
+
+- [ ] **Where.** `crates/core/src/follow/tailer.rs` `paced` reads the file into memory,
+  parses each line as `serde_json::Value` to find its `timestamp`, and keeps every line as
+  its own `Vec<u8>`; the adapter then parses the same lines again. All of it under the hub's
+  lock in `subscribe` → `locate`.
+
+**Why.** For the 220 MB archive of PLAN 15 that is 220 MB of copies plus the parse time
+(seconds) during which no client is served, and a second copy of the data the follower's
+history already keeps. A replay is rare, so this is medium, not high.
+
+**How.** Keep `(offset, len, ms)` per line instead of the bytes and read the line from the
+file when it is due (one `File` kept open); find the time with a cheap scan for
+`"timestamp":"` instead of a full JSON parse (`adapter::claude::time` already parses the
+value). **Test.** The existing replay tests, plus one that replays a log made of 50,000
+fixture lines at speed 0 and asserts the tailer's resident data stays under 10 MB
+(`lines.len() * size_of::<(u64, u32, i64)>`). **Done when** a 220 MB archive starts
+replaying in under 2 s in `--release`.
+
+### B.5 `history` re-reads the log from the start under the lock (medium)
+
+- [ ] **Where.** `hub.rs` `reread_turn`: when the turn is older than `HISTORY_MAX` events,
+  it reads the whole log and parses it from line 1 until the turn is passed. PLAN 2.2 said
+  "history on demand with cached turn offsets"; the 2.2 decision chose re-reading.
+
+**How.** Have the follower remember the byte offset at which each turn started (a
+`Vec<(u32, u64)>`, pushed when the adapter's `turns` grows during `poll`); `reread_turn`
+then seeks to that offset with a fresh adapter and parses one turn. The adapter needs the
+state of its `pending_calls` only inside the turn, so a fresh adapter per turn is right
+(tool results pair within the turn; a result for an earlier turn's call is already a
+`Skipped("orphan-result")` case the panes do not need). **Test.** `tests/hub.rs`: a log of
+`HISTORY_MAX + 50` events; `history` for turn 1 returns its events and reads fewer bytes
+than the file (count with a wrapped reader or a `read` counter on the follower). **Done
+when** `[` on turn 1 of a 200 MB log answers in under 200 ms.
+
+### B.6 `ccboard hook --carry-over` parses the whole previous log (medium)
+
+- [ ] **Where.** `crates/cli/src/hook.rs` `carry_over` reads and parses the previous
+  session's full log to find its last `TodoUpdate`. PLAN 7.8: the hook must finish in under
+  50 ms (Claude Code waits with a 5 s timeout; the opt-in flag is the only path affected).
+
+**How.** Read the last 1 MB of the file (`end_offset`'s way), split into lines and feed
+them to a fresh adapter; a `TodoUpdate` is a whole line, so the last one in the tail is the
+last one in the file. Fall back to the whole file only when the tail has none and the file
+is under 8 MB. **Test.** `cli.rs`: a 20 MB generated log with a to-do update near the end
+carries over in under 50 ms. **Done when** that test passes in `--release`.
+
+### B.7 A socket that never says hello is held forever (low)
+
+- [ ] **Where.** `crates/serve/src/routes.rs` `session()` awaits the first frame with no
+  timeout; the hub's 60 s silence rule starts only after `connect()`.
+
+**How.** `tokio::time::timeout(Duration::from_secs(10), socket.recv())`; on timeout close
+with 4408 ("hello timeout") and return. **Test.** `tests/server.rs`: a socket that sends
+nothing is closed by the server (use a 1 s timeout in the test through a constant). Local
+only, so low.
+
+### B.8 The `shell notify` action lets any client post arbitrary text (low)
+
+- [ ] **Where.** `requests.rs` `shell()` accepts `{"action": "notify", "args": {title,
+  body}}` and shows it; the board never sends it (grep), and the notifications' rule is
+  "the state and the pane name, never the content" (PLAN 3.7).
+
+**How.** Remove the `notify` action (and the row in PROTOCOL.md's `shell` description);
+notifications are the hub's alone (`protocol/notify.rs`). Keep `open_url`, `save`, `page`.
+**Test.** `tests/hub.rs`: `shell notify` gets `bad_shell`. One Decisions-log line (Appendix
+B lists `notify` among the shell actions; say why it went).
+
+### B.9 Two live entries fight over the tray (low)
+
+- [ ] **Where.** `hub.rs` `send_status` sets the tray for every live entry: the app's `any`
+  entry and a browser tab's `project:` entry (or two projects) each push their state.
+
+**How.** The tray shows the newest live session: the hub keeps the key of the entry whose
+session file is newest (`Locator`'s `any` order) and only that entry sets the tray. **Test.**
+Two subscriptions to two sessions; the tray gets the newer one's state only.
+
+### B.10 The replay-speed test is opt-in and nothing runs it (low)
+
+- [ ] **Where.** `crates/core/tests/follower.rs` `replay_of_a_220_mb_log` is `#[ignore]`
+  (release only). `TODO.md` asks to run it by hand after adapter, watcher or state changes.
+
+**How.** Add a `make bench` target that runs it (`cargo test --release -p ccboard-core --
+--ignored replay_of_a_220_mb_log`) and a CI job on `macos-latest` that runs `make bench`
+when a push touches `crates/core/src/{adapter,follow,state,watch}` (0.2 is set aside until
+the owner has a GitHub origin; write the job now so it is ready). Also run B.4 and B.5's
+numbers there.
+
+### B.11 Test noise: jsdom has no canvas (low)
+
+- [ ] `pnpm -C app test` prints "Not implemented: HTMLCanvasElement.prototype.getContext"
+  eighteen times (cost, system, plot and the games draw on a canvas). Stub it in the vitest
+  setup (`HTMLCanvasElement.prototype.getContext = () => null` with a type cast) so a real
+  failure is visible in the output.
+
+### B.12 Small things seen while reading (do with the step they belong to)
+
+- [ ] `panes.rs` `csp`: `script-src 'self' 'unsafe-inline'` is needed for inline handlers
+  in simple panes; say so in `docs/USER_PANES.md` ("what the page may do") so a pane author
+  knows inline scripts are allowed and remote ones are not.
+- [ ] `routes.rs` `pane_file` sets `Access-Control-Allow-Origin: *` and needs no token: only
+  pane code is ever served there. Add one sentence to `docs/SECURITY.md` and a comment in the
+  route: nothing from a session may ever be served under `/panes/`.
+- [ ] `Shell.tsx` `onKey` skips `INPUT`, `TEXTAREA`, `SELECT` but not `contentEditable`
+  elements; the notes editor is a textarea today, so this is a note for whoever changes it.
+- [ ] `hub.rs` `subscribe` → `locate` catches up on a whole log under the hub lock (by
+  design: PLAN 1.5's 2 s budget). B.4 and B.5 are the two places where that lock is held
+  longer than the budget; after them, measure `make measure` with a 200 MB log once.
+- [ ] `apply.ts`: `taskOutput` is keyed by task id and never pruned; bounded by the tasks of
+  one session, so fine, but clear it on `session{switched}` like the slices.
+- [ ] `CLAUDE.md` "Rules that are never broken": add "a test never depends on a file's
+  mtime or on the calendar; set times explicitly" (the retention test, section A). Ask the
+  owner first: `CLAUDE.md` is theirs.
+
+---
+
+## C. Already in TODO.md, confirmed open
+
+- 3.2 strip rows for several sessions (needs the hub to report them; B.9 is a first step:
+  the hub knows which entry is newest).
+- 3.6 the recording and archive-limit settings are stored but nothing reads them
+  (`archive_days`, `archive_max_mb` → `clean_archive` on a timer in the hub, once an hour;
+  `recording` is read by the app at start only).
+- 0.2 CI, 4.4 release, 4.5 all-day measurement, 7.x: with the owner.
