@@ -1132,7 +1132,9 @@ impl Inner {
                         super::notify::Kind::Approval => "needs_approval".into(),
                         super::notify::Kind::Question => "needs_input".into(),
                         super::notify::Kind::Finished => "your_turn".into(),
-                        super::notify::Kind::Finding | super::notify::Kind::Idle => {
+                        super::notify::Kind::Finding
+                        | super::notify::Kind::Idle
+                        | super::notify::Kind::Task => {
                             state.clone().unwrap_or_else(|| "working".into())
                         }
                     },

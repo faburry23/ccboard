@@ -22,6 +22,8 @@ pub enum Kind {
     Finding,
     /// Claude has been waiting for you for a while (phase 9.2a, `notify.idle_minutes`).
     Idle,
+    /// A background task finished or failed (phase 9.2b).
+    Task,
 }
 
 impl Kind {
@@ -33,6 +35,7 @@ impl Kind {
             Kind::Finished => "finished",
             Kind::Finding => "finding",
             Kind::Idle => "idle",
+            Kind::Task => "task",
         }
     }
 
@@ -45,6 +48,7 @@ impl Kind {
             Kind::Finding => "notify.finding",
             // a number of minutes, 0 for off: the hub reads it before asking
             Kind::Idle => IDLE_MINUTES,
+            Kind::Task => "notify.task",
         }
     }
 }
@@ -209,6 +213,18 @@ impl Notifier {
                     self.finished.push_back(r.tool_use_id.clone());
                     if self.finished.len() > FINISHED_MAX {
                         self.finished.pop_front();
+                    }
+                }
+                // phase 9.2b: a background task's end, once per task; the body names the
+                // pane, never the command
+                EventBody::BackgroundEvent(b) => {
+                    let title = match b.status.as_deref() {
+                        Some("completed") => "Background task finished",
+                        Some("failed" | "killed") => "Background task failed",
+                        _ => continue,
+                    };
+                    if self.once(format!("task:{}", b.task_id)) {
+                        out.push(notice(Kind::Task, title, "tasks pane", e.turn));
                     }
                 }
                 EventBody::Finding(f) if f.text != "awaiting your approval" => {
@@ -419,6 +435,44 @@ mod tests {
         assert!(idle(&mut n, LiveState::Working, at - min, later, 10).is_none());
         assert!(idle(&mut n, LiveState::NeedsInput, at + min, later, 0).is_none());
         assert!(n.idle(LiveState::YourTurn, None, later, 1, 3).is_none());
+    }
+
+    #[test]
+    fn a_background_task_that_ends_notifies_once() {
+        // phase 9.2b: mixed.jsonl has two tasks that completed, web.jsonl one that failed
+        // and a monitor's progress event (no status: nothing)
+        use crate::adapter::Adapter;
+        let events = |log: &str| {
+            let mut a = crate::adapter::claude::ClaudeAdapter::new();
+            log.lines()
+                .flat_map(|l| a.feed(format!("{l}\n").as_bytes()))
+                .collect::<Vec<_>>()
+        };
+        let mixed = events(include_str!("../../../../tests/fixtures/mixed.jsonl"));
+        let web = events(include_str!("../../../../tests/fixtures/web.jsonl"));
+        let mut n = Notifier::default();
+        let got: Vec<Notice> = n
+            .events(&mixed)
+            .into_iter()
+            .chain(n.events(&web))
+            .filter(|x| x.kind == Kind::Task)
+            .collect();
+        assert_eq!(
+            got.iter().map(|x| x.title.as_str()).collect::<Vec<_>>(),
+            [
+                "Background task finished",
+                "Background task finished",
+                "Background task failed"
+            ]
+        );
+        assert!(
+            got.iter().all(|x| x.body == "tasks pane"),
+            "no command text"
+        );
+        assert!(
+            n.events(&mixed).iter().all(|x| x.kind != Kind::Task),
+            "once"
+        );
     }
 
     #[test]

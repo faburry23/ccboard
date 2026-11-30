@@ -6,6 +6,8 @@ The desktop app tells you, with a system notification, when:
 - **Claude asks a question**;
 - **Claude finished** and it is your turn;
 - **ccboard found something**: a dangerous command or a secret in the log;
+- **Background task finished** (or failed): a command Claude left running in the
+  background ended; the tasks pane has it;
 - **Claude is waiting for you**, once, when it has been your turn (or waiting for an
   approval or an answer) for longer than you chose (off by default).
 
@@ -15,8 +17,8 @@ forward.
 
 ## Turn them on or off
 
-Settings ({key:settings}) → Notify: needs approval, a question, finished, a finding. All on
-by default. "Remind me after Claude waited" sets the minutes for the reminder; 0 (the
+Settings ({key:settings}) → Notify: needs approval, a question, finished, a finding, a
+background task ended. All on by default. "Remind me after Claude waited" sets the minutes for the reminder; 0 (the
 default) means never. macOS asks once whether ccboard may notify.
 
 ## A webhook

@@ -31,6 +31,7 @@ export const DEFAULTS: Record<string, unknown> = {
   "notify.finished": true,
   "notify.finding": true,
   "notify.idle_minutes": 0,
+  "notify.task": true,
   webhook_url: "",
   launch_at_login: false,
   recording: true,
@@ -213,6 +214,10 @@ function Settings() {
           <tr>
             <th>Notify: a finding</th>
             <td>{toggle("notify.finding")}</td>
+          </tr>
+          <tr>
+            <th>Notify: a background task ended</th>
+            <td>{toggle("notify.task")}</td>
           </tr>
           <tr>
             <th>Remind me after Claude waited (min, 0: never)</th>
