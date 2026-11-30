@@ -308,7 +308,7 @@ numbers there.
 
 ### B.13 Test noise: jsdom has no canvas (low)
 
-- [ ] `pnpm -C app test` prints "Not implemented: HTMLCanvasElement.prototype.getContext"
+- [x] `pnpm -C app test` prints "Not implemented: HTMLCanvasElement.prototype.getContext"
   eighteen times (cost, system, plot and the games draw on a canvas). Stub it in the vitest
   setup (`HTMLCanvasElement.prototype.getContext = () => null` with a type cast) so a real
   failure is visible in the output.
