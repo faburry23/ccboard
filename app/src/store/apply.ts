@@ -43,6 +43,7 @@ export function applyFrame(
           tailSeq: 0,
           loading: true,
           selection: null,
+          taskOutput: {},
           generation: s.generation + 1,
         };
       }

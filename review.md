@@ -332,7 +332,7 @@ numbers there.
   findings for calls that never finish took 41 s through `State` (that, not the errors
   slice, was most of TODO.md's "59 s"). Cap `risks` at 50 (the newest) and test that case
   under 1 s.
-- [ ] `apply.ts`: `taskOutput` is keyed by task id and never pruned; bounded by the tasks of
+- [x] `apply.ts`: `taskOutput` is keyed by task id and never pruned; bounded by the tasks of
   one session, so fine, but clear it on `session{switched}` like the slices.
 - [x] `CLAUDE.md` "Rules that are never broken": "a test never depends on a file's mtime
   or on the calendar" (the retention test, section A). Added by the review with the owner's

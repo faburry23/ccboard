@@ -69,6 +69,7 @@ describe("each frame type", () => {
       events: [ev(1)],
       generation: 3,
       slices: { cost: {} },
+      taskOutput: { b1: { lines: ["old"], note: "" } },
     };
     const after = {
       ...before,
@@ -89,7 +90,8 @@ describe("each frame type", () => {
       after.generation,
       Object.keys(after.slices).length,
       after.loading,
-    ]).toEqual([0, 4, 0, true]);
+      Object.keys(after.taskOutput).length, // review B.14: the old tasks' output goes too
+    ]).toEqual([0, 4, 0, true, 0]);
   });
 
   test("none says there is no session yet, and forgets the last state", () => {
