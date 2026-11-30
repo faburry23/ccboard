@@ -1749,6 +1749,12 @@ One line per decision the plan did not make: date, step, decision, why.
   PROTOCOL.md amended): the board never sent it, and it let any client show any text as a
   notification, against the rule that notifications carry the state and the pane name only.
   Notifications are the hub's alone (`protocol/notify.rs`); `open_url`, `save` and `page` stay.
+- 2026-11-30 · review B.15c · The web page pane keeps its webview across the tile/full switch:
+  its id lives in the leaf's `args.page`, the tile hides the webview instead of closing it,
+  and a close waits one tick so a view of the same leaf mounting in between keeps it. It is
+  still closed when the leaf is hidden or gone (PLAN 3.5). `show` is sent at most once per
+  animation frame and only when the rectangle moved. The app logs each page op (name, wait
+  and time on the main thread) to the debug log, never the address.
 
 ## Appendix A — events
 

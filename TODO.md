@@ -16,6 +16,17 @@
   pane menu's names, B.17 a fast dangerous command without a prompt never notifies, B.18 progress notes out of
   the commands pane (messages only). B.1–B.4 done 2026-11-30.
 
+## Owner checks left by the unattended run of 2026-11-30 (built and tested; only you can check these)
+- [ ] B.15a: in the app (`make build`), zoom and un-zoom the web page pane with the ⤢ / ⤡
+  button in its bar, without touching the title row.
+- [ ] B.15b: in the app, ✕ in the page pane's bar closes the page; the address field is
+  there while zoomed; type a new address.
+- [ ] B.15c: start the app with `CCBOARD_DEBUG=1`, play a video in the page pane, zoom in and
+  out three times and drag a divider. Nothing should freeze for more than a frame or two.
+  If something still does: `debug.log` has a "page op asked" / "page op done" line per op
+  with `waited_ms` and `took_ms`; send the lines around the freeze, and note Activity
+  Monitor's Memory Pressure graph and the page process's memory at that moment.
+
 ## After the review: phase 9 (PLAN section 14, added by the owner 2026-11-30)
 - [ ] 9.1 menu bar and help screen → 9.2 attention → 9.3 looking back → 9.4 seeing the work
   → 9.5 health, in that order, one commit per lettered part. Rule 13: the help screen shows

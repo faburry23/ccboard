@@ -130,5 +130,55 @@ test("✕ closes the page and empties the address (review B.15b)", () => {
   const box = screen.getByLabelText("address") as HTMLInputElement;
   expect(box.value).toBe("");
   expect(document.activeElement).toBe(box);
-  expect(useUi.getState().tree).toEqual({ view: "page", args: {} });
+  const args = (useUi.getState().tree as { args: Record<string, unknown> })
+    .args;
+  expect(args.url).toBeUndefined();
+});
+
+test("in the app, a switch to the tile and back keeps the page loaded (review B.15c)", async () => {
+  window.history.replaceState(null, "", "/?app=1");
+  const sent: ClientFrame[] = [];
+  useBoard.setState({ connection: "open" });
+  useUi.setState({
+    tree: { view: "page", args: { url: "https://example.com/" } },
+    focused: "",
+  });
+  const at = (size: { w: number; h: number }) => (
+    <BoardContext.Provider
+      value={{
+        send: (f) => void sent.push(f),
+        copy: () => {},
+        history: async () => [],
+      }}
+    >
+      <Shell sizes={{ "": size }} />
+    </BoardContext.Provider>
+  );
+  const { rerender } = render(at(FULL));
+  const ids = () =>
+    new Set(
+      sent
+        .filter((f) => f.type === "shell" && f.action === "page")
+        .map((f) => (f.args as { id: string }).id),
+    );
+  expect(pages(sent)).toContain("show");
+  rerender(at(TILE));
+  rerender(at(FULL));
+  rerender(at(TILE));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(pages(sent)).not.toContain("close");
+  expect(pages(sent).slice(-1)[0]).toBe("hide");
+  expect(ids().size).toBe(1); // one webview all along
+  // resize callbacks in a burst: no new show when nothing moved
+  const shows = pages(sent).filter((o) => o === "show").length;
+  rerender(at(FULL));
+  const after = pages(sent).filter((o) => o === "show").length;
+  for (let i = 0; i < 10; i++) window.dispatchEvent(new Event("resize"));
+  await new Promise((r) => setTimeout(r, 50));
+  expect(pages(sent).filter((o) => o === "show").length).toBe(after);
+  expect(after).toBe(shows + 1);
+  // gone from the board: closed
+  act(() => useUi.setState({ tree: { view: "cost", args: {} } }));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(pages(sent).slice(-1)[0]).toBe("close");
 });

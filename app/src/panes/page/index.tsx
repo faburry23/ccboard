@@ -55,6 +55,7 @@ const hostOf = (url: string) => {
 
 function Tile(props: PaneProps) {
   const url = String(props.args.url ?? "");
+  useKeptPage(props, url);
   return (
     <div className="page-tile">
       {url ? (
@@ -73,15 +74,65 @@ function Tile(props: PaneProps) {
 
 let next = 0;
 
+/** The webview's id, kept in the leaf's args so the tile and the full view share it. */
+function usePageId(props: PaneProps): string {
+  const [fresh] = useState(() => `p${Date.now().toString(36)}${next++}`);
+  const saved = typeof props.args.page === "string" ? props.args.page : null;
+  const { args, setArgs } = props;
+  useEffect(() => {
+    if (saved == null && inApp()) setArgs({ ...args, page: fresh });
+  }, [saved, fresh, args, setArgs]);
+  return saved ?? fresh;
+}
+
+/** Webviews whose close is waiting one tick: a tile or a full view that mounts for the
+ * same id in between keeps the page loaded (review B.15c: zoom in and out switches the
+ * pane between tile and full, and a new webview loads the whole page again). */
+const closing = new Map<string, number>();
+
+function keep(id: string): void {
+  window.clearTimeout(closing.get(id));
+  closing.delete(id);
+}
+
+function closeSoon(id: string, close: () => void): void {
+  keep(id);
+  closing.set(
+    id,
+    window.setTimeout(() => {
+      closing.delete(id);
+      close();
+    }, 0),
+  );
+}
+
+/** The tile in the app: the page stays loaded but hidden (it is closed when the leaf is
+ * hidden or gone, as the full view does). */
+function useKeptPage(props: PaneProps, url: string): void {
+  const api = useBoardApi();
+  const id = usePageId(props);
+  const app = inApp() && url !== "";
+  const send = (op: string) =>
+    api.send({ type: "shell", action: "page", args: { id, op } });
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => {
+    if (!app) return;
+    keep(id);
+    sendRef.current(props.visible ? "hide" : "close");
+    return () => closeSoon(id, () => sendRef.current("close"));
+  }, [app, id, props.visible]);
+}
+
 /** The desktop app's webview over `slot`: shown with the pane, hidden under a menu or a
  * screen, closed (its memory freed) when the pane is hidden or gone. */
 function useNativePage(
   api: BoardApi,
+  id: string,
   slot: React.RefObject<HTMLDivElement>,
   url: string,
   visible: boolean,
-): string {
-  const [id] = useState(() => `p${Date.now().toString(36)}${next++}`);
+): void {
   const covered = useUi((s) => s.menu || s.screen != null);
   // the transport closes every page webview on each new connection: show it again then
   const connection = useBoard((s) => s.connection);
@@ -89,6 +140,7 @@ function useNativePage(
     api.send({ type: "shell", action: "page", args: { id, ...args } });
   const sendRef = useRef(send);
   sendRef.current = send;
+  useEffect(() => keep(id), [id]);
   useEffect(() => {
     const el = slot.current;
     if (!url || !visible || connection !== "open" || !el) {
@@ -99,30 +151,44 @@ function useNativePage(
       sendRef.current({ op: "hide" });
       return;
     }
-    const place = () => {
+    // one `show` per animation frame at most, and none when nothing moved: a divider
+    // drag or a window resize fires the observer many times a frame, and each `show` is
+    // a call on the app's main thread (review B.15c)
+    let last = "";
+    let frame: number | null = null;
+    const send = () => {
+      frame = null;
       const r = el.getBoundingClientRect();
-      sendRef.current({
-        op: "show",
-        url,
+      const box = {
         x: Math.round(r.left),
         y: Math.round(r.top),
         w: Math.max(1, Math.round(r.width)),
         h: Math.max(1, Math.round(r.height)),
-      });
+      };
+      const key = JSON.stringify(box);
+      if (key === last) return;
+      last = key;
+      sendRef.current({ op: "show", url, ...box });
     };
-    place();
+    const place = () => {
+      if (frame == null) frame = window.requestAnimationFrame(send);
+    };
+    send();
     window.addEventListener("resize", place);
     const ro =
       typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     ro?.observe(el);
     return () => {
+      if (frame != null) window.cancelAnimationFrame(frame);
       window.removeEventListener("resize", place);
       ro?.disconnect();
     };
   }, [slot, url, visible, covered, connection]);
-  // gone from the board: close it
-  useEffect(() => () => sendRef.current({ op: "close" }), []);
-  return id;
+  // gone from the board, or now a tile: close it unless the tile keeps it
+  useEffect(
+    () => () => closeSoon(id, () => sendRef.current({ op: "close" })),
+    [id],
+  );
 }
 
 function Full(props: PaneProps) {
@@ -137,7 +203,8 @@ function Full(props: PaneProps) {
   const [reloads, setReloads] = useState(0);
   const slot = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const id = useNativePage(api, slot, app ? url : "", props.visible);
+  const id = usePageId(props);
+  useNativePage(api, id, slot, app ? url : "", props.visible);
   useEffect(() => setDraft(url), [url]);
   const go = (to: string) => {
     if (to === url) return;
@@ -164,7 +231,7 @@ function Full(props: PaneProps) {
   const clear = () => {
     if (url) setEarlier((e) => [...e.slice(-49), url]);
     const rest = { ...props.args };
-    delete rest.url;
+    delete rest.url; // the webview's id stays: the next address reuses it
     props.setArgs(rest);
     setDraft("");
     setWrong(false);

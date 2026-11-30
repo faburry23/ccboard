@@ -98,10 +98,44 @@ impl Shell for AppShell {
     fn page(&self, id: &str, op: PageOp) {
         let app = self.app.clone();
         let label = format!("{PAGE}{id}");
-        let _ = self
-            .app
-            .run_on_main_thread(move || page_on_main(&app, &label, op));
+        // review B.15c: which op precedes a freeze, and how long each takes on the main
+        // thread (the debug log, CCBOARD_DEBUG=1); the op's name only, never its address
+        let what = op_name(&op);
+        let asked = std::time::Instant::now();
+        tracing::debug!(id, op = what, at_ms = since_start(), "page op asked");
+        let _ = self.app.run_on_main_thread(move || {
+            let started = std::time::Instant::now();
+            page_on_main(&app, &label, op);
+            tracing::debug!(
+                label,
+                op = what,
+                waited_ms = started.duration_since(asked).as_millis() as u64,
+                took_ms = started.elapsed().as_millis() as u64,
+                "page op done"
+            );
+        });
     }
+}
+
+/// A page op's name for the debug log.
+fn op_name(op: &PageOp) -> &'static str {
+    match op {
+        PageOp::Show { .. } => "show",
+        PageOp::Hide => "hide",
+        PageOp::Close => "close",
+        PageOp::Back => "back",
+        PageOp::Reload => "reload",
+        PageOp::CloseAll => "close_all",
+    }
+}
+
+/// Milliseconds since the first page op (a monotonic clock for the debug log).
+fn since_start() -> u64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_millis() as u64
 }
 
 /// The label prefix of the web page panes' webviews.

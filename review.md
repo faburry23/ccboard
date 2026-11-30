@@ -361,7 +361,7 @@ Found by the owner while checking 4.3 in the built app. A YouTube page plays, bu
   above `.page-slot`; the owner reported "no way to add a new url", which may be (a): the
   keys went to the page, and a click on the field may have been taken for the page's).
   Test: the ✕ empties the address and sends `close`.
-- [ ] **c. The board freezes for a few seconds, several times.** Not confirmed, two likely
+- [x] **c. The board freezes for a few seconds, several times.** Not confirmed, two likely
   causes to measure first (debug log with `CCBOARD_DEBUG=1`, Activity Monitor): (1) the
   pane's `tileThreshold` (260 × 160) switches it between tile and full when it is zoomed
   and un-zoomed or the window is resized; the tile has no webview, so each switch closes
