@@ -1731,6 +1731,10 @@ One line per decision the plan did not make: date, step, decision, why.
   `archive_max_mb` settings (PLAN 12's defaults when unset; 0 or less: no limit for that one).
   `Hub::clean_now` does the same at once; no frame yet. With recording off the archive is
   left alone.
+- 2026-11-30 · owner · Progress notes (non-final `AssistantText`) belong in the messages pane
+  only: the commands pane shows commands, nothing else (Appendix D's commands row amended;
+  the reference showed them in both). Additions 1.3's link stays: selecting a command still
+  reveals the note before it in messages. Review B.18.
 - 2026-11-30 · 9.4 · `shell open_url` accepts an allow-list of editor schemes (`vscode`,
   `vscode-insiders`, `cursor`, `zed`, `jetbrains`) next to `http` and `https`, for "open in
   editor"; nothing else, ever.
@@ -1849,7 +1853,7 @@ List panes have no tile (additions.md 9.1): they show the full view at any size.
 
 | pane | tile (3–8 lines, no scrolling) | full view |
 |---|---|---|
-| commands | none (full view at any size) | every command: first 3 lines, last 5 of output, status, duration, risk mark; expand; failures only; progress notes above the commands they introduce |
+| commands | none (full view at any size) | every command: first 3 lines, last 5 of output, status, duration, risk mark; expand; failures only (progress notes are in messages only; owner, 2026-11-30) |
 | questions | the first open question and its option count, or "Nothing waiting" | every question with options; the permission prompt and its detail; past answers |
 | messages | none (full view at any size) | prompts and answers as Markdown; progress notes toggle |
 | diffs | none (full view at any size) | unified diffs per file, colour by line, running state, `userModified` mark |

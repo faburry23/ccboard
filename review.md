@@ -402,34 +402,27 @@ Found by the owner while checking 4.3 in the built app. A YouTube page plays, bu
   turn: tokens, cost, duration, context"); a test checks every registered built-in pane has
   a `VIEW_HELP` line. TODO.md's 5.1 instructions already say "Runner"; they then match.
 
-### B.18 Progress notes in the commands pane: too long, and no way to hide them (the owner, 2026-11-30)
+### B.18 Progress notes belong in messages only, not in the commands pane (the owner, 2026-11-30)
 
 - [ ] **Where.** `app/src/panes/commands/data.ts` `notesBefore`, `Full.tsx` (the `.note`
-  line above a call). Appendix D puts "progress notes above the commands they introduce"
-  in the commands pane, ported from `ref:src/ccview/ui/commands.py` (`NoteLine(e,
-  max_lines=2)`). The owner expected commands only and read the notes as "thinking
-  messages" (they are non-final `AssistantText`, not `Thinking`).
+  line above a call, and the `note` prop of a row). Appendix D put "progress notes above the
+  commands they introduce" in the commands pane, ported from `ref:src/ccview/ui/commands.py`
+  (`NoteLine`). The owner, 2026-11-30: the notes belong in the messages pane; the commands
+  pane shows commands only. PLAN's Appendix D row and the Decisions log are already amended.
 
-**What is wrong.** (1) The reference cut a note to 2 lines; here the whole note is shown,
-so a long one pushes the commands apart. (2) `notesBefore` keeps only the first note before
-each call and drops later ones (the reference showed each note in order). (3) It scans
-every event and does a `find` over the calls for each note on every render: O(notes ×
-calls) on a 5,000-call session. (4) Nothing hides them.
+**How.** Remove the note lines from the commands pane: delete `notesBefore` and the `note`
+prop and its `.note` rendering in `Full.tsx` (keep the `.note` CSS only if messages uses it;
+check). Do **not** touch the messages pane: it already shows notes behind its `n` key. Keep
+additions 1.3's link, which is the other direction: a command selected in commands makes
+messages reveal the note just before it (that code is in the messages pane and `lib/jump`;
+it must keep working). The call status `note` (a benign non-zero exit, shown as "~" with
+its text) is not a progress note: it stays. `docs/PANES.md` and the help page for commands
+(once 9.1 exists) say nothing about notes.
 
-**How.** The pane key `notes_toggle` (`n`) gets `panes: ["messages", "commands"]` (pane keys
-clash per pane, so no clash); in commands it hides or shows the notes, **hidden by
-default** (owner, 2026-11-30: "I thought this was only for the commands"); the choice is
-kept in the leaf's `args` like the diff view's, and the header says "notes shown · n hides
-them" while on. Each note is cut to 2 lines with "…" (Enter on the call below expands it
-with the call). `notesBefore` walks the notes and the sorted call seqs once (two pointers)
-and keeps every note in order, joined by a newline, for the call that follows; memoize it
-on the events array, not on each render. One Decisions-log line: notes hidden by default in
-commands, unlike Appendix D, by the owner's choice. Help (once 9.1 exists): the commands
-section says what `n` does there.
-
-**Test.** `commands.test.tsx`: from the fixture, no `.note` by default; after `n`, the note
-before a call shows, at most 2 lines; two notes before one call both show; a 5,000-call,
-5,000-note store renders the notes map in under 50 ms.
+**Test.** `commands.test.tsx`: from the mixed fixture, the commands pane has no `.note`
+element, and its row count equals the calls kept; the existing linking test (a command
+selected, messages shows the note before it even with notes hidden) still passes. **Done
+when** the owner sees only commands in the commands pane.
 
 ---
 

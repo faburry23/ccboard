@@ -12,8 +12,8 @@
   a keyed list (the audit gap below), B.4 retention on a timer (the 3.6 gap below), B.5
   keyboard resize minimum (the 9.3 gap below), B.6–B.8 the three "big log" costs, B.9–B.14
   small ones; B.15 the web page pane's problems the owner found in the app, B.16 the
-  pane menu's names, B.17 a fast dangerous command without a prompt never notifies, B.18 progress notes in the
-  commands pane (2 lines, `n` toggles them, hidden by default). B.1–B.4 done 2026-11-30.
+  pane menu's names, B.17 a fast dangerous command without a prompt never notifies, B.18 progress notes out of
+  the commands pane (messages only). B.1–B.4 done 2026-11-30.
 
 ## After the review: phase 9 (PLAN section 14, added by the owner 2026-11-30)
 - [ ] 9.1 menu bar and help screen → 9.2 attention → 9.3 looking back → 9.4 seeing the work
