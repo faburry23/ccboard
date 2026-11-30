@@ -179,6 +179,18 @@ else; it may be framed only by the board. The iframe has `sandbox="allow-scripts
 no `allow-same-origin`: the page cannot read the board, its storage or its token. It
 paints its own background.
 
+In practice:
+
+- **Inline scripts and handlers work**: `<script>…</script>` in `index.html` and
+  `onclick="…"` attributes are allowed (`script-src 'self' 'unsafe-inline'`), so a small pane
+  can be one HTML file.
+- **Remote scripts do not**: `<script src="https://…">` is refused, whatever the manifest
+  says. Copy a library into your folder and load it from there.
+- **`fetch` reaches only the origins you accepted** at install (`network` in the manifest);
+  with none, every request fails.
+- **No forms, no `<base>`, no frames of the page elsewhere.** Images may be your own files or
+  `data:` URLs.
+
 ## The SDK
 
 `sdk/pane-sdk`. Build it (`pnpm build`) and copy `dist/index.js` into your pane's folder,

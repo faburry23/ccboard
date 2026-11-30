@@ -315,7 +315,7 @@ numbers there.
 
 ### B.14 Small things seen while reading (do with the step they belong to)
 
-- [ ] `panes.rs` `csp`: `script-src 'self' 'unsafe-inline'` is needed for inline handlers
+- [x] `panes.rs` `csp`: `script-src 'self' 'unsafe-inline'` is needed for inline handlers
   in simple panes; say so in `docs/USER_PANES.md` ("what the page may do") so a pane author
   knows inline scripts are allowed and remote ones are not.
 - [ ] `routes.rs` `pane_file` sets `Access-Control-Allow-Origin: *` and needs no token: only
