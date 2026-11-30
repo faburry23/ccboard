@@ -16,6 +16,11 @@
       "Bash(find:*)",
       "Bash(wc:*)"
     ],
+    "ask": [
+      "Bash(rm -rf:*)",
+      "Bash(rm -r:*)",
+      "Bash(git push:*)"
+    ],
     "deny": [
       "Read(~/.claude/projects/**)",
       "Read(~/.claude/sessions/**)",
