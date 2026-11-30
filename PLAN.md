@@ -274,6 +274,7 @@ fixes the review of 2026-11-26 asked for):
 | JSON | `serde`, `serde_json` | | |
 | Errors | `thiserror` (library), `anyhow` (binaries) | | |
 | Paths | `directories` | | The app directory per OS. |
+| Local time | `chrono` | 0.4, default features | Phase 9 only: the machine's own UTC offset for the day heatmap and the quiet hours. No time-zone database (`chrono-tz` is not allowed); every use takes the offset or the time as a parameter so tests never read the machine's zone. |
 | Static files | `rust-embed` | | The built board inside the binary. |
 | Tests (Rust) | `cargo test`, `insta`, `assert_cmd` | | |
 | Tests (board) | `vitest`, `@testing-library/react` | | |
@@ -1176,7 +1177,7 @@ reads anything new (section 11 stays as it is, except where a step says so).
   not `Finding` during the window (findings are about safety and always go through) in a
   per-session list, and at the window's end sends one notice "While you were away: 2 turns
   finished, 1 question" (counts per kind, no content). Local time comes from `chrono`
-  (Decisions log, 2026-11-30). A `--now` seam: the quiet check takes the local time as a
+  (section 4; Decisions log, 2026-11-30). A `--now` seam: the quiet check takes the local time as a
   parameter so tests pass an explicit one. Test: a notice at 23:30 with quiet 23:00–07:00
   is held, a finding is not, the summary at 07:00 counts them; a window inside one day;
   no window when the settings are empty.
@@ -1226,8 +1227,8 @@ reads anything new (section 11 stays as it is, except where a step says so).
   `days {rows: [{day: "YYYY-MM-DD", sessions, turns, cost_usd, working_s, waiting_s,
   tests_passed, tests_failed}]}`, grouped by the **local** day: `store::search::days(conn,
   since, now, offset)` where `offset` is a `chrono::FixedOffset` the hub takes from
-  `chrono::Local` (tests pass UTC or a fixed offset; nothing in a test reads the machine's
-  zone). `working_s` and `waiting_s` come from the turn timings already indexed (the stats
+  `chrono::Local` (section 4; tests pass UTC or a fixed offset; nothing in a test reads the
+  machine's zone). `working_s` and `waiting_s` come from the turn timings already indexed (the stats
   query has them). The sessions screen gets the heatmap above its table: 53 columns of 7
   squares (Monday at the top, the current week last), drawn as plain `div`s, no library;
   colour: five steps of `--accent` by opacity on `--panel-2`, the same in both themes;
