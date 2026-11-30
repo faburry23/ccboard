@@ -184,6 +184,11 @@ and every hint in the interface shows the current key. Defaults:
 | `files_view` | `v` | files: file or its changes | pane |
 | `files_history` | `h` | files: the file's versions | pane |
 | `new_entry` | `Ctrl+n` | notes: new timestamped entry | pane |
+| `help` | `?` | the help screen (phase 9) | board |
+| `search` | `S` | the search screen (phase 9) | board |
+| `copy_board` | `Ctrl+y` | copy the board as text (phase 9) | board |
+| `open_editor` | `Ctrl+o` | files, diffs: open the file in your editor (phase 9) | entries |
+| `diff_side` | `v` | diffs: side by side or unified (phase 9) | pane |
 
 Clash rules (port from `ref:src/ccview/keys.py` and `ref:tests/test_keys.py`, with the
 fixes the review of 2026-11-26 asked for):
@@ -218,7 +223,20 @@ fixes the review of 2026-11-26 asked for):
   size) with a search box. Opening one shows it on the board, read-only, replayed at
   a chosen speed. A "back to live" button returns to the live session.
 - **Export** (`e`): format (Markdown, HTML, JSON, review), redact secrets (on), full
-  outputs (off). Saves through the system dialog. In a browser tab it downloads.
+  outputs (off). Saves through the system dialog. In a browser tab it downloads. Phase 9:
+  "only turn N" when a turn is selected.
+- **Help** (`?`, phase 9): the documentation inside the board, from `docs/help/`, with a
+  table of contents and a filter box; every key shown with its current binding.
+- **Search** (`S`, phase 9): full-text search over every archived session; a hit opens
+  that session as a replay positioned at the hit's turn. With an empty query it lists the
+  newest entries of one kind (the prompt library is "prompts" with no query).
+- **The day view** (phase 9): at the top of the sessions screen, a year of squares, one
+  per day, coloured by working time (or cost, turns, test pass rate); a click filters the
+  table to that day.
+- **The menu bar** (phase 9, desktop app): ccboard (About, Settings…, Quit), File
+  (Export…, Sessions…, Close Window), Edit (the system's), View (Zoom pane, Pane menu…,
+  Layouts, Follow all, Theme, Density), Window (the system's), Help (ccboard Help, Keys,
+  Open data folder, Open debug log). Every item does what the key does.
 
 ### 3.7 Tray and notifications (desktop app only)
 - The tray icon shows the state with one of five icons: working, your turn, needs
@@ -653,6 +671,10 @@ read-only: `status`, `log`, `diff`, `rev-parse`, `branch`, `show`, `ls-files`.
 | `keys` | section 3.4 | only changed keys are stored |
 | `webhook_url` | empty | phase 6, state only |
 | `tailscale` | off | phase 7 |
+| `notify.idle_minutes` | 0 (off) | phase 9: "Claude is waiting for you" after N minutes with the window hidden |
+| `notify.task` | on | phase 9: a background task finished or failed |
+| `notify.quiet_from`, `notify.quiet_to` | empty (off) | phase 9: local `HH:MM`; notifications held between them, one summary after |
+| `editor_url` | empty (off) | phase 9: `vscode://file/{path}:{line}` and the like; only the schemes listed in step 9.4 |
 
 ---
 
@@ -701,6 +723,10 @@ read-only: `status`, `log`, `diff`, `rev-parse`, `branch`, `show`, `ls-files`.
     saw the reference. Do not mention `ccview` in them.
 12. **Small, boring code.** No clever abstractions. Functions under 50 lines. Name
     things what they are. Comments say why, not what.
+13. **Help is part of the step.** From step 9.1 on, a step that changes what the user
+    sees or presses updates `docs/help/` in the same commit, and its "Done when" is not met
+    until the help screen shows it. Keys in help are written `{key:<id>}`, never as the
+    letter: the screen renders the user's current binding.
 
 ---
 
@@ -1054,6 +1080,250 @@ Example to build along the way: a pane that counts the letter `a` in Claude's an
   1.11), `examples/panes/clock` (an active pane: shows the lifecycle), and the plot pane
   of 5.2 rebuilt as a user pane to prove the API is complete.
   **Done when:** all three install with `ccboard panes install` and work.
+
+### Phase 9 — the owner's features (added 2026-11-30)
+
+After using the built app the owner asked for these. They come after the review's section
+B (`review.md`), in this order. Each step is one commit, or one commit per lettered part
+named `9.2b Attention: background task finished`. Rule 13 applies to every part: the help
+screen shows it before the box is ticked. Nothing here sends anything to Claude Code or
+reads anything new (section 11 stays as it is, except where a step says so).
+
+- [ ] **9.1 Menu bar and help screen** (M)
+  **Do (menu):** `app/src-tauri/src/menu.rs`: a `tauri::menu::Menu` set on the app with
+  the submenus of section 3.6 ("The menu bar"). Edit and Window are `PredefinedMenuItem`s.
+  Each other item has an id and acts the way the tray's Sessions item does: no Tauri IPC
+  (section 4.1); the handler calls `tray::show(app, Some(action))`, which sets the window's
+  `location.hash`. The board's hash handler (`Shell.tsx` `onHash`) grows from three screen
+  names to one action grammar: `#screen/<help|settings|sessions|export>`, `#key/<id>` (the
+  board key by its id: `zoom`, `pane_menu`, `follow`, `export`…), `#layout/<preset>`,
+  `#theme/<system|dark|light>`, `#density/<comfortable|compact>`; unknown values are ignored;
+  the hash is cleared after. `#sessions` keeps working (the tray sends it). Layouts in the
+  menu are the presets; the saved layouts stay in the pane menu (the menu is built once at
+  start and the names live in the database). "Open data folder" and "Open debug log" use
+  `tauri-plugin-opener`'s `open_path` on `<app dir>` and `<app dir>/debug.log` (when the
+  file is missing: a notification "no debug log yet · start ccboard with CCBOARD_DEBUG=1").
+  "About" is the predefined About item with the version. On Windows and Linux Tauri draws
+  the same menu inside the window; nothing is macOS-only.
+  **Do (help):** a `help` screen (`ui.screen` gains `"help"`; key `help`, default `?`,
+  board scope; the Help menu; Escape closes). Content: Markdown files in `docs/help/`,
+  bundled at build time with Vite (`import.meta.glob("../../docs/help/*.md", { query:
+  "?raw", eager: true })`), ordered by their numeric prefix, rendered with the
+  `react-markdown` the messages pane uses (no raw HTML), links inside help scroll to the
+  section, external links go through `lib/links.ts`. Left: a table of contents (the `#`
+  and `##` headings); top: a filter box that hides sections without the text. `{key:<id>}`
+  in the text becomes `<kbd>` with `hint(id, keys)`; `{keys-table}` becomes the table of
+  every key from `DEFAULT_KEYS` with its current binding and scope (so the keys page is
+  never written by hand). Write these pages, for strangers (rule 11), from sections 3, 9
+  and Appendix D of this plan and from the existing docs: `10-start.md` (first run, the
+  strip, panes, tile and full view, zoom, selection, following, the pane menu, layouts),
+  `20-panes.md` (one `##` per pane, in the registry's order: what it shows, its keys),
+  `30-keys.md` (`{keys-table}` and how to change a key), `40-screens.md` (settings,
+  sessions and replay, export, search), `50-notifications.md` (the four kinds, the
+  settings, the webhook, "never the content"), `60-user-panes.md` (the tutorial's short
+  form and a pointer to `docs/USER_PANES.md`'s API reference), `70-command-line.md` (every
+  `ccboard` command in one line each), `80-privacy.md` (`docs/SECURITY.md`'s "what it
+  reads, writes, never does", shortened), `90-troubleshooting.md` (no session found, the
+  drift entry, the debug log, "refused: open the address the server printed", the port in
+  `ccboard audit`). `docs/PANES.md` keeps the developer's view; help is the user's.
+  **Files:** `app/src-tauri/src/menu.rs`, `tray.rs` (`show` with an action), `lib.rs`;
+  `app/src/shell/Help.tsx`, `Help.test.tsx`, `Screens.tsx` (the screen), `Shell.tsx` (the
+  hash grammar), `lib/keys.ts` (the `help` key); `docs/help/*.md`; `scripts/check-links.mjs`
+  already walks `docs/`.
+  **Look at:** `ref:README.md` for the tone of the "Keys" and "Single views" tables (do
+  not copy its names; rule 11).
+  **Test:** `Help.test.tsx`: the screen opens on `?` and from `#screen/help`; every pane id
+  in the registry is a `##` heading in `20-panes.md`; every key id in `DEFAULT_KEYS`
+  appears in the rendered keys table; a `{key:zoom}` renders the current binding and
+  changes when the key is changed; the filter hides a section. A Rust unit test in
+  `menu.rs` lists every menu item id and asserts each maps to a hash the board grammar
+  accepts (a shared list of actions, checked by both sides: put the grammar's names in one
+  Rust test and one TypeScript test over the same literal list). `make lint` runs the link
+  checker over `docs/help/`.
+  **Done when:** every menu item does something visible on the owner's Mac; `?` and Help →
+  ccboard Help open the screen; every pane and every key is documented; "Open debug log"
+  opens the file written by review.md B.1.
+
+- [ ] **9.2 Attention** (M; one commit per part)
+  **9.2a Idle reminder.** Setting `notify.idle_minutes` (0 = off). In
+  `protocol/notify.rs`, `Notifier::idle(state, since, now, minutes)`: when the state has
+  been `your_turn`, `needs_approval` or `needs_input` for at least `minutes` and nothing
+  was sent for this `since` yet, one notice `Kind::Idle` ("Claude is waiting for you",
+  body "<state word> for N min"), once per `since`. The hub calls it from `send_status`'s
+  5 s heartbeat. The app's Shell already skips notices while the window is in front, so a
+  user looking at the board never sees it. Webhook `event: "idle"`. Test in `notify.rs`:
+  nothing before the limit, once after, not again for the same `since`, again for a new
+  one; `working` never.
+  **9.2b Background task finished.** `Kind::Task`, setting `notify.task` (on): on a
+  `BackgroundEvent` whose status is finished or failed, once per task id; title "Background
+  task finished" or "Background task failed", body "tasks pane". Webhook `event: "task"`.
+  Test: `tasks.jsonl` through the notifier gives one notice per finished task and none for
+  progress events; the body has no command text.
+  **9.2c Tray quick glance.** The `Shell` trait's `set_tray_state(state)` becomes
+  `set_tray(&TrayInfo)` with `state`, `since`, `project` (the folder's name), `turn`,
+  `waiting: Option<Waiting>` where `Waiting` is `Approval` or `Question { options: usize }`.
+  No command, no question text (same rule as notifications). The tray menu gets two
+  disabled lines at the top, kept as `MenuItem`s and changed with `set_text`: "WORKING ·
+  1m20s · claude_visual · turn 14" and "Question open · 3 options" or "Approval needed"
+  (empty line when nothing waits); the tooltip says the same. The hub calls it on every
+  status frame (so the elapsed time moves every 5 s at most; that is enough for a glance).
+  `NoopShell` and the test shells follow. Test: the hub test shell records the `TrayInfo`s;
+  a question in `questions.jsonl` gives `Waiting::Question { options: 3 }`; the strings
+  built by `tray.rs` from a `TrayInfo` are unit-tested and contain no field other than
+  those listed.
+  **9.2d Do-not-disturb.** Settings `notify.quiet_from` and `notify.quiet_to` (local
+  `HH:MM`, empty = off; a window may cross midnight). The hub holds notices whose kind is
+  not `Finding` during the window (findings are about safety and always go through) in a
+  per-session list, and at the window's end sends one notice "While you were away: 2 turns
+  finished, 1 question" (counts per kind, no content). Local time comes from `chrono`
+  (Decisions log, 2026-11-30). A `--now` seam: the quiet check takes the local time as a
+  parameter so tests pass an explicit one. Test: a notice at 23:30 with quiet 23:00–07:00
+  is held, a finding is not, the summary at 07:00 counts them; a window inside one day;
+  no window when the settings are empty.
+  **9.2e Loop detector.** A new watcher `watch/loops.rs` (pure, like the others) and a
+  new `FindingKind::Loop` (Appendix A; level `Caution`; errors-slice kind `loop`; the
+  errors and commands panes colour it with `--find-caution`). Rules, per turn: the same
+  Bash command (whitespace squeezed) failed three times in a row → "the same command
+  failed 3 times"; the same file edited five times with no command run between the edits →
+  "<file name> edited 5 times without running anything"; the same test command run four
+  times in one turn without one passing run → "the tests ran 4 times and never passed". One
+  finding per rule per turn (not per repetition). It never notifies (like claims). Fixture
+  `tests/fixtures/loops.jsonl` (made up, following `docs/LOG_FORMAT.md`) with one case of
+  each and one near miss (two failures, then success). Tests port the shape of
+  `ref:tests/test_claims.py`. **Files:** `crates/core/src/watch/loops.rs`, `watch/mod.rs`,
+  `model.rs`, `state/errors.rs`, the board's colour map for findings.
+  **Done when (9.2):** the owner sees the idle reminder once with the window hidden, the
+  tray's first line while Claude works, and a loop finding on a session where Claude
+  retried a failing command; help's `50-notifications.md` and `20-panes.md` (errors) say so.
+
+- [ ] **9.3 Looking back** (L; one commit per part)
+  **9.3a Search screen.** Key `search` (`S`), the File menu, screen `"search"`. The
+  `search` frame gains `kind?: string` (`prompts`, `commands`, `files`, `answers`,
+  `notes`; absent = all) and accepts an empty `query` with a kind, which lists the newest
+  entries of that kind (`store::search::search` gains the same; FTS is not used for an empty
+  query, a plain `ORDER BY time DESC LIMIT n` is). The screen: a text box (focused on
+  open), a kind selector, the results table (date, project folder name, short session id,
+  turn, kind, the line) with the query's words highlighted, 50 at a time and "more". Enter
+  or a click on a hit: `replay {session, speed: 0}` then, when the `session` frame of that
+  replay has arrived (watch `s.replaying` and `s.session.id`), `select {turn}` so every
+  pane lands on the turn (additions.md 1.3); the replay bar's "back to live" returns. `y`
+  on a hit copies its line. **The prompt library** is this screen with kind `prompts` and
+  no query; the Help page says so. Test: `Screens.test.tsx`: a `search` reply renders rows;
+  Enter on a row sends `replay` then `select` with that turn once the session frame
+  arrives; the empty-query listing sends `kind` without `query`. Core: an empty query with
+  a kind returns the newest rows.
+  **9.3b Approvals pane.** A list pane `approvals` (no tile): the commands approved by
+  hand in the last 30 days, most often first, with the allow rule to paste for each
+  (`store::settings::suggest`, which `ccboard approvals` already uses); `y` copies the
+  rule, `Y` copies the whole `"permissions": {"allow": [...]}` block. New frames `approvals
+  {sub, days?}` → `approvals {sub, rows: [{rule, example, count, last}]}` (Appendix B,
+  PROTOCOL.md); asked when the pane mounts, when the session changes and when the
+  `questions` slice changes (a prompt was answered), at most once every 5 s. The pane says
+  "Only sessions ccboard was watching are counted" at the bottom. Test: the pane renders
+  rows from a frame and `y` copies the rule; a hub test answers the frame from the fixture
+  archive.
+  **9.3c The day view.** New frame `days {since?: number}` (days back, default 366) →
+  `days {rows: [{day: "YYYY-MM-DD", sessions, turns, cost_usd, working_s, waiting_s,
+  tests_passed, tests_failed}]}`, grouped by the **local** day: `store::search::days(conn,
+  since, now, offset)` where `offset` is a `chrono::FixedOffset` the hub takes from
+  `chrono::Local` (tests pass UTC or a fixed offset; nothing in a test reads the machine's
+  zone). `working_s` and `waiting_s` come from the turn timings already indexed (the stats
+  query has them). The sessions screen gets the heatmap above its table: 53 columns of 7
+  squares (Monday at the top, the current week last), drawn as plain `div`s, no library;
+  colour: five steps of `--accent` by opacity on `--panel-2`, the same in both themes;
+  empty days `--panel-2`; a series picker (working time, cost, turns, test pass rate);
+  hover: a title "Tue 12 Nov · 3 sessions · 2h10m working · $4.21"; a click filters the
+  table below to that day (the `sessions` frame gains `day?: "YYYY-MM-DD"`, local day with
+  the same offset) and the square gets a ring; a second click clears. Test: a `days` frame
+  with three rows renders 7 × 53 squares, the right three coloured, the hover text; a click
+  sends `sessions` with the day. Core: `days()` with a fixture archive and two offsets
+  gives different days for a session at 23:30 UTC.
+  **9.3d Export one turn.** The `export` frame and `GET /api/export` gain `turn?: number`;
+  `export::Options` gains `turn: Option<u32>`; every format keeps only that turn (the
+  prompt, the commands, the diffs, the answer; the review format keeps the files that turn
+  changed); the file name is `<short id>-turn-<n>.<ext>`. The export screen shows "only turn
+  N" (a checkbox, on by default when a turn is selected). Tests: `tests/export.rs` on
+  `mixed.jsonl` with `turn: 2` has turn 2's prompt and none of turn 1's; `Screens.test.tsx`
+  sends `turn` when ticked.
+  **Done when (9.3):** on the owner's archive, a search hit opens the replay on its turn;
+  the approvals pane lists a rule the owner recognises; the heatmap shows the owner's
+  days in local time (a late-evening session lands on the right day); a one-turn export
+  opens in a Markdown viewer. Help pages 40 (search, day view, export) and 20 (approvals).
+
+- [ ] **9.4 Seeing the work** (M; one commit per part)
+  **9.4a Agents pane.** A list pane `agents` (no tile) over the `calls` slice: every
+  `Agent` and `Task` call (the subagent's description is the call's summary already), with
+  its state (running, done, failed), duration, and under it, collapsed, the first and last
+  lines of its result; a click selects `{turn, seq, call}`. `docs/LOG_FORMAT.md` says
+  subagent lines (`isSidechain: true`, `agent_id`) have not been seen in real logs, so the
+  pane shows what the parent log has and nothing per-agent (no cost, no calls); when
+  sidechain events do arrive (`sidechain: true`), the pane groups them under the agent
+  call by `agent_id` and says how many. Counters: running · done. Test: a made-up fixture
+  `agents.jsonl` with two Agent calls, one unfinished; the pane shows both and the
+  counters.
+  **9.4b Open in editor.** Setting `editor_url` (empty = off) with a picker in the
+  settings screen: VS Code `vscode://file/{path}:{line}`, Cursor `cursor://file/{path}:
+  {line}`, Zed `zed://file/{path}:{line}`, JetBrains `jetbrains://idea/navigate/
+  reference?project={project}&path={path}:{line}`, or a custom template. Key
+  `open_editor` (`Ctrl+o`, entries scope) in the files pane (the file; line 1), the diffs
+  pane (the change's file at its first changed line) and the commands pane when the
+  selected entry is a file edit. The URL goes through `openUrl` (`lib/links.ts`): in the
+  desktop app the `shell open_url` action must accept these schemes, so `requests.rs`
+  allows `http`, `https`, `vscode`, `vscode-insiders`, `cursor`, `zed` and `jetbrains`
+  (an allow-list; nothing else, ever; a test tries `file:` and `javascript:`). In a browser
+  tab `window.open(url)` and the browser asks once. Help says what each editor needs
+  installed (the VS Code `code` command handler is there by default; JetBrains needs
+  Toolbox). Test: the URL builder with each template and a path with spaces (percent-
+  encoded); the hub refuses other schemes.
+  **9.4c Side-by-side diffs.** Key `diff_side` (`v`, pane scope, `panes: ["diffs"]`;
+  allowed next to the files pane's `v` because pane keys clash per pane, Decisions log
+  3.2). A pure `sideBySide(hunks)` in `panes/diffs/side.ts` turns a unified hunk into rows
+  `{left?: {no, text}, right?: {no, text}, kind}` pairing deletions with insertions in
+  order; the view draws two columns with line numbers, colours from Appendix C; the
+  choice is kept in the leaf's `args` (saved with the layout) and shown in the title row's
+  counters ("side by side"). Test: `side.test.ts` on three hunks (pure insert, pure delete,
+  a change block with unequal sides); the pane test toggles with the key.
+  **9.4d Copy board as text.** Key `copy_board` (`Ctrl+y`, board scope) and View menu item.
+  `lib/summary.ts` builds, from the slices only: the state line (state, elapsed, project,
+  turn), the open question's title and option count or the approval prompt's tool name,
+  the last five commands with status and duration, the files changed (count, then up to
+  ten paths), tests (last run's counts), cost (total and context share), findings (count by
+  kind). Plain text, 40 lines at most, for pasting in a chat. The notice says "copied board
+  (N lines)". Test: from the `mixed.json` frames fixture, the text has the expected lines
+  and none from an empty slice.
+  **Done when (9.4):** the agents pane shows an Agent call from the owner's session;
+  `Ctrl+o` opens VS Code at the line on the owner's Mac; side-by-side renders a real diff;
+  the copied text pastes well into a chat. Help pages 20 (agents, diffs) and 10 (copy).
+
+- [ ] **9.5 Health** (S; one commit per part)
+  **9.5a Drift report.** `adapter::Skipped` keeps, per kind, up to three example
+  **shapes**: the line's keys and JSON types, never values (`{"type": string, "message":
+  object{"role": string, "content": array[object{"type": string}]}}`, two levels deep,
+  arrays by their first element), built by `Skipped::note(kind, &Value)`. The `skipped`
+  frame gains `shapes: {kind: [shape]}`; the errors pane's drift entry expands to show
+  them with a "copy for docs/LOG_FORMAT.md" button that produces the Markdown block the
+  risk table in section 16 asks for; the real-logs test prints the shapes too (keys and
+  types only; the test asserts no value longer than a type name appears). Tests:
+  `drift.jsonl` gives shapes without any of its values; the frame round-trips.
+  **9.5b Settings and layouts as a file.** `ccboard config export <file>` writes `{"ccboard":
+  1, "settings": {...}, "layouts": {name: tree}}` (every setting except `pane:*` and the
+  games' best scores, every saved layout, with `last`); `ccboard config import <file>`
+  merges (settings replaced key by key, layouts by name) after showing what will change
+  and asking (`--yes` skips). The settings screen gets "Export…" (through the save path the
+  export screen uses: a download in a tab, the dialog in the app; the board builds the JSON
+  from `settings` and `layout_get` for each name) and "Import…" (an `<input type="file">`;
+  the chosen file is read in the page and sent as `settings_put` and `layout_put` frames;
+  a notice says what changed). Only the user's picked file is read, so section 11 does not
+  change. Tests: `cli.rs` round-trips export → import into a fresh app dir; `Screens.test.tsx`
+  imports a file and sends the frames.
+  **Done when (9.5):** on a log with an unknown line the drift entry shows a shape the
+  owner can paste into `docs/LOG_FORMAT.md`; a config export from the Mac imports on a
+  fresh `CCBOARD_DIR`. Help pages 90 (drift) and 40 (settings).
+
+**Deferred by the owner (2026-11-30; cost is not a constraint on the owner's plan):**
+budget alerts (a daily and weekly USD limit with one notification), a compaction warning
+at 85 % of the context, and turn-cost outliers in the turns and recap panes. Take them up
+when the owner asks; the data is in the `cost` and `turns` slices already.
 
 **Later, not in this plan:** a `ccboard mcp` command exposing `query_readonly` and
 `search` to an MCP client, so Claude itself can ask about past sessions with targeted
@@ -1421,6 +1691,31 @@ One line per decision the plan did not make: date, step, decision, why.
   against a fake board. Checked in Chrome: all four installed with `ccboard panes install`
   showed live data; the clock zoomed showed mode, visibility and focus changing.
 
+- 2026-11-30 · review · The lead's review (`review.md`) comes before the next plan step while
+  its section B has unticked items; `CLAUDE.md` says so. A test never depends on the clock or
+  on a file's mtime (a retention test read a copied fixture's mtime and failed a day later).
+- 2026-11-30 · phase 9 · Owner: phase 9, "the owner's features", added after using the built
+  app: menu bar and help screen, attention (idle reminder, task finished, tray glance, quiet
+  hours, loop detector), looking back (search that opens a replay at the turn, the prompt
+  library as a search kind, approvals pane, the day heatmap, one-turn export), seeing the work
+  (agents pane, open in editor, side-by-side diffs, copy board as text), health (drift shapes,
+  config file). Budget alerts, the compaction warning and cost outliers are deferred: the
+  owner is on a plan, cost is not a constraint. Rule 13 (help is part of the step) added.
+- 2026-11-30 · phase 9 · `chrono` (default features: the machine's own offset through the OS,
+  no time-zone database) is added to the core for two things the standard library cannot do:
+  the user's local day (the heatmap; the stats stay as the CLI prints them, UTC, until someone
+  asks) and the quiet-hours wall clock. Never `chrono-tz`: ccboard runs where the user sits
+  and only ever needs that one zone. Every function that uses it takes the offset or the time
+  as a parameter, so tests pass an explicit one and never read the machine's zone.
+- 2026-11-30 · 9.1 · The menu bar acts through `location.hash` like the tray (no Tauri IPC in
+  the board, section 4.1); the hash grammar is `#screen/x`, `#key/id`, `#layout/preset`,
+  `#theme/x`, `#density/x`. Saved layouts stay in the pane menu (the menu is built once; the
+  names live in the database). Help is Markdown bundled at build time from `docs/help/`, so
+  it works offline and the link checker covers it.
+- 2026-11-30 · 9.4 · `shell open_url` accepts an allow-list of editor schemes (`vscode`,
+  `vscode-insiders`, `cursor`, `zed`, `jetbrains`) next to `http` and `https`, for "open in
+  editor"; nothing else, ever.
+
 ## Appendix A — events
 
 Every event has `turn: u32` (from 1), `seq: u64` (log line number), `ts` (UTC),
@@ -1442,7 +1737,7 @@ from `ref:src/ccview/model.py`; the minimum is:
 | `ContextInfo` | `kind: Model\|Mode\|Permission\|Skills\|SkillUsed\|Mcp\|Instructions\|Agents\|Environment`, `text` |
 | `Notice` | `kind: String` (`slash`, `interrupted`, `task_notification`, `meta`, ...), `text` |
 | `Compaction` | `trigger`, `pre_tokens`, `post_tokens` |
-| `Finding` | `kind: Danger\|Secret\|Claim`, `level: Danger\|Caution`, `text`, `detail`, `call_id: Option<String>` |
+| `Finding` | `kind: Danger\|Secret\|Claim\|Loop` (`Loop` from phase 9), `level: Danger\|Caution`, `text`, `detail`, `call_id: Option<String>` |
 
 `SessionMeta` (from `Adapter::meta()`, not an event): `session_id`, `project`, `cwd`,
 `title`, `claude_version`, `started`, `turns`, `git_branch`.
@@ -1466,13 +1761,15 @@ Client → server
 | `layouts_list` / `layout_get` / `layout_put` / `layout_delete` | `name?`, `tree?` | |
 | `settings_get` / `settings_put` | `values?` | includes changed keys |
 | `sessions` | `query?` | archived sessions |
-| `search` | `query`, `limit` | full-text search |
+| `search` | `query`, `limit`, `kind?` (phase 9; an empty query lists the newest of a kind) | full-text search |
 | `stats` | `since?`, `project?` | |
-| `export` | `session`, `format`, `redact: bool`, `full: bool` | |
+| `export` | `session`, `format`, `redact: bool`, `full: bool`, `turn?` (phase 9) | |
 | `replay` | `session`, `speed: number` | open an archived session as a subscription |
 | `system_on` / `system_off` | `sub` | system samples |
 | `shell` | `action: "notify"\|"open_url"\|"save"`, `args` | native actions through the Shell trait |
 | `ping` | | every 20 s |
+| `days` | `since?` | phase 9: one row per local day for the heatmap |
+| `approvals` | `sub`, `days?` | phase 9: commands approved by hand and the rules to paste |
 
 Server → client
 
@@ -1488,9 +1785,10 @@ Server → client
 | `select` | `sub`, `turn`, `call?`, `file?`, `seq?`, `src?`, `origin` | from another client |
 | `recorder` | `sub`, `on: bool`, `stopped?: string` | |
 | `system` | `sub`, `sample{cpu_per_core[], mem, swap, load, claude{cpu, rss}}` | |
-| `skipped` | `sub`, `counts` | drift counters, on change |
+| `skipped` | `sub`, `counts`, `shapes?` (phase 9: keys and types, never values) | drift counters, on change |
 | `notes`, `marks`, `layouts`, `layout`, `settings`, `sessions`, `search`, `stats`, `export` | replies | |
 | `error` | `code`, `message`, `sub?` | non-fatal |
+| `days`, `approvals` | replies (phase 9) | |
 | `pong` | | |
 
 HTTP: `GET /` and static files (`no-store`); `GET /api/health` (no token);

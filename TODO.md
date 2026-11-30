@@ -12,6 +12,12 @@
   keyboard resize minimum (the 9.3 gap below), B.6–B.8 the three "big log" costs, B.9–B.14
   small ones. Today: B.1–B.4, then stop and tell the owner (review.md section C).
 
+## After the review: phase 9 (PLAN section 14, added by the owner 2026-11-30)
+- [ ] 9.1 menu bar and help screen → 9.2 attention → 9.3 looking back → 9.4 seeing the work
+  → 9.5 health, in that order, one commit per lettered part. Rule 13: the help screen shows
+  each change before its box is ticked. Deferred: budget alerts, compaction warning, cost
+  outliers (PLAN, end of phase 9).
+
 ## Waiting for the owner (nothing here blocks the next phase; keep working)
 - [ ] PLAN 3.7: the server's numbers are in docs/MEASURE.md (0.2 % CPU, 15 MB while Claude
   worked). Missing: the Chrome tab's CPU while Claude works (Chrome's task manager).

@@ -314,8 +314,9 @@ numbers there.
    and uses it on a real session for the afternoon. That covers the open checks for 4.1,
    4.2, 4.3, 5.1 and 8.2 in one sitting (the lists are in `TODO.md`); after B.1 anything odd
    leaves `<app dir>/debug.log` to hand back.
-4. Then B.5 onwards, in order. Not today: the strip's rows for several sessions (3.2),
-   phase 7, the MCP command.
+4. Then B.5 onwards, in order, then phase 9 of `PLAN.md` (the owner's features, added
+   2026-11-30). Not now: the strip's rows for several sessions (3.2), phase 7, the MCP
+   command.
 
 ---
 
