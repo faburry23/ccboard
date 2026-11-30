@@ -1065,3 +1065,32 @@ a {
   background: var(--accent);
   color: var(--bg);
 }
+
+/* The day view (phase 9.3c): 53 weeks of 7 squares, Monday at the top. */
+.day-view {
+  margin-bottom: 10px;
+}
+.day-grid {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+.day-week {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.day {
+  width: 10px;
+  height: 10px;
+  background: var(--panel-2);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.day.future {
+  visibility: hidden;
+}
+.day.picked {
+  outline: 2px solid var(--fg);
+  outline-offset: 0;
+}

@@ -113,6 +113,7 @@ export type ServerFrame =
     }
   | { type: "file_history"; sub: string; path: string; rows: unknown[] }
   | { type: "approvals"; sub: string; rows: unknown[] }
+  | { type: "days"; rows: unknown[] }
   | {
       type: "file_change";
       sub: string;

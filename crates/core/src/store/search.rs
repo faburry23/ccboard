@@ -466,6 +466,94 @@ fn add_turns(r: &mut StatsRow, turns: &[TurnRow]) {
     }
 }
 
+/// One local day of the day view (phase 9.3c).
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct DayRow {
+    /// The local day, `YYYY-MM-DD`.
+    pub day: String,
+    /// Sessions that started that day.
+    pub sessions: u64,
+    /// Their turns.
+    pub turns: u64,
+    /// Their cost in US dollars (Claude Code's saved totals).
+    pub cost_usd: f64,
+    /// Seconds Claude worked.
+    pub working_s: f64,
+    /// Seconds Claude waited for the user.
+    pub waiting_s: f64,
+    /// Turns whose last test run passed.
+    pub tests_passed: u64,
+    /// Turns whose last test run failed.
+    pub tests_failed: u64,
+}
+
+/// The local day (`YYYY-MM-DD`) of an ISO time at a fixed offset from UTC; the caller
+/// gives the offset, so nothing here reads the machine's zone.
+pub fn local_day(ts: &str, offset: chrono::FixedOffset) -> Option<String> {
+    let at = chrono::DateTime::from_timestamp_millis(parse_ms(ts)?)?;
+    Some(at.with_timezone(&offset).format("%Y-%m-%d").to_string())
+}
+
+/// The day view (phase 9.3c): per local day (at `offset`), the sessions that started that
+/// day in the last `since` days, with their turns, cost, working and waiting time and test
+/// turns. Oldest day first.
+pub fn days(
+    conn: &Connection,
+    since: f64,
+    now: f64,
+    offset: chrono::FixedOffset,
+) -> rusqlite::Result<Vec<DayRow>> {
+    let mut where_ = Vec::new();
+    let mut args: Vec<Sql> = Vec::new();
+    session_filters(None, Some(since), now, &mut where_, &mut args);
+    let mut stmt = conn.prepare(&format!(
+        "SELECT s.id, s.started, s.cost FROM sessions s WHERE {}",
+        where_.join(" AND ")
+    ))?;
+    let sessions: Vec<(String, Option<String>, Option<f64>)> = stmt
+        .query_map(params_from_iter(args), |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })?
+        .collect::<Result<_, _>>()?;
+    let mut out: BTreeMap<String, DayRow> = BTreeMap::new();
+    let mut turns_of = conn.prepare(
+        "SELECT started, duration_ms, commands, failed, edits, tests_ok, tools FROM turns
+         WHERE session_id = ?1 ORDER BY turn",
+    )?;
+    for (id, started, cost) in sessions {
+        let Some(day) = started.as_deref().and_then(|s| local_day(s, offset)) else {
+            continue;
+        };
+        let turns: Vec<TurnRow> = turns_of
+            .query_map([&id], |t| {
+                Ok((
+                    t.get(0)?,
+                    t.get(1)?,
+                    t.get(2)?,
+                    t.get(3)?,
+                    t.get(4)?,
+                    t.get(5)?,
+                    t.get(6)?,
+                ))
+            })?
+            .collect::<Result<_, _>>()?;
+        let mut s = StatsRow::default();
+        add_turns(&mut s, &turns);
+        let row = out.entry(day.clone()).or_insert_with(|| DayRow {
+            day,
+            ..DayRow::default()
+        });
+        row.sessions += 1;
+        row.turns += s.turns;
+        row.cost_usd += cost.unwrap_or(0.0);
+        row.working_s += s.working;
+        row.waiting_s += s.waiting;
+        row.tests_passed += s.test_green;
+        row.tests_failed += s.test_turns - s.test_green;
+    }
+    Ok(out.into_values().collect())
+}
+
 /// One earlier change of a file.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Change {

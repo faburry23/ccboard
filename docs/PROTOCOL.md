@@ -58,8 +58,9 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `marks_get` / `marks_set` | `sub`, `turns: number[]`, `marks?: [{turn, line?, label?}]` (replaces every bookmark when given) | bookmarks |
 | `layouts_list` / `layout_get` / `layout_put` / `layout_delete` | `name?`, `tree?` | |
 | `settings_get` / `settings_put` | `values?` | includes changed keys |
-| `sessions` | `query?` | archived sessions |
+| `sessions` | `query?`, `day?` | archived sessions |
 | `search` | `query`, `kind?`, `limit` | full-text search; `kind`: `prompts`, `commands`, `files`, `answers` or `notes`; an empty `query` with a `kind` lists that kind's newest entries |
+| `days` | `since?` (366) | the day view: per local day, sessions, turns, cost, working and waiting time, test turns (phase 9.3c) |
 | `approvals` | `sub`, `days?` (30) | the commands approved by hand and their allow rules (phase 9.3b) |
 | `project_files` | `sub` | the files of the session's project folder (files pane) |
 | `file_read` | `sub`, `path` | one project file's text, inside the project folder only (files pane) |
@@ -98,6 +99,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `settings` | `values` | reply to `settings_get` and `settings_put` |
 | `sessions` | `rows[]` | reply to `sessions` |
 | `search` | `hits[]` | reply to `search` |
+| `days` | `rows: [{day, sessions, turns, cost_usd, working_s, waiting_s, tests_passed, tests_failed}]` | reply to `days`, oldest day first; `day` is the local `YYYY-MM-DD` |
 | `approvals` | `sub`, `rows: [{rule, example, count, last}]` | reply to `approvals`, most often first; `last` in seconds since 1970 |
 | `replay_state` | `sub`, `speed`, `paused`, `done` | a replay started, paused, resumed or reached its end |
 | `task_output` | `sub`, `task_id`, `lines[]`, `note` | reply to `task_output` |

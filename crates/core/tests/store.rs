@@ -173,6 +173,50 @@ fn an_empty_query_with_a_kind_lists_the_newest() {
 }
 
 #[test]
+fn the_day_view_groups_by_the_local_day_it_is_given() {
+    // phase 9.3c: a session that starts at 23:30 UTC is on the 24th in UTC and on the
+    // 25th two hours east; the offset is a parameter, never the machine's zone
+    use ccboard_core::store::search::days;
+    use chrono::FixedOffset;
+    let s = store();
+    let late = std::fs::read_to_string(fixtures().join("mixed.jsonl"))
+        .unwrap()
+        .replace("2026-11-24T10:00:", "2026-11-24T23:30:");
+    s.add_text(MIXED, &late);
+    s.add("tasks.jsonl", TASKS);
+    index::ensure(&s.conn, &s.archive).unwrap();
+    // "now" is given too: the day after the fixtures
+    let now = 1_764_115_200.0; // 2026-11-26T00:00:00Z
+    let utc = days(&s.conn, 366.0, now, FixedOffset::east_opt(0).unwrap()).unwrap();
+    let east = days(
+        &s.conn,
+        366.0,
+        now,
+        FixedOffset::east_opt(2 * 3600).unwrap(),
+    )
+    .unwrap();
+    let on = |rows: &[ccboard_core::store::search::DayRow], day: &str| {
+        rows.iter().find(|r| r.day == day).map(|r| r.sessions)
+    };
+    let mixed_utc = on(&utc, "2026-11-24").unwrap();
+    assert!(mixed_utc >= 1);
+    assert_eq!(
+        on(&east, "2026-11-25").unwrap_or(0),
+        on(&utc, "2026-11-25").unwrap_or(0) + 1
+    );
+    assert_eq!(on(&east, "2026-11-24").unwrap_or(0), mixed_utc - 1);
+    // the turns, cost and time travel with the session
+    let total = |rows: &[ccboard_core::store::search::DayRow]| {
+        rows.iter()
+            .map(|r| (r.sessions, r.turns))
+            .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1))
+    };
+    assert_eq!(total(&utc), total(&east));
+    assert_eq!(total(&utc).0, 2);
+    assert!(utc.windows(2).all(|w| w[0].day < w[1].day), "oldest first");
+}
+
+#[test]
 fn a_second_run_does_not_reparse_and_a_grown_archive_is_reindexed() {
     let s = store();
     s.add("mixed.jsonl", MIXED);

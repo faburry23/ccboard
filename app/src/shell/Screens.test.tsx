@@ -301,3 +301,62 @@ test("search: Enter on a hit replays its session, then selects its turn once the
   });
   expect(useBoard.getState().selection?.turn).toBe(2);
 });
+
+test("sessions: the day view shows a year of days; a click filters the table to one (phase 9.3c)", () => {
+  // the day view ends with today's week: the date is set, never read
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 10, 30, 12, 0)); // Mon 30 Nov 2026, local
+  const { t, sent } = board();
+  key("s");
+  expect(sent.filter((f) => f.type === "days").pop()).toEqual({
+    type: "days",
+    since: 366,
+  });
+  const row = (day: string, working_s: number) => ({
+    day,
+    sessions: 3,
+    turns: 9,
+    cost_usd: 4.21,
+    working_s,
+    waiting_s: 60,
+    tests_passed: 2,
+    tests_failed: 1,
+  });
+  act(() =>
+    t.push({
+      type: "days",
+      rows: [
+        row("2026-11-10", 7800),
+        row("2026-11-24", 3600),
+        row("2026-11-30", 600),
+      ],
+    } as ServerFrame),
+  );
+  const squares = document.querySelectorAll(".day-grid [data-day]");
+  expect(squares.length).toBe(7 * 53);
+  // Monday at the top of the last column: 30 Nov is a Monday
+  const last = document.querySelectorAll(".day-week")[52];
+  expect(last.firstElementChild?.getAttribute("data-day")).toBe("2026-11-30");
+  const coloured = Array.from(squares)
+    .filter((s) => s.getAttribute("data-level") !== "0")
+    .map((s) => s.getAttribute("data-day"));
+  expect(coloured).toEqual(["2026-11-10", "2026-11-24", "2026-11-30"]);
+  const tenth = document.querySelector('[data-day="2026-11-10"]')!;
+  expect(tenth.getAttribute("data-level")).toBe("5");
+  expect(tenth.getAttribute("title")).toBe(
+    "Tue 10 Nov · 3 sessions · 2h10m working · $4.21",
+  );
+  fireEvent.click(tenth);
+  expect(sent.filter((f) => f.type === "sessions").pop()).toEqual({
+    type: "sessions",
+    query: null,
+    day: "2026-11-10",
+  });
+  expect(tenth.className).toContain("picked");
+  fireEvent.click(tenth); // a second click clears
+  expect(sent.filter((f) => f.type === "sessions").pop()).toEqual({
+    type: "sessions",
+    query: null,
+  });
+  vi.useRealTimers();
+});

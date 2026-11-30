@@ -6,7 +6,7 @@ use super::hub::{Inner, error, value};
 use crate::export::redact::{Identity, Report, redact};
 use crate::export::{Options, Transcript, default_name, render};
 use crate::paths::now_secs;
-use crate::store::search::{SearchOptions, history, search, sessions, stats};
+use crate::store::search::{SearchOptions, days, history, local_day, search, sessions, stats};
 use crate::store::{archive_dir, layouts, notes, settings};
 
 /// A store call's result, with a failure written to the debug log (review.md B.1): the
@@ -125,8 +125,27 @@ impl Inner {
                     values: settings::get_all(self.db.as_ref()?).logged()?,
                 }
             }
-            ClientFrame::Sessions { query } => ServerFrame::Sessions {
-                rows: value(&sessions(self.db.as_ref()?, query.as_deref(), 500).logged()?),
+            ClientFrame::Sessions { query, day } => {
+                let mut rows = sessions(self.db.as_ref()?, query.as_deref(), 500).logged()?;
+                if let Some(day) = day {
+                    // the local day, with the offset the day view used (phase 9.3c)
+                    let offset = local_offset();
+                    rows.retain(|r| {
+                        r.started.as_deref().and_then(|s| local_day(s, offset)) == Some(day.clone())
+                    });
+                }
+                ServerFrame::Sessions { rows: value(&rows) }
+            }
+            ClientFrame::Days { since } => ServerFrame::Days {
+                rows: value(
+                    &days(
+                        self.db.as_ref()?,
+                        since.unwrap_or(366.0).max(1.0),
+                        now_secs(),
+                        local_offset(),
+                    )
+                    .logged()?,
+                ),
             },
             ClientFrame::Search { query, kind, limit } => {
                 let mut opts = SearchOptions {
@@ -365,4 +384,11 @@ impl Inner {
             }
         }
     }
+}
+
+/// The machine's offset from UTC now: the local day of the day view (phase 9.3c). Read
+/// here only; the store's functions take it as a parameter.
+fn local_offset() -> chrono::FixedOffset {
+    use chrono::Offset;
+    chrono::Local::now().offset().fix()
 }

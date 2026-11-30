@@ -162,6 +162,15 @@ pub enum ClientFrame {
         /// Only those whose title, folder or id contains this.
         #[serde(default)]
         query: Option<String>,
+        /// Only those that started on this local day, `YYYY-MM-DD` (phase 9.3c).
+        #[serde(default)]
+        day: Option<String>,
+    },
+    /// The day view: per local day, sessions, turns, cost, time and tests (phase 9.3c).
+    Days {
+        /// Days back (366 when absent).
+        #[serde(default)]
+        since: Option<f64>,
     },
     /// Full-text search; with an empty query and a kind, the newest entries of that kind
     /// (phase 9.3a: the prompt library is `kind: "prompts"` with no query).
@@ -588,6 +597,12 @@ pub enum ServerFrame {
         /// The rows.
         rows: Value,
     },
+    /// Reply to `days`: `[{day, sessions, turns, cost_usd, working_s, waiting_s,
+    /// tests_passed, tests_failed}]`, oldest day first.
+    Days {
+        /// The rows.
+        rows: Value,
+    },
     /// Reply to `approvals`: `[{rule, example, count, last}]`, most often first.
     Approvals {
         /// The subscription.
@@ -677,7 +692,7 @@ fn main_sub() -> String {
 }
 
 /// The `type` names of every client frame.
-pub const CLIENT_TYPES: [&str; 34] = [
+pub const CLIENT_TYPES: [&str; 35] = [
     "hello",
     "subscribe",
     "unsubscribe",
@@ -701,6 +716,7 @@ pub const CLIENT_TYPES: [&str; 34] = [
     "file_change",
     "file_history",
     "stats",
+    "days",
     "approvals",
     "panes",
     "query",
@@ -715,7 +731,7 @@ pub const CLIENT_TYPES: [&str; 34] = [
 ];
 
 /// The `type` names of every server frame.
-pub const SERVER_TYPES: [&str; 32] = [
+pub const SERVER_TYPES: [&str; 33] = [
     "welcome",
     "session",
     "none",
@@ -741,6 +757,7 @@ pub const SERVER_TYPES: [&str; 32] = [
     "file_change",
     "file_history",
     "stats",
+    "days",
     "approvals",
     "panes",
     "pane_reload",

@@ -13,6 +13,14 @@ limit), and the keys.
 to replay it on the board at a speed you choose; {key:replay_pause} pauses and resumes; the
 bar's "back to live" returns to the live session.
 
+## The day view
+
+At the top of the sessions screen: a year of squares, one per day in your local time,
+Monday at the top and this week last. The colour says how much happened that day: working
+time by default, or cost, turns or the test pass rate (the "colour by" menu). Hover a
+square for the day's sessions, working time and cost; click it to show only that day's
+sessions in the table, and click it again (or "every day") for all of them.
+
 ## Search
 
 {key:search}: search every session ccboard recorded: your prompts, the commands, the files,

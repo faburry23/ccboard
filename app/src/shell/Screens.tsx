@@ -21,6 +21,7 @@ import { inApp, liveSubscribe } from "../transport/live";
 import { useBoardApi } from "./context";
 import { Help } from "./Help";
 import { Search } from "./Search";
+import { DayView, type DayRow } from "./DayView";
 
 /** PLAN section 12: the settings and their defaults. */
 export const DEFAULTS: Record<string, unknown> = {
@@ -310,9 +311,18 @@ function Sessions() {
   const rows = useBoard((s) => s.sessions as SessionRow[]);
   const [query, setQuery] = useState("");
   const [speed, setSpeed] = useState(10);
+  const [day, setDay] = useState<string | null>(null);
+  const days = useBoard((s) => s.days as DayRow[] | null);
   useEffect(() => {
-    api.send({ type: "sessions", query: query || null });
-  }, [api, query]);
+    api.send(
+      day
+        ? { type: "sessions", query: query || null, day }
+        : { type: "sessions", query: query || null },
+    );
+  }, [api, query, day]);
+  useEffect(() => {
+    api.send({ type: "days", since: 366 });
+  }, [api]);
   const open = (id: string) => {
     api.send({ type: "replay", sub: "main", session: id, speed });
     useBoard.setState({ replaying: { session: id, speed } });
@@ -341,6 +351,7 @@ function Sessions() {
           ))}
         </select>
       </div>
+      {days ? <DayView rows={days} picked={day} onPick={setDay} /> : null}
       <table className="sessions-table">
         <thead>
           <tr>

@@ -70,6 +70,7 @@ fn every_client_frame() -> Vec<ClientFrame> {
         },
         ClientFrame::Sessions {
             query: Some("demo".into()),
+            day: Some("2026-11-24".into()),
         },
         ClientFrame::Search {
             query: "pytest".into(),
@@ -96,6 +97,7 @@ fn every_client_frame() -> Vec<ClientFrame> {
             since: Some(7.0),
             project: None,
         },
+        ClientFrame::Days { since: Some(30.0) },
         ClientFrame::Approvals {
             sub: sub(),
             days: Some(30.0),
@@ -293,6 +295,9 @@ fn every_server_frame() -> Vec<ServerFrame> {
             rows: json!([]),
         },
         ServerFrame::Stats { rows: json!([]) },
+        ServerFrame::Days {
+            rows: json!([{"day": "2026-11-24", "sessions": 1, "turns": 3}]),
+        },
         ServerFrame::Approvals {
             sub: sub(),
             rows: json!([{"rule": "Bash(npm test:*)", "example": "npm test", "count": 2, "last": 1.0}]),

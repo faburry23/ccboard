@@ -185,6 +185,8 @@ export function applyFrame(
       return { ...touched, searchHits: f.hits };
     case "approvals":
       return { ...touched, approvals: f.rows };
+    case "days":
+      return { ...touched, days: f.rows };
     case "export":
       return {
         ...touched,
