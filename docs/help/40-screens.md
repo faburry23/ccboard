@@ -7,6 +7,14 @@ following again, which notifications you get ([notifications](50-notifications.m
 webhook, launch at login, recording, how long the archive is kept (days and MB, 0 for no
 limit), and the keys.
 
+### Settings and layouts as a file
+
+Settings → Export… saves your settings and saved layouts as one file
+(`ccboard-settings.json`); Import… on another machine, or after a fresh start, merges it
+back: each setting replaced, each layout by name. Your own panes' settings and the games'
+best scores stay where they are. From a terminal: `ccboard config export <file>` and
+`ccboard config import <file>` (it shows what will change and asks first).
+
 ## Open in editor
 
 Settings → Open in editor picks your editor; then {key:open_editor} on a file (files pane),

@@ -560,3 +560,71 @@ fn the_boards_frame_fixtures_are_current() {
         );
     }
 }
+
+// ---- config (phase 9.5b) ----------------------------------------------------------------
+
+#[test]
+fn config_export_then_import_into_a_fresh_data_folder() {
+    use ccboard_core::store::{db, db_path, layouts, settings};
+    let from = Env::new();
+    {
+        let conn = db::open(&db_path(&from.app())).unwrap();
+        let values = [
+            ("theme".to_string(), json!("dark")),
+            ("notify.idle_minutes".to_string(), json!(10)),
+            ("pane:letter-count".to_string(), json!({"x": 1})),
+            ("games.snake.best".to_string(), json!(42)),
+        ]
+        .into();
+        settings::put(&conn, &values).unwrap();
+        layouts::put(&conn, "work", &json!({"view": "commands"})).unwrap();
+        layouts::put(&conn, "last", &json!({"view": "diffs"})).unwrap();
+    }
+    let file = from.work().join("ccboard-settings.json");
+    let (out, code) = stdout(
+        from.cmd()
+            .args(["config", "export", file.to_str().unwrap()]),
+    );
+    assert_eq!(code, 0, "{out}");
+    let written: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    assert_eq!(written["ccboard"], 1);
+    assert_eq!(written["settings"]["theme"], "dark");
+    assert!(
+        written["settings"].get("pane:letter-count").is_none(),
+        "a pane's own"
+    );
+    assert!(
+        written["settings"].get("games.snake.best").is_none(),
+        "a high score"
+    );
+    assert_eq!(written["layouts"]["work"], json!({"view": "commands"}));
+
+    let to = Env::new();
+    let (out, code) = stdout(
+        to.cmd()
+            .args(["config", "import", file.to_str().unwrap()])
+            .write_stdin("n\n"),
+    );
+    assert_eq!(code, 1);
+    assert!(
+        out.contains("setting theme: (unset) -> \"dark\"") && out.contains("layout work: added"),
+        "{out}"
+    );
+    assert!(out.contains("Nothing changed."));
+    let (out, code) = stdout(
+        to.cmd()
+            .args(["config", "import", file.to_str().unwrap(), "--yes"]),
+    );
+    assert_eq!(code, 0, "{out}");
+    let conn = db::open(&db_path(&to.app())).unwrap();
+    let got = settings::get_all(&conn).unwrap();
+    assert_eq!(got["theme"], "dark");
+    assert_eq!(got["notify.idle_minutes"], 10);
+    assert!(!got.contains_key("games.snake.best"));
+    assert_eq!(
+        layouts::get(&conn, "last").unwrap(),
+        Some(json!({"view": "diffs"}))
+    );
+    let (out, _) = stdout(to.cmd().args(["config", "import", file.to_str().unwrap()]));
+    assert!(out.contains("Nothing to change"), "{out}");
+}

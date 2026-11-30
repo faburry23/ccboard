@@ -19,6 +19,8 @@
 - `hook`: what Claude Code runs on its events; `init` registers it (and asks first).
 - `audit`: everything ccboard reads, writes and listens on, with the real paths.
 - `panes`: install, list and remove your own panes; `pane dev` while you write one.
+- `config`: `config export <file>` writes your settings and saved layouts to a file,
+  `config import <file>` merges one back (it shows the changes and asks).
 - `measure`: CPU and memory of every ccboard process and Claude Code for a while.
 
 `ccboard --help` lists them all, including one that imports an earlier tool's archive.

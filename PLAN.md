@@ -1297,7 +1297,7 @@ reads anything new (section 11 stays as it is, except where a step says so).
   `Ctrl+o` opens VS Code at the line on the owner's Mac; side-by-side renders a real diff;
   the copied text pastes well into a chat. Help pages 20 (agents, diffs) and 10 (copy).
 
-- [ ] **9.5 Health** (S; one commit per part)
+- [x] **9.5 Health** (S; one commit per part)
   **9.5a Drift report.** `adapter::Skipped` keeps, per kind, up to three example
   **shapes**: the line's keys and JSON types, never values (`{"type": string, "message":
   object{"role": string, "content": array[object{"type": string}]}}`, two levels deep,

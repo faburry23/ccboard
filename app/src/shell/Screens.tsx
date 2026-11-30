@@ -1,7 +1,7 @@
 // The screens over the board (PLAN 3.6): settings (with the keys editor), sessions
 // (archived sessions, opened as a replay), export. Escape or the key that opened one
 // closes it. They talk to the server through the shell's BoardApi, like the shell.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   DEFAULT_KEYS,
@@ -195,6 +195,128 @@ function EditorPicker({
   );
 }
 
+/** Whether a setting travels in the settings file (as crates/core store::config::kept). */
+export const keptSetting = (k: string) =>
+  !k.startsWith("pane:") && !(k.startsWith("games.") && k.endsWith(".best"));
+
+/** Save `content` as `name`: the app's save dialog, or a download in a browser tab. */
+function saveAs(
+  api: ReturnType<typeof useBoardApi>,
+  name: string,
+  content: string,
+) {
+  if (inApp()) {
+    api.send({ type: "shell", action: "save", args: { name, content } });
+    notify(`saving ${name}: choose where`);
+  } else download(name, content);
+}
+
+/** A picked file's text (FileReader: every browser and the test DOM have it). */
+function readText(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result ?? ""));
+    r.onerror = () => reject(r.error);
+    r.readAsText(file);
+  });
+}
+
+/** Settings and saved layouts as a file (phase 9.5b): Export… builds it from the settings
+ * and each layout (layouts_list, then layout_get for each name); Import… reads the file
+ * you pick, here in the page, and sends settings_put and layout_put. */
+function ConfigFile() {
+  const api = useBoardApi();
+  const names = useBoard((s) => s.layouts);
+  const layout = useBoard((s) => s.layout);
+  const [want, setWant] = useState<string[] | null>(null);
+  const got = useRef<Record<string, unknown>>({});
+  const asked = useRef(false);
+  const finish = (trees: Record<string, unknown>) => {
+    const values = Object.fromEntries(
+      Object.entries(useBoard.getState().settings).filter(([k]) =>
+        keptSetting(k),
+      ),
+    );
+    const file = { ccboard: 1, settings: values, layouts: trees };
+    saveAs(api, "ccboard-settings.json", JSON.stringify(file, null, 2) + "\n");
+    setWant(null);
+  };
+  useEffect(() => {
+    if (!asked.current) return;
+    asked.current = false;
+    got.current = {};
+    if (names.length === 0) finish({});
+    else {
+      setWant(names);
+      for (const name of names) api.send({ type: "layout_get", name });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [names]);
+  useEffect(() => {
+    if (!want || !layout || !want.includes(layout.name)) return;
+    got.current[layout.name] = layout.tree;
+    if (want.every((n) => n in got.current)) finish(got.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout, want]);
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    let data: {
+      ccboard?: number;
+      settings?: Record<string, unknown>;
+      layouts?: Record<string, unknown>;
+    };
+    try {
+      data = JSON.parse(await readText(file));
+    } catch {
+      notify("that file is not JSON");
+      return;
+    }
+    if (data?.ccboard !== 1) {
+      notify('not a ccboard settings file (no "ccboard": 1)');
+      return;
+    }
+    const values = Object.fromEntries(
+      Object.entries(data.settings ?? {}).filter(([k]) => keptSetting(k)),
+    );
+    const trees = Object.entries(data.layouts ?? {});
+    if (Object.keys(values).length) {
+      api.send({ type: "settings_put", values });
+      const next = { ...useBoard.getState().settings, ...values };
+      applySettings(next);
+      useBoard.setState({ settings: next });
+    }
+    for (const [name, tree] of trees)
+      api.send({ type: "layout_put", name, tree });
+    notify(
+      `imported ${Object.keys(values).length} settings and ${trees.length} layouts`,
+    );
+  };
+  return (
+    <p>
+      Settings and layouts as a file:{" "}
+      <button
+        type="button"
+        disabled={want != null}
+        onClick={() => {
+          asked.current = true;
+          api.send({ type: "layouts_list" });
+        }}
+      >
+        {want ? "exporting…" : "Export…"}
+      </button>{" "}
+      <label className="file-button">
+        Import…{" "}
+        <input
+          type="file"
+          accept="application/json,.json"
+          aria-label="import settings"
+          onChange={(e) => void pick(e.target.files?.[0])}
+        />
+      </label>
+    </p>
+  );
+}
+
 function Settings() {
   const keys = useUi((s) => s.keys);
   const values = useBoard((s) => s.settings);
@@ -342,6 +464,7 @@ function Settings() {
         reads it when it starts and its tray item switches it at once;{" "}
         <code>ccboard serve</code> takes <code>--no-record</code>.
       </p>
+      <ConfigFile />
       <KeysEditor />
     </div>
   );

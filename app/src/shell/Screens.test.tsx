@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import frames from "../../../tests/fixtures/frames/mixed.json";
@@ -383,4 +389,79 @@ test("export: only the selected turn when ticked (phase 9.3d)", () => {
   fireEvent.click(box);
   fireEvent.click(screen.getByRole("button", { name: /Export|exporting/ }));
   expect(sent.pop()).not.toHaveProperty("turn");
+});
+
+test("settings: Import… reads the file and sends its settings and layouts (phase 9.5b)", async () => {
+  const { sent } = board();
+  key(",");
+  const file = new File(
+    [
+      JSON.stringify({
+        ccboard: 1,
+        settings: { theme: "light", "games.snake.best": 99, "pane:x": {} },
+        layouts: { work: { view: "commands" } },
+      }),
+    ],
+    "ccboard-settings.json",
+    { type: "application/json" },
+  );
+  act(
+    () =>
+      void fireEvent.change(screen.getByLabelText("import settings"), {
+        target: { files: [file] },
+      }),
+  );
+  await waitFor(() =>
+    expect(sent.some((f) => f.type === "layout_put" && f.name === "work")).toBe(
+      true,
+    ),
+  );
+  expect(sent).toContainEqual({
+    type: "settings_put",
+    values: { theme: "light" },
+  });
+  expect(sent).toContainEqual({
+    type: "layout_put",
+    name: "work",
+    tree: { view: "commands" },
+  });
+  expect(useUi.getState().theme).toBe("light");
+});
+
+test("settings: Export… gathers the settings and every layout into one file", () => {
+  const { t, sent } = board();
+  const saved: Blob[] = [];
+  URL.createObjectURL = (b: Blob) => (saved.push(b), "blob:x");
+  URL.revokeObjectURL = () => {};
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    expect(this.download).toBe("ccboard-settings.json");
+  });
+  key(",");
+  fireEvent.click(screen.getByRole("button", { name: "Export…" }));
+  expect(sent.pop()).toEqual({ type: "layouts_list" });
+  act(() =>
+    t.push({ type: "layouts", names: ["last", "work"] } as ServerFrame),
+  );
+  expect(sent.slice(-2)).toEqual([
+    { type: "layout_get", name: "last" },
+    { type: "layout_get", name: "work" },
+  ]);
+  act(() =>
+    t.push({
+      type: "layout",
+      name: "last",
+      tree: { view: "diffs" },
+    } as ServerFrame),
+  );
+  expect(saved.length).toBe(0); // not before every layout came
+  act(() =>
+    t.push({
+      type: "layout",
+      name: "work",
+      tree: { view: "commands" },
+    } as ServerFrame),
+  );
+  expect(saved.length).toBe(1);
 });

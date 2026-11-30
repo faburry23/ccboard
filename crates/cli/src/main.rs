@@ -1,6 +1,7 @@
 //! The `ccboard` command.
 
 mod audit;
+mod config;
 mod follow;
 mod frames;
 mod hook;
@@ -80,6 +81,9 @@ enum Command {
     Panes(panes::Panes),
     /// Sample CPU and memory of every ccboard process (and Claude Code) for a while.
     Measure(measure::Args),
+    /// Settings and saved layouts as a file: `config export <file>`, `config import <file>`.
+    #[command(subcommand)]
+    Config(config::Config),
     /// The frames a board gets for a log, as JSON (for the board's tests).
     #[command(hide = true)]
     DumpFrames {
@@ -116,6 +120,7 @@ fn run(command: Command) -> anyhow::Result<u8> {
         Command::Init(a) => init::run(&a)?,
         Command::Audit => audit::run()?,
         Command::Panes(p) => panes::run(&p)?,
+        Command::Config(c) => config::run(&c)?,
         Command::ImportCcview(a) => import::run(&a)?,
         Command::Measure(a) => {
             measure::run(&a)?;

@@ -42,6 +42,13 @@
   one of your sessions; Settings → Open in editor → VS Code, then Ctrl+o on a change in
   the diffs pane opens VS Code at that line; v in the diffs pane shows a real diff side by
   side; Ctrl+y (or View → Copy board as text) and paste in a chat: it reads well.
+- [ ] 9.5: on a log with a line ccboard does not know, the errors pane's "log format" entry
+  → shapes shows keys and types you could paste into docs/LOG_FORMAT.md ("copy for
+  docs/LOG_FORMAT.md"); after the next Claude Code update, run
+  `CCBOARD_REAL_LOGS=1 cargo test -p ccboard-core --test real_logs -- --nocapture` (it now
+  prints the shapes, keys and types only). `ccboard config export ~/Desktop/c.json`, then
+  `CCBOARD_DIR=/tmp/fresh ccboard config import ~/Desktop/c.json`: your settings and
+  layouts arrive.
 
 ## After the review: phase 9 (PLAN section 14, added by the owner 2026-11-30)
 - [ ] 9.1 menu bar and help screen → 9.2 attention → 9.3 looking back → 9.4 seeing the work
