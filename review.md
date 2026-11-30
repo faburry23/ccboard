@@ -3,7 +3,8 @@
 Scope: everything committed up to `738d322` (phases 0–8 as built), read against `PLAN.md`
 and `additions.md`. The owner's manual checks (4.1, 4.2, 4.3, 5.1, 8.2) are not repeated
 here. This file is for the engineer: section A says what the review changed in the code so
-you can read the diff with its reason; section B is the work left, in priority order, each
+you can read the diff with its reason; section B is the work left; section C is the order
+for today (stop after B.4 and say so), in priority order, each
 with where, why, how, test and done-when, like `additions.md` 9. Work section B top down,
 one commit each (`Review B.n: …` as the subject), `make lint && make test` green, and tick
 the box here in the same commit. Nothing here reopens a decision in `PLAN.md` 18.
@@ -302,7 +303,23 @@ numbers there.
 
 ---
 
-## C. What this review did not read line by line
+## C. The order for today (2026-11-30, agreed with the owner)
+
+1. The engineer does B.1, B.2, B.3 and B.4, one commit each, then **stops and says so**:
+   the owner wants to build and use the app before the rest of the list.
+2. The owner runs the real-logs test once (only the owner can; it prints counts only):
+   `CCBOARD_REAL_LOGS=1 cargo test -p ccboard-core --test real_logs`. A non-zero skipped
+   count means the log format drifted: that goes before anything else (PLAN 16, first row).
+3. The owner runs `make build`, starts the app with `CCBOARD_DEBUG=1` in the environment,
+   and uses it on a real session for the afternoon. That covers the open checks for 4.1,
+   4.2, 4.3, 5.1 and 8.2 in one sitting (the lists are in `TODO.md`); after B.1 anything odd
+   leaves `<app dir>/debug.log` to hand back.
+4. Then B.5 onwards, in order. Not today: the strip's rows for several sessions (3.2),
+   phase 7, the MCP command.
+
+---
+
+## D. What this review did not read line by line
 
 The hub, server, access gate, webhook, notifications, shell, Tauri app, user panes, SDK,
 examples, store wiring on the board, layout tree, keys, transport, follower, tailer, status
@@ -316,7 +333,7 @@ ccboard-core --test real_logs` following a Claude Code update.
 
 ---
 
-## D. Already in TODO.md, confirmed open
+## E. Already in TODO.md, confirmed open
 
 - 3.2 strip rows for several sessions (needs the hub to report them; B.11 is a first step:
   the hub knows which entry is newest).

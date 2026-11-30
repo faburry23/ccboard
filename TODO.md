@@ -10,7 +10,7 @@
   promised by the plan, never built), B.2 settings without recording, B.3 the errors slice as
   a keyed list (the audit gap below), B.4 retention on a timer (the 3.6 gap below), B.5
   keyboard resize minimum (the 9.3 gap below), B.6–B.8 the three "big log" costs, B.9–B.14
-  small ones.
+  small ones. Today: B.1–B.4, then stop and tell the owner (review.md section C).
 
 ## Waiting for the owner (nothing here blocks the next phase; keep working)
 - [ ] PLAN 3.7: the server's numbers are in docs/MEASURE.md (0.2 % CPU, 15 MB while Claude
