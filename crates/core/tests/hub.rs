@@ -1240,6 +1240,81 @@ fn a_replay_never_moves_the_tray() {
 }
 
 #[test]
+fn only_the_newest_live_session_moves_the_tray() {
+    // review.md B.11: two boards on two projects; the tray follows the session whose log
+    // changed last, and the other one's state changes do not reach it
+    let s = setup();
+    let older = s.log("mixed.jsonl", "s1");
+    let other = s.project.parent().unwrap().join("other");
+    std::fs::create_dir_all(&other).unwrap();
+    let logs = s.dirs.claude.join("projects").join(encode_project(&other));
+    std::fs::create_dir_all(&logs).unwrap();
+    let newer = logs.join("s2.jsonl");
+    std::fs::write(
+        &newer,
+        std::fs::read(fixtures().join("mixed.jsonl")).unwrap(),
+    )
+    .unwrap();
+    set_mtime(&older, 1_700_000_000.0);
+    set_mtime(&newer, 1_700_000_100.0);
+    let live = |n: u32, id: &str, status: &str| {
+        std::fs::write(
+            s.dirs.claude.join(format!("sessions/{n}.json")),
+            json!({"pid": std::process::id(), "sessionId": id, "status": status}).to_string(),
+        )
+        .unwrap();
+    };
+    live(1, "s1", "busy");
+    live(2, "s2", "idle");
+    let notes = Arc::new(Notes::default());
+    let hub = Hub::new(HubConfig {
+        dirs: s.dirs.clone(),
+        project: s.project.clone(),
+        record: false,
+        shell: notes.clone(),
+    });
+    let (a, arx) = hub.connect();
+    subscribe(&hub, a, "main");
+    let (b, brx) = hub.connect();
+    hub.receive(
+        b,
+        &json!({"type": "subscribe", "sub": "main", "project": other, "history": "all"})
+            .to_string(),
+    );
+    // wait until a board gets a status frame with this state
+    let seen = |rx: &Receiver<String>, state: &str| {
+        let state = state.to_string();
+        let mut got = false;
+        wait_until(
+            || {
+                hub.tick();
+                got |= drain(rx)
+                    .iter()
+                    .any(|f| f["type"] == "status" && f["state"] == state.as_str());
+                got
+            },
+            Duration::from_secs(5),
+            &state,
+        );
+    };
+    seen(&arx, "working");
+    seen(&brx, "your_turn");
+    assert_eq!(notes.3.lock().unwrap().last(), Some(&LiveState::YourTurn));
+    // the older session changes state: the tray does not move
+    let before = notes.3.lock().unwrap().len();
+    live(1, "s1", "idle");
+    seen(&arx, "your_turn");
+    live(1, "s1", "busy");
+    seen(&arx, "working");
+    let after = notes.3.lock().unwrap()[before..].to_vec();
+    assert!(after.iter().all(|s| *s == LiveState::YourTurn), "{after:?}");
+    // the newer one does
+    live(2, "s2", "busy");
+    seen(&brx, "working");
+    assert_eq!(notes.3.lock().unwrap().last(), Some(&LiveState::Working));
+}
+
+#[test]
 fn a_pane_in_development_is_listed_and_reloaded() {
     let s = setup();
     let hub = s.hub(true); // a database: the pane's query has something to read

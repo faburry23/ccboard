@@ -1005,6 +1005,7 @@ impl Inner {
 
     fn send_status(&mut self, key: &str, now: Instant) {
         let shell = self.cfg.shell.clone();
+        let tray = self.tray_owner();
         let Some(entry) = self.entries.get_mut(key) else {
             return;
         };
@@ -1028,8 +1029,8 @@ impl Inner {
         }
         let mut notices = Vec::new();
         if changed {
-            // the tray shows the live session's state, never a replay's
-            if entry.pace.is_none() {
+            // the tray shows the newest live session's state, never a replay's (review B.11)
+            if tray.as_deref() == Some(key) {
                 shell.set_tray_state(live.state);
             }
             let call = f.waiting_on();
@@ -1042,6 +1043,19 @@ impl Inner {
         entry.status_sent = Some(now);
         self.broadcast(key, None, |sub| with_sub(frame.clone(), sub));
         self.notify(key, notices);
+    }
+
+    /// The live entry whose log changed last: the only one that moves the tray, so two
+    /// boards on two sessions do not fight over it (review.md B.11). Replays never do.
+    fn tray_owner(&self) -> Option<String> {
+        self.entries
+            .iter()
+            .filter(|(_, e)| e.pace.is_none())
+            .filter_map(|(k, e)| {
+                Some((k, crate::paths::mtime(&e.follower.as_ref()?.session().path)))
+            })
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(k, _)| k.clone())
     }
 
     /// The notifier of a live entry that has caught up with its log; none for a replay

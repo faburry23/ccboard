@@ -288,7 +288,7 @@ B lists `notify` among the shell actions; say why it went).
 
 ### B.11 Two live entries fight over the tray (low)
 
-- [ ] **Where.** `hub.rs` `send_status` sets the tray for every live entry: the app's `any`
+- [x] **Where.** `hub.rs` `send_status` sets the tray for every live entry: the app's `any`
   entry and a browser tab's `project:` entry (or two projects) each push their state.
 
 **How.** The tray shows the newest live session: the hub keeps the key of the entry whose
