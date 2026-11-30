@@ -86,8 +86,9 @@
   slow (review.md B.14).
 - [x] Core: an inferred status (no live file) has no `since`, so the strip shows no time.
   Now the log's modification time when the state began.
-- [ ] The replay-speed test is opt-in (`--ignored`, release); a slowdown can land unnoticed.
-  Run it whenever the adapter, watchers or state change.
+- [x] The replay-speed test is opt-in (`--ignored`, release); a slowdown can land unnoticed.
+  Now `make bench` runs it (and B.6, B.7's timings), and `.github/workflows/bench.yml` runs
+  that on macOS when the adapter, follower, state or watchers change, once CI has an origin.
 
 - [x] Test gap (found 2026-11-30, fixed the same day): `notifications_once_per_event_with_no_session_content` in
   crates/core/tests/hub.rs checks "notify.finished is off" by going busy → idle in the same

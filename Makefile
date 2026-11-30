@@ -1,5 +1,5 @@
 # The only commands you need. Run from the repository root.
-.PHONY: dev test lint fmt build measure clean examples
+.PHONY: dev test lint fmt build measure bench clean examples
 
 NETWORK_CRATES := reqwest|hyper|axum|ureq|tungstenite
 
@@ -33,6 +33,12 @@ MEASURE_ARGS ?= --find --seconds 60
 measure:
 	cargo build --release -q -p ccboard
 	target/release/ccboard measure $(MEASURE_ARGS)
+
+# The opt-in speed tests (PLAN 1.5; review B.6, B.7, B.12), in --release: a 220 MB log
+# replayed, a paced replay started, turn 1's history. Run after changing the adapter, the
+# follower, the state or the watchers; CI runs it when they change.
+bench:
+	cargo test --release -p ccboard-core --test replay_speed -- --ignored --nocapture
 
 # The example panes need the SDK in their folders (examples/panes/README.md).
 examples:

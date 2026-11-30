@@ -297,7 +297,7 @@ Two subscriptions to two sessions; the tray gets the newer one's state only.
 
 ### B.12 The replay-speed test is opt-in and nothing runs it (low)
 
-- [ ] **Where.** `crates/core/tests/follower.rs` `replay_of_a_220_mb_log` is `#[ignore]`
+- [x] **Where.** `crates/core/tests/follower.rs` `replay_of_a_220_mb_log` is `#[ignore]`
   (release only). `TODO.md` asks to run it by hand after adapter, watcher or state changes.
 
 **How.** Add a `make bench` target that runs it (`cargo test --release -p ccboard-core --
