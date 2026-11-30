@@ -4,7 +4,7 @@
 //! never twice for the same call, question or turn; none during a replay (the hub's rule).
 //! The desktop app also skips them while its window is visible and focused.
 
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 
 use crate::follow::LiveState;
 use crate::model::{Event, EventBody, FindingKind, FindingLevel};
@@ -81,13 +81,21 @@ fn found(what: &'static str, body: &str, turn: u32) -> Notice {
 /// A danger finding about a call that has no result yet is held: if a permission prompt
 /// opens for that call, the approval notification says it is dangerous and the finding
 /// sends nothing more (one notification per call, additions.md 2.2); otherwise the
-/// finding is sent when the call's result arrives.
+/// finding is sent when the call's result arrives. A finding about a call whose result
+/// came already is sent at once: the watchers append findings after the events they come
+/// from, so a fast command arrives as call, result, finding (review.md B.17).
 #[derive(Debug, Default)]
 pub struct Notifier {
     state: Option<LiveState>,
     sent: HashSet<String>,
     held: Vec<(String, u32)>,
+    /// The newest calls that have their result, at most [`FINISHED_MAX`].
+    finished: VecDeque<String>,
 }
+
+/// How many finished call ids the notifier remembers: a finding comes in the same poll as
+/// its call's result or soon after, never hundreds of calls later.
+const FINISHED_MAX: usize = 256;
 
 const DANGER: &str = "A dangerous command (errors pane)";
 
@@ -159,6 +167,10 @@ impl Notifier {
                         let (_, turn) = self.held.remove(i);
                         out.push(found("danger", DANGER, turn));
                     }
+                    self.finished.push_back(r.tool_use_id.clone());
+                    if self.finished.len() > FINISHED_MAX {
+                        self.finished.pop_front();
+                    }
                 }
                 EventBody::Finding(f) if f.text != "awaiting your approval" => {
                     let call = f.call_id.clone().unwrap_or_default();
@@ -169,7 +181,12 @@ impl Notifier {
                                     out.push(found("danger", DANGER, e.turn));
                                 }
                             } else if self.once(format!("danger:{call}")) {
-                                self.held.push((call, e.turn));
+                                if self.finished.contains(&call) {
+                                    // it ran and finished without a prompt: say so now
+                                    out.push(found("danger", DANGER, e.turn));
+                                } else {
+                                    self.held.push((call, e.turn));
+                                }
                             }
                         }
                         (FindingKind::Secret, _) => {
@@ -303,6 +320,31 @@ mod tests {
             [DANGER]
         );
         assert!(n.events(&[result("c2")]).is_empty());
+    }
+
+    #[test]
+    fn a_fast_dangerous_command_without_a_prompt_notifies() {
+        // review.md B.17: the watchers append their findings after the events they come
+        // from, so a command whose call and result land in one poll arrives as
+        // [call, result, finding]; the finding was held for a result already gone
+        let mut n = Notifier::default();
+        let danger = finding(
+            FindingKind::Danger,
+            FindingLevel::Danger,
+            "recursive delete outside the project",
+            "c7",
+        );
+        let got = n.events(&[result("c7"), danger.clone()]);
+        assert_eq!(
+            got.iter().map(|x| x.body.as_str()).collect::<Vec<_>>(),
+            [DANGER]
+        );
+        assert!(n.events(&[danger]).is_empty(), "once per call");
+        // across two polls too: the result came in an earlier batch
+        let mut n = Notifier::default();
+        assert!(n.events(&[result("c8")]).is_empty());
+        let late = finding(FindingKind::Danger, FindingLevel::Danger, "rm -rf", "c8");
+        assert_eq!(n.events(&[late]).len(), 1);
     }
 
     #[test]

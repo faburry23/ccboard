@@ -937,6 +937,47 @@ fn page_actions_reach_the_shell_and_bad_ones_are_refused() {
 }
 
 #[test]
+fn a_fast_dangerous_command_without_a_prompt_notifies() {
+    // review.md B.17: in auto mode Claude Code runs it without asking; the call and its
+    // result reach the hub in one poll, and the finding comes after them
+    let s = setup();
+    let log = s.log("mixed.jsonl", "s1");
+    let notes = Arc::new(Notes::default());
+    let hub = Hub::new(HubConfig {
+        dirs: s.dirs.clone(),
+        project: s.project.clone(),
+        record: false,
+        shell: notes.clone(),
+    });
+    std::fs::write(
+        s.dirs.claude.join("sessions/1.json"),
+        json!({"pid": std::process::id(), "sessionId": "s1", "status": "busy"}).to_string(),
+    )
+    .unwrap();
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick();
+    hub.tick();
+    drain(&rx);
+    let call = json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "fast1", "name": "Bash", "input": {"command": "rm -rf ~/secret-project"}}]}});
+    let result = json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "fast1", "content": ""}]}});
+    append(&log, format!("{call}\n{result}\n").as_bytes());
+    hub.tick();
+    let got = notes.0.lock().unwrap().clone();
+    assert_eq!(
+        got,
+        [(
+            "ccboard found something".to_string(),
+            "A dangerous command (errors pane)".to_string(),
+            "s1".to_string()
+        )]
+    );
+    // once per call
+    hub.tick();
+    assert_eq!(notes.0.lock().unwrap().len(), 1);
+}
+
+#[test]
 fn notifications_once_per_event_with_no_session_content() {
     let s = setup();
     let log = s.log("mixed.jsonl", "s1");

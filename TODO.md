@@ -6,8 +6,8 @@
 - Section A says what the review fixed (read those diffs first: a calendar-dependent test
   that made `make test` red, the tray following replays, `query` refused for the dev pane, a
   board memory leak, a stale state word, user panes without an edge, SECURITY.md's table).
-- [ ] Section B is the work, in order, one commit each. **Next: B.17** (a fast dangerous
-  command without a prompt never notifies; moved first by the owner 2026-11-30), then: B.1 the debug log (`CCBOARD_DEBUG=1`,
+- [ ] Section B is the work, in order, one commit each. B.17 (a fast dangerous command
+  without a prompt never notifies; moved first by the owner) done 2026-11-30. **Next: B.5**, then: B.1 the debug log (`CCBOARD_DEBUG=1`,
   promised by the plan, never built), B.2 settings without recording, B.3 the errors slice as
   a keyed list (the audit gap below), B.4 retention on a timer (the 3.6 gap below), B.5
   keyboard resize minimum (the 9.3 gap below), B.6–B.8 the three "big log" costs, B.9–B.14

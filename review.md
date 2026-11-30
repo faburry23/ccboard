@@ -64,7 +64,7 @@ Commit `Review: …` of 2026-11-30. Each line: the file, what was wrong, what ch
 Moved to the top of section B by the owner on 2026-11-30: it is a safety warning that
 silently does not fire. Do it before B.5; the numbers of the others stay as they are.
 
-- [ ] **Where.** `crates/core/src/protocol/notify.rs` `Notifier::events` and
+- [x] **Where.** `crates/core/src/protocol/notify.rs` `Notifier::events` and
   `follow/follower.rs` `poll`. The follower appends the watchers' findings **after** the
   events they were made from, in the same batch. The notifier holds a danger finding until
   its call's result arrives (to merge it with an approval prompt into one notification). A
