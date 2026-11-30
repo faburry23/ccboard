@@ -51,13 +51,17 @@ impl Shell for AppShell {
             if board_in_front(&app) {
                 return;
             }
-            let _ = app.notification().builder().title(title).body(body).show();
+            if let Err(e) = app.notification().builder().title(title).body(body).show() {
+                tracing::warn!(error = %e, "notification not shown");
+            }
         });
     }
 
     fn open_url(&self, url: &str) {
         // the server only passes http and https addresses (protocol/requests.rs)
-        let _ = self.app.opener().open_url(url, None::<&str>);
+        if let Err(e) = self.app.opener().open_url(url, None::<&str>) {
+            tracing::warn!(error = %e, "opening a link in the system browser failed");
+        }
     }
 
     fn set_tray_state(&self, state: LiveState) {
@@ -80,8 +84,10 @@ impl Shell for AppShell {
             dialog = dialog.set_parent(&window);
         }
         dialog.save_file(move |path| {
-            if let Some(path) = path.and_then(|p| p.into_path().ok()) {
-                let _ = std::fs::write(path, content);
+            if let Some(path) = path.and_then(|p| p.into_path().ok())
+                && let Err(e) = std::fs::write(&path, content)
+            {
+                tracing::warn!(path = %path.display(), error = %e, "saving the export failed");
             }
         });
         Ok(None)
@@ -119,8 +125,11 @@ fn page_on_main(app: &AppHandle, label: &str, op: PageOp) {
             } else if let Some(window) = app.get_window("main") {
                 asked(label, Some(&url));
                 let builder = WebviewBuilder::new(label, WebviewUrl::External(parsed));
-                let _ =
-                    window.add_child(builder, LogicalPosition::new(x, y), LogicalSize::new(w, h));
+                if let Err(e) =
+                    window.add_child(builder, LogicalPosition::new(x, y), LogicalSize::new(w, h))
+                {
+                    tracing::warn!(error = %e, "the web page pane's webview was not created");
+                }
             }
         }
         PageOp::Hide => {

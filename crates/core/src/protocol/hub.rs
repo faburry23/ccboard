@@ -117,7 +117,9 @@ impl Hub {
     pub fn new(cfg: HubConfig) -> Arc<Self> {
         let (wake_tx, wake_rx) = channel();
         let db = if cfg.record {
-            crate::store::db::open(&crate::store::db_path(&cfg.dirs.app)).ok()
+            crate::store::db::open(&crate::store::db_path(&cfg.dirs.app))
+                .map_err(|e| tracing::warn!(error = %e, "cannot open the database"))
+                .ok()
         } else {
             None
         };
@@ -174,6 +176,11 @@ impl Hub {
     /// One frame from a client, as text. Unknown or bad frames are ignored.
     pub fn receive(&self, id: u64, text: &str) {
         let Some(frame) = parse_client(text) else {
+            // the frame's type only: a frame may carry notes or a pane's settings
+            let kind = serde_json::from_str::<Value>(text)
+                .ok()
+                .and_then(|v| v.get("type")?.as_str().map(str::to_string));
+            tracing::debug!(client = id, kind = ?kind, "ignored a frame the hub cannot read");
             return;
         };
         let mut inner = self.lock();
@@ -352,6 +359,10 @@ impl Inner {
         let Some(client) = self.clients.remove(&id) else {
             return;
         };
+        tracing::debug!(
+            client = id,
+            "client gone (closed, silent, or too far behind)"
+        );
         for key in client.subs.values() {
             self.release(key);
         }
@@ -678,13 +689,22 @@ impl Inner {
         let had = entry.follower.is_some();
         let log_dir = session.path.parent().map(PathBuf::from).unwrap_or_default();
         let sessions_dir = cfg_dirs.claude.join("sessions");
-        let (watcher, _) = watch_into(
+        let (watcher, all) = watch_into(
             &[
                 log_dir.as_path(),
                 sessions_dir.as_path(),
                 cfg_dirs.app.as_path(),
             ],
             wake,
+        );
+        if !all {
+            // a folder that does not exist yet (Claude's sessions folder) is normal
+            tracing::debug!(dir = %log_dir.display(), watcher = watcher.is_some(), "not every folder is watched; the run loop still ticks every second");
+        }
+        tracing::info!(
+            session = %session.session_id,
+            switched = entry.follower.is_some(),
+            "following a session"
         );
         entry._watcher = watcher;
         let pace = entry.pace;

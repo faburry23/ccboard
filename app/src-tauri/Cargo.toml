@@ -19,6 +19,7 @@ anyhow = "1"
 ccboard-core = { path = "../../crates/core" }
 ccboard-serve = { path = "../../crates/serve" }
 serde_json = "1"
+tracing = "0.1"
 # `unstable`: child webviews for web page panes (step 4.3, Window::add_child)
 tauri = { version = "2", features = ["tray-icon", "image-png", "unstable"] }
 tauri-plugin-autostart = "2"

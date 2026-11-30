@@ -60,6 +60,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    ccboard_core::paths::debug_log(&ccboard_core::paths::app_dir());
     tauri::Builder::default()
         // one instance: a second launch shows the first one's window
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {

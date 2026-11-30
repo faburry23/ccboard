@@ -33,11 +33,19 @@ impl WebhookShell {
                 .build()
                 .new_agent();
             while let Ok((url, body)) = rx.recv() {
-                let _ = agent
+                let sent = agent
                     .post(&url)
                     .header("Content-Type", "application/json")
                     .header("User-Agent", "ccboard")
                     .send(body);
+                // the address only up to its host: a webhook URL often carries a secret
+                let host = url.split('/').take(3).collect::<Vec<_>>().join("/");
+                match sent {
+                    Ok(r) => {
+                        tracing::debug!(to = %host, status = r.status().as_u16(), "webhook posted")
+                    }
+                    Err(e) => tracing::warn!(to = %host, error = %e, "webhook post failed"),
+                }
             }
         });
         Self { inner, queue }
@@ -62,7 +70,13 @@ impl Shell for WebhookShell {
     }
     fn alert(&self, alert: &Alert) {
         // a full queue (a stuck endpoint) drops the post
-        let _ = self.queue.try_send((alert.url.clone(), payload(alert)));
+        if self
+            .queue
+            .try_send((alert.url.clone(), payload(alert)))
+            .is_err()
+        {
+            tracing::warn!(event = alert.event, "webhook queue full: post dropped");
+        }
         self.inner.alert(alert);
     }
 }

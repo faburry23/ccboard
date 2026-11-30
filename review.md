@@ -61,7 +61,7 @@ Commit `Review: …` of 2026-11-30. Each line: the file, what was wrong, what ch
 
 ### B.1 The debug log the plan promises does not exist (high)
 
-- [ ] **Where.** PLAN section 4 lists `tracing` and `tracing-subscriber`; section 11,
+- [x] **Where.** PLAN section 4 lists `tracing` and `tracing-subscriber`; section 11,
   `docs/SECURITY.md` and `ccboard audit` all name `<app dir>/debug.log`, written "when
   `CCBOARD_DEBUG=1`". No crate depends on `tracing`, nothing writes that file, and about 86
   places in `crates/*/src` and `app/src-tauri/src` drop a result with `let _ =` or `.ok()`

@@ -579,7 +579,8 @@ Rules for a pane:
 - Every key the pane handles is declared in its manifest so the board can detect
   clashes and show hints with the current key.
 - A pane that throws is caught by `PaneFrame`'s error boundary: the frame shows
-  "failed · reload" and the other panes keep running. The error goes to the debug log.
+  "failed · reload" and the other panes keep running. The error goes to the browser's
+  console (Decisions log, review B.1).
 - A pane has a test that renders its tile (a list pane: its full view at tile size) and its full view from a fixture and checks
   the key facts (counts, first line, status glyph).
 - User panes (phase 8) get the same `PaneProps` through a bridge into a sandboxed
@@ -1713,6 +1714,13 @@ One line per decision the plan did not make: date, step, decision, why.
   `#theme/x`, `#density/x`. Saved layouts stay in the pane menu (the menu is built once; the
   names live in the database). Help is Markdown bundled at build time from `docs/help/`, so
   it works offline and the link checker covers it.
+- 2026-11-30 · review B.1 · The debug log: `paths::debug_log` installs a `tracing` subscriber
+  writing to `<app dir>/debug.log` (appended, no colours, debug level) when `CCBOARD_DEBUG=1`,
+  first thing in `ccboard` and the desktop app. `ccboard hook` never opens it (it must stay
+  silent and under 50 ms, and runs on every Claude Code event). A pane's error stays in the
+  browser's console: sending error text from the board to the server would be a new path for
+  session content. Log lines carry ids, paths, counts and error messages, never a frame's
+  content, a command or a webhook URL past its host.
 - 2026-11-30 · 9.4 · `shell open_url` accepts an allow-list of editor schemes (`vscode`,
   `vscode-insiders`, `cursor`, `zed`, `jetbrains`) next to `http` and `https`, for "open in
   editor"; nothing else, ever.

@@ -18,6 +18,9 @@ similar = "2"
 # user risk rules, <app dir>/rules.toml (step 6.1)
 toml = "1"
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+# the debug log, <app dir>/debug.log when CCBOARD_DEBUG=1 (PLAN 4, 11; review.md B.1)
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 
 [dev-dependencies]
 insta = { version = "1", features = ["json"] }

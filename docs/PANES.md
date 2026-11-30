@@ -55,7 +55,11 @@ export interface PaneProps {
 - Declare every key the pane handles in its manifest, so the board can detect clashes and
   show hints with the current key.
 - A pane that throws is caught by its frame's error boundary: the frame shows
-  "failed · reload" and the other panes keep running.
+  "failed · reload" and the other panes keep running. The error and its stack go to the
+  browser's console (in the desktop app: right-click → Inspect in a dev build), not to
+  `debug.log`: the board has no Tauri IPC and sends no error text to the server. The
+  server's side of things (what the hub refused, a store write that failed, a webhook
+  that did not post) is in `<app dir>/debug.log` when ccboard runs with `CCBOARD_DEBUG=1`.
 - Every pane has a test that renders its tile and its full view from a fixture and checks
   the key facts (counts, first line, status glyph).
 

@@ -46,6 +46,7 @@ impl Env {
         cmd.env("CLAUDE_CONFIG_DIR", self.claude())
             .env("CCBOARD_DIR", self.app())
             .env("HOME", &self.root)
+            .env_remove("CCBOARD_DEBUG") // a developer's own setting must not change a test
             .current_dir(self.work());
         cmd
     }
@@ -104,6 +105,36 @@ fn status_without_a_session() {
     let (out, code) = stdout(env.cmd().args(["status", "--json"]));
     let v: Value = serde_json::from_str(&out).unwrap();
     assert_eq!((v["state"].clone(), code), (json!("no_session"), 5));
+}
+
+#[test]
+fn the_debug_log_is_written_only_when_asked() {
+    // review.md B.1: PLAN 11's <app dir>/debug.log, only with CCBOARD_DEBUG=1
+    let env = Env::new();
+    let log = env.app().join("debug.log");
+    let (_, code) = stdout(env.cmd().arg("status"));
+    assert_eq!(code, 5);
+    assert!(!log.exists(), "nothing without the variable");
+    let (_, code) = stdout(env.cmd().env("CCBOARD_DEBUG", "1").arg("status"));
+    assert_eq!(code, 5);
+    let text = std::fs::read_to_string(&log).unwrap();
+    assert!(text.contains("debug log started"), "{text}");
+    // appended, never replaced
+    stdout(env.cmd().env("CCBOARD_DEBUG", "1").arg("status"));
+    let again = std::fs::read_to_string(&log).unwrap();
+    assert_eq!(again.matches("debug log started").count(), 2);
+    // the hook stays silent and opens nothing
+    let mut hook = env.cmd();
+    hook.env("CCBOARD_DEBUG", "1")
+        .arg("hook")
+        .write_stdin(r#"{"hook_event_name": "Stop"}"#);
+    let out = hook.output().unwrap();
+    assert!(out.stdout.is_empty() && out.stderr.is_empty());
+    assert_eq!(
+        std::fs::read_to_string(&log).unwrap(),
+        again,
+        "the hook writes no debug line"
+    );
 }
 
 #[test]

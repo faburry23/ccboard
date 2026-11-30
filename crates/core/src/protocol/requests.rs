@@ -9,6 +9,23 @@ use crate::paths::now_secs;
 use crate::store::search::{SearchOptions, history, search, sessions, stats};
 use crate::store::{archive_dir, layouts, notes, settings};
 
+/// A store call's result, with a failure written to the debug log (review.md B.1): the
+/// request then gets no reply, as before, but the reason is no longer lost.
+trait Logged<T> {
+    fn logged(self) -> Option<T>;
+}
+
+impl<T, E: std::fmt::Display> Logged<T> for Result<T, E> {
+    #[track_caller]
+    fn logged(self) -> Option<T> {
+        self.map_err(|e| {
+            let at = std::panic::Location::caller();
+            tracing::warn!(error = %e, at = %at, "store request failed");
+        })
+        .ok()
+    }
+}
+
 /// The settings key prefix of a user pane's own settings (`pane:<id>`).
 pub const PANE_SETTINGS: &str = "pane:";
 /// The most a user pane's settings may hold.
@@ -41,13 +58,13 @@ impl Inner {
             ClientFrame::NotesGet { sub } => {
                 let sid = sub_session(self, &sub)?;
                 ServerFrame::Notes {
-                    text: notes::notes_get(self.db.as_ref()?, &sid).ok()?,
+                    text: notes::notes_get(self.db.as_ref()?, &sid).logged()?,
                     sub,
                 }
             }
             ClientFrame::NotesSet { sub, text } => {
                 let sid = sub_session(self, &sub)?;
-                notes::notes_set(self.db.as_ref()?, &sid, &text).ok()?;
+                notes::notes_set(self.db.as_ref()?, &sid, &text).logged()?;
                 ServerFrame::Notes { text, sub }
             }
             ClientFrame::MarksGet { sub } => {
@@ -63,33 +80,33 @@ impl Inner {
                             .into_iter()
                             .map(|m| (m.turn, m.line, m.label))
                             .collect();
-                        notes::replace_marks(db, &sid, &rows).ok()?
+                        notes::replace_marks(db, &sid, &rows).logged()?
                     }
-                    None => notes::set_marks(db, &sid, &turns).ok()?,
+                    None => notes::set_marks(db, &sid, &turns).logged()?,
                 }
                 self.marks_frame(sub, &sid)?
             }
             ClientFrame::LayoutsList => ServerFrame::Layouts {
-                names: layouts::list(self.db.as_ref()?).ok()?,
+                names: layouts::list(self.db.as_ref()?).logged()?,
             },
             ClientFrame::LayoutGet { name } => {
                 let tree = layouts::get(self.db.as_ref()?, &name)
-                    .ok()?
+                    .logged()?
                     .unwrap_or_default();
                 ServerFrame::Layout { name, tree }
             }
             ClientFrame::LayoutPut { name, tree } => {
-                layouts::put(self.db.as_ref()?, &name, &tree).ok()?;
+                layouts::put(self.db.as_ref()?, &name, &tree).logged()?;
                 ServerFrame::Layout { name, tree }
             }
             ClientFrame::LayoutDelete { name } => {
-                layouts::delete(self.db.as_ref()?, &name).ok()?;
+                layouts::delete(self.db.as_ref()?, &name).logged()?;
                 ServerFrame::Layouts {
-                    names: layouts::list(self.db.as_ref()?).ok()?,
+                    names: layouts::list(self.db.as_ref()?).logged()?,
                 }
             }
             ClientFrame::SettingsGet => ServerFrame::Settings {
-                values: settings::get_all(self.db.as_ref()?).ok()?,
+                values: settings::get_all(self.db.as_ref()?).logged()?,
             },
             ClientFrame::SettingsPut { values } => {
                 // a user pane's settings are one value under `pane:<id>`, 64 KB at most
@@ -103,13 +120,13 @@ impl Inner {
                         None,
                     ));
                 }
-                settings::put(self.db.as_ref()?, &values).ok()?;
+                settings::put(self.db.as_ref()?, &values).logged()?;
                 ServerFrame::Settings {
-                    values: settings::get_all(self.db.as_ref()?).ok()?,
+                    values: settings::get_all(self.db.as_ref()?).logged()?,
                 }
             }
             ClientFrame::Sessions { query } => ServerFrame::Sessions {
-                rows: value(&sessions(self.db.as_ref()?, query.as_deref(), 500).ok()?),
+                rows: value(&sessions(self.db.as_ref()?, query.as_deref(), 500).logged()?),
             },
             ClientFrame::Search { query, limit } => {
                 let opts = SearchOptions {
@@ -117,7 +134,7 @@ impl Inner {
                     ..SearchOptions::default()
                 };
                 ServerFrame::Search {
-                    hits: value(&search(self.db.as_ref()?, &query, &opts).ok()?),
+                    hits: value(&search(self.db.as_ref()?, &query, &opts).logged()?),
                 }
             }
             ClientFrame::FileHistory { sub, path, limit } => {
@@ -129,7 +146,7 @@ impl Inner {
                     own.as_deref(),
                     limit.unwrap_or(50).min(500),
                 )
-                .ok()?;
+                .logged()?;
                 ServerFrame::FileHistory {
                     sub,
                     path,
@@ -137,7 +154,9 @@ impl Inner {
                 }
             }
             ClientFrame::Stats { since, project } => ServerFrame::Stats {
-                rows: value(&stats(self.db.as_ref()?, since, project.as_deref(), now_secs()).ok()?),
+                rows: value(
+                    &stats(self.db.as_ref()?, since, project.as_deref(), now_secs()).logged()?,
+                ),
             },
             ClientFrame::Export {
                 session,
@@ -152,7 +171,7 @@ impl Inner {
 
     /// The session's bookmarks: the turns, and each with its line and label.
     fn marks_frame(&self, sub: String, session_id: &str) -> Option<ServerFrame> {
-        let marks = notes::marks(self.db.as_ref()?, session_id).ok()?;
+        let marks = notes::marks(self.db.as_ref()?, session_id).logged()?;
         let mut turns: Vec<i64> = marks.iter().map(|m| m.turn).collect();
         turns.dedup();
         let marks = marks
@@ -219,16 +238,20 @@ impl Inner {
                     .notify(&s("title"), &s("body"), &s("session"), turn);
             }
             "save" => {
-                let _ = self
+                if let Err(e) = self
                     .cfg
                     .shell
-                    .save_file(&s("name"), s("content").as_bytes());
+                    .save_file(&s("name"), s("content").as_bytes())
+                {
+                    tracing::warn!(error = %e, "shell: saving a file failed");
+                }
             }
             "page" => match page_op(args) {
                 Some((id, op)) => self.cfg.shell.page(&id, op),
                 None => return error("bad_shell", "refused page action", None),
             },
             _ => {
+                tracing::debug!(action, "shell: unknown or refused action");
                 return error(
                     "bad_shell",
                     &format!("unknown or refused action {action:?}"),
@@ -304,6 +327,7 @@ impl Inner {
         let allowed = dev_allows
             || crate::panes::get(&self.cfg.dirs.app, &pane).is_some_and(|p| p.accepted.query);
         if !allowed {
+            tracing::debug!(pane = %pane, "user pane query refused: no permission");
             return answer(
                 serde_json::Value::Null,
                 Some("this pane may not query the database (permissions.query)".into()),
@@ -318,7 +342,10 @@ impl Inner {
             });
         match rows {
             Ok(rows) => answer(value(&rows), None),
-            Err(e) => answer(serde_json::Value::Null, Some(e)),
+            Err(e) => {
+                tracing::debug!(pane = %pane, error = %e, "user pane query failed");
+                answer(serde_json::Value::Null, Some(e))
+            }
         }
     }
 }

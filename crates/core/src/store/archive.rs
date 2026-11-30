@@ -102,7 +102,10 @@ impl Recorder {
         if self.stopped.is_some() || !self.take_lock(conn) {
             return 0;
         }
-        let n = self.copy(conn).unwrap_or(0);
+        let n = self.copy(conn).unwrap_or_else(|e| {
+            tracing::warn!(session = %self.session_id, error = %e, "archive: copying the log failed");
+            0
+        });
         if self.next_copies.is_none_or(|t| Instant::now() >= t) {
             self.next_copies = Some(Instant::now() + Duration::from_secs(5));
             self.copy_tool_results();
@@ -124,15 +127,20 @@ impl Recorder {
         self.next_try = Some(Instant::now() + RETRY_LOCK);
         let _ = std::fs::create_dir_all(&self.dir);
         let path = self.dir.join(format!("{}.lock", self.session_id));
-        let Ok(file) = OpenOptions::new()
+        let file = match OpenOptions::new()
             .create(true)
             .truncate(false)
             .write(true)
             .open(&path)
-        else {
-            return false;
+        {
+            Ok(file) => file,
+            Err(e) => {
+                tracing::warn!(path = %path.display(), error = %e, "archive: cannot open the lock file");
+                return false;
+            }
         };
         if file.try_lock().is_err() {
+            tracing::debug!(session = %self.session_id, "archive: another process records this session");
             return false;
         }
         self.lock = Some(file);
@@ -147,8 +155,10 @@ impl Recorder {
         self.watchers = Watchers::default();
         self.indexer = Indexer::new(&self.session_id);
         self.indexer.set_archive(&self.archive);
-        if let Some(conn) = conn {
-            let _ = super::db::remove_session(conn, &self.session_id);
+        if let Some(conn) = conn
+            && let Err(e) = super::db::remove_session(conn, &self.session_id)
+        {
+            tracing::warn!(session = %self.session_id, error = %e, "index: clearing the session before re-indexing failed");
         }
         let bytes = std::fs::read(&self.archive).unwrap_or_default();
         self.note(&bytes, conn);
@@ -173,8 +183,10 @@ impl Recorder {
         }
         let size = std::fs::metadata(&self.archive).map_or(0, |m| m.len());
         self.indexer.feed(&events, self.adapter.meta(), size);
-        if let Some(conn) = conn {
-            let _ = self.indexer.flush(conn);
+        if let Some(conn) = conn
+            && let Err(e) = self.indexer.flush(conn)
+        {
+            tracing::warn!(session = %self.session_id, error = %e, "index: writing rows failed");
         }
     }
 
@@ -186,6 +198,7 @@ impl Recorder {
         if src_size < have {
             self.stopped =
                 Some("the log is shorter than the archive (replaced or truncated)".into());
+            tracing::warn!(session = %self.session_id, "archive: recording stopped, the log is shorter than the archive");
             return Ok(0);
         }
         if src_size == have {
@@ -194,6 +207,7 @@ impl Recorder {
         let mut src = File::open(&self.source)?;
         if have > 0 && !self.still_a_prefix(&mut src, have)? {
             self.stopped = Some("the log no longer matches the archive".into());
+            tracing::warn!(session = %self.session_id, "archive: recording stopped, the log no longer matches the archive");
             return Ok(0);
         }
         src.seek(SeekFrom::Start(have))?;
@@ -252,7 +266,9 @@ impl Recorder {
             "archived_bytes": std::fs::metadata(&self.archive).map_or(0, |x| x.len()), "recorded_at": now_secs(),
         });
         let path = self.dir.join(format!("{}.meta.json", self.session_id));
-        let _ = write_atomic(&path, meta.to_string().as_bytes());
+        if let Err(e) = write_atomic(&path, meta.to_string().as_bytes()) {
+            tracing::warn!(path = %path.display(), error = %e, "archive: writing the meta file failed");
+        }
     }
 
     /// Release the lock: another process can take over.

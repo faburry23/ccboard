@@ -1,6 +1,6 @@
 //! Where things are: Claude Code's folder and this app's folder (PLAN section 11).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Claude Code's folder: `$CLAUDE_CONFIG_DIR`, or `~/.claude`.
@@ -40,6 +40,42 @@ impl Dirs {
             app: app_dir(),
         }
     }
+}
+
+/// The debug log's file name in the app folder.
+pub const DEBUG_LOG: &str = "debug.log";
+
+/// When `CCBOARD_DEBUG=1`, send this process's `tracing` messages to `<app>/debug.log`
+/// (appended; PLAN 11). Otherwise nothing is installed and nothing is written. True when
+/// the log is on. Call it once, first thing in a binary.
+pub fn debug_log(app: &Path) -> bool {
+    if std::env::var_os("CCBOARD_DEBUG").is_none_or(|v| v != "1") {
+        return false;
+    }
+    let _ = std::fs::create_dir_all(app);
+    let Ok(file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(app.join(DEBUG_LOG))
+    else {
+        return false;
+    };
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(std::sync::Mutex::new(file))
+        .with_ansi(false)
+        .with_max_level(tracing::Level::DEBUG)
+        .finish();
+    if tracing::subscriber::set_global_default(subscriber).is_err() {
+        return false;
+    }
+    let args: Vec<String> = std::env::args().skip(1).take(2).collect();
+    tracing::info!(
+        version = crate::VERSION,
+        pid = std::process::id(),
+        command = args.join(" "),
+        "debug log started"
+    );
+    true
 }
 
 /// Now, in seconds since 1970 (wall clock; used only to order sessions, never for
