@@ -2,19 +2,9 @@
 
 `PLAN.md` is the roadmap. This file is the short status. Priorities: 1 = next.
 
-## Next: the lead's review of 2026-11-30 (`review.md`)
-- Section A says what the review fixed (read those diffs first: a calendar-dependent test
-  that made `make test` red, the tray following replays, `query` refused for the dev pane, a
-  board memory leak, a stale state word, user panes without an edge, SECURITY.md's table).
-- [ ] Section B is the work, in order, one commit each. B.17 (a fast dangerous command
-  without a prompt never notifies; moved first by the owner) done 2026-11-30; B.5 done 2026-11-30.
-  **Next: B.6**, then: B.1 the debug log (`CCBOARD_DEBUG=1`,
-  promised by the plan, never built), B.2 settings without recording, B.3 the errors slice as
-  a keyed list (the audit gap below), B.4 retention on a timer (the 3.6 gap below), B.5
-  keyboard resize minimum (the 9.3 gap below), B.6–B.8 the three "big log" costs, B.9–B.14
-  small ones; B.15 the web page pane's problems the owner found in the app, B.16 the
-  pane menu's names, B.17 a fast dangerous command without a prompt never notifies, B.18 progress notes out of
-  the commands pane (messages only). B.1–B.4 done 2026-11-30.
+## Done: the lead's review of 2026-11-30 (`review.md`)
+- [x] Section B, every item, one commit each (B.1–B.4, B.17, B.5 earlier; B.6–B.16 and B.18
+  on 2026-11-30 afternoon). The owner's checks for B.15 are below.
 
 ## Owner checks left by the unattended run of 2026-11-30 (built and tested; only you can check these)
 - [ ] B.15a: in the app (`make build`), zoom and un-zoom the web page pane with the ⤢ / ⤡
