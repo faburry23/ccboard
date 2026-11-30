@@ -164,6 +164,22 @@ test("focus moves with Alt+arrows", () => {
   expect(useUi.getState().focused).toBe(path("tests"));
 });
 
+test("keys typed in an editable element stay there (review B.14)", () => {
+  render(<Shell />);
+  const before = useUi.getState().focused;
+  const box = document.createElement("div");
+  box.setAttribute("contenteditable", "true");
+  const inner = document.createElement("span");
+  box.appendChild(inner);
+  document.body.appendChild(box);
+  act(() => void fireEvent.keyDown(inner, { key: "ArrowRight", altKey: true }));
+  expect(useUi.getState().focused).toBe(before);
+  box.setAttribute("contenteditable", "false");
+  act(() => void fireEvent.keyDown(inner, { key: "ArrowRight", altKey: true }));
+  expect(useUi.getState().focused).not.toBe(before);
+  box.remove();
+});
+
 test("Ctrl+Alt+arrows resize the focused pane by 5 % (additions 9.3)", () => {
   useUi.setState({ tree: PRESETS.two, focused: "f" });
   render(<Shell />);

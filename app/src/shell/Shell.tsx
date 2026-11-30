@@ -288,9 +288,13 @@ export function Shell({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
+      // text fields and any editable element keep their keys (review B.14)
       const typing =
         target != null &&
-        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+        (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+          target.closest?.(
+            '[contenteditable]:not([contenteditable="false"])',
+          ) != null);
       const over = useUi.getState().screen || useUi.getState().menu;
       if (typing && !(e.key === "Escape" && over)) return;
       const ui = useUi.getState();

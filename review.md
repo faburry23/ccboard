@@ -321,7 +321,7 @@ numbers there.
 - [x] `routes.rs` `pane_file` sets `Access-Control-Allow-Origin: *` and needs no token: only
   pane code is ever served there. Add one sentence to `docs/SECURITY.md` and a comment in the
   route: nothing from a session may ever be served under `/panes/`.
-- [ ] `Shell.tsx` `onKey` skips `INPUT`, `TEXTAREA`, `SELECT` but not `contentEditable`
+- [x] `Shell.tsx` `onKey` skips `INPUT`, `TEXTAREA`, `SELECT` but not `contentEditable`
   elements; the notes editor is a textarea today, so this is a note for whoever changes it.
 - [ ] `hub.rs` `subscribe` → `locate` catches up on a whole log under the hub lock (by
   design: PLAN 1.5's 2 s budget). B.6 and B.7 are the two places where that lock is held
