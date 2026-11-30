@@ -1,0 +1,371 @@
+[
+  {
+    "type": "welcome",
+    "v": 1,
+    "server": {
+      "version": "0.1.0",
+      "pid": 0,
+      "started": "2026-11-28T00:00:00.000Z"
+    }
+  },
+  {
+    "type": "session",
+    "sub": "main",
+    "session": {
+      "id": "agents",
+      "path": "agents.jsonl",
+      "cwd": "/Users/dev/demo",
+      "project": "/Users/dev/demo",
+      "title": null,
+      "started": "2026-11-24T12:00:01.000Z"
+    },
+    "meta": {
+      "session_id": "33333333-4444-4555-8666-777777777777",
+      "project": "demo",
+      "cwd": "/Users/dev/demo",
+      "title": null,
+      "claude_version": "2.1.281",
+      "started": "2026-11-24T12:00:01.000Z",
+      "last": "2026-11-24T12:00:04.000Z",
+      "turns": 1,
+      "git_branch": "main"
+    },
+    "switched": false
+  },
+  {
+    "type": "snapshot",
+    "sub": "main",
+    "events": [
+      {
+        "turn": 1,
+        "seq": 1,
+        "ts": "2026-11-24T12:00:01.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000000",
+        "kind": "UserPrompt",
+        "text": "Review the parser and the tests in parallel",
+        "queued": false,
+        "images": 0
+      },
+      {
+        "turn": 1,
+        "seq": 2,
+        "ts": "2026-11-24T12:00:02.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000001",
+        "kind": "ToolCall",
+        "id": "toolu_agent1",
+        "name": "Agent",
+        "input": {
+          "description": "Review the parser",
+          "subagent_type": "general-purpose",
+          "prompt": "Read parser.py and list its bugs."
+        },
+        "summary": "Agent Review the parser",
+        "caller": "direct"
+      },
+      {
+        "turn": 1,
+        "seq": 3,
+        "ts": "2026-11-24T12:00:03.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000002",
+        "kind": "ToolCall",
+        "id": "toolu_agent2",
+        "name": "Agent",
+        "input": {
+          "description": "Check the tests",
+          "subagent_type": "general-purpose",
+          "prompt": "Run the tests and report."
+        },
+        "summary": "Agent Check the tests",
+        "caller": "direct"
+      },
+      {
+        "turn": 1,
+        "seq": 4,
+        "ts": "2026-11-24T12:00:04.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000003",
+        "kind": "ToolResult",
+        "tool_use_id": "toolu_agent1",
+        "content": "The parser has two bugs:\n1. it drops the last token\n2. it accepts an empty input\nBoth are in parse().\nNothing else found.",
+        "is_error": false,
+        "error_kind": "None",
+        "benign_nonzero": null,
+        "data": {},
+        "duration_ms": 2000,
+        "spilled_path": null,
+        "tool": "Agent",
+        "exit_code": null,
+        "interrupted": false,
+        "images": 0
+      }
+    ],
+    "more": false,
+    "tail_seq": 4
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "turns",
+    "snapshot": {
+      "turns": {
+        "1": {
+          "turn": 1,
+          "prompt": "Review the parser and the tests in parallel",
+          "preview": "Review the parser and the tests in parallel",
+          "start": "2026-11-24T12:00:01.000Z",
+          "end": "2026-11-24T12:00:04.000Z",
+          "duration_ms": 3000,
+          "commands": 0,
+          "failed": 0,
+          "edits": 0,
+          "tools": 2,
+          "errors": 0,
+          "running": 1,
+          "files": {},
+          "tests": null,
+          "tests_ok": null,
+          "questions": 0,
+          "output_tokens": 0,
+          "flags": 0,
+          "cost_usd": null
+        }
+      }
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "calls",
+    "snapshot": {
+      "calls": [
+        {
+          "id": "toolu_agent1",
+          "turn": 1,
+          "seq": 2,
+          "ts": "2026-11-24T12:00:02.000Z",
+          "name": "Agent",
+          "summary": "Agent Review the parser",
+          "command": null,
+          "status": "ok",
+          "duration_ms": 2000,
+          "exit_code": null,
+          "note": null,
+          "output_head": [
+            "The parser has two bugs:",
+            "1. it drops the last token",
+            "2. it accepts an empty input"
+          ],
+          "output_tail": [
+            "Both are in parse().",
+            "Nothing else found."
+          ],
+          "output_lines": 5,
+          "output_bytes": 121,
+          "spilled_path": null,
+          "sidechain": false,
+          "risk": null,
+          "result_seq": 4
+        },
+        {
+          "id": "toolu_agent2",
+          "turn": 1,
+          "seq": 3,
+          "ts": "2026-11-24T12:00:03.000Z",
+          "name": "Agent",
+          "summary": "Agent Check the tests",
+          "command": null,
+          "status": "running",
+          "duration_ms": null,
+          "exit_code": null,
+          "note": null,
+          "output_head": [],
+          "output_tail": [],
+          "output_lines": 0,
+          "output_bytes": 0,
+          "spilled_path": null,
+          "sidechain": false,
+          "risk": null,
+          "result_seq": null
+        }
+      ],
+      "dropped": 0
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "files",
+    "snapshot": {
+      "files": {}
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "diffs",
+    "snapshot": {
+      "diffs": [],
+      "dropped": 0
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "tests",
+    "snapshot": {
+      "runs": []
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "todos",
+    "snapshot": {
+      "items": [],
+      "source": null,
+      "carried": false,
+      "done": 0,
+      "turn": 0
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "cost",
+    "snapshot": {
+      "saved": null,
+      "since_saved": 0.0,
+      "total_usd": 0.0,
+      "context": 0,
+      "window": 0,
+      "context_share": 0.0,
+      "turns_to_compact": null,
+      "per_turn": {}
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "context",
+    "snapshot": {
+      "model": null,
+      "model_id": null,
+      "mode": null,
+      "permission": null,
+      "mcp": [],
+      "skills": [],
+      "skills_used": [],
+      "instructions": [],
+      "agents": [],
+      "environment": [],
+      "secrets": 0
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "questions",
+    "snapshot": {
+      "open": [],
+      "answered": [],
+      "risks": {}
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "background",
+    "snapshot": {
+      "tasks": []
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "errors",
+    "snapshot": {
+      "entries": [],
+      "dropped": 0,
+      "drift": "",
+      "rules": ""
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "web",
+    "snapshot": {
+      "entries": []
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "git",
+    "snapshot": {
+      "ok": false,
+      "error": "",
+      "branch": "",
+      "ahead": 0,
+      "behind": 0,
+      "dirty": [],
+      "commits": []
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "timing",
+    "snapshot": {
+      "turns": {
+        "1": {
+          "turn": 1,
+          "start_ms": 1795521601000,
+          "end_ms": 1795521604000,
+          "by_kind": {
+            "model": 1000,
+            "other": 2000
+          },
+          "waiting_ms": 0
+        }
+      }
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "findings",
+    "snapshot": {
+      "findings": [],
+      "dropped": 0
+    }
+  },
+  {
+    "type": "state",
+    "sub": "main",
+    "slice": "git",
+    "delta": {
+      "op": "set",
+      "value": {
+        "ok": false,
+        "error": "not a git repository",
+        "branch": "",
+        "ahead": 0,
+        "behind": 0,
+        "dirty": [],
+        "commits": []
+      }
+    }
+  },
+  {
+    "type": "status",
+    "sub": "main",
+    "state": "working",
+    "detail": null,
+    "since": 1796065257333,
+    "doing": "Agent Check the tests"
+  }
+]

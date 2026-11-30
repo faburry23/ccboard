@@ -23,3 +23,4 @@ import "./games/runner";
 import "./games/snake";
 import "./plot";
 import "./approvals";
+import "./agents";

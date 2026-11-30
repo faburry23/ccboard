@@ -123,6 +123,14 @@ The same, as a snake.
 
 One series per turn, as a chart: tokens, cost, duration or context use.
 
+## Agents (`agents`)
+
+The subagents Claude started (its Agent and Task tools): what each was asked, whether it is
+running, done or failed, how long it took, and the first and last lines of what it
+reported; {key:expand} shows the rest. A click selects the call in every pane. The counter
+says how many are running and done. Claude Code's log has no per-agent cost or commands;
+when its subagent lines do appear, each agent says how many calls ran inside it.
+
 ## Approvals (`approvals`)
 
 The commands you approved by hand in the last 30 days, most often first, each with the

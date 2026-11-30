@@ -24,6 +24,8 @@ export interface Call {
   risk?: "Danger" | "Caution" | "Info" | null;
   /** The loop watcher flagged it (phase 9.2e). */
   looped?: boolean;
+  /** The result's log line. */
+  result_seq?: number | null;
 }
 
 export const GLYPH: Record<Call["status"], string> = {
