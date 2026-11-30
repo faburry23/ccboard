@@ -3,6 +3,7 @@
 //! and status sees the same findings. Nothing here acts on Claude.
 
 pub mod claims;
+pub mod loops;
 pub mod risk;
 pub mod rules;
 pub mod secrets;
@@ -10,7 +11,7 @@ pub mod shell;
 
 use crate::model::Event;
 
-/// The three watchers, run in this order.
+/// The watchers, run in this order.
 #[derive(Debug, Default)]
 pub struct Watchers {
     /// Dangerous commands.
@@ -19,6 +20,8 @@ pub struct Watchers {
     pub secrets: secrets::SecretsWatch,
     /// Unverified claims.
     pub claims: claims::ClaimsWatch,
+    /// Going round in circles (phase 9.2e).
+    pub loops: loops::LoopsWatch,
 }
 
 impl Watchers {
@@ -34,6 +37,7 @@ impl Watchers {
         let mut out = self.risk.feed(events, project);
         out.extend(self.secrets.feed(events));
         out.extend(self.claims.feed(events));
+        out.extend(self.loops.feed(events));
         out
     }
 }

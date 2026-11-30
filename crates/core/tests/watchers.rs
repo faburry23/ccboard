@@ -340,6 +340,79 @@ fn a_change_after_the_pass_makes_the_claim_stale() {
     assert_eq!(f.text, "claims tests pass · no tests run this turn");
 }
 
+// ---- loops (phase 9.2e) -------------------------------------------------------------------
+
+#[test]
+fn each_loop_is_found_once_in_its_turn() {
+    // loops.jsonl (made up): turn 1 the same command fails three times, turn 2 one file is
+    // edited five times, turn 3 the tests run four times and never pass; turn 4 is the near
+    // miss of each (two failures then success, four edits then a command, a passing run)
+    let s = setup();
+    let mut f = follower(&s, "loops.jsonl");
+    let events = drain(&mut f);
+    let hits: Vec<(u32, &str, FindingLevel)> = findings(&events, FindingKind::Loop)
+        .iter()
+        .map(|(e, f)| (e.turn, f.text.as_str(), f.level))
+        .collect();
+    assert_eq!(
+        hits,
+        [
+            (1, "the same command failed 3 times", FindingLevel::Caution),
+            (
+                2,
+                "parser.py edited 5 times without running anything",
+                FindingLevel::Caution
+            ),
+            (
+                3,
+                "the tests ran 4 times and never passed",
+                FindingLevel::Caution
+            ),
+        ]
+    );
+    // the details say which command or file; the errors slice has them as "loop"
+    let details: Vec<&str> = findings(&events, FindingKind::Loop)
+        .iter()
+        .map(|(_, f)| f.detail.as_str())
+        .collect();
+    assert_eq!(
+        details,
+        [
+            "make build",
+            "/Users/dev/demo/parser.py",
+            "python -m pytest -q"
+        ]
+    );
+    let snap = f.state().errors.snapshot();
+    let loops = snap["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] == "loop")
+        .count();
+    assert_eq!(loops, 3);
+    // the commands pane marks the call that closed the loop
+    let looped: Vec<&str> = f
+        .state()
+        .calls
+        .all()
+        .filter(|c| c.looped)
+        .map(|c| c.id.as_str())
+        .collect();
+    assert_eq!(looped, ["toolu_l1_2", "toolu_l2_4", "toolu_l3_3"]);
+}
+
+#[test]
+fn loops_never_notify() {
+    // like claims: frequent and not urgent; they stay in the errors pane
+    use ccboard_core::protocol::notify::Notifier;
+    let s = setup();
+    let mut f = follower(&s, "loops.jsonl");
+    let events = drain(&mut f);
+    assert!(!findings(&events, FindingKind::Loop).is_empty());
+    assert!(Notifier::default().events(&events).is_empty());
+}
+
 // ---- user rules (step 6.1) --------------------------------------------------------------
 
 #[test]

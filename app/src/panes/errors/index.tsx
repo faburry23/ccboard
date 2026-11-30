@@ -48,6 +48,7 @@ export const KINDS: Record<string, [string, boolean]> = {
   caution: ["⚠ caution", true],
   secret: ["🔑 secret", false],
   claim: ["? unverified", true],
+  loop: ["↻ loop", true],
 };
 const label = (kind: string) => KINDS[kind]?.[0] ?? kind;
 const quiet = (kind: string) => KINDS[kind]?.[1] ?? false;

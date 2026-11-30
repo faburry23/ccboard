@@ -23,6 +23,13 @@
   the help screen, Help → Keys opens it at the keys table; Help → Open data folder opens
   Finder there; Help → Open debug log opens `debug.log` (started with `CCBOARD_DEBUG=1`),
   or says there is none yet.
+- [ ] 9.2: in the app, with "Remind me after Claude waited" at 1 minute and the window
+  hidden: one "Claude is waiting for you" after your turn has lasted a minute, not again
+  until the next wait; the tray menu's first line while Claude works ("WORKING · 1m20s ·
+  <folder> · turn N") and its second line on a question or an approval; with quiet hours
+  around now, a finished turn waits and comes back as "While you were away…" when they end;
+  a session where Claude retried a failing command three times shows "↻ loop" in errors
+  and on the command.
 
 ## After the review: phase 9 (PLAN section 14, added by the owner 2026-11-30)
 - [ ] 9.1 menu bar and help screen → 9.2 attention → 9.3 looking back → 9.4 seeing the work

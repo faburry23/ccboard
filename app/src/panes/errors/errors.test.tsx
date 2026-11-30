@@ -105,3 +105,8 @@ test("counts per kind come from the entries; dropped ones are said (review B.3)"
   );
   expect(document.querySelector(".pane-counters")?.textContent).toBe("3");
 });
+
+test("a loop finding is amber and says loop (phase 9.2e)", async () => {
+  const { KINDS } = await import(".");
+  expect(KINDS.loop).toEqual(["↻ loop", true]);
+});

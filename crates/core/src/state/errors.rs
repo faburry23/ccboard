@@ -182,6 +182,7 @@ impl Slice for Errors {
                     (FindingKind::Danger, _) => "danger",
                     (FindingKind::Secret, _) => "secret",
                     (FindingKind::Claim, _) => "claim",
+                    (FindingKind::Loop, _) => "loop",
                 };
                 self.add(
                     event,

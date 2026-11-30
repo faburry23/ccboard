@@ -368,6 +368,8 @@ pub enum FindingKind {
     Secret,
     /// A claim no run backs up.
     Claim,
+    /// Going round in circles: the same failure, edit or test run again and again.
+    Loop,
 }
 
 /// How serious a finding is.

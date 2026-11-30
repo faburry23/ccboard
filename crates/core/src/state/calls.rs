@@ -56,6 +56,9 @@ pub struct CallEntry {
     pub risk: Option<FindingLevel>,
     /// The result's log line.
     pub result_seq: Option<u64>,
+    /// The loop watcher flagged it (phase 9.2e); absent on the wire when false.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub looped: bool,
 }
 
 /// Every call (the newest [`MAX_ENTRIES`]).
@@ -158,6 +161,14 @@ impl Slice for Calls {
                     .map(|p| p.to_string_lossy().into_owned());
                 c.result_seq = Some(event.seq);
                 vec![upsert(Self::NAME, &r.tool_use_id, &*c)]
+            }
+            EventBody::Finding(f) if f.kind == FindingKind::Loop => {
+                let Some(c) = f.call_id.as_ref().and_then(|id| self.calls.get_mut(id)) else {
+                    return Vec::new();
+                };
+                c.looped = true;
+                let id = c.id.clone();
+                vec![upsert(Self::NAME, &id, &*c)]
             }
             EventBody::Finding(f) if f.kind == FindingKind::Danger => {
                 let Some(id) = &f.call_id else {

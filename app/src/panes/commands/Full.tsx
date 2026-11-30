@@ -53,6 +53,14 @@ function Entry({
       onDoubleClick={onToggle}
     >
       <div className="call-head">
+        {c.looped ? (
+          <span
+            className="status-input"
+            title="going round in circles (errors pane)"
+          >
+            ↻{" "}
+          </span>
+        ) : null}
         {mark}
         {GLYPH[c.status]} {c.name === "Bash" ? "$ " : ""}
         {/* a summary already starts with the tool's label ("Edit …/a.py") */}

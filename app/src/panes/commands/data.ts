@@ -22,6 +22,8 @@ export interface Call {
   spilled_path?: string | null;
   sidechain: boolean;
   risk?: "Danger" | "Caution" | "Info" | null;
+  /** The loop watcher flagged it (phase 9.2e). */
+  looped?: boolean;
 }
 
 export const GLYPH: Record<Call["status"], string> = {

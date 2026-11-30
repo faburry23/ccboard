@@ -1146,7 +1146,7 @@ reads anything new (section 11 stays as it is, except where a step says so).
   ccboard Help open the screen; every pane and every key is documented; "Open debug log"
   opens the file written by review.md B.1.
 
-- [ ] **9.2 Attention** (M; one commit per part)
+- [x] **9.2 Attention** (M; one commit per part)
   **9.2a Idle reminder.** Setting `notify.idle_minutes` (0 = off). In
   `protocol/notify.rs`, `Notifier::idle(state, since, now, minutes)`: when the state has
   been `your_turn`, `needs_approval` or `needs_input` for at least `minutes` and nothing
