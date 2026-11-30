@@ -323,7 +323,7 @@ numbers there.
   route: nothing from a session may ever be served under `/panes/`.
 - [x] `Shell.tsx` `onKey` skips `INPUT`, `TEXTAREA`, `SELECT` but not `contentEditable`
   elements; the notes editor is a textarea today, so this is a note for whoever changes it.
-- [ ] `hub.rs` `subscribe` → `locate` catches up on a whole log under the hub lock (by
+- [x] `hub.rs` `subscribe` → `locate` catches up on a whole log under the hub lock (by
   design: PLAN 1.5's 2 s budget). B.6 and B.7 are the two places where that lock is held
   longer than the budget; after them, measure `make measure` with a 200 MB log once.
 - [ ] `state/questions.rs` (found while doing B.3): `risks` holds every danger finding whose

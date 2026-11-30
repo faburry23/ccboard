@@ -77,3 +77,22 @@ A second `ccboard serve` (an old one left running, 0.0 % and 1.9 MB) and the mea
 (0.0 %) are left out. Not in this table: the Chrome tab's own CPU while Claude worked, which
 `make measure` does not sample (section 15: note the browser's numbers by hand). Idle, the tab
 used 0 % CPU and 59 MB (step 3.2).
+
+### 2026-11-30 · review B.14 (after B.6, B.7) · on top of b0327f3 · Apple M1, macOS 27.0
+
+A made-up 228 MB / 30,000-line log (the replay test's shapes, 11 KB outputs) in a scratch
+`CLAUDE_CONFIG_DIR`; `ccboard serve --no-record` (release) on its project; one WebSocket
+client (Node) that says hello, subscribes with `history: "all"`, then asks `history` for
+turn 1; `ccboard measure <pid> --seconds 12` over the same time.
+
+| What | Measured | Budget |
+|---|---|---|
+| Subscribe to the first `snapshot` frame (catch-up under the hub lock) | 1.67 s | under 2 s (PLAN 1.5) |
+| Subscribe to the last `snapshot` chunk | 1.91 s; 20,000 events, 151.5 MB of frames | |
+| `history` for turn 1 (older than the 20,000 kept events) | 138 ms, 3 events | under 200 ms (B.7) |
+| The server over those 12 s | 13.4 % avg CPU (78 % peak), 257 MB avg RSS, **701 MB peak RSS** | |
+| The server afterwards, the client gone | 0.1 % CPU, 7.8 MB RSS | |
+
+The peak is the catch-up: 20,000 kept events of 11 KB each, plus their frames on the way
+out. It falls back once the board has them. Not a budget row today (section 15 has none for
+a first subscription to a huge log), but the owner should know it.
