@@ -1108,3 +1108,23 @@ a {
   padding-left: 16px;
   white-space: pre-wrap;
 }
+
+/* Side-by-side diffs (phase 9.4c): two columns, old left, new right. */
+.diff-lines.side .sd-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.sd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sd.del {
+  background: var(--diff-del);
+}
+.sd.add {
+  background: var(--diff-add);
+}
+.sd.empty {
+  opacity: 0.4;
+}

@@ -106,3 +106,23 @@ test("a file selected elsewhere highlights every change of that file", () => {
   ).map((e) => e.getAttribute("data-call"));
   expect(selected).toEqual(["toolu_edit1", "toolu_sed"]);
 });
+
+test("v shows the changes side by side and back; the choice is kept with the leaf (phase 9.4c)", async () => {
+  const { useUi } = await import("../../store/ui");
+  showPane("diffs", FULL);
+  expect(document.querySelector(".diff-lines.side")).toBeNull();
+  act(() => void fireEvent.keyDown(window, { key: "v" }));
+  expect(document.querySelector(".diff-lines.side")).toBeTruthy();
+  expect(
+    document.querySelector(".sd-row.change, .sd-row.add, .sd-row.del"),
+  ).toBeTruthy();
+  expect(document.querySelector(".pane-counters")?.textContent).toContain(
+    "side by side",
+  );
+  expect(useUi.getState().tree).toMatchObject({ args: { side: true } });
+  act(() => void fireEvent.keyDown(window, { key: "v" }));
+  expect(document.querySelector(".diff-lines.side")).toBeNull();
+  expect(document.querySelector(".pane-counters")?.textContent).not.toContain(
+    "side by side",
+  );
+});

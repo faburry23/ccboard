@@ -2,13 +2,14 @@
 // change as a unified diff, coloured by line, under a bar per turn; collapsed blocks
 // show the first 24 lines (8 for further files), Enter or a double-click expands;
 // running, not applied, and "you changed this file".
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { firstChanged, openInEditor } from "../../lib/editor";
-import { usePaneKey } from "../../lib/paneKeys";
+import { LeafArgs, usePaneKey } from "../../lib/paneKeys";
+import { sideBySide, type Side, type SideRow } from "./side";
 import { isSelected, useJump } from "../../lib/jump";
 import { TurnBar, usePreview } from "../../lib/TurnBar";
 import { notify } from "../../lib/notice";
@@ -66,7 +67,9 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["diffs", "calls", "turns"],
   tile: false,
-  keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
+  keys: DEFAULT_KEYS.filter(
+    (k) => k.id === "expand" || k.id === "sync" || k.id === "diff_side",
+  ),
 };
 
 /** "…/src/app/page.tsx": the last `keep` parts of a path. */
@@ -88,10 +91,50 @@ function useCallsById(): Record<string, Call> {
 
 function Counters() {
   const diffs = useDiffs();
+  const side = Boolean(useContext(LeafArgs).side);
   const files = new Set(
     diffs.filter((d) => !d.failed).flatMap((d) => d.files.map((f) => f.path)),
   );
-  return files.size ? <span>{files.size} files</span> : null;
+  const parts = [
+    files.size ? `${files.size} files` : "",
+    side ? "side by side" : "",
+  ].filter(Boolean);
+  return parts.length ? <span>{parts.join(" · ")}</span> : null;
+}
+
+/** One file side by side (phase 9.4c): old on the left, new on the right; `budget` rows
+ * at most (null: all). Returns the rows and what is left. */
+export function sideRows(
+  d: FileDiff,
+  budget: number | null,
+): [JSX.Element[], number] {
+  const all: SideRow[] =
+    d.content != null && d.hunks.length === 0
+      ? d.content
+          .replace(/\n$/, "")
+          .split("\n")
+          .map((text, i) => ({ right: { no: i + 1, text }, kind: "add" }))
+      : sideBySide(d.hunks);
+  const shown = budget == null ? all : all.slice(0, budget);
+  const cell = (s: Side | undefined, cls: string) => (
+    <div className={`sd ${s ? cls : "empty"}`}>
+      <span className="gut">{s ? String(s.no).padStart(4) : "    "} </span>
+      {s?.text ?? ""}
+    </div>
+  );
+  const rows = shown.map((r, i) =>
+    r.kind === "hunk" ? (
+      <div key={i} className="sd-row hunk">
+        <div className="dl hunk">@@</div>
+      </div>
+    ) : (
+      <div key={i} className={`sd-row ${r.kind}`}>
+        {cell(r.left, r.kind === "ctx" ? "ctx" : "del")}
+        {cell(r.right, r.kind === "ctx" ? "ctx" : "add")}
+      </div>
+    ),
+  );
+  return [rows, all.length - shown.length];
 }
 
 /** One file's rows; `budget` lines at most (null: all). Returns the rows and what is left. */
@@ -158,6 +201,7 @@ function Block({
   d,
   call,
   open,
+  side,
   selected,
   onSelect,
   onToggle,
@@ -165,6 +209,7 @@ function Block({
   d: DiffEntry;
   call?: Call;
   open: boolean;
+  side: boolean;
   selected: boolean;
   onSelect(): void;
   onToggle(): void;
@@ -178,7 +223,7 @@ function Block({
       onDoubleClick={onToggle}
     >
       {d.files.map((f, i) => {
-        const [rows, left] = fileRows(
+        const [rows, left] = (side ? sideRows : fileRows)(
           f,
           open ? null : i === 0 ? DIFF_LINES : MORE_FILE_LINES,
         );
@@ -222,7 +267,9 @@ function Block({
                 )}
               </div>
             ) : null}
-            <div className="diff-lines">{rows}</div>
+            <div className={side ? "diff-lines side" : "diff-lines"}>
+              {rows}
+            </div>
             {left ? (
               <div className="dim">… {left} more lines · Enter to expand</div>
             ) : null}
@@ -305,6 +352,11 @@ function Full(props: PaneProps) {
     props.select(sel);
   });
   usePaneKey("expand", () => current && toggle(current));
+  // phase 9.4c: side by side or unified, kept in the leaf's args (saved with the layout)
+  const side = Boolean(props.args.side);
+  usePaneKey("diff_side", () =>
+    props.setArgs({ ...props.args, side: !props.args.side }),
+  );
   // phase 9.4b: the change's file at its first changed line
   const api = useBoardApi();
   usePaneKey("open_editor", () => {
@@ -379,6 +431,7 @@ function Full(props: PaneProps) {
               d={d}
               call={calls[d.call_id]}
               open={isOpen(d.seq)}
+              side={side}
               selected={isSelected(
                 props.selection,
                 d.turn,

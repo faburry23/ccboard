@@ -202,6 +202,13 @@ export const DEFAULT_KEYS: KeyDef[] = [
     panes: ["commands", "tasks"],
   },
   {
+    id: "diff_side",
+    key: "v",
+    what: "side by side or unified",
+    scope: "pane",
+    panes: ["diffs"],
+  },
+  {
     id: "notes_toggle",
     key: "n",
     what: "show progress notes",

@@ -12,7 +12,7 @@ import { useEdge } from "../lib/edge";
 import { useFollowState } from "../lib/follow";
 import { copied, notify } from "../lib/notice";
 import { hint } from "../lib/keys";
-import { LeafContext, PANE_KEY } from "../lib/paneKeys";
+import { LeafArgs, LeafContext, PANE_KEY } from "../lib/paneKeys";
 import { PANES } from "../panes/registry";
 import { PaneFrame, modeFor } from "../shell/PaneFrame";
 import { useBoardApi } from "../shell/context";
@@ -152,65 +152,67 @@ function Leaf({
       style={hidden ? { display: "none" } : undefined}
     >
       <LeafContext.Provider value={target}>
-        <PaneFrame
-          view={view}
-          size={size}
-          edge={edge}
-          unread={unread}
-          onFocus={() => useUi.setState({ focused: path })}
-          onTitleDoubleClick={() => toggleZoom(path)}
-          onTitleContextMenu={() =>
-            useUi.setState({ focused: path, menu: true })
-          }
-          pane={{
-            visible: !hidden && windowVisible,
-            focused,
-            zoomed,
-            toggleZoom: () => toggleZoom(path),
-            selection,
-            select,
-            copy: (text: string) => {
-              api.copy(text);
-              notify(copied(text));
-            },
-            requestHistory: api.history,
-            filter,
-            following,
-            pause,
-            follow,
-            args,
-            setArgs: (next: Record<string, unknown>) =>
-              useUi.setState((s) => ({
-                tree: replaceAt(s.tree, path, { view, args: next }),
-              })),
-          }}
-        />
-        {filterOpen ? (
-          <input
-            className="filter-box"
-            autoFocus
-            aria-label="filter"
-            value={filter}
-            onChange={(e) => {
-              setFilter(e.target.value);
-              pause();
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                setFilter("");
-                useUi.setState({ filterOpen: null });
-                follow();
-              }
+        <LeafArgs.Provider value={args}>
+          <PaneFrame
+            view={view}
+            size={size}
+            edge={edge}
+            unread={unread}
+            onFocus={() => useUi.setState({ focused: path })}
+            onTitleDoubleClick={() => toggleZoom(path)}
+            onTitleContextMenu={() =>
+              useUi.setState({ focused: path, menu: true })
+            }
+            pane={{
+              visible: !hidden && windowVisible,
+              focused,
+              zoomed,
+              toggleZoom: () => toggleZoom(path),
+              selection,
+              select,
+              copy: (text: string) => {
+                api.copy(text);
+                notify(copied(text));
+              },
+              requestHistory: api.history,
+              filter,
+              following,
+              pause,
+              follow,
+              args,
+              setArgs: (next: Record<string, unknown>) =>
+                useUi.setState((s) => ({
+                  tree: replaceAt(s.tree, path, { view, args: next }),
+                })),
             }}
           />
-        ) : null}
-        {!following && !tile ? (
-          <button type="button" className="paused-marker" onClick={follow}>
-            {filter
-              ? "⏸ paused · filter active, Esc"
-              : `⏸ paused · following again in ${left} s · click or press ${hint("follow", keys)}`}
-          </button>
-        ) : null}
+          {filterOpen ? (
+            <input
+              className="filter-box"
+              autoFocus
+              aria-label="filter"
+              value={filter}
+              onChange={(e) => {
+                setFilter(e.target.value);
+                pause();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setFilter("");
+                  useUi.setState({ filterOpen: null });
+                  follow();
+                }
+              }}
+            />
+          ) : null}
+          {!following && !tile ? (
+            <button type="button" className="paused-marker" onClick={follow}>
+              {filter
+                ? "⏸ paused · filter active, Esc"
+                : `⏸ paused · following again in ${left} s · click or press ${hint("follow", keys)}`}
+            </button>
+          ) : null}
+        </LeafArgs.Provider>
       </LeafContext.Provider>
     </div>
   );

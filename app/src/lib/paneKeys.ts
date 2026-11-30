@@ -3,6 +3,9 @@
 import { createContext, useContext, useEffect } from "react";
 
 export const LeafContext = createContext<EventTarget | null>(null);
+/** The leaf's own settings (its `args`), for what a pane shows outside its view: the
+ * title row's counters (phase 9.4c). */
+export const LeafArgs = createContext<Record<string, unknown>>({});
 
 export const PANE_KEY = "ccboard-key";
 
