@@ -246,6 +246,13 @@ Decided where the plan did not say (each has its Decisions-log line in PLAN 18 u
   the owner provides secrets, README says how to open it the first time; updater against
   GitHub releases. Done when: a tag builds a .dmg that opens on the owner's Mac (needs GitHub,
   set aside by the owner for now).
+  Found 2026-12-01: the `.app` alone has no hook. Everything works without one (the app
+  follows the newest log and reads Claude Code's live status), except two things that need
+  `ccboard init`: the to-do carry-over into a new session, and knowing a new session at
+  once instead of within a second. Today `ccboard init` lives only in the command built
+  from source. For the release: ship the `ccboard` command inside the `.app`
+  (`Contents/MacOS/`) and add an "Install hook…" item (ccboard menu or Settings) that runs
+  the same `init` logic, with the same shown-then-asked step. Owner's call on the wording.
 - [ ] 4.5 All-day measurement (S). Do: eight hours on the owner's side monitor on a working day,
   `make measure` every 30 s. Done when: numbers in docs/MEASURE.md meet section 15 and memory
   grew less than 20 % (owner).
