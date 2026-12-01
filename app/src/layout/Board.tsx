@@ -40,7 +40,9 @@ export function splitMin(at: Path, axis: "right" | "down"): number {
   return (axis === "right" ? MIN_LEAF.w : MIN_LEAF.h) / total;
 }
 
-/** An element's size, kept current with ResizeObserver where there is one. */
+/** An element's size, kept current with ResizeObserver where there is one. A hidden
+ * element (a leaf zoomed away, `display: none`) measures 0 × 0: that is not a size, so
+ * the last real one is kept and the pane does not fall to its tile and back. */
 export function useSize<T extends HTMLElement>(): [
   React.RefObject<T>,
   { w: number; h: number },
@@ -50,7 +52,11 @@ export function useSize<T extends HTMLElement>(): [
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    const measure = () =>
+      setSize((was) => {
+        const now = { w: el.clientWidth, h: el.clientHeight };
+        return now.w === 0 && now.h === 0 && (was.w || was.h) ? was : now;
+      });
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);

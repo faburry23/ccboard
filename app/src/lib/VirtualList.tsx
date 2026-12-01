@@ -4,6 +4,10 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef, type ReactNode } from "react";
 
+/** In a browser the list is virtual; the test DOM has no layout (and no ResizeObserver),
+ * so there every row is drawn. */
+const VIRTUAL = typeof ResizeObserver !== "undefined";
+
 export interface VirtualListProps<T> {
   items: T[];
   render: (item: T, index: number) => ReactNode;
@@ -55,9 +59,22 @@ export function VirtualList<T>({
     else if (atBottom) onBottom();
     last.current = el.scrollTop;
   };
-  const rows = v.getVirtualItems();
-  // without a measured height (tests, a hidden leaf) every row is drawn
-  const all = rows.length === 0 && items.length > 0;
+  // A hidden leaf (zoomed away, display: none) measures 0 high and the virtualizer
+  // yields no rows: keep the rows it last gave, so nothing is drawn or laid out while
+  // hidden, and nothing has to be torn down when the leaf comes back. (Drawing every
+  // row there, as before, made un-zooming a long session wait seconds for the layout
+  // of thousands of hidden rows.)
+  const live = v.getVirtualItems();
+  const kept = useRef<{ rows: typeof live; total: number }>({
+    rows: live,
+    total: 0,
+  });
+  if (live.length > 0 || !VIRTUAL)
+    kept.current = { rows: live, total: v.getTotalSize() };
+  // the items may have shrunk while hidden (a session switch): no row past the end
+  const rows = kept.current.rows.filter((r) => r.index < items.length);
+  // without layout at all (the test DOM) every row is drawn
+  const all = !VIRTUAL && rows.length === 0 && items.length > 0;
   const row = (item: T, i: number) => (
     <div
       key={keyOf(item, i)}
@@ -74,7 +91,7 @@ export function VirtualList<T>({
       {all ? (
         items.map(row)
       ) : (
-        <div style={{ height: v.getTotalSize(), position: "relative" }}>
+        <div style={{ height: kept.current.total, position: "relative" }}>
           <div style={{ transform: `translateY(${rows[0]?.start ?? 0}px)` }}>
             {rows.map((r) => row(items[r.index], r.index))}
           </div>
