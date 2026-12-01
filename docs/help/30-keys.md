@@ -5,6 +5,9 @@ in the panes that use them, entry keys on the selected entry.
 
 {keys-table}
 
+On a keyboard where a character needs Option (a Spanish Mac types `[` as Option+`),
+press it the way you type it: the board reads the character, not an Option chord.
+
 ## Change a key
 
 Settings ({key:settings}) → Keys: click the key next to an action and press the new one.

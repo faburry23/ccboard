@@ -87,6 +87,13 @@ test("key names from keyboard events and the action they trigger", () => {
   expect(keyName({ key: "Y", shiftKey: true })).toBe("Y");
   expect(keyName({ key: "n", ctrlKey: true })).toBe("Ctrl+n");
   expect(keyName({ key: "ArrowLeft", altKey: true })).toBe("Alt+ArrowLeft");
+  // a Spanish Mac keyboard types [ as Option+` and ] as Option++: the character, not a chord
+  expect(keyName({ key: "[", altKey: true })).toBe("[");
+  expect(keyName({ key: "]", altKey: true, shiftKey: true })).toBe("]");
+  expect(keyName({ key: "ArrowLeft", altKey: true, ctrlKey: true })).toBe(
+    "Ctrl+Alt+ArrowLeft",
+  );
+  expect(keyName({ key: "[", altKey: true, ctrlKey: true })).toBe("Ctrl+Alt+[");
   expect(keyName({ key: "Enter" })).toBe("Enter");
   expect(actionFor("t", {}, "files")).toBe("files_touched");
   expect(actionFor("t", {}, "commands")).toBeNull();

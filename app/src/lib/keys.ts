@@ -358,7 +358,10 @@ export function changesToStore(
   return out;
 }
 
-/** A keyboard event as a key name: "z", "Y", "Ctrl+n", "Alt+ArrowLeft", "Enter". */
+/** A keyboard event as a key name: "z", "Y", "Ctrl+n", "Alt+ArrowLeft", "Enter". On
+ * keyboards where a character needs Option (a Spanish Mac types `[` as Option+`), the
+ * Option is part of typing it, not a chord: a printable key with Alt alone is that
+ * character (found 2026-12-01: `[` and `]` did nothing on the owner's keyboard). */
 export function keyName(e: {
   key: string;
   ctrlKey?: boolean;
@@ -366,12 +369,13 @@ export function keyName(e: {
   metaKey?: boolean;
   shiftKey?: boolean;
 }): string {
+  const printable = e.key.length === 1;
+  if (printable && e.altKey && !e.ctrlKey && !e.metaKey) return e.key;
   const mods = [
     e.metaKey ? "Cmd" : "",
     e.ctrlKey ? "Ctrl" : "",
     e.altKey ? "Alt" : "",
   ].filter(Boolean);
-  const printable = e.key.length === 1;
   if (e.shiftKey && !printable) mods.push("Shift");
   const key = printable && mods.length ? e.key.toLowerCase() : e.key;
   return [...mods, key].join("+");
