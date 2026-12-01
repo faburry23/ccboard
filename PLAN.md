@@ -236,7 +236,8 @@ fixes the review of 2026-11-26 asked for):
 - **The menu bar** (phase 9, desktop app): ccboard (About, Settings…, Quit), File
   (Export…, Sessions…, Close Window), Edit (the system's), View (Zoom pane, Pane menu…,
   Layouts, Follow all, Theme, Density), Window (the system's), Help (ccboard Help, Keys,
-  Open data folder, Open debug log). Every item does what the key does.
+  Open data folder, Open debug log, Install hook… — step 9.6, optional). Every item does
+  what the key does.
 
 ### 3.7 Tray and notifications (desktop app only)
 - The tray icon shows the state with one of five icons: working, your turn, needs
@@ -1321,6 +1322,77 @@ reads anything new (section 11 stays as it is, except where a step says so).
   **Done when (9.5):** on a log with an unknown line the drift entry shows a shape the
   owner can paste into `docs/LOG_FORMAT.md`; a config export from the Mac imports on a
   fresh `CCBOARD_DIR`. Help pages 90 (drift) and 40 (settings).
+
+- [ ] **9.6 The hook from the app** (M; one commit per lettered part; added 2026-12-01)
+  Someone who downloads the `.app` has no `ccboard` command and so no hook. The app works
+  without one (it finds the newest log by itself and reads Claude Code's live status), so
+  this is **useful, never necessary**: the app offers the hook in one menu item and never
+  nags. What the hook adds: a new session shows at once instead of within a second, and
+  the previous session's open to-dos are carried into a new one (`/clear` starts a new
+  log, verified in `docs/LOG_FORMAT.md` 8; a SessionStart hook's output is the only way
+  Claude Code takes text into a fresh session, and the only thing ccboard ever hands to
+  Claude). Hooks are a documented Claude Code feature made for this; the registration is
+  written to the user's own `~/.claude/settings.json`, shown first and asked, exactly as
+  `ccboard init` does today. Nothing here reads anything new (section 11 unchanged: the
+  app already reads that file through `init`'s logic; now it reads it to know whether the
+  hook is installed).
+  **9.6a The hook logic moves to the core.** `crates/cli/src/hook.rs` `settings_snippet`
+  and `crates/cli/src/init.rs` `merge` become `ccboard_core::hook_setup` (a new module,
+  pure functions on `serde_json::Value`, no file I/O): `snippet(command, carry_over)`,
+  `merge(settings, &snippet) -> (Value, changed)`, `registered(settings) -> Option<Hook
+  { command: String, carry_over: bool }>` (the entry whose command ends in ` hook` or
+  ` hook --carry-over`, the path unquoted), `remove(settings) -> (Value, changed)` (every
+  entry of ours, the user's other hooks untouched, empty lists and the `hooks` object
+  deleted when nothing is left). `init.rs` and `hook.rs` call the core; their behaviour
+  and `cli.rs`'s init tests do not change. **Test:** `crates/core/tests/hook_setup.rs`:
+  merge adds the three events and keeps the user's own hooks and other settings; a second
+  merge changes nothing; `registered` reads back the path (quoted when it has a space)
+  and the carry-over flag; `remove` leaves the user's hooks and deletes ours, and is a
+  no-op when none is there; a settings file that is not an object becomes one.
+  **9.6b The command rides inside the `.app`.** `app/src-tauri/tauri.conf.json`
+  `bundle.externalBin: ["binaries/ccboard"]`; the Makefile's `build` first runs
+  `cargo build --release -p ccboard` and copies `target/release/ccboard` to
+  `app/src-tauri/binaries/ccboard-$(rustc -vV | sed -n 's/host: //p')` (Tauri wants the
+  target triple in the file name and drops it when bundling; `binaries/` is git-ignored).
+  Check after `make build` that `Contents/MacOS/ccboard` exists and runs (`ccboard
+  --version`); if Tauri keeps the triple in the name, adapt the path the app uses (9.6c)
+  rather than the build. **Test:** a Rust unit test in `app/src-tauri/src/menu.rs` that
+  `hook_command()` is `<the app's own executable folder>/ccboard hook`, quoted when the
+  path has a space; `make lint` unchanged.
+  **9.6c The menu item.** In the Help menu, under "Open debug log": one item whose label
+  follows the state the app read at start and after each change: "Install hook…" when
+  none of ours is registered, "Update hook…" when ours is registered under another path
+  (an older build, a moved app), "Remove hook…" when ours is registered under this app's
+  path. Install and Update: `tauri-plugin-dialog`'s `ask` (the app has the plugin): title
+  "Install ccboard's hook?", message "Claude Code will run <path> hook when a session
+  starts, when it notifies and when it stops. It tells ccboard which session is live.
+  Nothing is sent to Claude." Yes → a second `ask`: "Also carry open to-dos into a new
+  session? That text is the one thing ccboard hands to Claude." Then read
+  `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR`, as `paths::claude_dir()` says),
+  `merge`, write it atomically (`store::archive::write_atomic`, as `init` does), and show
+  a notification "ccboard's hook is installed" (or "…updated"). Remove: one `ask`
+  ("Remove ccboard's hook from Claude Code's settings?"), then `remove` and write. The
+  dialogs run on the main thread like the tray's handlers; the file work in a thread, as
+  `save_file` does. On the app's start, read the file once: if ours is registered and its
+  command's path does not exist (the app moved), one notification "ccboard's hook points
+  to a moved app · Help → Update hook…", once per start, never again. No other prompt,
+  ever: a user who never opens the menu never hears of the hook. **Files:** `menu.rs`,
+  `shell.rs` or a new `hook_menu.rs`, `lib.rs` (the start-up check). **Test:** the label
+  for each state is a pure function, unit-tested with the three cases; the start-up check
+  is a pure function `moved(registered: &Hook) -> bool`, tested with a temp file that
+  exists and a path that does not; `menu.rs`'s existing test lists the new item among the
+  app-side ones (no hash). **Help (rule 13):** `10-start.md` gains "The hook (optional)":
+  what it adds, that the app works without it, Help → Install hook…, and `ccboard init`
+  for the command-line install; `80-privacy.md`'s "It writes" names the settings file
+  "when you say yes to Install hook… or run `ccboard init`"; `docs/SECURITY.md`'s
+  settings.json row says the same. `70-command-line.md` unchanged.
+  **Done when (9.6):** on the owner's Mac, from the built app in `/Applications`: Help →
+  Install hook… asks twice, `~/.claude/settings.json` then names
+  `/Applications/ccboard.app/Contents/MacOS/ccboard hook` for the three events, a new
+  `claude` session appears on the board at once, and after `/clear` the open to-dos
+  arrive in the new session; Help → Remove hook… takes the three entries out and leaves
+  the owner's other hooks; a copy of the app that never touches the menu shows no prompt
+  and works as before.
 
 **Deferred by the owner (2026-11-30; cost is not a constraint on the owner's plan):**
 budget alerts (a daily and weekly USD limit with one notification), a compaction warning
