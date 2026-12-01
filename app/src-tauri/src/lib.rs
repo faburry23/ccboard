@@ -54,6 +54,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .title("ccboard")
         .inner_size(1280.0, 800.0)
         .min_inner_size(480.0, 320.0)
+        // Cmd+ / Cmd- / Cmd0 scale the board like a browser (the owner, 2026-12-01)
+        .zoom_hotkeys_enabled(true)
         .build()?;
     tray::create(app.handle(), running.hub.clone(), dirs)?;
     menu::create(app.handle())?;

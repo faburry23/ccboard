@@ -179,9 +179,13 @@ export function boardKey(
       return true;
     default:
       if (action && action in dirs) {
-        useUi.setState({
-          focused: neighbour(ui.tree, ui.focused, dirs[action]),
-        });
+        // while zoomed, the zoom moves with the focus: the next pane fills the board
+        const next = neighbour(ui.tree, ui.focused, dirs[action]);
+        useUi.setState(
+          ui.zoomed != null
+            ? { focused: next, zoomed: next }
+            : { focused: next },
+        );
         return true;
       }
       return false;

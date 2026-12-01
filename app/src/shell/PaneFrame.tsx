@@ -6,7 +6,9 @@ import { Component, type ReactNode } from "react";
 
 import type { Edge } from "../lib/edge";
 import { PANES } from "../panes/registry";
+import { leaves } from "../layout/tree";
 import { useBoard } from "../store/store";
+import { useUi } from "../store/ui";
 import type { PaneProps } from "../panes/types";
 
 class Boundary extends Component<
@@ -62,6 +64,31 @@ export function modeFor(
   return size.w < t.w || size.h < t.h ? "tile" : "full";
 }
 
+/** While zoomed: every pane of the layout in a list; picking one zooms it instead (the
+ * owner, 2026-12-01). The keys do the same: Alt+arrows move the zoom. */
+function ZoomPick() {
+  const tree = useUi((s) => s.tree);
+  const zoomed = useUi((s) => s.zoomed);
+  const all = leaves(tree);
+  return (
+    <select
+      className="pane-zoom-pick"
+      aria-label="zoomed pane"
+      title="another pane fills the board (Alt+arrows do the same)"
+      value={zoomed ?? ""}
+      onChange={(e) =>
+        useUi.setState({ zoomed: e.target.value, focused: e.target.value })
+      }
+    >
+      {all.map(({ path, leaf }) => (
+        <option key={path} value={path}>
+          {PANES[leaf.view]?.manifest.title ?? leaf.view}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export function PaneFrame({
   view,
   size,
@@ -104,6 +131,7 @@ export function PaneFrame({
         </span>
         <span className="pane-counters">
           {module?.Counters ? <module.Counters /> : null}
+          {pane.zoomed ? <ZoomPick /> : null}
         </span>
       </header>
       <div className="pane-body">

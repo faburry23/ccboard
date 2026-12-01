@@ -146,6 +146,14 @@
   color: var(--fg-muted);
   user-select: none;
 }
+.pane-zoom-pick {
+  font: inherit;
+  margin-left: 8px;
+  background: var(--panel-2);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
 .pane-name {
   font-weight: 600;
   color: var(--fg);
@@ -812,6 +820,7 @@ a {
   margin: 6px 0 0;
   padding: 0;
   overflow: auto;
+  min-height: 0; /* a flex child shrinks only with this: the list scrolls, never spills */
 }
 .menu-items li {
   display: flex;

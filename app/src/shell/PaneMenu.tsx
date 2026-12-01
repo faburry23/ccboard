@@ -1,7 +1,7 @@
 // The pane menu (the reference's command palette, ctrl+p; additions.md 6): a first step
 // picks the action, a second one the side, the view, the direction or the layout, each
 // a short list filtered by typing. Arrows move, Enter runs, Escape goes back then closes.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   PRESETS,
@@ -100,6 +100,13 @@ function List({
     return q ? items.filter(hit) : items;
   }, [items, query]);
   const at = Math.min(index, Math.max(0, shown.length - 1));
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    // the highlighted item stays in view while the arrows move it (the list scrolls)
+    list.current
+      ?.querySelector("li.selected")
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [at, shown]);
   return (
     <>
       <input
@@ -123,7 +130,7 @@ function List({
           e.stopPropagation();
         }}
       />
-      <ul className="menu-items" role="listbox">
+      <ul className="menu-items" role="listbox" ref={list}>
         {shown.map((item, i) => (
           <li
             key={item.label}

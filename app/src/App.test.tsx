@@ -164,6 +164,29 @@ test("focus moves with Alt+arrows", () => {
   expect(useUi.getState().focused).toBe(path("tests"));
 });
 
+test("while zoomed, Alt+arrows move the zoom, and the title row's list picks a pane", () => {
+  render(<Shell />);
+  const tree = useUi.getState().tree;
+  const path = (v: string) => leaves(tree).find((l) => l.leaf.view === v)!.path;
+  act(() => void fireEvent.keyDown(window, { key: "z" }));
+  expect(useUi.getState().zoomed).toBe(path("commands"));
+  act(
+    () => void fireEvent.keyDown(window, { key: "ArrowRight", altKey: true }),
+  );
+  expect(useUi.getState().zoomed).toBe(path("diffs"));
+  expect(useUi.getState().focused).toBe(path("diffs"));
+  // one list, in the zoomed pane's title row, with every pane of the layout
+  const picks = document.querySelectorAll(".pane-zoom-pick");
+  expect(picks.length).toBe(1);
+  const pick = picks[0] as HTMLSelectElement;
+  expect(pick.options.length).toBe(leaves(tree).length);
+  fireEvent.change(pick, { target: { value: path("tests") } });
+  expect(useUi.getState().zoomed).toBe(path("tests"));
+  act(() => void fireEvent.keyDown(window, { key: "z" }));
+  expect(useUi.getState().zoomed).toBeNull();
+  expect(document.querySelector(".pane-zoom-pick")).toBeNull();
+});
+
 test("keys typed in an editable element stay there (review B.14)", () => {
   render(<Shell />);
   const before = useUi.getState().focused;
