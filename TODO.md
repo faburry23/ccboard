@@ -50,9 +50,12 @@
   `CCBOARD_DIR=/tmp/fresh ccboard config import ~/Desktop/c.json`: your settings and
   layouts arrive.
 
-## Done: phase 9 (PLAN section 14), 2026-11-30
-- [x] 9.1 → 9.5, every lettered part, one commit each; the help screen shows each. Deferred
-  by the owner: budget alerts, compaction warning, cost outliers (PLAN, end of phase 9).
+## Phase 9 (PLAN section 14)
+- [x] 9.1 → 9.5, every lettered part, one commit each (2026-11-30); the help screen shows
+  each. Deferred by the owner: budget alerts, compaction warning, cost outliers.
+- [ ] **Next: 9.6 The hook from the app** (added by the owner 2026-12-01): 9.6a the hook
+  logic in the core, 9.6b the command inside the `.app`, 9.6c the Help menu item. Useful,
+  never necessary: the app works without the hook and never nags.
 
 ## Report of the unattended run (2026-11-30 afternoon)
 
