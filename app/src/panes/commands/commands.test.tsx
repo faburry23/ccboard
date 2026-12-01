@@ -257,3 +257,19 @@ test("commands only: no progress notes in this pane (review B.18)", () => {
   expect(document.querySelector(".pane .note")).toBeNull();
   expect(document.querySelectorAll("[data-call]").length).toBe(kept);
 });
+
+test("g acts on the entry the pane landed on, not the newest (found 2026-12-01)", () => {
+  one();
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  // a click in another pane selected turn 1: this pane landed on turn 1's first call
+  act(() =>
+    useBoard.setState({
+      selection: { turn: 1, src: "turns", origin: "leaf:other" },
+    }),
+  );
+  act(() => void fireEvent.keyDown(window, { key: "g" }));
+  const sel = useBoard.getState().selection!;
+  expect(sel.turn).toBe(1);
+  expect(sel.call).toBe("toolu_edit1");
+  expect(sel.origin).toBe("leaf:");
+});

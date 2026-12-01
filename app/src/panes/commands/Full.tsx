@@ -13,7 +13,7 @@ import { useBoardApi } from "../../shell/context";
 import { entries } from "../../store/slices";
 import { useBoard } from "../../store/store";
 import type { DiffEntry } from "../diffs";
-import { useJump } from "../../lib/jump";
+import { currentOf, useJump } from "../../lib/jump";
 import { OlderNote, useDropped, useTooOld } from "../../lib/older";
 import { TurnBar, usePreview } from "../../lib/TurnBar";
 import { VirtualList } from "../../lib/VirtualList";
@@ -125,7 +125,11 @@ export function Full(props: PaneProps) {
     undefined,
     (c, sel) => !!sel.call && c.id === sel.call,
   );
-  const current = shown.find((c) => c.id === cursor) ?? shown[shown.length - 1];
+  const current = currentOf(
+    shown,
+    reveal,
+    shown.find((c) => c.id === cursor),
+  );
   const toggle = useCallback(
     (c: Call) => {
       setOpen((m) => new Map(m).set(c.seq, !(m.get(c.seq) ?? openAll)));

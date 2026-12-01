@@ -246,8 +246,17 @@ function Full(props: PaneProps) {
   const divider = useNewDivider(shown.length, props.following);
   const { reveal, flash, mine } = useJump(shown, props.selection);
   const prompts = shown.filter((r) => r.kind === "prompt");
+  // the prompt of the row landed on (a selection made elsewhere), else the clicked one
+  const landed =
+    reveal == null
+      ? undefined
+      : [...shown.slice(0, reveal + 1)]
+          .reverse()
+          .find((r) => r.kind === "prompt");
   const current =
-    prompts.find((r) => r.seq === cursor) ?? prompts[prompts.length - 1];
+    landed ??
+    prompts.find((r) => r.seq === cursor) ??
+    prompts[prompts.length - 1];
   const toggle = useCallback(
     (seq: number) => {
       setOpen((m) => new Map(m).set(seq, !m.get(seq)));

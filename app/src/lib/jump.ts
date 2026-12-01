@@ -79,6 +79,21 @@ export function useJump<T extends Jumpable>(
   };
 }
 
+/** The entry a pane's keys act on (`g`, Enter, `y`): the one it landed on for a selection
+ * made elsewhere, else the one clicked here, else the newest. (Found 2026-12-01: `g` after
+ * a click in the turns pane selected the newest entry, not the landed one.) */
+export function currentOf<T>(
+  items: T[],
+  landed: number | null,
+  cursor: T | undefined,
+): T | undefined {
+  return (
+    (landed != null ? items[landed] : undefined) ??
+    cursor ??
+    items[items.length - 1]
+  );
+}
+
 /** Whether an entry is the one selected: by file when the pane knows files (every change of
  * that file), else by call, else by turn. */
 export function isSelected(

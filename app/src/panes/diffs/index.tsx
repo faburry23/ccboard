@@ -10,7 +10,7 @@ import { DEFAULT_KEYS } from "../../lib/keys";
 import { firstChanged, openInEditor } from "../../lib/editor";
 import { LeafArgs, usePaneKey } from "../../lib/paneKeys";
 import { sideBySide, type Side, type SideRow } from "./side";
-import { isSelected, useJump } from "../../lib/jump";
+import { currentOf, isSelected, useJump } from "../../lib/jump";
 import { TurnBar, usePreview } from "../../lib/TurnBar";
 import { notify } from "../../lib/notice";
 import { OlderNote, olderThanKept, tooOld, useDropped } from "../../lib/older";
@@ -336,8 +336,11 @@ function Full(props: PaneProps) {
     else if (missing && known) notify(`no file changes in turn ${sel.turn}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel]);
-  const current =
-    shown.find((d) => d.call_id === cursor) ?? shown[shown.length - 1];
+  const current = currentOf(
+    shown,
+    reveal,
+    shown.find((d) => d.call_id === cursor),
+  );
   const toggle = useCallback(
     (d: DiffEntry) => {
       setOpen((m) => new Map(m).set(d.seq, !(m.get(d.seq) ?? openAll)));

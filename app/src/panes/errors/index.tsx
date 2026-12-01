@@ -7,7 +7,7 @@ import { useCallback, useMemo, useState } from "react";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { useNewDivider } from "../../lib/follow";
 import { usePaneKey } from "../../lib/paneKeys";
-import { useJump } from "../../lib/jump";
+import { currentOf, useJump } from "../../lib/jump";
 import { OlderNote, useDropped, useTooOld } from "../../lib/older";
 import { useEntries, useRest } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
@@ -178,7 +178,11 @@ function Full(props: PaneProps) {
   );
   const divider = useNewDivider(shown.length, props.following);
   const { reveal, flash, mine } = useJump(shown, props.selection);
-  const current = shown.find((x) => x.id === cursor) ?? shown[shown.length - 1];
+  const current = currentOf(
+    shown,
+    reveal,
+    shown.find((x) => x.id === cursor),
+  );
   const toggle = useCallback(
     (x: ErrorEntry) => {
       setOpen((m) => new Map(m).set(x.id, !m.get(x.id)));
