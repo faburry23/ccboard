@@ -80,7 +80,10 @@ export function VirtualList<T>({
     kept.current = { rows: live, total: v.getTotalSize() };
   // the items may have shrunk while hidden (a session switch): no row past the end
   const rows = kept.current.rows.filter((r) => r.index < items.length);
-  const top = rows[0]?.index;
+  // the first row actually on screen: `rows` starts with the overscan above it (the
+  // owner, 2026-12-01: the turn head lagged a few entries behind)
+  const offset = v.scrollOffset ?? 0;
+  const top = (rows.find((r) => r.end > offset) ?? rows[0])?.index;
   useEffect(() => {
     if (top != null) onTop?.(top);
   }, [top, onTop]);

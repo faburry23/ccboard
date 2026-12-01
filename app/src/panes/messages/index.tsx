@@ -310,16 +310,15 @@ function Full(props: PaneProps) {
       {notes ? (
         <div className="dim">with progress notes · n to hide</div>
       ) : null}
-      {headTurn != null ? (
-        <TurnHead
-          turn={headTurn}
-          preview={preview(headTurn)}
-          onSelect={() => {
-            props.select({ turn: headTurn, src: "turns" });
-            props.pause();
-          }}
-        />
-      ) : null}
+      <TurnHead
+        turn={headTurn}
+        preview={headTurn != null ? preview(headTurn) : ""}
+        onSelect={() => {
+          if (headTurn == null) return;
+          props.select({ turn: headTurn, src: "turns" });
+          props.pause();
+        }}
+      />
       <VirtualList
         items={shown}
         keyOf={(r) => `${r.kind}:${r.seq}`}

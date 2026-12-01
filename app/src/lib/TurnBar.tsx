@@ -22,10 +22,12 @@ export function TurnHead({
   preview,
   onSelect,
 }: {
-  turn: number;
+  /** None: the head is there but empty, so the list below never changes height. */
+  turn: number | null;
   preview: string;
   onSelect?(): void;
 }) {
+  if (turn == null) return <div className="turn-head empty" aria-hidden />;
   return (
     <div className="turn-head" data-turn={turn} onClick={onSelect}>
       <strong>turn {turn}</strong> <em className="dim">{preview}</em>

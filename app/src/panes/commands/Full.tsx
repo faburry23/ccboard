@@ -203,16 +203,15 @@ export function Full(props: PaneProps) {
           {openAll ? "collapse all" : "expand all"}
         </button>
       </div>
-      {headTurn != null ? (
-        <TurnHead
-          turn={headTurn}
-          preview={preview(headTurn)}
-          onSelect={() => {
-            props.select({ turn: headTurn, src: "turns" });
-            props.pause();
-          }}
-        />
-      ) : null}
+      <TurnHead
+        turn={headTurn}
+        preview={headTurn != null ? preview(headTurn) : ""}
+        onSelect={() => {
+          if (headTurn == null) return;
+          props.select({ turn: headTurn, src: "turns" });
+          props.pause();
+        }}
+      />
       <VirtualList
         items={shown}
         keyOf={(c) => c.id}

@@ -340,13 +340,20 @@
 /* the turn of the first row on screen, above the list, while a long turn scrolls by */
 .turn-head {
   flex: none;
-  padding: 2px 6px;
+  height: 1.5em;
+  line-height: 1.5em;
+  padding: 0 6px;
   border-bottom: 2px solid var(--accent);
   background: var(--panel-2);
   cursor: pointer;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.turn-head.empty {
+  border-bottom-color: transparent;
+  background: transparent;
+  cursor: default;
 }
 .turn-bar strong,
 .turn-head strong {

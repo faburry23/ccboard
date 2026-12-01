@@ -8,13 +8,15 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const virtual = {
-  rows: [] as { index: number; start: number; key: string }[],
+  rows: [] as { index: number; start: number; end: number; key: string }[],
   total: 0,
+  offset: 0,
 };
 vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: () => ({
     getVirtualItems: () => virtual.rows,
     getTotalSize: () => virtual.total,
+    scrollOffset: virtual.offset,
     measureElement: () => {},
     scrollToIndex: () => {},
   }),
@@ -86,12 +88,18 @@ test("a hidden list keeps its last rows instead of drawing every one", async () 
   virtual.rows = Array.from({ length: 15 }, (_, i) => ({
     index: 100 + i,
     start: 4800 + i * 48,
+    end: 4848 + i * 48,
     key: String(100 + i),
   }));
   virtual.total = 96_000;
   rerender(list());
   expect(drawn()).toBe(15);
   expect(tops).toEqual([100]); // the first row on screen, for a turn head
+  // scrolled so that the first three rows are overscan above the screen
+  virtual.offset = 4800 + 3 * 48 + 10;
+  rerender(list());
+  expect(tops).toEqual([100, 103]);
+  virtual.offset = 0;
   // zoomed away: the virtualizer sees 0 px and yields nothing; the rows stay
   virtual.rows = [];
   virtual.total = 0;
