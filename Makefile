@@ -25,8 +25,10 @@ fmt:
 	cargo fmt --all
 	pnpm -C app fmt
 
+# The .app only: the .dmg is the release's job (4.4, release.yml), and hdiutil fails to
+# unmount its image on macOS 27 ("Resource busy") after the .app is already built.
 build:
-	pnpm -C app tauri build
+	pnpm -C app tauri build --bundles app
 
 # PLAN section 15. Example: make measure MEASURE_ARGS="--find --seconds 600"
 MEASURE_ARGS ?= --find --seconds 60

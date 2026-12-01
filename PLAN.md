@@ -1774,6 +1774,9 @@ One line per decision the plan did not make: date, step, decision, why.
   `agent_id`: events carry `sidechain` but no agent id, so a sidechain call is counted under
   the agent call whose run (call to result) contains it. Nothing is shown per agent until
   such lines exist (`docs/LOG_FORMAT.md`: not seen in real logs).
+- 2026-12-01 · 4.1 · `make build` bundles the .app only (`--bundles app`): the .dmg step's
+  `hdiutil detach` fails with "Resource busy" on macOS 27 after the .app is already built,
+  and the .dmg belongs to the release build (4.4, release.yml).
 
 ## Appendix A — events
 
