@@ -59,6 +59,9 @@
 - [ ] Then 9.7 A lighter first page (owner, 2026-12-01): the event ring bounded by bytes
   (24 MB), the first page the newest 2,000 events with `before` on the last chunk, a
   budget row and a bench test. Fixes the 701 MB spike of docs/MEASURE.md (review B.14).
+- [ ] Then 9.8 Panes that fit their size (owner, 2026-12-01): panes get their size, gauges
+  and sparklines fill it, each state pane shows its blocks by priority and "…" when one is
+  left out.
 
 ## Report of the unattended run (2026-11-30 afternoon)
 

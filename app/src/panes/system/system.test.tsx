@@ -20,7 +20,8 @@ const sample = (load: number): ServerFrame => ({
     mem: { used: 8 * 1024 ** 3, total: 16 * 1024 ** 3 },
     swap: { used: 0, total: 2 * 1024 ** 3 },
     load: [load, 1.5, 1.2],
-    claude: { cpu: 12.5, rss: 300 * 1024 ** 2 },
+    // a share of one core, as sysinfo counts it: 50 % of one of four cores
+    claude: { cpu: 50, rss: 300 * 1024 ** 2 },
   },
 });
 

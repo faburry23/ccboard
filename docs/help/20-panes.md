@@ -82,7 +82,8 @@ The model, the mode, the MCP servers, the skills used and the memory files loade
 
 ## System (`system`)
 
-CPU and memory of the machine, and Claude Code's own CPU and memory.
+CPU and memory of the whole machine, and Claude Code's own processes: their CPU as a share
+of the whole machine too (the same unit as the gauge above), and their memory.
 
 ## Notes (`notes`)
 

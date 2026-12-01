@@ -802,6 +802,13 @@ a {
   box-shadow: 0 8px 32px rgb(0 0 0 / 40%);
   padding: 8px;
 }
+.menu-step {
+  /* the flex child between the box and the list: without this it never shrinks and the
+     list spills past the box (the owner, 2026-12-01, on a small second screen) */
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .menu-heading {
   padding: 2px 4px 6px;
 }

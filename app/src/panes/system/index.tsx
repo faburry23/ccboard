@@ -26,6 +26,11 @@ const manifest: PaneManifest = {
   keys: [],
 };
 
+/** Claude's CPU as a share of the whole machine, like the gauge above it: the sample
+ * counts it as a share of one core (150 % = one and a half cores busy). */
+export const claudeCpu = (s: Sample) =>
+  s.cpu_per_core.length ? s.claude.cpu / s.cpu_per_core.length : s.claude.cpu;
+
 export const cpu = (s: Sample) =>
   s.cpu_per_core.length
     ? s.cpu_per_core.reduce((a, b) => a + b, 0) / s.cpu_per_core.length
@@ -53,8 +58,8 @@ function Meters({ s }: { s: Sample }) {
       </div>
       <div className="sys-row">
         <span className="sys-label">claude</span>{" "}
-        <span>
-          {pct(s.claude.cpu)} CPU · {size(s.claude.rss) || "0B"}
+        <span title="Claude Code's own processes, as a share of the whole machine">
+          {pct(claudeCpu(s))} CPU · {size(s.claude.rss) || "0B"}
         </span>
       </div>
     </>
@@ -116,7 +121,7 @@ function Full(props: PaneProps) {
       <div className="sys-row">
         <span className="sys-label">claude</span>
         <Sparkline
-          values={history.map((h) => h.claude.cpu)}
+          values={history.map(claudeCpu)}
           label="Claude's CPU over time"
         />
       </div>

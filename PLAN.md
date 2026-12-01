@@ -1439,6 +1439,53 @@ reads anything new (section 11 stays as it is, except where a step says so).
   the longest session in the archive (Sessions → replay at 0) shows no stall, and
   Activity Monitor's peak for `ccboard-app` while it opens stays under 150 MB above idle.
 
+- [ ] **9.8 Panes that fit their size** (M; one commit per lettered part; added 2026-12-01)
+  A state pane has two sizes today, the tile and the full view, with one threshold between
+  them, and the full view draws the same thing at 400 px and at 1600 px: zoomed, the
+  system pane's gauges and sparklines stay 360 px wide and 28 px high, and the cost tile is
+  too tall for a small pane. The owner, 2026-12-01: show what fits, by priority, and let
+  what is shown grow with the pane. Nothing new is read or sent; this is the board only.
+  **9.8a The pane knows its size.** `PaneProps` gains `size: { w: number; h: number }`
+  (the leaf's measured size, which `Board.tsx` already has; tests get it from `sizes`).
+  `panes/types.ts` documents it; `docs/PANES.md` and `USER_PANES.md` name it (a user pane
+  gets it in its `props` message too: add it to the SDK's `PaneProps` and the init/props
+  frames, `sdk/pane-sdk`, with its tests). A helper `lib/fit.ts`: `fit(size, blocks)`
+  takes blocks `{ key, h: number | ((w) => number), min?: number }` in priority order and
+  returns the keys that fit in `size.h` from the top, always at least the first; a block's
+  `h` is its height in px at width `w`. **Test:** `fit.test.ts`: three blocks, a height for
+  one, two and all; the first always.
+  **9.8b Gauges and sparklines fill the pane.** `shell.css`: `.gauge` and `.sparkline`
+  lose `max-width: 360px`; a sparkline's height comes from the pane: the system pane sets
+  `style={{ height }}` with `height = clamp(size.h / 8, 28, 160)`; per-core gauges go
+  into a grid of as many columns as fit 120 px each. The plot pane already fills; check
+  the games and the page pane are untouched. **Test:** `system.test.tsx` at `FULL` and at
+  `{ w: 1600, h: 1000 }`: the sparkline's inline height differs and grows.
+  **9.8c Priorities per state pane.** Each state pane's `Full` (and `Tile`) uses `fit`
+  with its blocks in this order, so a small pane shows the top of the list and a big one
+  everything:
+  - **cost:** total; context bar; per-model table; per-turn tokens sparkline; API vs wall
+    time; lines added and removed. The tile is the same function at a small size: under
+    the tile threshold it shows the total and, when 60 px more are there, the context bar.
+  - **system:** CPU and memory gauges; Claude's row; swap and load; per core; the three
+    sparklines (CPU, memory, Claude).
+  - **git:** branch and counts; the uncommitted files; the commits of this session.
+  - **context:** model and mode; MCP servers; skills used; memory files; agents and
+    environment.
+  - **questions:** the open question and its options; the permission prompt's detail; past
+    answers.
+  - **notes:** the editor fills whatever is there (no blocks); the bookmark list below it
+    only when 120 px remain.
+  A block that does not fit is left out, never squeezed; when any block is left out the
+  title row's counters end with "…" (a `<span className="more">…</span>` with the title
+  "a bigger pane shows more"). **Test:** `cost.test.tsx` and `system.test.tsx` at four
+  sizes ({ w: 200, h: 90 }, `TILE`, `FULL`, { w: 1600, h: 1000 }): the blocks present at
+  each (by `data-block` attributes), the "…" when one is missing, none at the largest.
+  **Help (rule 13):** `10-start.md` "Panes, tiles and full views": a pane shows what fits
+  and more as it grows; "…" in the title row means a bigger pane shows more. **Done when
+  (9.8):** on the owner's Mac the cost pane at its smallest shows the total alone and
+  zoomed shows everything; the system pane zoomed fills the board with its sparklines; no
+  pane spills or scrolls its own frame at any size on the iPad screen.
+
 **Deferred by the owner (2026-11-30; cost is not a constraint on the owner's plan):**
 budget alerts (a daily and weekly USD limit with one notification), a compaction warning
 at 85 % of the context, and turn-cost outliers in the turns and recap panes. Take them up
