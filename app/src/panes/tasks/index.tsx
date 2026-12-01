@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { duration, parseTs } from "../../lib/format";
 import { FLASH_MS } from "../../lib/jump";
 import { DEFAULT_KEYS } from "../../lib/keys";
+import { useAck } from "../../lib/ack";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useEntries } from "../../lib/slice";
 import { useBoardApi } from "../../shell/context";
@@ -110,8 +111,20 @@ function Head({ t, now }: { t: Task; now: number }) {
 }
 
 function Counters() {
-  const running = useTasks().filter((t) => state(t) === "running").length;
-  return running ? <span className="c-running">{running} ◐</span> : null;
+  const tasks = useTasks();
+  const { seen } = useAck("tasks");
+  const running = tasks.filter((t) => state(t) === "running").length;
+  const failed = tasks.filter(
+    (t) => state(t) === "failed" && !seen.has(t.task_id),
+  ).length;
+  if (!running && !failed) return null;
+  return (
+    <span>
+      {running ? <span className="c-running">{running} ◐</span> : null}
+      {running && failed ? " " : ""}
+      {failed ? <span className="status-error">{failed} ✗</span> : null}
+    </span>
+  );
 }
 
 function Full(props: PaneProps) {
@@ -121,6 +134,8 @@ function Full(props: PaneProps) {
   const [showFailed, setShowFailed] = useState(false);
   usePaneKey("toggle_done", () => setShowFinished((v) => !v));
   usePaneKey("failures_only", () => setShowFailed((v) => !v));
+  // c clears the finished and failed tasks on screen; d shows them again
+  const { seen, ack } = useAck("tasks");
   const filter = props.filter.toLowerCase();
   // Enter or a double-click shows a task's output, read again every second while it is
   // open and the pane is on screen (additions.md 6; the reference's tasks pane)
@@ -177,16 +192,23 @@ function Full(props: PaneProps) {
     () =>
       tasks.filter((t) => {
         const st = state(t);
+        const cleared = seen.has(t.task_id) && !showFinished;
         const kept =
           exact.includes(t.task_id) ||
           st === "running" ||
-          (st === "failed" ? showFailed : showFinished);
+          (!cleared && (st === "failed" ? showFailed : showFinished));
         const text =
           `${t.label}\n${t.command}\n${t.summary}\n${t.last_event}`.toLowerCase();
         return kept && (!filter || text.includes(filter));
       }),
-    [tasks, showFinished, showFailed, filter, exact],
+    [tasks, showFinished, showFailed, filter, exact, seen],
   );
+  usePaneKey("ack", () =>
+    ack(shown.filter((t) => state(t) !== "running").map((t) => t.task_id)),
+  );
+  const clearedCount = tasks.filter(
+    (t) => state(t) !== "running" && seen.has(t.task_id),
+  ).length;
   if (tasks.length === 0) return <div className="dim tasks-empty">{EMPTY}</div>;
   const running = tasks.filter((t) => state(t) === "running").length;
   const failed = tasks.filter((t) => state(t) === "failed").length;
@@ -206,6 +228,12 @@ function Full(props: PaneProps) {
           · {failed} failed
         </span>
         <span className="dim">, x {showFailed ? "hides" : "shows"}</span>
+        {clearedCount ? (
+          <span className="dim">
+            {" "}
+            · {clearedCount} cleared (c clears, d shows)
+          </span>
+        ) : null}
       </div>
       {shown.map((t) => (
         <div

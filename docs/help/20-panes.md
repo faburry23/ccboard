@@ -44,7 +44,10 @@ One card per turn: time, commands, files changed, tests, cost and anything flagg
 Everything that needed you: failed commands, denied ones, interruptions, findings (a
 dangerous command, a secret in the output, a claim of success with nothing to show for
 it, a loop) and, when the log has lines ccboard does not understand, one "log format"
-entry. Every line says its turn, in the order things happened. A **loop** (↻, amber) is Claude going round in circles within a turn: the same
+entry. Grouped by kind, the worst first (danger, secrets, failures, denials…), each line
+with its turn. {key:ack} clears what is on screen: the pane empties, and from then on
+anything it shows is new, so a glance at a second monitor means something. {key:toggle_done}
+shows the cleared entries again; the title counts only the new ones. A **loop** (↻, amber) is Claude going round in circles within a turn: the same
 command failing three times in a row, one file edited five times without running
 anything, or the same tests run four times without passing once. It never notifies.
 
@@ -66,7 +69,8 @@ Every web fetch and search Claude made, with its address.
 
 Background commands and monitors, with their status. Open one to see its last lines of
 output while it runs. {key:toggle_done} shows finished ones, {key:failures_only} failed
-ones only.
+ones only. {key:ack} clears the finished and failed tasks on screen (running ones stay);
+the title counts the running tasks and the failures you have not cleared.
 
 ## Git (`git`)
 

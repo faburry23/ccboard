@@ -330,6 +330,13 @@
   border-top: 2px solid var(--accent);
   background: var(--panel-2);
 }
+/* the errors pane's groups by kind (the owner, 2026-12-01) */
+.error-group {
+  margin-top: 8px;
+  padding: 2px 6px;
+  border-top: 2px solid var(--border);
+  background: var(--panel-2);
+}
 /* the turn of the first row on screen, above the list, while a long turn scrolls by */
 .turn-head {
   flex: none;

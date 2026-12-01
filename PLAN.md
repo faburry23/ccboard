@@ -1964,6 +1964,12 @@ One line per decision the plan did not make: date, step, decision, why.
   the pane has nothing of lands on the last entry before it; the diffs notice stays. `f` and
   `End` scroll every list to the newest even when the pane already followed. The errors pane
   drops its turn bars: each line says its turn, in log order (sorted by `seq`).
+- 2026-12-01 · owner · Errors and tasks can be cleared: `c` (`ack`, pane scope) marks what is
+  on screen as seen and hides it; `d` shows the seen ones again; the titles count only what is
+  new. Seen ids live in the settings as `ack:<pane>:<session>` (kept across restarts, left
+  out of the settings file). The errors pane groups by kind, worst first, log order inside.
+  A step with ↑/↓ scrolls just enough to keep the entry in view; a jump from another pane
+  still puts it at the top.
 
 ## Appendix A — events
 

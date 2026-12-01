@@ -264,6 +264,7 @@ function Full(props: PaneProps) {
   const headTurn =
     top > 0 && headRow && headRow.kind !== "prompt" ? headRow.turn : null;
   // j / k: the next or previous prompt, selected like a click (the owner, 2026-12-01)
+  const [goto, setGoto] = useState<number | null>(null);
   const stepEntry = (by: number) => {
     const i = current ? prompts.indexOf(current) : -1;
     const r = prompts[Math.min(Math.max(0, i + by), prompts.length - 1)];
@@ -273,6 +274,7 @@ function Full(props: PaneProps) {
     mine(sel);
     props.select(sel);
     props.pause();
+    setGoto(shown.indexOf(r));
   };
   usePaneKey("next_entry", () => stepEntry(1));
   usePaneKey("prev_entry", () => stepEntry(-1));
@@ -323,7 +325,8 @@ function Full(props: PaneProps) {
         keyOf={(r) => `${r.kind}:${r.seq}`}
         following={props.following}
         dividerAt={divider}
-        reveal={reveal}
+        reveal={reveal ?? goto}
+        revealAlign={reveal != null ? "start" : "auto"}
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}

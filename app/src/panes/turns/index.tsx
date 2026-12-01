@@ -1,7 +1,7 @@
 // Turns (Appendix D; the reference's turns pane). At any size (additions 9.1): one line
 // per turn (number, bookmark star, start time, counts, duration, prompt); a click
 // selects the turn in every pane.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { duration, parseTs } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
@@ -104,7 +104,8 @@ function Full(props: PaneProps) {
   );
   const divider = useNewDivider(shown.length, props.following);
   const { reveal, flash, mine } = useJump(shown, props.selection);
-  // j / k: the next or previous turn, selected like a click
+  // ↑ ↓: the next or previous turn, selected like a click and kept in view
+  const [goto, setGoto] = useState<number | null>(null);
   const stepEntry = (by: number) => {
     const at = props.selection?.turn;
     const i = shown.findIndex((t) => t.turn === at);
@@ -115,6 +116,7 @@ function Full(props: PaneProps) {
     mine(sel);
     props.select(sel);
     props.pause();
+    setGoto(shown.indexOf(t));
   };
   usePaneKey("next_entry", () => stepEntry(1));
   usePaneKey("prev_entry", () => stepEntry(-1));
@@ -126,7 +128,8 @@ function Full(props: PaneProps) {
         keyOf={(t) => String(t.turn)}
         following={props.following}
         dividerAt={divider}
-        reveal={reveal}
+        reveal={reveal ?? goto}
+        revealAlign={reveal != null ? "start" : "auto"}
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}

@@ -203,9 +203,16 @@ export const DEFAULT_KEYS: KeyDef[] = [
   {
     id: "toggle_done",
     key: "d",
-    what: "show finished items",
+    what: "show finished or cleared items",
     scope: "pane",
-    panes: ["todos", "tasks"],
+    panes: ["todos", "tasks", "errors"],
+  },
+  {
+    id: "ack",
+    key: "c",
+    what: "clear: hide what is shown now, as seen",
+    scope: "pane",
+    panes: ["errors", "tasks"],
   },
   {
     id: "todo_sort",

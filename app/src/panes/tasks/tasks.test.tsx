@@ -1,4 +1,4 @@
-import { act } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import web from "../../../../tests/fixtures/frames/web.json";
@@ -16,7 +16,7 @@ test("at tile size: the full view, the running task; the title's counter", () =>
   expect(document.querySelector('[data-task="mon1"]')?.textContent).toContain(
     "- server listening on 8080",
   );
-  expect(document.querySelector(".pane-counters")?.textContent).toBe("1 ◐");
+  expect(document.querySelector(".pane-counters")?.textContent).toBe("1 ◐ 1 ✗");
 });
 
 test("full: running by default, failed on x, the event and the summary", () => {
@@ -44,4 +44,24 @@ test("a task says the turn it started in (the owner, 2026-12-01)", () => {
   const heads = texts(".task-block").map((t) => /turn (\d+)/.exec(t)?.[1]);
   expect(heads.length).toBeGreaterThan(0);
   expect(heads.every((h) => h != null)).toBe(true);
+});
+
+test("c clears the failed task from the screen; the running one stays (2026-12-01)", () => {
+  showPane("tasks", FULL, web as ServerFrame[]);
+  act(() => void fireEvent.keyDown(window, { key: "x" })); // failed shown
+  expect(document.querySelector('[data-task="bg1"]')).toBeTruthy();
+  expect(document.querySelector(".pane-counters")?.textContent).toContain(
+    "1 ✗",
+  );
+  act(() => void fireEvent.keyDown(window, { key: "c" }));
+  expect(document.querySelector('[data-task="bg1"]')).toBeNull();
+  expect(document.querySelector('[data-task="mon1"]')).toBeTruthy();
+  expect(document.querySelector(".pane-counters")?.textContent).not.toContain(
+    "✗",
+  );
+  expect(document.querySelector(".tasks-summary")?.textContent).toContain(
+    "1 cleared",
+  );
+  act(() => void fireEvent.keyDown(window, { key: "d" }));
+  expect(document.querySelector('[data-task="bg1"]')).toBeTruthy();
 });

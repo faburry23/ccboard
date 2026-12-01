@@ -4,7 +4,8 @@
 // click for all); a click selects the turn.
 import { useCallback, useMemo, useState } from "react";
 
-import { DEFAULT_KEYS } from "../../lib/keys";
+import { useAck } from "../../lib/ack";
+import { DEFAULT_KEYS, hint } from "../../lib/keys";
 import { useNewDivider } from "../../lib/follow";
 import { usePaneKey } from "../../lib/paneKeys";
 import { currentOf, useJump } from "../../lib/jump";
@@ -13,6 +14,7 @@ import { useEntries, useRest } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { entries as entriesOf } from "../../store/slices";
 import { useBoard, type BoardState } from "../../store/store";
+import { useUi } from "../../store/ui";
 import { definePane } from "../definePane";
 import type { PaneManifest, PaneProps } from "../types";
 
@@ -51,6 +53,25 @@ export const KINDS: Record<string, [string, boolean]> = {
   loop: ["↻ loop", true],
 };
 const label = (kind: string) => KINDS[kind]?.[0] ?? kind;
+/** The groups of the list, worst first (the owner, 2026-12-01); inside, by log order. */
+export const GROUP_ORDER = [
+  "danger",
+  "secret",
+  "failed",
+  "denied",
+  "tool-error",
+  "api-error",
+  "caution",
+  "claim",
+  "loop",
+  "interrupted",
+  "compacted",
+  "format",
+];
+const rank = (kind: string) => {
+  const i = GROUP_ORDER.indexOf(kind);
+  return i < 0 ? GROUP_ORDER.length : i;
+};
 const quiet = (kind: string) => KINDS[kind]?.[1] ?? false;
 
 /** The block for docs/LOG_FORMAT.md (PLAN 16: survey, document, add a fixture). */
@@ -107,8 +128,15 @@ function Counts({ counts }: { counts: Record<string, number> }) {
   );
 }
 
+/** What is new: the entries not cleared with c. */
+function useUnseen(): ErrorEntry[] {
+  const all = useErrors();
+  const { seen } = useAck("errors");
+  return useMemo(() => all.filter((x) => !seen.has(String(x.id))), [all, seen]);
+}
+
 function Counters() {
-  const n = useErrors().length;
+  const n = useUnseen().length;
   return n ? <span className="status-error">{n}</span> : null;
 }
 
@@ -160,22 +188,37 @@ function Full(props: PaneProps) {
   const e = useRest("errors") as ErrorsRest;
   const dropped = useDropped("errors");
   useTooOld(entries, dropped, props.selection, props.visible);
-  const counts = useMemo(() => countKinds(entries), [entries]);
+  // c clears what is on screen; d shows the cleared ones again (the owner, 2026-12-01:
+  // at turn 60 an error from turn 4 means nothing; a clean pane means "nothing new")
+  const { seen, ack } = useAck("errors");
+  const [showSeen, setShowSeen] = useState(false);
+  const unseen = useMemo(
+    () => entries.filter((x) => !seen.has(String(x.id))),
+    [entries, seen],
+  );
+  const counts = useMemo(() => countKinds(unseen), [unseen]);
+  const keys = useUi((s) => s.keys);
   const [open, setOpen] = useState<Map<number, boolean>>(new Map());
   const skipped = useBoard((s) => s.skipped);
   const shapes = useBoard((s) => s.skippedShapes);
   const [shapesOpen, setShapesOpen] = useState(false);
   const [cursor, setCursor] = useState<number | null>(null);
   const filter = props.filter.toLowerCase();
-  // in log order (by seq, then by number): the owner saw turns out of order (2026-12-01)
+  // grouped by kind, worst first; inside a group in log order (by seq, then by number)
   const shown = useMemo(() => {
+    const base = showSeen ? entries : unseen;
     const list = filter
-      ? entries.filter((x) =>
+      ? base.filter((x) =>
           `${x.kind}\n${x.title}\n${x.detail}`.toLowerCase().includes(filter),
         )
-      : entries;
-    return [...list].sort((a, b) => a.seq - b.seq || a.id - b.id);
-  }, [entries, filter]);
+      : base;
+    return [...list].sort(
+      (a, b) => rank(a.kind) - rank(b.kind) || a.seq - b.seq || a.id - b.id,
+    );
+  }, [entries, unseen, showSeen, filter]);
+  const cleared = entries.length - unseen.length;
+  usePaneKey("toggle_done", () => setShowSeen((v) => !v));
+  usePaneKey("ack", () => ack(shown.map((x) => String(x.id))));
   const divider = useNewDivider(shown.length, props.following);
   const { reveal, flash, mine } = useJump(shown, props.selection);
   const current = currentOf(
@@ -183,6 +226,7 @@ function Full(props: PaneProps) {
     reveal,
     shown.find((x) => x.id === cursor),
   );
+  const [goto, setGoto] = useState<number | null>(null);
   const stepEntry = (by: number) => {
     const i = current ? shown.indexOf(current) : -1;
     const x = shown[Math.min(Math.max(0, i + by), shown.length - 1)];
@@ -192,6 +236,7 @@ function Full(props: PaneProps) {
     mine(sel);
     props.select(sel);
     props.pause();
+    setGoto(shown.indexOf(x));
   };
   usePaneKey("next_entry", () => stepEntry(1));
   usePaneKey("prev_entry", () => stepEntry(-1));
@@ -217,6 +262,16 @@ function Full(props: PaneProps) {
     <div className="errors-full">
       <div className="errors-head">
         <Counts counts={counts} />
+        {cleared ? (
+          <span className="dim">
+            {" "}
+            · {cleared} cleared, {hint("toggle_done", keys)}{" "}
+            {showSeen ? "hides" : "shows"}
+          </span>
+        ) : null}
+        {unseen.length ? (
+          <span className="dim"> · {hint("ack", keys)} clears</span>
+        ) : null}
       </div>
       <OlderNote dropped={dropped} />
       {e?.drift ? (
@@ -267,13 +322,22 @@ function Full(props: PaneProps) {
         keyOf={(x) => String(x.id)}
         following={props.following}
         dividerAt={divider}
-        reveal={reveal}
+        reveal={reveal ?? goto}
+        revealAlign={reveal != null ? "start" : "auto"}
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}
         estimate={60}
-        render={(x) => (
+        render={(x, i) => (
           <>
+            {i === 0 || shown[i - 1].kind !== x.kind ? (
+              <div className="error-group" data-group={x.kind}>
+                <strong>
+                  {label(x.kind)} ·{" "}
+                  {shown.filter((y) => y.kind === x.kind).length}
+                </strong>
+              </div>
+            ) : null}
             <Block
               e={x}
               open={!!open.get(x.id)}

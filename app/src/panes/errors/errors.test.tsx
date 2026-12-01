@@ -1,11 +1,11 @@
-import { fireEvent } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import risky from "../../../../tests/fixtures/frames/risky.json";
 import { useBoard } from "../../store/store";
 import type { ServerFrame } from "../../store/types";
 import { FULL, TILE, reset, showPane, texts } from "../../test/board";
-import { DRIFT_HINT } from ".";
+import { DRIFT_HINT, GROUP_ORDER } from ".";
 
 afterEach(reset);
 
@@ -101,7 +101,7 @@ test("counts per kind come from the entries; dropped ones are said (review B.3)"
       delta: { op: "upsert", key: "5", value: entry(5, "failed", 5) },
     } as ServerFrame,
   ]);
-  expect(document.querySelector(".errors-head")?.textContent).toBe(
+  expect(document.querySelector(".errors-head")?.textContent).toContain(
     "✗ failed 2 · ⊘ denied 1",
   );
   expect(document.querySelector(".older-note")?.textContent).toBe(
@@ -137,4 +137,50 @@ test("the drift entry shows the shapes and copies a block for docs/LOG_FORMAT.md
   expect(driftMarkdown({ "block:hologram": 2 }, shapes)).toBe(
     '#### `block:hologram` (seen 2 times; keys and types only)\n\n```\n{"type": string, "data": string}\n```',
   );
+});
+
+test("groups by kind, worst first; c clears what is shown, d shows it again, new ones show (2026-12-01)", () => {
+  const t = showPane("errors", FULL);
+  const groups = () =>
+    Array.from(document.querySelectorAll(".error-group")).map((g) =>
+      g.getAttribute("data-group"),
+    );
+  const before = groups();
+  expect(before.length).toBeGreaterThan(1);
+  const order = (k: string | null) => GROUP_ORDER.indexOf(k ?? "");
+  expect(before.map(order)).toEqual(
+    [...before.map(order)].sort((a, b) => a - b),
+  );
+  expect(document.querySelector(".pane-counters")?.textContent).toBe("5");
+  act(() => void fireEvent.keyDown(window, { key: "c" }));
+  expect(document.querySelectorAll(".error-block").length).toBe(0);
+  expect(document.querySelector(".pane-counters")?.textContent ?? "").toBe("");
+  expect(document.querySelector(".errors-head")?.textContent).toContain(
+    "5 cleared",
+  );
+  // a new entry is the only thing on screen
+  act(() =>
+    t.push({
+      type: "state",
+      sub: "main",
+      slice: "errors",
+      delta: {
+        op: "upsert",
+        key: "9",
+        value: {
+          id: 9,
+          kind: "failed",
+          turn: 3,
+          seq: 99,
+          title: "$ make",
+          detail: "",
+          call_id: null,
+        },
+      },
+    } as ServerFrame),
+  );
+  expect(texts(".error-block").length).toBe(1);
+  expect(document.querySelector(".pane-counters")?.textContent).toBe("1");
+  act(() => void fireEvent.keyDown(window, { key: "d" }));
+  expect(texts(".error-block").length).toBe(6);
 });

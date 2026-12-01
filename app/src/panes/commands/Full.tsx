@@ -136,6 +136,8 @@ export function Full(props: PaneProps) {
       ? shown[top].turn
       : null;
   // j / k: the next or previous entry, selected like a click (the owner, 2026-12-01)
+  // the arrows keep the entry in view (a jump from elsewhere goes to the top)
+  const [goto, setGoto] = useState<number | null>(null);
   const stepEntry = (by: number) => {
     const i = current ? shown.indexOf(current) : -1;
     const c = shown[Math.min(Math.max(0, i + by), shown.length - 1)];
@@ -145,6 +147,7 @@ export function Full(props: PaneProps) {
     mine(sel);
     props.select(sel);
     props.pause();
+    setGoto(shown.indexOf(c));
   };
   usePaneKey("next_entry", () => stepEntry(1));
   usePaneKey("prev_entry", () => stepEntry(-1));
@@ -215,7 +218,8 @@ export function Full(props: PaneProps) {
         keyOf={(c) => c.id}
         following={props.following}
         dividerAt={divider}
-        reveal={reveal}
+        reveal={reveal ?? goto}
+        revealAlign={reveal != null ? "start" : "auto"}
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}

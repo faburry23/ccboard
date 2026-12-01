@@ -346,6 +346,8 @@ function Full(props: PaneProps) {
     top > 0 && shown[top] && shown[top - 1]?.turn === shown[top].turn
       ? shown[top].turn
       : null;
+  // the arrows keep the entry in view (a jump from elsewhere goes to the top)
+  const [goto, setGoto] = useState<number | null>(null);
   const stepEntry = (by: number) => {
     const i = current ? shown.indexOf(current) : -1;
     const d = shown[Math.min(Math.max(0, i + by), shown.length - 1)];
@@ -355,6 +357,7 @@ function Full(props: PaneProps) {
     mine(sel);
     props.select(sel);
     props.pause();
+    setGoto(shown.indexOf(d));
   };
   usePaneKey("next_entry", () => stepEntry(1));
   usePaneKey("prev_entry", () => stepEntry(-1));
@@ -440,7 +443,8 @@ function Full(props: PaneProps) {
         keyOf={(d) => d.call_id}
         following={props.following}
         dividerAt={divider}
-        reveal={reveal}
+        reveal={reveal ?? goto}
+        revealAlign={reveal != null ? "start" : "auto"}
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}

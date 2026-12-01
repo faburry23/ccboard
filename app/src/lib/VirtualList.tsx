@@ -23,6 +23,9 @@ export interface VirtualListProps<T> {
   flash?: number | null;
   /** Told the index of the first row on screen whenever it changes (a sticky turn head). */
   onTop?: (index: number) => void;
+  /** Where the revealed row goes: the top (a jump from another pane), or just into view
+   * (stepping with the arrows). */
+  revealAlign?: "start" | "auto";
 }
 
 export function VirtualList<T>({
@@ -37,6 +40,7 @@ export function VirtualList<T>({
   reveal = null,
   flash = null,
   onTop,
+  revealAlign = "start",
 }: VirtualListProps<T>) {
   const parent = useRef<HTMLDivElement>(null);
   const last = useRef(0);
@@ -52,8 +56,8 @@ export function VirtualList<T>({
   }, [following, items.length, v]);
   useEffect(() => {
     if (reveal != null && reveal >= 0)
-      v.scrollToIndex(reveal, { align: "start" });
-  }, [reveal, v]);
+      v.scrollToIndex(reveal, { align: revealAlign });
+  }, [reveal, revealAlign, v]);
   const onScroll = () => {
     const el = parent.current;
     if (!el) return;

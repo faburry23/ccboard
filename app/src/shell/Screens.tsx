@@ -260,7 +260,9 @@ function EditorPicker({
 
 /** Whether a setting travels in the settings file (as crates/core store::config::kept). */
 export const keptSetting = (k: string) =>
-  !k.startsWith("pane:") && !(k.startsWith("games.") && k.endsWith(".best"));
+  !k.startsWith("pane:") &&
+  !k.startsWith("ack:") &&
+  !(k.startsWith("games.") && k.endsWith(".best"));
 
 /** Save `content` as `name`: the app's save dialog, or a download in a browser tab. */
 function saveAs(

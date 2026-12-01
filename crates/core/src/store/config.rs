@@ -1,6 +1,7 @@
 //! Settings and layouts as a file (phase 9.5b): `{"ccboard": 1, "settings": {...},
 //! "layouts": {name: tree}}`, to carry them to another machine or a fresh data folder.
-//! Every setting except a user pane's own (`pane:<id>`) and the games' best scores, and
+//! Every setting except a user pane's own (`pane:<id>`), the panes' cleared entries
+//! (`ack:…`, one session's) and the games' best scores, and
 //! every saved layout, `last` included. Importing merges: settings key by key, layouts by
 //! name.
 
@@ -16,7 +17,9 @@ pub const VERSION: u64 = 1;
 
 /// Whether a setting travels in the file.
 pub fn kept(key: &str) -> bool {
-    !key.starts_with("pane:") && !(key.starts_with("games.") && key.ends_with(".best"))
+    !key.starts_with("pane:")
+        && !key.starts_with("ack:")
+        && !(key.starts_with("games.") && key.ends_with(".best"))
 }
 
 /// The file for this database.
