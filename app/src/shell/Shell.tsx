@@ -2,7 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Board, splitMin } from "../layout/Board";
-import { PRESETS, focusFrom, leaves, parse, resizeLeaf } from "../layout/tree";
+import {
+  PRESETS,
+  focusFrom,
+  leaves,
+  parse,
+  readingOrder,
+  resizeLeaf,
+} from "../layout/tree";
 import { actionFor, hint, keyName } from "../lib/keys";
 import { notify } from "../lib/notice";
 import { boardText } from "../lib/summary";
@@ -179,13 +186,21 @@ export function boardKey(
       return true;
     default:
       if (action && action in dirs) {
-        // while zoomed, the zoom moves with the focus: the next pane fills the board
-        const next = focusFrom(ui.tree, ui.focused, dirs[action]);
-        useUi.setState(
-          ui.zoomed != null
-            ? { focused: next, zoomed: next }
-            : { focused: next },
-        );
+        if (ui.zoomed != null) {
+          // zoomed there is no geometry on screen: the arrows step through the panes in
+          // reading order, 1 to n and around (the owner, 2026-12-01); right and down go
+          // forward, left and up back; the zoom moves with the focus
+          const order = readingOrder(ui.tree);
+          const i = Math.max(0, order.indexOf(ui.focused));
+          const step =
+            dirs[action] === "right" || dirs[action] === "down" ? 1 : -1;
+          const next = order[(i + step + order.length) % order.length];
+          useUi.setState({ focused: next, zoomed: next });
+          return true;
+        }
+        useUi.setState({
+          focused: focusFrom(ui.tree, ui.focused, dirs[action]),
+        });
         return true;
       }
       return false;

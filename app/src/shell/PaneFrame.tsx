@@ -6,7 +6,7 @@ import { Component, type ReactNode } from "react";
 
 import type { Edge } from "../lib/edge";
 import { PANES } from "../panes/registry";
-import { leaves } from "../layout/tree";
+import { leaves, readingOrder } from "../layout/tree";
 import { useBoard } from "../store/store";
 import { useUi } from "../store/ui";
 import type { PaneProps } from "../panes/types";
@@ -69,20 +69,23 @@ export function modeFor(
 function ZoomPick() {
   const tree = useUi((s) => s.tree);
   const zoomed = useUi((s) => s.zoomed);
-  const all = leaves(tree);
+  // numbered in reading order, the order Alt+arrows step through while zoomed
+  const order = readingOrder(tree);
+  const views = new Map(leaves(tree).map((l) => [l.path, l.leaf.view]));
   return (
     <select
       className="pane-zoom-pick"
       aria-label="zoomed pane"
-      title="another pane fills the board (Alt+arrows do the same)"
+      title="another pane fills the board (Alt+arrows step through them in this order)"
       value={zoomed ?? ""}
       onChange={(e) =>
         useUi.setState({ zoomed: e.target.value, focused: e.target.value })
       }
     >
-      {all.map(({ path, leaf }) => (
+      {order.map((path, i) => (
         <option key={path} value={path}>
-          {PANES[leaf.view]?.manifest.title ?? leaf.view}
+          {i + 1} ·{" "}
+          {PANES[views.get(path) ?? ""]?.manifest.title ?? views.get(path)}
         </option>
       ))}
     </select>

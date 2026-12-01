@@ -22,9 +22,10 @@ pane in reading order, around the board, so one arrow held down visits every pan
 ## Zoom
 
 {key:zoom} zooms the focused pane to fill the board, and again brings every pane back. A
-double-click on a pane's title row does the same. While zoomed, {key:focus_left}
-{key:focus_right} {key:focus_up} {key:focus_down} move the zoom to the neighbouring pane,
-and the list in the title row jumps to any pane of the layout.
+double-click on a pane's title row does the same. While zoomed, the panes are numbered in
+reading order (top left to bottom right): {key:focus_right} and {key:focus_down} zoom the
+next one, {key:focus_left} and {key:focus_up} the previous, around from the last to the
+first; the numbered list in the title row jumps to any of them.
 
 Text size: in the desktop app Cmd+ and Cmd- scale the whole board, Cmd+0 resets it; a
 browser tab's own zoom does the same. Settings has a compact density as well.

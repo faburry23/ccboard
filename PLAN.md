@@ -1946,9 +1946,11 @@ One line per decision the plan did not make: date, step, decision, why.
 - 2026-12-01 · 4.1 · `make build` bundles the .app only (`--bundles app`): the .dmg step's
   `hdiutil detach` fails with "Resource busy" on macOS 27 after the .app is already built,
   and the .dmg belongs to the release build (4.4, release.yml).
-- 2026-12-01 · owner · While zoomed, `Alt+arrows` move the zoom with the focus (the next pane
-  fills the board), and the zoomed pane's title row holds a list of the layout's panes that
-  zooms the one picked. The pane menu's list scrolls inside its box (it spilled over on a
+- 2026-12-01 · owner · While zoomed, `Alt+arrows` step through the panes in reading order,
+  numbered 1 to n and around (right and down forward, left and up back): zoomed there is no
+  geometry on screen, and a geometric step skipped panes in the owner's layout. The zoomed
+  pane's title row holds the numbered list and zooms the one picked. Un-zoomed, the arrows
+  stay geometric, going on in reading order only at an edge. The pane menu's list scrolls inside its box (it spilled over on a
   small screen). The desktop window enables the webview's zoom hotkeys (Cmd+, Cmd-, Cmd+0)
   for text size; the board's density setting stays.
 

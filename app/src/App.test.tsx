@@ -10,7 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import App from "./App";
 import { useNotice } from "./lib/notice";
 import frames from "../../tests/fixtures/frames/mixed.json";
-import { PRESETS, leaves, type SplitNode } from "./layout/tree";
+import { PRESETS, leaves, readingOrder, type SplitNode } from "./layout/tree";
 import { register } from "./panes/registry";
 import { PANES } from "./panes/registry";
 import { BoardContext } from "./shell/context";
@@ -170,16 +170,25 @@ test("while zoomed, Alt+arrows move the zoom, and the title row's list picks a p
   const path = (v: string) => leaves(tree).find((l) => l.leaf.view === v)!.path;
   act(() => void fireEvent.keyDown(window, { key: "z" }));
   expect(useUi.getState().zoomed).toBe(path("commands"));
+  // zoomed, the arrows step through the panes in reading order, 1 to n and around
+  const order = readingOrder(tree);
+  expect(order[0]).toBe(path("commands"));
   act(
     () => void fireEvent.keyDown(window, { key: "ArrowRight", altKey: true }),
   );
-  expect(useUi.getState().zoomed).toBe(path("diffs"));
-  expect(useUi.getState().focused).toBe(path("diffs"));
-  // one list, in the zoomed pane's title row, with every pane of the layout
+  expect(useUi.getState().zoomed).toBe(order[1]);
+  expect(useUi.getState().focused).toBe(order[1]);
+  act(() => void fireEvent.keyDown(window, { key: "ArrowLeft", altKey: true }));
+  act(() => void fireEvent.keyDown(window, { key: "ArrowUp", altKey: true }));
+  expect(useUi.getState().zoomed).toBe(order[order.length - 1]); // around
+  act(() => void fireEvent.keyDown(window, { key: "ArrowDown", altKey: true }));
+  expect(useUi.getState().zoomed).toBe(order[0]);
+  // one list, in the zoomed pane's title row, with every pane numbered in that order
   const picks = document.querySelectorAll(".pane-zoom-pick");
   expect(picks.length).toBe(1);
   const pick = picks[0] as HTMLSelectElement;
   expect(pick.options.length).toBe(leaves(tree).length);
+  expect(pick.options[0].textContent).toMatch(/^1 · [Cc]ommands$/); // the test registry has no titles
   fireEvent.change(pick, { target: { value: path("tests") } });
   expect(useUi.getState().zoomed).toBe(path("tests"));
   act(() => void fireEvent.keyDown(window, { key: "z" }));
