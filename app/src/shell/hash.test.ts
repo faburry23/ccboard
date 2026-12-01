@@ -26,6 +26,14 @@ test("the grammar: screens, keys, layouts, theme, density; anything else is igno
     section: "keys",
   });
   expect(parseHash("#key/zoom")).toEqual({ kind: "key", id: "zoom" });
+  expect(parseHash("#menu/save_layout")).toEqual({
+    kind: "menu",
+    step: "name",
+  });
+  expect(parseHash("#menu/load_layout")).toEqual({
+    kind: "menu",
+    step: "layout",
+  });
   expect(parseHash("#layout/four")).toEqual({ kind: "layout", preset: "four" });
   for (const bad of [
     "",
@@ -39,6 +47,8 @@ test("the grammar: screens, keys, layouts, theme, density; anything else is igno
     "#theme/pink",
     "#density/huge",
     "#key/zoom/x",
+    "#menu/nope",
+    "#menu/save_layout/x",
   ])
     expect(parseHash(bad), bad).toBeNull();
 });

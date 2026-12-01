@@ -16,7 +16,8 @@ Each pane shows one thing: commands, diffs, cost, to-dos, and so on
 ([the panes](20-panes.md)). A small pane that holds a state (cost, git, system, a game)
 shows a short **tile**; a list pane shows its full view at any size. The focused pane has
 a ring; {key:focus_left} {key:focus_right} {key:focus_up} {key:focus_down} move the focus,
-and a click in a pane focuses it.
+and a click in a pane focuses it. At an edge of the board the focus goes on to the next
+pane in reading order, around the board, so one arrow held down visits every pane.
 
 ## Zoom
 
@@ -51,7 +52,8 @@ or reset layouts. Drag a divider, or use {key:resize_left} {key:resize_right}
 ## Layouts
 
 The layout you leave is kept as `last` and comes back next time. The menu's Load layout
-lists the presets (one, two, four, eight, twelve, default) and the layouts you saved. The
+lists the presets (one, two, four, eight, twelve, default) and the layouts you saved; saving
+under a name already taken asks a second time before replacing it. The
 desktop app's View menu has the presets too.
 
 ## Copy and bookmarks

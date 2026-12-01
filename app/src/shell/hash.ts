@@ -4,6 +4,7 @@
 //   #key/<id>                                  a board key by its id (zoom, pane_menu…)
 //   #layout/<preset>                           a preset layout
 //   #theme/<system|dark|light>, #density/<comfortable|compact>
+//   #menu/<save_layout|load_layout>            the pane menu, open at that step
 // `#sessions` (the tray's, before the grammar) still works. Anything else is ignored.
 import { PRESETS } from "../layout/tree";
 import { DEFAULT_KEYS } from "../lib/keys";
@@ -14,7 +15,8 @@ export type HashAction =
   | { kind: "key"; id: string }
   | { kind: "layout"; preset: string }
   | { kind: "theme"; value: "system" | "dark" | "light" }
-  | { kind: "density"; value: "comfortable" | "compact" };
+  | { kind: "density"; value: "comfortable" | "compact" }
+  | { kind: "menu"; step: "name" | "layout" };
 
 const SCREENS: Screen[] = ["help", "settings", "sessions", "export", "search"];
 const THEMES = ["system", "dark", "light"] as const;
@@ -49,6 +51,11 @@ export function parseHash(hash: string): HashAction | null {
       return (DENSITIES as readonly string[]).includes(value) && !more
         ? { kind, value: value as (typeof DENSITIES)[number] }
         : null;
+    case "menu":
+      if (more) return null;
+      if (value === "save_layout") return { kind, step: "name" };
+      if (value === "load_layout") return { kind, step: "layout" };
+      return null;
     default:
       return null;
   }

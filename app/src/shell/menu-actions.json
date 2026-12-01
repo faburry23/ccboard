@@ -11,6 +11,8 @@
     "#key/pane_menu",
     "#key/follow",
     "#key/copy_board",
+    "#menu/save_layout",
+    "#menu/load_layout",
     "#layout/one",
     "#layout/two",
     "#layout/four",

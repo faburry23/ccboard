@@ -5,7 +5,9 @@ import {
   PRESETS,
   changeView,
   leaves,
+  focusFrom,
   neighbour,
+  readingOrder,
   nodeAt,
   parse,
   removeLeaf,
@@ -84,6 +86,21 @@ test("focus moves to the neighbour", () => {
   expect(neighbour(t, path("commands"), "down")).toBe(path("messages"));
   expect(neighbour(t, path("cost"), "up")).toBe(path("todos"));
   expect(neighbour(t, path("commands"), "left")).toBe(path("commands"));
+  // the focus, at an edge, goes on in reading order, around the board
+  const order = readingOrder(t);
+  expect(order[0]).toBe(path("commands"));
+  expect(focusFrom(t, path("commands"), "right")).toBe(path("diffs"));
+  expect(focusFrom(t, path("commands"), "left")).toBe(order[order.length - 1]);
+  expect(focusFrom(t, order[order.length - 1], "right")).toBe(order[0]);
+  // right, held down, visits every pane once
+  const seen: string[] = [];
+  let at = order[0];
+  for (let i = 0; i < order.length; i++) {
+    seen.push(at);
+    at = focusFrom(t, at, "right");
+  }
+  expect([...seen].sort()).toEqual([...order].sort());
+  expect(at).toBe(order[0]);
 });
 
 test("leaves saved by the previous tool are converted", () => {

@@ -152,14 +152,19 @@ function List({
 
 function NamePrompt({
   initial,
+  existing,
   onDone,
   onBack,
 }: {
   initial: string;
+  /** Names already taken (saved layouts and presets): saving over one asks twice. */
+  existing: string[];
   onDone(name: string): void;
   onBack(): void;
 }) {
   const [value, setValue] = useState(initial);
+  const [confirmed, setConfirmed] = useState(false);
+  const taken = existing.includes(safeName(value));
   return (
     <>
       <div className="menu-heading">Save layout as</div>
@@ -169,15 +174,27 @@ function NamePrompt({
         aria-label="layout name"
         placeholder="name (letters, digits, - and _)"
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => {
+          setValue(e.target.value);
+          setConfirmed(false);
+        }}
         onKeyDown={(e) => {
-          if (e.key === "Enter") onDone(value);
-          else if (e.key === "Escape") onBack();
+          if (e.key === "Enter") {
+            if (taken && !confirmed) setConfirmed(true);
+            else onDone(value);
+          } else if (e.key === "Escape") onBack();
           else return;
           e.preventDefault();
           e.stopPropagation();
         }}
       />
+      {taken ? (
+        <div className="status-input" role="alert">
+          {confirmed
+            ? `Enter again replaces the layout ${safeName(value)}`
+            : `a layout named ${safeName(value)} exists · Enter asks again before replacing it`}
+        </div>
+      ) : null}
       <div className="dim">enter saves · esc cancels</div>
     </>
   );
@@ -192,9 +209,17 @@ export function PaneMenu() {
   const layoutName = useUi((s) => s.layoutName);
   const saved = useBoard((s) => s.layouts);
   const [step, setStep] = useState<Step>({ kind: "actions" });
+  const openAt = useUi((s) => s.menuStep);
   useEffect(() => {
     if (open) setStep({ kind: "actions" });
   }, [open]);
+  useEffect(() => {
+    // the menu bar opens it at "Save layout as…" or "Load layout…" (#menu/…)
+    if (open && openAt) {
+      setStep({ kind: openAt });
+      useUi.setState({ menuStep: null });
+    }
+  }, [open, openAt]);
   useEffect(() => {
     // the saved layouts' names, for "Load layout…"
     if (open) api.send({ type: "layouts_list" });
@@ -360,6 +385,7 @@ export function PaneMenu() {
   } else {
     body = (
       <NamePrompt
+        existing={[...saved, ...Object.keys(PRESETS)]}
         initial={["last", "default"].includes(layoutName) ? "" : layoutName}
         onDone={save}
         onBack={back}

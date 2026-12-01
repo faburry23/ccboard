@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Board, splitMin } from "../layout/Board";
-import { PRESETS, leaves, neighbour, parse, resizeLeaf } from "../layout/tree";
+import { PRESETS, focusFrom, leaves, parse, resizeLeaf } from "../layout/tree";
 import { actionFor, hint, keyName } from "../lib/keys";
 import { notify } from "../lib/notice";
 import { boardText } from "../lib/summary";
@@ -180,7 +180,7 @@ export function boardKey(
     default:
       if (action && action in dirs) {
         // while zoomed, the zoom moves with the focus: the next pane fills the board
-        const next = neighbour(ui.tree, ui.focused, dirs[action]);
+        const next = focusFrom(ui.tree, ui.focused, dirs[action]);
         useUi.setState(
           ui.zoomed != null
             ? { focused: next, zoomed: next }
@@ -213,6 +213,9 @@ export function runHashAction(
     case "layout":
       setLayout(PRESETS[action.preset], action.preset);
       notify(`layout: ${action.preset}`);
+      return;
+    case "menu":
+      useUi.setState({ menu: true, menuStep: action.step, screen: null });
       return;
     case "theme":
     case "density": {

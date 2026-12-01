@@ -196,6 +196,34 @@ export function rects(
   ]);
 }
 
+/** Every leaf in reading order: row by row from the top, left to right. */
+export function readingOrder(n: LayoutNode): Path[] {
+  const all = [...rects(n)];
+  const row = (r: Rect) => Math.round((r.y + r.h / 2) * 1000);
+  return all
+    .sort(([, a], [, b]) => row(a) - row(b) || a.x - b.x)
+    .map(([path]) => path);
+}
+
+/** Where the focus goes from `from` in a direction: the leaf beside it, and with none
+ * there (an edge of the board) on in reading order, right and down to the next pane, left
+ * and up to the previous one, around the board, so one arrow held down visits every pane
+ * (the owner, 2026-12-01: a custom layout left panes unreachable). Moving a pane uses
+ * `neighbour`, which stays strict. */
+export function focusFrom(
+  n: LayoutNode,
+  from: Path,
+  dir: "left" | "right" | "up" | "down",
+): Path {
+  const beside = neighbour(n, from, dir);
+  if (beside !== from) return beside;
+  const order = readingOrder(n);
+  const i = order.indexOf(from);
+  if (i < 0 || order.length < 2) return from;
+  const step = dir === "right" || dir === "down" ? 1 : -1;
+  return order[(i + step + order.length) % order.length];
+}
+
 /** The leaf next to `from` in a direction, or `from` when there is none. */
 export function neighbour(
   n: LayoutNode,

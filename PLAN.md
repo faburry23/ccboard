@@ -1830,8 +1830,12 @@ One line per decision the plan did not make: date, step, decision, why.
   as a parameter, so tests pass an explicit one and never read the machine's zone.
 - 2026-11-30 · 9.1 · The menu bar acts through `location.hash` like the tray (no Tauri IPC in
   the board, section 4.1); the hash grammar is `#screen/x`, `#key/id`, `#layout/preset`,
-  `#theme/x`, `#density/x`. Saved layouts stay in the pane menu (the menu is built once; the
-  names live in the database). Help is Markdown bundled at build time from `docs/help/`, so
+  `#theme/x`, `#density/x`, and since 2026-12-01 `#menu/save_layout` and `#menu/load_layout`,
+  which open the pane menu at that step: the saved layouts live in the database and the menu
+  is built once, so the menu bar's "Saved layouts…" and "Save layout as…" go through the
+  board's own list (owner, 2026-12-01). Alt+arrows at an edge of the board go on in reading
+  order, around the board, so one arrow visits every pane; saving a layout under a taken
+  name asks twice. Help is Markdown bundled at build time from `docs/help/`, so
   it works offline and the link checker covers it.
 - 2026-11-30 · review B.1 · The debug log: `paths::debug_log` installs a `tracing` subscriber
   writing to `<app dir>/debug.log` (appended, no colours, debug level) when `CCBOARD_DEBUG=1`,

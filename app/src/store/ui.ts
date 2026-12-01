@@ -39,6 +39,8 @@ export interface UiState {
   jumpTo: { session: string; turn: number } | null;
   /** The pane menu is open (additions.md 6). */
   menu: boolean;
+  /** The step the pane menu opens at (the menu bar's Save layout as… / Load layout…). */
+  menuStep: "name" | "layout" | null;
   /** A saved layout asked from the server, applied when its frame arrives. */
   pendingLayout: string | null;
 }
@@ -59,6 +61,7 @@ export const initialUi = (): UiState => ({
   helpAt: null,
   jumpTo: null,
   menu: false,
+  menuStep: null,
   pendingLayout: null,
   paused: new Set(),
 });

@@ -200,3 +200,48 @@ test("views are listed by their title, and every built-in one says what it is (r
   expect(option.textContent).toContain("Web page");
   expect(option.textContent).toContain("a web page, for docs or a video");
 });
+
+test("saving over an existing layout asks twice (found 2026-12-01)", () => {
+  const { t, sent } = board();
+  act(() => t.push({ type: "layouts", names: ["New"] }));
+  key("p", { ctrlKey: true });
+  pick("Save layout as…");
+  fireEvent.change(screen.getByLabelText("layout name"), {
+    target: { value: "New" },
+  });
+  expect(screen.getByRole("alert").textContent).toContain(
+    "a layout named New exists",
+  );
+  enter();
+  expect(sent.some((f) => f.type === "layout_put")).toBe(false); // not yet
+  expect(screen.getByRole("alert").textContent).toContain(
+    "Enter again replaces",
+  );
+  enter();
+  expect(sent.pop()).toMatchObject({ type: "layout_put", name: "New" });
+  // a preset's name is taken too; a new name saves at once
+  key("p", { ctrlKey: true });
+  pick("Save layout as…");
+  fireEvent.change(screen.getByLabelText("layout name"), {
+    target: { value: "four" },
+  });
+  expect(screen.getByRole("alert")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("layout name"), {
+    target: { value: "fresh" },
+  });
+  expect(screen.queryByRole("alert")).toBeNull();
+  enter();
+  expect(sent.pop()).toMatchObject({ type: "layout_put", name: "fresh" });
+});
+
+test("the menu bar opens the pane menu at Save layout as… and at Load layout…", async () => {
+  const { runHashAction } = await import("./Shell");
+  board();
+  act(() => runHashAction({ kind: "menu", step: "name" }, () => {}));
+  expect(menu()).toBeTruthy();
+  expect(screen.getByLabelText("layout name")).toBeTruthy();
+  key("Escape");
+  key("Escape");
+  act(() => runHashAction({ kind: "menu", step: "layout" }, () => {}));
+  expect(screen.getByPlaceholderText(/Load a layout/)).toBeTruthy();
+});

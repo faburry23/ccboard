@@ -28,6 +28,7 @@ pub fn items() -> Vec<(&'static str, String, String)> {
         ("File", "Export…".into(), "#screen/export".into()),
         ("File", "Sessions…".into(), "#screen/sessions".into()),
         ("File", "Search…".into(), "#screen/search".into()),
+        ("File", "Save layout as…".into(), "#menu/save_layout".into()),
         ("View", "Zoom pane".into(), "#key/zoom".into()),
         ("View", "Pane menu…".into(), "#key/pane_menu".into()),
         ("View", "Follow all".into(), "#key/follow".into()),
@@ -37,6 +38,13 @@ pub fn items() -> Vec<(&'static str, String, String)> {
             "#key/copy_board".into(),
         ),
     ];
+    // the saved layouts live in the database and the menu is built once: the first
+    // item opens the board's own list, which has them; the presets follow
+    out.push((
+        "Layouts",
+        "Saved layouts…".into(),
+        "#menu/load_layout".into(),
+    ));
     for name in LAYOUTS {
         out.push(("Layouts", name.into(), format!("#layout/{name}")));
     }
