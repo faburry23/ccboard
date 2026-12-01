@@ -2,7 +2,9 @@
 
 ## Settings
 
-{key:settings}: theme (system, dark, light), density, how long a paused pane waits before
+{key:settings}: theme (system, dark, light), density, the fonts for text and for code (the
+bundled ones, the system's, or any font installed on your Mac by its name), how long a
+paused pane waits before
 following again, which notifications you get ([notifications](50-notifications.md)), a
 webhook, launch at login, recording, how long the archive is kept (days and MB, 0 for no
 limit), and the keys.

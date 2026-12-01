@@ -30,9 +30,18 @@ test("full: running by default, failed on x, the event and the summary", () => {
   );
   act(() => paneAction("failures_only", ""));
   const bg = document.querySelector('[data-task="bg1"]')!;
-  expect(bg.textContent).toContain("✗ failed (exit 2) 13.0s Build everything");
+  expect(bg.textContent).toContain(
+    "✗ failed (exit 2) turn 1 · 13.0s Build everything",
+  );
   expect(bg.textContent).toContain("$ make build");
   expect(bg.textContent).toContain(
     'Background command "make build" failed with exit code 2',
   );
+});
+
+test("a task says the turn it started in (the owner, 2026-12-01)", () => {
+  showPane("tasks", FULL, web as ServerFrame[]);
+  const heads = texts(".task-block").map((t) => /turn (\d+)/.exec(t)?.[1]);
+  expect(heads.length).toBeGreaterThan(0);
+  expect(heads.every((h) => h != null)).toBe(true);
 });

@@ -28,6 +28,9 @@ export interface UiState {
   keys: Changes;
   theme: ThemeChoice;
   density: "comfortable" | "compact";
+  /** The board's fonts as CSS font-family lists; "" is the bundled default. */
+  fontSans: string;
+  fontMono: string;
   windowVisible: boolean;
   /** Leaves not following now (the strip counts them). */
   paused: Set<Path>;
@@ -56,6 +59,8 @@ export const initialUi = (): UiState => ({
   keys: {},
   theme: "system",
   density: "comfortable",
+  fontSans: "",
+  fontMono: "",
   windowVisible: true,
   screen: null,
   helpAt: null,

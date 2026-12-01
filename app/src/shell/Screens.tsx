@@ -28,6 +28,8 @@ import { DayView, type DayRow } from "./DayView";
 export const DEFAULTS: Record<string, unknown> = {
   theme: "system",
   density: "comfortable",
+  font_sans: "",
+  font_mono: "",
   follow_again_seconds: 20,
   "notify.approval": true,
   "notify.question": true,
@@ -56,6 +58,8 @@ export function applySettings(values: Record<string, unknown>): void {
   useUi.setState({
     theme: setting<ThemeChoice>(values, "theme"),
     density: setting<"comfortable" | "compact">(values, "density"),
+    fontSans: String(setting(values, "font_sans") ?? ""),
+    fontMono: String(setting(values, "font_mono") ?? ""),
     followAgainSeconds: Number(setting(values, "follow_again_seconds")) || 20,
     keys: (setting<Record<string, string>>(values, "keys") ?? {}) as Record<
       string,
@@ -150,6 +154,63 @@ function KeysEditor() {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** The fonts (the owner, 2026-12-01): the bundled one, the system's, or any font installed
+ * on the machine by name. The value is a CSS font-family list; "" is the default. */
+export const FONTS: Record<"sans" | "mono", Record<string, string>> = {
+  sans: {
+    "Inter (bundled)": "",
+    System: "system-ui, -apple-system, sans-serif",
+  },
+  mono: {
+    "JetBrains Mono (bundled)": "",
+    "System (SF Mono, Menlo)": "ui-monospace, Menlo, monospace",
+  },
+};
+
+function FontPicker({
+  kind,
+  value,
+  onChange,
+}: {
+  kind: "sans" | "mono";
+  value: string;
+  onChange(v: string): void;
+}) {
+  const presets = FONTS[kind];
+  const named = Object.entries(presets).find(([, v]) => v === value)?.[0];
+  const [custom, setCustom] = useState(named == null);
+  const shown = custom ? "custom" : named;
+  return (
+    <>
+      <select
+        aria-label={`font_${kind}`}
+        value={shown}
+        onChange={(e) => {
+          const v = e.target.value;
+          setCustom(v === "custom");
+          if (v !== "custom") onChange(presets[v]);
+        }}
+      >
+        {[...Object.keys(presets), "custom"].map((k) => (
+          <option key={k}>{k}</option>
+        ))}
+      </select>
+      {shown === "custom" ? (
+        <input
+          aria-label={`font_${kind}_custom`}
+          placeholder={
+            kind === "sans"
+              ? "a font installed here, e.g. Avenir"
+              : "e.g. Fira Code"
+          }
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -373,6 +434,26 @@ function Settings() {
           <tr>
             <th>Density</th>
             <td>{choice("density", ["comfortable", "compact"])}</td>
+          </tr>
+          <tr>
+            <th>Font (text)</th>
+            <td>
+              <FontPicker
+                kind="sans"
+                value={String(setting(values, "font_sans") ?? "")}
+                onChange={(v) => set("font_sans", v)}
+              />
+            </td>
+          </tr>
+          <tr>
+            <th>Font (code)</th>
+            <td>
+              <FontPicker
+                kind="mono"
+                value={String(setting(values, "font_mono") ?? "")}
+                onChange={(v) => set("font_mono", v)}
+              />
+            </td>
           </tr>
           <tr>
             <th>Follow again after (s)</th>

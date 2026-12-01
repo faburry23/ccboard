@@ -35,8 +35,9 @@ browser tab's own zoom does the same. Settings has a compact density as well.
 A click on an entry selects it, and every pane lands on its part of it: the command, its
 diff, the turn, the message. {key:prev_turn} and {key:next_turn} move the selection a turn
 back or forward; {key:next_entry} and {key:prev_entry} move it one entry at a time within
-the focused pane (the next command, the next change); {key:sync} shows the selected entry
-in the other panes. A turn the pane has nothing of lands on the last entry before it.
+the focused pane (the next command, the next change); {key:sync} is the keyboard's click:
+it sends the entry the focused pane is on to the other panes, exactly (a click does the
+same with the mouse). A turn the pane has nothing of lands on the last entry before it.
 
 ## Following
 

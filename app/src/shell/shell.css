@@ -169,9 +169,14 @@
 .web-block.selected,
 .task-block.selected,
 .tl-row.selected,
+.message.selected,
+.agent.selected,
 .files-file.selected {
   background: var(--selected);
   box-shadow: inset 3px 0 0 var(--accent);
+}
+.message.selected {
+  padding-left: 6px; /* room for the bar (the owner, 2026-12-01: not noticeable) */
 }
 .pane-body {
   flex: 1 1 auto;

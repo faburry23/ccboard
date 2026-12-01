@@ -77,6 +77,29 @@ export function resolveTheme(
   return systemDark ? "dark" : "light";
 }
 
+/** The fonts as CSS variables on the page; "" restores the bundled default. A custom name
+ * is quoted and the bundled font follows it, so a name that is not installed falls back. */
+export function applyFonts(
+  sans: string,
+  mono: string,
+  doc: Document = document,
+): void {
+  const style = doc.documentElement.style;
+  const list = (v: string, fallback: string) => {
+    const t = v.trim();
+    if (!t) return "";
+    // a bare name (no comma) is a font the user typed: quote it
+    const head = t.includes(",") || t.includes('"') ? t : `"${t}"`;
+    return `${head}, ${fallback}`;
+  };
+  const s = list(sans, '"Inter", system-ui, -apple-system, sans-serif');
+  const m = list(mono, '"JetBrains Mono", ui-monospace, Menlo, monospace');
+  if (s) style.setProperty("--font-sans", s);
+  else style.removeProperty("--font-sans");
+  if (m) style.setProperty("--font-mono", m);
+  else style.removeProperty("--font-mono");
+}
+
 /** Set the theme and density on the page, and follow system changes while on "system". */
 export function applyTheme(
   choice: ThemeChoice,

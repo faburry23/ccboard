@@ -465,3 +465,33 @@ test("settings: Export… gathers the settings and every layout into one file", 
   );
   expect(saved.length).toBe(1);
 });
+
+test("settings: a font applies at once as a CSS variable and is saved", () => {
+  const { sent } = board();
+  key(",");
+  fireEvent.change(screen.getByLabelText("font_mono"), {
+    target: { value: "System (SF Mono, Menlo)" },
+  });
+  expect(sent.filter((f) => f.type === "settings_put").pop()).toEqual({
+    type: "settings_put",
+    values: { font_mono: "ui-monospace, Menlo, monospace" },
+  });
+  expect(
+    document.documentElement.style.getPropertyValue("--font-mono"),
+  ).toContain("ui-monospace");
+  fireEvent.change(screen.getByLabelText("font_sans"), {
+    target: { value: "custom" },
+  });
+  fireEvent.change(screen.getByLabelText("font_sans_custom"), {
+    target: { value: "Avenir" },
+  });
+  expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(
+    '"Avenir", "Inter", system-ui, -apple-system, sans-serif',
+  );
+  fireEvent.change(screen.getByLabelText("font_sans"), {
+    target: { value: "Inter (bundled)" },
+  });
+  expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(
+    "",
+  );
+});

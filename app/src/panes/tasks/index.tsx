@@ -94,7 +94,9 @@ function Head({ t, now }: { t: Task; now: number }) {
       {st === "stopped" ? (
         <span className="status-input">■ {t.status || "stopped"} </span>
       ) : null}
-      <span className="dim">{elapsed(t, now)} </span>
+      <span className="dim">
+        turn {t.turn} · {elapsed(t, now)}{" "}
+      </span>
       <strong>{t.label || t.command.split("\n")[0]}</strong>
       {t.kind === "Monitor" ? <span className="prio"> monitor</span> : null}
       {t.moved ? (

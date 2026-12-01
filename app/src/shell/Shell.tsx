@@ -14,7 +14,7 @@ import { actionFor, hint, keyName } from "../lib/keys";
 import { notify } from "../lib/notice";
 import { boardText } from "../lib/summary";
 import { sendPaneKey } from "../lib/paneKeys";
-import { applyTheme } from "../lib/theme";
+import { applyFonts, applyTheme } from "../lib/theme";
 import { PANES } from "../panes/registry";
 import { entries } from "../store/slices";
 import { useBoard } from "../store/store";
@@ -282,6 +282,9 @@ export function Shell({
   const tree = useUi((s) => s.tree);
   const layout = useBoard((s) => s.layout);
   useEffect(() => applyTheme(theme, density), [theme, density]);
+  const fontSans = useUi((s) => s.fontSans);
+  const fontMono = useUi((s) => s.fontMono);
+  useEffect(() => applyFonts(fontSans, fontMono), [fontSans, fontMono]);
   const sessionId = useBoard((s) => s.session?.id ?? null);
   const selection = useBoard((s) => s.selection);
   useEffect(() => {
