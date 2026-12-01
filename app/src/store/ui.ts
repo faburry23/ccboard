@@ -31,6 +31,8 @@ export interface UiState {
   /** The board's fonts as CSS font-family lists; "" is the bundled default. */
   fontSans: string;
   fontMono: string;
+  /** The board's text size, 1 = 100 % (Cmd+ and Cmd- in the app; saved as ui_scale). */
+  scale: number;
   windowVisible: boolean;
   /** Leaves not following now (the strip counts them). */
   paused: Set<Path>;
@@ -61,6 +63,7 @@ export const initialUi = (): UiState => ({
   density: "comfortable",
   fontSans: "",
   fontMono: "",
+  scale: 1,
   windowVisible: true,
   screen: null,
   helpAt: null,

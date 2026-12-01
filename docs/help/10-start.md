@@ -27,15 +27,16 @@ reading order (top left to bottom right): {key:focus_right} and {key:focus_down}
 next one, {key:focus_left} and {key:focus_up} the previous, around from the last to the
 first; the numbered list in the title row jumps to any of them.
 
-Text size: in the desktop app Cmd+ and Cmd- scale the whole board, Cmd+0 resets it; a
-browser tab's own zoom does the same. Settings has a compact density as well.
+Text size: in the desktop app Cmd+ and Cmd- scale the whole board and Cmd+0 resets it; the
+size is kept in Settings ("Text size", with − and + for a browser tab, which otherwise has
+its own zoom). Settings has a compact density as well, and the fonts.
 
 ## Selection
 
 A click on an entry selects it, and every pane lands on its part of it: the command, its
 diff, the turn, the message. {key:prev_turn} and {key:next_turn} move the selection a turn
-back or forward; {key:next_entry} and {key:prev_entry} move it one entry at a time within
-the focused pane (the next command, the next change); {key:sync} is the keyboard's click:
+back or forward; {key:next_entry} and {key:prev_entry} (the plain arrows) move it one entry
+at a time within the focused pane (the next command, the next change); {key:sync} is the keyboard's click:
 it sends the entry the focused pane is on to the other panes, exactly (a click does the
 same with the mouse). A turn the pane has nothing of lands on the last entry before it.
 

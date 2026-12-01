@@ -163,15 +163,17 @@ export const DEFAULT_KEYS: KeyDef[] = [
   },
   {
     id: "next_entry",
-    key: "j",
+    key: "ArrowDown",
     what: "select the next entry in the pane",
     scope: "entries",
+    fixed: true,
   },
   {
     id: "prev_entry",
-    key: "k",
+    key: "ArrowUp",
     what: "select the previous entry in the pane",
     scope: "entries",
+    fixed: true,
   },
   {
     id: "expand",

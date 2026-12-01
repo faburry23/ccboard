@@ -18,7 +18,7 @@ import { Shell } from "./shell/Shell";
 import { modeFor } from "./shell/PaneFrame";
 import { applyFrame } from "./store/apply";
 import { resetBoard, useBoard, type BoardState } from "./store/store";
-import type { ServerFrame } from "./store/types";
+import type { ClientFrame, ServerFrame } from "./store/types";
 import { resetUi, useUi } from "./store/ui";
 import { attach } from "./transport/connect";
 import { FakeTransport } from "./transport/fake";
@@ -194,6 +194,36 @@ test("while zoomed, Alt+arrows move the zoom, and the title row's list picks a p
   act(() => void fireEvent.keyDown(window, { key: "z" }));
   expect(useUi.getState().zoomed).toBeNull();
   expect(document.querySelector(".pane-zoom-pick")).toBeNull();
+});
+
+test("in the app, Cmd+ and Cmd- scale the board and save it; Cmd+0 resets", () => {
+  window.history.replaceState(null, "", "/?app=1");
+  const sent: ClientFrame[] = [];
+  render(
+    <BoardContext.Provider
+      value={{
+        send: (f) => void sent.push(f),
+        copy: () => {},
+        history: async () => [],
+      }}
+    >
+      <Shell />
+    </BoardContext.Provider>,
+  );
+  act(() => void fireEvent.keyDown(window, { key: "=", metaKey: true }));
+  expect(useUi.getState().scale).toBe(1.1);
+  expect(document.documentElement.style.zoom).toBe("1.1");
+  expect(sent.pop()).toEqual({
+    type: "settings_put",
+    values: { ui_scale: 1.1 },
+  });
+  act(() => void fireEvent.keyDown(window, { key: "-", metaKey: true }));
+  act(() => void fireEvent.keyDown(window, { key: "-", metaKey: true }));
+  expect(useUi.getState().scale).toBe(0.9);
+  act(() => void fireEvent.keyDown(window, { key: "0", metaKey: true }));
+  expect(useUi.getState().scale).toBe(1);
+  expect(document.documentElement.style.zoom).toBe("");
+  window.history.replaceState(null, "", "/");
 });
 
 test("keys typed in an editable element stay there (review B.14)", () => {

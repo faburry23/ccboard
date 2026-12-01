@@ -1951,8 +1951,11 @@ One line per decision the plan did not make: date, step, decision, why.
   geometry on screen, and a geometric step skipped panes in the owner's layout. The zoomed
   pane's title row holds the numbered list and zooms the one picked. Un-zoomed, the arrows
   stay geometric, going on in reading order only at an edge. The pane menu's list scrolls inside its box (it spilled over on a
-  small screen). The desktop window enables the webview's zoom hotkeys (Cmd+, Cmd-, Cmd+0)
-  for text size; the board's density setting stays.
+  small screen). Text size: the board handles Cmd+, Cmd- and Cmd+0 itself in the app and
+  keeps it as the `ui_scale` setting (CSS `zoom` on the root); the webview's own zoom hotkeys
+  are a script that needs Tauri IPC, which the board does not use, so they did nothing. The
+  plain ↑ and ↓ (fixed) select the previous and next entry in the focused pane; `j`/`k` were
+  the first choice and lasted a day.
 - 2026-12-01 · owner · List panes: the turn rule is no longer `position: sticky` inside a
   virtual row (it held for one row and the output ran over it); instead the pane shows a
   turn head above the list for the first row on screen when that row is not the first of its

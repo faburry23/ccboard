@@ -30,6 +30,7 @@ export const DEFAULTS: Record<string, unknown> = {
   density: "comfortable",
   font_sans: "",
   font_mono: "",
+  ui_scale: 1,
   follow_again_seconds: 20,
   "notify.approval": true,
   "notify.question": true,
@@ -60,6 +61,7 @@ export function applySettings(values: Record<string, unknown>): void {
     density: setting<"comfortable" | "compact">(values, "density"),
     fontSans: String(setting(values, "font_sans") ?? ""),
     fontMono: String(setting(values, "font_mono") ?? ""),
+    scale: clampScale(Number(setting(values, "ui_scale")) || 1),
     followAgainSeconds: Number(setting(values, "follow_again_seconds")) || 20,
     keys: (setting<Record<string, string>>(values, "keys") ?? {}) as Record<
       string,
@@ -378,8 +380,14 @@ function ConfigFile() {
   );
 }
 
+/** The text size stays between 50 % and 200 %, in whole tenths. */
+export function clampScale(x: number): number {
+  return Math.round(Math.min(2, Math.max(0.5, x)) * 10) / 10;
+}
+
 function Settings() {
   const keys = useUi((s) => s.keys);
+  const scale = useUi((s) => s.scale);
   const values = useBoard((s) => s.settings);
   const save = useSave();
   const set = (key: string, value: unknown) => {
@@ -434,6 +442,30 @@ function Settings() {
           <tr>
             <th>Density</th>
             <td>{choice("density", ["comfortable", "compact"])}</td>
+          </tr>
+          <tr>
+            <th>Text size</th>
+            <td>
+              <button
+                type="button"
+                aria-label="smaller text"
+                onClick={() => set("ui_scale", clampScale(scale - 0.1))}
+              >
+                −
+              </button>{" "}
+              {Math.round(scale * 100)} %{" "}
+              <button
+                type="button"
+                aria-label="bigger text"
+                onClick={() => set("ui_scale", clampScale(scale + 0.1))}
+              >
+                +
+              </button>
+              <span className="dim">
+                {" "}
+                · in the desktop app also Cmd+ and Cmd-, Cmd+0 resets
+              </span>
+            </td>
           </tr>
           <tr>
             <th>Font (text)</th>

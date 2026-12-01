@@ -274,7 +274,7 @@ test("g acts on the entry the pane landed on, not the newest (found 2026-12-01)"
   expect(sel.origin).toBe("leaf:");
 });
 
-test("j and k select the next and previous entry, like a click (found 2026-12-01)", () => {
+test("↓ and ↑ select the next and previous entry, like a click (found 2026-12-01)", () => {
   one();
   render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
   act(() =>
@@ -282,12 +282,12 @@ test("j and k select the next and previous entry, like a click (found 2026-12-01
       selection: { turn: 1, src: "turns", origin: "leaf:other" },
     }),
   );
-  act(() => void fireEvent.keyDown(window, { key: "j" }));
+  act(() => void fireEvent.keyDown(window, { key: "ArrowDown" }));
   const first = useBoard.getState().selection!;
   expect(first.call).toBe("toolu_write1"); // after turn 1's first call
   expect(first.origin).toBe("leaf:");
-  act(() => void fireEvent.keyDown(window, { key: "k" }));
+  act(() => void fireEvent.keyDown(window, { key: "ArrowUp" }));
   expect(useBoard.getState().selection?.call).toBe("toolu_edit1");
-  act(() => void fireEvent.keyDown(window, { key: "k" }));
+  act(() => void fireEvent.keyDown(window, { key: "ArrowUp" }));
   expect(useBoard.getState().selection?.call).toBe("toolu_edit1"); // the first stays
 });

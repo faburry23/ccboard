@@ -20,12 +20,12 @@ import { entries } from "../store/slices";
 import { useBoard } from "../store/store";
 import type { ClientFrame } from "../store/types";
 import { closePane, setLayout, toggleZoom, useUi } from "../store/ui";
-import { devPane } from "../transport/live";
+import { devPane, inApp } from "../transport/live";
 import { registerUserPanes } from "../userPanes";
 import { useBoardApi } from "./context";
 import { type HashAction, parseHash } from "./hash";
 import { PaneMenu } from "./PaneMenu";
-import { ReplayBar, Screens, applySettings } from "./Screens";
+import { ReplayBar, Screens, applySettings, clampScale } from "./Screens";
 import { Strip } from "./Strip";
 
 function moveTurn(step: number, send: (f: ClientFrame) => void): void {
@@ -285,6 +285,12 @@ export function Shell({
   const fontSans = useUi((s) => s.fontSans);
   const fontMono = useUi((s) => s.fontMono);
   useEffect(() => applyFonts(fontSans, fontMono), [fontSans, fontMono]);
+  const scale = useUi((s) => s.scale);
+  useEffect(() => {
+    // the whole board, like a browser's zoom (the webview's own hotkeys need Tauri IPC,
+    // which the board does not use)
+    document.documentElement.style.zoom = scale === 1 ? "" : String(scale);
+  }, [scale]);
   const sessionId = useBoard((s) => s.session?.id ?? null);
   const selection = useBoard((s) => s.selection);
   useEffect(() => {
@@ -377,6 +383,21 @@ export function Shell({
       const view =
         leaves(ui.tree).find((l) => l.path === ui.focused)?.leaf.view ?? null;
       const name = keyName(e);
+      if (inApp() && (e.metaKey || e.ctrlKey) && !e.altKey) {
+        // Cmd+ / Cmd- / Cmd+0: the text size, saved with the settings (the owner,
+        // 2026-12-01); a browser tab has its own zoom for this
+        const step = { "=": 0.1, "+": 0.1, "-": -0.1, "0": 0 }[e.key];
+        if (step != null) {
+          const next = step === 0 ? 1 : clampScale(ui.scale + step);
+          const values = { ...useBoard.getState().settings, ui_scale: next };
+          applySettings(values);
+          useBoard.setState({ settings: values });
+          api.send({ type: "settings_put", values: { ui_scale: next } });
+          notify(`text ${Math.round(next * 100)} %`);
+          e.preventDefault();
+          return;
+        }
+      }
       if (name === "End") {
         // End (fixed): the focused pane follows again (f does every pane)
         document
