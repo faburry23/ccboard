@@ -1394,6 +1394,51 @@ reads anything new (section 11 stays as it is, except where a step says so).
   the owner's other hooks; a copy of the app that never touches the menu shows no prompt
   and works as before.
 
+- [ ] **9.7 A lighter first page** (S; one commit per lettered part; added 2026-12-01)
+  Opening a board on a big session costs the server a spike: measured 2026-11-30
+  (docs/MEASURE.md, review B.14) at 701 MB peak RSS for a made-up 228 MB session, because
+  the first subscription ships the follower's whole event ring (`HISTORY_MAX`, 20,000
+  events, each with its full output) as `snapshot` chunks, and the board then holds all
+  of it as objects. On an 8 GB Mac next to Claude Code, Chrome and a video that spike is
+  what makes macOS swap, and everything stalls. The count caps nothing when outputs are
+  long; a byte budget does. Nothing is lost: the derived state (slices) is computed from
+  the whole log and sent whole, and an older turn comes back through `history`, which
+  since review B.7 reads it from the log's offset in under a millisecond.
+  **9.7a The ring is bounded by bytes too.** `follow/follower.rs`: next to `HISTORY_MAX`,
+  `HISTORY_MAX_BYTES: usize = 24 << 20` (24 MB of events, measured as
+  `serde_json::to_string(e).len()` once when the event is remembered and kept in a parallel
+  `VecDeque<usize>`, so nothing is serialised twice). `remember` drops from the front
+  while either limit is passed; `dropped` counts (the slices' "N older entries not shown"
+  already read it). `reread_turn` and `turn_start` are untouched: they read the log, not
+  the ring. **Test:** `tests/follower.rs`: 3,000 events of 20 KB outputs keep at most
+  24 MB (count them through `history()`), the newest ones; `events_of_turn` for a dropped
+  turn is `None` and `reread_turn` still returns it; the small fixtures keep every event.
+  **9.7b The first page is the newest 2,000 events.** `hub.rs` `greeting`: `HistorySpec`
+  `all` sends the newest `FIRST_PAGE` events (`pub const FIRST_PAGE: usize = 2_000`), not
+  the whole ring; `Count(n)` stays as it is; `tail` too. The `snapshot` frame says what was
+  left out: a new field `before: u64` on the **last** chunk (events older than the page
+  that the server still holds or can read: the ring's older events plus `dropped`), 0 when
+  nothing was. `docs/PROTOCOL.md` and Appendix B say so. Board: `apply.ts` keeps `before`
+  in the store as `olderEvents`; the "older entries not shown" line that the messages and
+  commands panes already show when the ring dropped events shows for `olderEvents > 0`
+  too, with the same wording (the plan's `[` and `]` bring any turn back; history on
+  demand does the rest). **Test:** `tests/hub.rs`: a log of `FIRST_PAGE + 300` events:
+  the snapshot chunks hold exactly `FIRST_PAGE` events, the newest, and the last chunk's
+  `before` is 300; `history` for turn 1 still answers; a log of 50 events has `before: 0`.
+  `apply.test.ts`: `before` lands in `olderEvents`; `messages.test.tsx`: the line shows.
+  **9.7c The budget row and the number.** Section 15's table gains "First subscription to
+  a 200 MB session (server): under 150 MB peak RSS, first `snapshot` under 2 s"; the
+  replay-speed test (`tests/replay_speed.rs`, run by `make bench`) gains
+  `a_first_subscription_to_a_220_mb_log_stays_small`: a hub on the generated log, one
+  subscriber draining the queue, the process's RSS sampled before and at the end
+  (`sysinfo`, already a dependency; the test asserts the growth, not an absolute, under
+  150 MB). Write the measured numbers into docs/MEASURE.md as the review's B.14 row did.
+  **Help (rule 13):** `20-panes.md` (messages, commands): one sentence that a long session
+  opens on its newest part and `[` `]` or a click in turns bring older ones. **Done when
+  (9.7):** `make bench` passes with the new test; on the owner's Mac, opening the board on
+  the longest session in the archive (Sessions → replay at 0) shows no stall, and
+  Activity Monitor's peak for `ccboard-app` while it opens stays under 150 MB above idle.
+
 **Deferred by the owner (2026-11-30; cost is not a constraint on the owner's plan):**
 budget alerts (a daily and weekly USD limit with one notification), a compaction warning
 at 85 % of the context, and turn-cost outliers in the turns and recap panes. Take them up
@@ -1416,6 +1461,7 @@ On the owner's Mac (Apple silicon), averaged over 60 s unless stated:
 | Desktop app, `twelve` layout, Claude idle | under 0.5 % CPU, under 150 MB RSS (all of the app's processes) |
 | Desktop app, Claude working | under 5 % CPU |
 | Replay of a 220 MB / 30k-line log | first frame under 3 s, complete under 5 s |
+| First subscription to a 200 MB session, server | under 150 MB peak RSS above idle; first `snapshot` under 2 s (step 9.7) |
 | Launch to first frame | under 0.5 s warm, 1.5 s cold |
 | Eight-hour run | RSS growth under 20 % |
 | Installer size, macOS | under 20 MB |

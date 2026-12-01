@@ -56,6 +56,9 @@
 - [ ] **Next: 9.6 The hook from the app** (added by the owner 2026-12-01): 9.6a the hook
   logic in the core, 9.6b the command inside the `.app`, 9.6c the Help menu item. Useful,
   never necessary: the app works without the hook and never nags.
+- [ ] Then 9.7 A lighter first page (owner, 2026-12-01): the event ring bounded by bytes
+  (24 MB), the first page the newest 2,000 events with `before` on the last chunk, a
+  budget row and a bench test. Fixes the 701 MB spike of docs/MEASURE.md (review B.14).
 
 ## Report of the unattended run (2026-11-30 afternoon)
 
