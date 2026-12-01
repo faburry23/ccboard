@@ -9,7 +9,7 @@ import { DRIFT_HINT } from ".";
 
 afterEach(reset);
 
-test("at tile size: the full view, the drift entry and the turn bars", () => {
+test("at tile size: the full view, the drift entry, lines with their turn", () => {
   showPane("errors", TILE);
   expect(document.querySelector(".pane")?.getAttribute("data-mode")).toBe(
     "full",
@@ -17,16 +17,20 @@ test("at tile size: the full view, the drift entry and the turn bars", () => {
   expect(document.querySelector(".format-note")?.textContent).toContain(
     DRIFT_HINT,
   );
-  expect(texts(".turn-bar")).toEqual(["turn 1", "turn 2"]);
+  // no bars: every line says its turn, in log order (the owner, 2026-12-01)
+  expect(texts(".turn-bar")).toEqual([]);
+  const turns = texts(".error-block").map((t) => /turn (\d+)/.exec(t)?.[1]);
+  expect(turns).toEqual([...turns].sort((a, b) => Number(a) - Number(b)));
+  expect(new Set(turns)).toEqual(new Set(["1", "2"]));
   expect(document.querySelector(".pane-counters")?.textContent).toBe("5");
 });
 
-test("full: the drift entry, blocks under turn bars, expand, click selects", () => {
+test("full: the drift entry, blocks with their turn, expand, click selects", () => {
   showPane("errors", FULL);
   expect(document.querySelector(".format-note")?.textContent).toContain(
     DRIFT_HINT,
   );
-  expect(texts(".turn-bar")).toEqual(["turn 1", "turn 2"]);
+  expect(texts(".turn-bar")).toEqual([]);
   const failed = document.querySelector('.error-block[data-seq="14"]')!;
   expect(failed.textContent).toContain(
     "✗ failed turn 1 $ python missing.py (exit 2)",

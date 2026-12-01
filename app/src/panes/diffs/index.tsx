@@ -11,7 +11,7 @@ import { firstChanged, openInEditor } from "../../lib/editor";
 import { LeafArgs, usePaneKey } from "../../lib/paneKeys";
 import { sideBySide, type Side, type SideRow } from "./side";
 import { currentOf, isSelected, useJump } from "../../lib/jump";
-import { TurnBar, usePreview } from "../../lib/TurnBar";
+import { TurnBar, TurnHead, usePreview } from "../../lib/TurnBar";
 import { notify } from "../../lib/notice";
 import { OlderNote, olderThanKept, tooOld, useDropped } from "../../lib/older";
 import { useEntries } from "../../lib/slice";
@@ -341,6 +341,23 @@ function Full(props: PaneProps) {
     reveal,
     shown.find((d) => d.call_id === cursor),
   );
+  const [top, setTop] = useState(0);
+  const headTurn =
+    top > 0 && shown[top] && shown[top - 1]?.turn === shown[top].turn
+      ? shown[top].turn
+      : null;
+  const stepEntry = (by: number) => {
+    const i = current ? shown.indexOf(current) : -1;
+    const d = shown[Math.min(Math.max(0, i + by), shown.length - 1)];
+    if (!d) return;
+    setCursor(d.call_id);
+    const sel = { turn: d.turn, call: d.call_id, seq: d.seq };
+    mine(sel);
+    props.select(sel);
+    props.pause();
+  };
+  usePaneKey("next_entry", () => stepEntry(1));
+  usePaneKey("prev_entry", () => stepEntry(-1));
   const toggle = useCallback(
     (d: DiffEntry) => {
       setOpen((m) => new Map(m).set(d.seq, !(m.get(d.seq) ?? openAll)));
@@ -408,6 +425,16 @@ function Full(props: PaneProps) {
           {openAll ? "collapse all" : "expand all"}
         </button>
       </div>
+      {headTurn != null ? (
+        <TurnHead
+          turn={headTurn}
+          preview={preview(headTurn)}
+          onSelect={() => {
+            props.select({ turn: headTurn, src: "turns" });
+            props.pause();
+          }}
+        />
+      ) : null}
       <VirtualList
         items={shown}
         keyOf={(d) => d.call_id}
@@ -417,6 +444,7 @@ function Full(props: PaneProps) {
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}
+        onTop={setTop}
         estimate={160}
         render={(d, i) => (
           <>

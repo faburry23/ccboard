@@ -8,8 +8,9 @@ the pane has the focus. Every pane also takes the board's keys ([keys](30-keys.m
 Every command Claude ran, with the first lines of the command and the last lines of the
 output, its status (✓, ✗, ~ for a harmless non-zero exit), its duration and a mark when it
 was risky (⚠ caution, ☠ danger), and ↻ on the call that closed a loop (see errors). Other tools are one line each. A rule per turn shows the
-prompt; a click on it selects the turn. {key:expand} opens an entry, {key:failures_only}
-shows failures only. Progress notes are in the messages pane, not here.
+prompt; a click on it selects the turn, and while a long turn scrolls by its rule stays
+at the top of the pane. {key:expand} opens an entry, {key:failures_only} shows failures
+only. Progress notes are in the messages pane, not here.
 
 ## Questions (`questions`)
 
@@ -43,7 +44,7 @@ One card per turn: time, commands, files changed, tests, cost and anything flagg
 Everything that needed you: failed commands, denied ones, interruptions, findings (a
 dangerous command, a secret in the output, a claim of success with nothing to show for
 it, a loop) and, when the log has lines ccboard does not understand, one "log format"
-entry. A **loop** (↻, amber) is Claude going round in circles within a turn: the same
+entry. Every line says its turn, in the order things happened. A **loop** (↻, amber) is Claude going round in circles within a turn: the same
 command failing three times in a row, one file edited five times without running
 anything, or the same tests run four times without passing once. It never notifies.
 

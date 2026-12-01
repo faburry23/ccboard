@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { duration, parseTs } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { useJump } from "../../lib/jump";
+import { usePaneKey } from "../../lib/paneKeys";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { useBoard } from "../../store/store";
@@ -103,6 +104,20 @@ function Full(props: PaneProps) {
   );
   const divider = useNewDivider(shown.length, props.following);
   const { reveal, flash, mine } = useJump(shown, props.selection);
+  // j / k: the next or previous turn, selected like a click
+  const stepEntry = (by: number) => {
+    const at = props.selection?.turn;
+    const i = shown.findIndex((t) => t.turn === at);
+    const from = i < 0 ? shown.length : i;
+    const t = shown[Math.min(Math.max(0, from + by), shown.length - 1)];
+    if (!t) return;
+    const sel = { turn: t.turn };
+    mine(sel);
+    props.select(sel);
+    props.pause();
+  };
+  usePaneKey("next_entry", () => stepEntry(1));
+  usePaneKey("prev_entry", () => stepEntry(-1));
   if (turns.length === 0) return <div className="dim">No turns yet</div>;
   return (
     <div className="turns-full">

@@ -21,6 +21,8 @@ export interface VirtualListProps<T> {
   reveal?: number | null;
   /** This row flashes (the target of that selection). */
   flash?: number | null;
+  /** Told the index of the first row on screen whenever it changes (a sticky turn head). */
+  onTop?: (index: number) => void;
 }
 
 export function VirtualList<T>({
@@ -34,6 +36,7 @@ export function VirtualList<T>({
   estimate = 48,
   reveal = null,
   flash = null,
+  onTop,
 }: VirtualListProps<T>) {
   const parent = useRef<HTMLDivElement>(null);
   const last = useRef(0);
@@ -73,6 +76,10 @@ export function VirtualList<T>({
     kept.current = { rows: live, total: v.getTotalSize() };
   // the items may have shrunk while hidden (a session switch): no row past the end
   const rows = kept.current.rows.filter((r) => r.index < items.length);
+  const top = rows[0]?.index;
+  useEffect(() => {
+    if (top != null) onTop?.(top);
+  }, [top, onTop]);
   // without layout at all (the test DOM) every row is drawn
   const all = !VIRTUAL && rows.length === 0 && items.length > 0;
   const row = (item: T, i: number) => (

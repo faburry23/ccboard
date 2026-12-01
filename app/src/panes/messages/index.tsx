@@ -12,6 +12,7 @@ import Markdown from "react-markdown";
 import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS, hint } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
+import { TurnHead, usePreview } from "../../lib/TurnBar";
 import { landing, useJump } from "../../lib/jump";
 import { linkProps } from "../../lib/links";
 import { VirtualList } from "../../lib/VirtualList";
@@ -257,6 +258,24 @@ function Full(props: PaneProps) {
     landed ??
     prompts.find((r) => r.seq === cursor) ??
     prompts[prompts.length - 1];
+  const preview = usePreview();
+  const [top, setTop] = useState(0);
+  const headRow = shown[top];
+  const headTurn =
+    top > 0 && headRow && headRow.kind !== "prompt" ? headRow.turn : null;
+  // j / k: the next or previous prompt, selected like a click (the owner, 2026-12-01)
+  const stepEntry = (by: number) => {
+    const i = current ? prompts.indexOf(current) : -1;
+    const r = prompts[Math.min(Math.max(0, i + by), prompts.length - 1)];
+    if (!r) return;
+    setCursor(r.seq);
+    const sel = { turn: r.turn, seq: r.seq };
+    mine(sel);
+    props.select(sel);
+    props.pause();
+  };
+  usePaneKey("next_entry", () => stepEntry(1));
+  usePaneKey("prev_entry", () => stepEntry(-1));
   const toggle = useCallback(
     (seq: number) => {
       setOpen((m) => new Map(m).set(seq, !m.get(seq)));
@@ -289,6 +308,16 @@ function Full(props: PaneProps) {
       {notes ? (
         <div className="dim">with progress notes · n to hide</div>
       ) : null}
+      {headTurn != null ? (
+        <TurnHead
+          turn={headTurn}
+          preview={preview(headTurn)}
+          onSelect={() => {
+            props.select({ turn: headTurn, src: "turns" });
+            props.pause();
+          }}
+        />
+      ) : null}
       <VirtualList
         items={shown}
         keyOf={(r) => `${r.kind}:${r.seq}`}
@@ -298,6 +327,7 @@ function Full(props: PaneProps) {
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}
+        onTop={setTop}
         estimate={80}
         render={(r) => (
           <Message

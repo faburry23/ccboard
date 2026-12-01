@@ -64,6 +64,7 @@ afterEach(() => {
 test("a hidden list keeps its last rows instead of drawing every one", async () => {
   const { VirtualList } = await import("./VirtualList");
   const items = Array.from({ length: 2000 }, (_, i) => `row ${i}`);
+  const tops: number[] = [];
   const list = () => (
     <VirtualList
       items={items}
@@ -73,6 +74,7 @@ test("a hidden list keeps its last rows instead of drawing every one", async () 
       dividerAt={null}
       onScrollUp={() => {}}
       onBottom={() => {}}
+      onTop={(i) => void tops.push(i)}
     />
   );
   // not measured yet: nothing drawn (in the bare test DOM every row would be)
@@ -89,6 +91,7 @@ test("a hidden list keeps its last rows instead of drawing every one", async () 
   virtual.total = 96_000;
   rerender(list());
   expect(drawn()).toBe(15);
+  expect(tops).toEqual([100]); // the first row on screen, for a turn head
   // zoomed away: the virtualizer sees 0 px and yields nothing; the rows stay
   virtual.rows = [];
   virtual.total = 0;

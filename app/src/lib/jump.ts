@@ -59,8 +59,10 @@ export function useJump<T extends Jumpable>(
   const keyOf = (s: Omit<Selection, "origin"> | null) =>
     s ? `${s.turn}:${s.seq ?? ""}:${s.call ?? ""}:${s.file ?? ""}` : null;
   const fromHere = selection != null && keyOf(selection) === own.current;
-  const index =
+  const strict =
     selection && !fromHere ? landing(items, selection, accepts, exact) : null;
+  const index =
+    strict ?? (selection && !fromHere ? landingNear(items, selection) : null);
   // a new selection flashes for FLASH_MS; the target follows the entries if they change
   const [flashing, setFlashing] = useState(false);
   useEffect(() => {
@@ -72,7 +74,7 @@ export function useJump<T extends Jumpable>(
   return {
     reveal: index,
     flash: flashing ? index : null,
-    missing: selection != null && !fromHere && index == null,
+    missing: selection != null && !fromHere && strict == null,
     mine: (sel) => {
       own.current = keyOf(sel);
     },
@@ -92,6 +94,19 @@ export function currentOf<T>(
     cursor ??
     items[items.length - 1]
   );
+}
+
+/** With nothing of the selected turn, the last entry before it (the previous turn with
+ * something), so the pane still moves to where that turn would be; null when none. */
+export function landingNear<T extends Jumpable>(
+  items: T[],
+  sel: Selection,
+): number | null {
+  let best: number | null = null;
+  items.forEach((it, i) => {
+    if (it.turn < sel.turn) best = i;
+  });
+  return best;
 }
 
 /** Whether an entry is the one selected: by file when the pane knows files (every change of

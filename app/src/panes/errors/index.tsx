@@ -167,15 +167,15 @@ function Full(props: PaneProps) {
   const [shapesOpen, setShapesOpen] = useState(false);
   const [cursor, setCursor] = useState<number | null>(null);
   const filter = props.filter.toLowerCase();
-  const shown = useMemo(
-    () =>
-      filter
-        ? entries.filter((x) =>
-            `${x.kind}\n${x.title}\n${x.detail}`.toLowerCase().includes(filter),
-          )
-        : entries,
-    [entries, filter],
-  );
+  // in log order (by seq, then by number): the owner saw turns out of order (2026-12-01)
+  const shown = useMemo(() => {
+    const list = filter
+      ? entries.filter((x) =>
+          `${x.kind}\n${x.title}\n${x.detail}`.toLowerCase().includes(filter),
+        )
+      : entries;
+    return [...list].sort((a, b) => a.seq - b.seq || a.id - b.id);
+  }, [entries, filter]);
   const divider = useNewDivider(shown.length, props.following);
   const { reveal, flash, mine } = useJump(shown, props.selection);
   const current = currentOf(
@@ -183,6 +183,18 @@ function Full(props: PaneProps) {
     reveal,
     shown.find((x) => x.id === cursor),
   );
+  const stepEntry = (by: number) => {
+    const i = current ? shown.indexOf(current) : -1;
+    const x = shown[Math.min(Math.max(0, i + by), shown.length - 1)];
+    if (!x) return;
+    setCursor(x.id);
+    const sel = { turn: x.turn, call: x.call_id, seq: x.seq };
+    mine(sel);
+    props.select(sel);
+    props.pause();
+  };
+  usePaneKey("next_entry", () => stepEntry(1));
+  usePaneKey("prev_entry", () => stepEntry(-1));
   const toggle = useCallback(
     (x: ErrorEntry) => {
       setOpen((m) => new Map(m).set(x.id, !m.get(x.id)));
@@ -260,13 +272,8 @@ function Full(props: PaneProps) {
         onScrollUp={props.pause}
         onBottom={props.follow}
         estimate={60}
-        render={(x, i) => (
+        render={(x) => (
           <>
-            {i === 0 || shown[i - 1].turn !== x.turn ? (
-              <div className="turn-bar">
-                <strong>turn {x.turn}</strong>
-              </div>
-            ) : null}
             <Block
               e={x}
               open={!!open.get(x.id)}

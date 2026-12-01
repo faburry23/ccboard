@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 import type { Selection } from "../store/store";
-import { FLASH_MS, landing, useJump } from "./jump";
+import { FLASH_MS, landing, landingNear, useJump } from "./jump";
 
 // turn 2: a prompt (10), a note (11), a call (12), an answer (15)
 const items = [
@@ -25,6 +25,10 @@ test("the last entry at or before the clicked line, else the start of the turn",
   expect(landing(items, sel({}))).toBe(1);
   expect(landing(items, sel({ seq: 15, src: "turns" }))).toBe(1);
   expect(landing(items, sel({ turn: 9 }))).toBeNull();
+  // nothing of that turn: the last entry before it (the owner, 2026-12-01: the pane
+  // stayed put on a turn with no changes); nothing before it either: null
+  expect(landingNear(items, sel({ turn: 9 }))).toBe(5);
+  expect(landingNear(items, sel({ turn: 1 }))).toBeNull();
   // from messages, commands accepts calls only: the call before the answer
   const calls = (i: { kind: string }, src: string | null) =>
     src !== "messages" || i.kind === "call";
@@ -41,6 +45,10 @@ test("useJump: another pane's selection scrolls and flashes for 1.5 s; its own d
     rerender({ s: sel({ seq: 12, src: "commands" }) });
     expect(result.current.reveal).toBe(3);
     expect(result.current.flash).toBe(3);
+    // a turn this pane has nothing of: it lands on the last entry before it and says so
+    rerender({ s: sel({ turn: 9 }) });
+    expect(result.current.reveal).toBe(5);
+    expect(result.current.missing).toBe(true);
     act(() => void vi.advanceTimersByTime(FLASH_MS + 1));
     expect(result.current.flash).toBeNull();
     const own = { turn: 3, seq: 20 };

@@ -14,6 +14,25 @@ export function usePreview(): (turn: number) => string {
     ).slice(0, 120);
 }
 
+/** The turn of the first row on screen, fixed above the list while it scrolls (the owner,
+ * 2026-12-01: long outputs lost the turn). Shown by the pane when that row is not the first
+ * of its turn, so it never doubles the bar still on screen. */
+export function TurnHead({
+  turn,
+  preview,
+  onSelect,
+}: {
+  turn: number;
+  preview: string;
+  onSelect?(): void;
+}) {
+  return (
+    <div className="turn-head" data-turn={turn} onClick={onSelect}>
+      <strong>turn {turn}</strong> <em className="dim">{preview}</em>
+    </div>
+  );
+}
+
 /** A click on the bar selects the start of the turn (additions.md 1.2). */
 export function TurnBar({
   turn,

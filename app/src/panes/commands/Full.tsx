@@ -15,7 +15,7 @@ import { useBoard } from "../../store/store";
 import type { DiffEntry } from "../diffs";
 import { currentOf, useJump } from "../../lib/jump";
 import { OlderNote, useDropped, useTooOld } from "../../lib/older";
-import { TurnBar, usePreview } from "../../lib/TurnBar";
+import { TurnBar, TurnHead, usePreview } from "../../lib/TurnBar";
 import { VirtualList } from "../../lib/VirtualList";
 import type { PaneProps } from "../types";
 import {
@@ -130,6 +130,24 @@ export function Full(props: PaneProps) {
     reveal,
     shown.find((c) => c.id === cursor),
   );
+  const [top, setTop] = useState(0);
+  const headTurn =
+    top > 0 && shown[top] && shown[top - 1]?.turn === shown[top].turn
+      ? shown[top].turn
+      : null;
+  // j / k: the next or previous entry, selected like a click (the owner, 2026-12-01)
+  const stepEntry = (by: number) => {
+    const i = current ? shown.indexOf(current) : -1;
+    const c = shown[Math.min(Math.max(0, i + by), shown.length - 1)];
+    if (!c) return;
+    setCursor(c.id);
+    const sel = { turn: c.turn, seq: c.seq, call: c.id };
+    mine(sel);
+    props.select(sel);
+    props.pause();
+  };
+  usePaneKey("next_entry", () => stepEntry(1));
+  usePaneKey("prev_entry", () => stepEntry(-1));
   const toggle = useCallback(
     (c: Call) => {
       setOpen((m) => new Map(m).set(c.seq, !(m.get(c.seq) ?? openAll)));
@@ -182,6 +200,16 @@ export function Full(props: PaneProps) {
           {openAll ? "collapse all" : "expand all"}
         </button>
       </div>
+      {headTurn != null ? (
+        <TurnHead
+          turn={headTurn}
+          preview={preview(headTurn)}
+          onSelect={() => {
+            props.select({ turn: headTurn, src: "turns" });
+            props.pause();
+          }}
+        />
+      ) : null}
       <VirtualList
         items={shown}
         keyOf={(c) => c.id}
@@ -191,6 +219,7 @@ export function Full(props: PaneProps) {
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}
+        onTop={setTop}
         render={(c, i) => (
           <>
             {i === 0 || shown[i - 1].turn !== c.turn ? (

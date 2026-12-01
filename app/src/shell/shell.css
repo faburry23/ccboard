@@ -317,17 +317,27 @@
 .diff-minus {
   color: var(--find-danger);
 }
-/* the rule between turns in commands and diffs: visible at a glance when scrolling */
+/* the rule between turns in commands and diffs (sticky inside a virtual row never held: it
+   stuck for one row and let the output run over it) */
 .turn-bar {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   margin-top: 6px;
   padding: 2px 6px;
   border-top: 2px solid var(--accent);
   background: var(--panel-2);
 }
-.turn-bar strong {
+/* the turn of the first row on screen, above the list, while a long turn scrolls by */
+.turn-head {
+  flex: none;
+  padding: 2px 6px;
+  border-bottom: 2px solid var(--accent);
+  background: var(--panel-2);
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.turn-bar strong,
+.turn-head strong {
   color: var(--accent);
 }
 .diff-block {

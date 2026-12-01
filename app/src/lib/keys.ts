@@ -162,6 +162,18 @@ export const DEFAULT_KEYS: KeyDef[] = [
     fixed: true,
   },
   {
+    id: "next_entry",
+    key: "j",
+    what: "select the next entry in the pane",
+    scope: "entries",
+  },
+  {
+    id: "prev_entry",
+    key: "k",
+    what: "select the previous entry in the pane",
+    scope: "entries",
+  },
+  {
     id: "expand",
     key: "Enter",
     what: "expand or collapse the entry",

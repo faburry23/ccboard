@@ -134,8 +134,14 @@ function Leaf({
   }, [selection, me, pause, timeline]);
   useEffect(() => {
     // f follows every paused pane except one with a filter: Escape clears that first
-    const on = (e: Event) =>
-      (e as CustomEvent).detail === "follow" && !filtering.current && follow();
+    const on = (e: Event) => {
+      if ((e as CustomEvent).detail !== "follow" || filtering.current) return;
+      follow();
+      // already following (a click here pauses nothing): still go to the newest
+      ref.current
+        ?.querySelectorAll(".vlist")
+        .forEach((l) => l.scrollTo?.({ top: l.scrollHeight }));
+    };
     target.addEventListener(PANE_KEY, on);
     return () => target.removeEventListener(PANE_KEY, on);
   }, [target, follow]);
