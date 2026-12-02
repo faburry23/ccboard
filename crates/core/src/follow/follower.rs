@@ -472,10 +472,12 @@ impl Follower {
     }
 
     /// The kept events from the start of `turn` on (at most `limit`), or `None` when
-    /// that turn is no longer, or not yet, in the history.
+    /// that turn is no longer, or not yet, in the history, or only part of it is (the
+    /// oldest kept turn once events were dropped).
     pub fn events_of_turn(&self, turn: u32, limit: Option<usize>) -> Option<Vec<Event>> {
         let start = self.history.iter().position(|e| e.turn >= turn)?;
-        if self.history[start].turn != turn {
+        // the oldest kept turn may have lost its start to the bound (review FOL-2)
+        if self.history[start].turn != turn || (start == 0 && self.dropped > 0) {
             return None;
         }
         let rest = self.history.iter().skip(start).cloned();

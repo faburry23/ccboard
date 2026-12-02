@@ -421,3 +421,47 @@ fn the_history_is_bounded_by_bytes_too() {
     assert_eq!(small.dropped(), 0);
     assert_eq!(small.kept(), direct(&s.tmp.join("mixed.jsonl")).len());
 }
+
+#[test]
+fn a_turn_whose_start_was_dropped_is_reread_from_the_log() {
+    // review FOL-2: the ring drops event by event, so its oldest turn can lack its prompt
+    // and first answers; `history` got that part as the whole turn
+    use ccboard_core::model::EventBody;
+    let s = setup();
+    let path = s.tmp.join("big.jsonl");
+    let data: String = (0..160)
+        .flat_map(|t| {
+            let prompt =
+                json!({"type": "user", "message": {"role": "user", "content": format!("p{t}")}});
+            let answers = (0..9).map(move |i| {
+                json!({"type": "assistant", "message": {"role": "assistant", "content": [
+                    {"type": "text", "text": format!("t{t} a{i} {}", "x".repeat(20 * 1024))}]}})
+            });
+            std::iter::once(prompt).chain(answers)
+        })
+        .map(|line| format!("{line}\n"))
+        .collect();
+    std::fs::write(&path, data).unwrap();
+    let mut f = Follower::new(session_at(path.clone()), &s.dirs, Options::default());
+    drain(&mut f);
+    assert!(f.dropped() > 0);
+    let front = f.history().next().unwrap().clone();
+    assert!(
+        !matches!(front.body, EventBody::UserPrompt(_)),
+        "the test needs a turn cut in the middle"
+    );
+    // the hub's `history`: the kept events, else the turn read again from the log
+    assert!(
+        f.events_of_turn(front.turn, None).is_none(),
+        "a part of turn {}",
+        front.turn
+    );
+    let whole = f.reread_turn(front.turn).events;
+    assert!(matches!(whole[0].body, EventBody::UserPrompt(_)));
+    assert_eq!(whole.len(), 10);
+    // the next turn is whole in the ring
+    assert_eq!(
+        f.events_of_turn(front.turn + 1, None).unwrap()[0].turn,
+        front.turn + 1
+    );
+}
