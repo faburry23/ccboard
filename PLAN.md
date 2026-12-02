@@ -1327,7 +1327,7 @@ reads anything new (section 11 stays as it is, except where a step says so).
   owner can paste into `docs/LOG_FORMAT.md`; a config export from the Mac imports on a
   fresh `CCBOARD_DIR`. Help pages 90 (drift) and 40 (settings).
 
-- [ ] **9.6 The hook from the app** (M; one commit per lettered part; added 2026-12-01)
+- [x] **9.6 The hook from the app** (M; one commit per lettered part; added 2026-12-01)
   Someone who downloads the `.app` has no `ccboard` command and so no hook. The app works
   without one (it finds the newest log by itself and reads Claude Code's live status), so
   this is **useful, never necessary**: the app offers the hook in one menu item and never
@@ -1443,7 +1443,7 @@ reads anything new (section 11 stays as it is, except where a step says so).
   the longest session in the archive (Sessions → replay at 0) shows no stall, and
   Activity Monitor's peak for `ccboard-app` while it opens stays under 150 MB above idle.
 
-- [ ] **9.8 Panes that fit their size** (M; one commit per lettered part; added 2026-12-01)
+- [x] **9.8 Panes that fit their size** (M; one commit per lettered part; added 2026-12-01)
   A state pane has two sizes today, the tile and the full view, with one threshold between
   them, and the full view draws the same thing at 400 px and at 1600 px: zoomed, the
   system pane's gauges and sparklines stay 360 px wide and 28 px high, and the cost tile is
@@ -1490,7 +1490,7 @@ reads anything new (section 11 stays as it is, except where a step says so).
   zoomed shows everything; the system pane zoomed fills the board with its sparklines; no
   pane spills or scrolls its own frame at any size on the iPad screen.
 
-- [ ] **9.9 Find in a pane** (S; one commit per lettered part; added 2026-12-02)
+- [x] **9.9 Find in a pane** (S; one commit per lettered part; added 2026-12-02)
   `/` hides the entries without the text, and that is all it does: a command whose output
   is 300 lines stays because the word is somewhere in it, with no mark where, and the only
   way from one hit to the next is to scroll and read. The owner, 2026-12-02: mark the

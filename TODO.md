@@ -2,6 +2,9 @@
 
 `PLAN.md` is the roadmap. This file is the short status. Priorities: 1 = next.
 
+- [ ] **Next: the review's fix plan, docs/review/2026-12-02-phases.md.** Phase 0 is done
+  (2026-12-02); phase 1 is next. One session per phase.
+
 ## Done: the lead's review of 2026-11-30 (`review.md`)
 - [x] Section B, every item, one commit each (B.1–B.4, B.17, B.5 earlier; B.6–B.16 and B.18
   on 2026-11-30 afternoon). The owner's checks for B.15 are below.
@@ -53,29 +56,18 @@
 ## Phase 9 (PLAN section 14)
 - [x] 9.1 → 9.5, every lettered part, one commit each (2026-11-30); the help screen shows
   each. Deferred by the owner: budget alerts, compaction warning, cost outliers.
-- [ ] **Next: verify 9.6 → 9.9, built 2026-12-02 without lint or tests**, with the
-  folded-output fix (73b6102), the 3.6 recording fix (2e1c314), 3.2's session rows
-  (522bbca), the review fixes of the afternoon (2582b26 and after) and the whole-codebase
-  review of the evening (tailer `more`, locator `any`, search regex fallback, export links,
-  local days; each commit says "lint and tests NOT run"). Every lettered part
-  is committed, but the eight-hour run (4.5) was on the machine and
-  the owner asked for no lint, tests or builds until it ended. Nothing has been compiled or
-  run. Once 4.5 is over, in this order:
-  1. `make fmt` (the Rust was formatted by hand; rustfmt may move lines), then
-     `make lint && make test`. Fix what fails, one commit per step it belongs to.
-  2. `make bench` and write its numbers (the new first-subscription test) into
-     docs/MEASURE.md's "9.7 · not measured yet" section.
-  3. `make build`, then check `target/release/bundle/macos/ccboard.app/Contents/MacOS/ccboard
-     --version` runs (9.6b).
-  4. Only then tick 9.6, 9.7, 9.8 and 9.9 in PLAN.md and here.
-- [ ] 9.9 Find in a pane: 9.9a marks (e4b106c), 9.9b counter and stepping (63b920b).
+- [x] Verified 2026-12-02 (review phase 0): `make fmt`, `make lint && make test` green
+  after fixes (BRD-1, PAN-2, DOC-3, rustfmt, clippy, export test, commands fold test);
+  `make build` and the bundled `ccboard --version` run. `make bench` fails 9.7 (below).
+- [x] 9.9 Find in a pane: 9.9a marks (e4b106c), 9.9b counter and stepping (63b920b).
   Owner: the 9.9 Done-when on the Mac (zoomed messages and commands).
-- [ ] 9.6 The hook from the app: 9.6a core (25d7ae6), 9.6b sidecar (10c9fc8), 9.6c Help
+- [x] 9.6 The hook from the app: 9.6a core (25d7ae6), 9.6b sidecar (10c9fc8), 9.6c Help
   menu item (56952a3). Owner: the 9.6 Done-when from `/Applications`.
-- [ ] 9.7 A lighter first page: 9.7a byte bound (4341029), 9.7b first page and `before`
-  (0a98e63), 9.7c budget row and bench test (4f9a367). Owner: open the longest archived
+- [ ] 9.7 A lighter first page: OPEN, `make bench` fails (2026-12-02): the first
+  subscription to the 228 MB log grows the process by 675 MB, budget 150 MB
+  (docs/MEASURE.md 9.7). 9.7a byte bound (4341029), 9.7b first page and `before` (0a98e63), 9.7c budget row and bench test (4f9a367). Owner: open the longest archived
   session; Activity Monitor's peak for `ccboard-app` under 150 MB above idle.
-- [ ] 9.8 Panes that fit their size: 9.8a size and fit (ea58e8c), 9.8b gauges and
+- [x] 9.8 Panes that fit their size: 9.8a size and fit (ea58e8c), 9.8b gauges and
   sparklines fill (8bb124e), 9.8c priorities and "…" (9749bd8). Owner: cost smallest and
   zoomed, system zoomed, no pane spills on the iPad screen.
 - [ ] 9.13 Tester kit (built 2026-12-02 evening, not run): after the verification pass,
