@@ -93,16 +93,21 @@ impl Git {
         };
         let top = top.trim().to_string();
         (self.ok, self.error) = (true, String::new());
-        self.read_branch(root);
-        self.dirty = self.read_dirty(root, &top);
+        self.read_status(root, &top);
         self.commits = self.read_commits(root);
         vec![set(Self::NAME, &*self)]
     }
 
-    fn read_branch(&mut self, root: &Path) {
-        let header = git(root, &["status", "--porcelain=v2", "--branch", "-z"]).unwrap_or_default();
+    /// Branch, ahead/behind and the uncommitted files, from one
+    /// `status --porcelain=v2 --branch -z`. Its records are `# branch.<key> <value>`,
+    /// `1 XY <6 fields> path`, `2 XY <7 fields> path` followed by the old path as a field
+    /// of its own, `u XY <8 fields> path` and `? path`; paths are relative to the top.
+    fn read_status(&mut self, root: &Path, top: &str) {
+        let status = git(root, &["status", "--porcelain=v2", "--branch", "-z"]).unwrap_or_default();
         (self.ahead, self.behind) = (0, 0);
-        for entry in header.split('\0') {
+        self.dirty.clear();
+        let mut fields = status.split('\0');
+        while let Some(entry) = fields.next() {
             if let Some(head) = entry.strip_prefix("# branch.head ") {
                 self.branch = head.to_string();
             } else if let Some(ab) = entry.strip_prefix("# branch.ab ") {
@@ -110,22 +115,35 @@ impl Git {
                     .split(' ')
                     .map(|n| n.trim_start_matches(['+', '-']).parse().unwrap_or(0));
                 (self.ahead, self.behind) = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
+            } else if let Some(path) = entry.strip_prefix("? ") {
+                self.push_dirty("??", top, path);
+            } else {
+                // the number of space-separated fields before the path, by record type
+                let before = match entry.split(' ').next() {
+                    Some("1") => 8,
+                    Some("2") => 9,
+                    Some("u") => 10,
+                    _ => continue,
+                };
+                if entry.starts_with('2') {
+                    fields.next(); // the old path: not a row of its own
+                }
+                let mut parts = entry.splitn(before + 1, ' ');
+                let xy = parts.nth(1).unwrap_or("");
+                if let Some(path) = parts.nth(before - 2) {
+                    self.push_dirty(&xy.replace('.', " "), top, path);
+                }
             }
         }
     }
 
-    fn read_dirty(&self, root: &Path, top: &str) -> Vec<Dirty> {
-        let status = git(root, &["status", "--porcelain", "-z"]).unwrap_or_default();
-        let entries = status.split('\0').filter(|e| e.len() > 3);
-        let dirty = |e: &str| {
-            let path = normalize(&format!("{top}/{}", &e[3..]));
-            Dirty {
-                status: e[..2].to_string(),
-                claude: self.changed.contains(&path),
-                path,
-            }
-        };
-        entries.map(dirty).collect()
+    fn push_dirty(&mut self, status: &str, top: &str, path: &str) {
+        let path = normalize(&format!("{top}/{path}"));
+        self.dirty.push(Dirty {
+            status: status.to_string(),
+            claude: self.changed.contains(&path),
+            path,
+        });
     }
 
     fn read_commits(&self, root: &Path) -> Vec<Commit> {

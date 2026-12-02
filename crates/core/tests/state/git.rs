@@ -89,3 +89,93 @@ fn refresh_never_rewrites_the_index() {
     let after = std::fs::metadata(&index).unwrap().modified().unwrap();
     assert_eq!(after, old, "the index was written");
 }
+
+/// A repository with one commit of `files` (path, content), user configured.
+fn repo(root: &Path, files: &[(&str, &str)]) {
+    std::fs::create_dir_all(root).unwrap();
+    run(root, &["init", "-q", "-b", "main"]);
+    run(root, &["config", "user.email", "t@example.com"]);
+    run(root, &["config", "user.name", "T"]);
+    for (path, text) in files {
+        let p = root.join(path);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    }
+    run(root, &["add", "."]);
+    run(root, &["commit", "-q", "-m", "first"]);
+}
+
+fn rows(state: &ccboard_core::state::State) -> Vec<(String, String)> {
+    state
+        .git
+        .dirty
+        .iter()
+        .map(|d| {
+            let name = d.path.rsplit_once("/repo/").map_or(&*d.path, |(_, p)| p);
+            (d.status.clone(), name.to_string())
+        })
+        .collect()
+}
+
+#[test]
+fn a_staged_rename_is_one_row_even_of_a_non_ascii_file() {
+    // review STA-1: `-z` v1 writes a rename as `R  to\0from\0`; the from path was read as
+    // an entry of its own, and slicing `日本.txt` at byte 2 panicked inside the hub's tick
+    let tmp = TempDir::new();
+    let root = tmp.0.join("repo");
+    repo(&root, &[("日本.txt", "a\n"), ("src/old.rs", "b\n")]);
+    run(&root, &["mv", "日本.txt", "b.txt"]);
+    run(&root, &["mv", "src/old.rs", "new.rs"]);
+    let mut state = ccboard_core::state::State::default();
+    state.git.refresh(&root);
+    assert!(state.git.ok);
+    assert_eq!(
+        rows(&state),
+        [
+            ("R ".into(), "b.txt".into()),
+            ("R ".into(), "new.rs".into())
+        ]
+    );
+}
+
+#[test]
+fn paths_with_spaces_and_every_kind_of_entry() {
+    let tmp = TempDir::new();
+    let root = tmp.0.join("repo");
+    repo(&root, &[("a b.txt", "a\n"), ("sub/c d.txt", "c\n")]);
+    std::fs::write(root.join("a b.txt"), "changed\n").unwrap();
+    std::fs::write(root.join("sub/c d.txt"), "staged\n").unwrap();
+    run(&root, &["add", "sub/c d.txt"]);
+    std::fs::write(root.join("new file.txt"), "n\n").unwrap();
+    let mut state = ccboard_core::state::State::default();
+    state.git.refresh(&root);
+    assert_eq!(
+        rows(&state),
+        [
+            (" M".into(), "a b.txt".into()),
+            ("M ".into(), "sub/c d.txt".into()),
+            ("??".into(), "new file.txt".into()),
+        ]
+    );
+}
+
+#[test]
+fn ahead_and_behind_the_upstream() {
+    let tmp = TempDir::new();
+    let root = tmp.0.join("repo");
+    repo(&root, &[("a.txt", "a\n")]);
+    // a local branch as the upstream: two commits there, one here
+    run(&root, &["branch", "up"]);
+    run(&root, &["branch", "--set-upstream-to=up"]);
+    for (branch, msgs) in [("up", &["u1", "u2"][..]), ("main", &["m1"][..])] {
+        run(&root, &["checkout", "-q", branch]);
+        for m in msgs {
+            run(&root, &["commit", "-q", "--allow-empty", "-m", m]);
+        }
+    }
+    let mut state = ccboard_core::state::State::default();
+    state.git.refresh(&root);
+    assert_eq!(state.git.branch, "main");
+    assert_eq!((state.git.ahead, state.git.behind), (1, 2));
+    assert!(state.git.dirty.is_empty());
+}
