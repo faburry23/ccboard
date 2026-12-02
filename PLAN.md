@@ -146,7 +146,10 @@ These behaviours come from the reference and must be kept the same:
   hub for that turn's events and rebuilds the pane from there, with a marker
   "⟲ history from turn N · End for live".
 - **Filter.** `/` opens a text box in the pane. Only entries containing the text stay
-  visible. `Esc` clears it.
+  visible. `Esc` clears it. Every occurrence of the text is marked in the entries that
+  stay, the box counts them ("3 of 12"), and `Enter` / `Shift+Enter` in the box (or the
+  box's ↓ ↑ buttons, or `Ctrl+g` / `Ctrl+Shift+g` in the pane) step through them,
+  expanding a collapsed entry when the match is inside it (step 9.9).
 - **Expand.** `Enter` or double-click on an entry shows all of it (full output, full
   diff, full prompt). Again collapses.
 - **Copy.** `y` copies the entry's main text (the command, the path, the prompt).
@@ -189,6 +192,7 @@ and every hint in the interface shows the current key. Defaults:
 | `copy_board` | `Ctrl+y` | copy the board as text (phase 9) | board |
 | `open_editor` | `Ctrl+o` | files, diffs: open the file in your editor (phase 9) | entries |
 | `diff_side` | `v` | diffs: side by side or unified (phase 9) | pane |
+| `find_next` / `find_prev` | `Ctrl+g` / `Ctrl+Shift+g` | commands, diffs, messages, errors, turns: the next / previous match of the filter (step 9.9) | pane |
 
 Clash rules (port from `ref:src/ccview/keys.py` and `ref:tests/test_keys.py`, with the
 fixes the review of 2026-11-26 asked for):
@@ -1485,6 +1489,92 @@ reads anything new (section 11 stays as it is, except where a step says so).
   (9.8):** on the owner's Mac the cost pane at its smallest shows the total alone and
   zoomed shows everything; the system pane zoomed fills the board with its sparklines; no
   pane spills or scrolls its own frame at any size on the iPad screen.
+
+- [ ] **9.9 Find in a pane** (S; one commit per lettered part; added 2026-12-02)
+  `/` hides the entries without the text, and that is all it does: a command whose output
+  is 300 lines stays because the word is somewhere in it, with no mark where, and the only
+  way from one hit to the next is to scroll and read. The owner, 2026-12-02: mark the
+  matches and step through them, as an editor's find does (VS Code: a counter, ↑ ↓,
+  Enter for the next, Shift+Enter for the previous). Nothing new is read or sent; this is
+  the board only. Build it before 9.6.
+  **9.9a The matches are marked.** `lib/find.ts`: `occurrences(text, needle): number[]`
+  (the start offsets of every match, case-insensitive, no regex: a lowercase `indexOf`
+  loop; an empty needle gives none) and a component `<Marked text needle current? />`
+  that renders the text with each match in `<mark className="match">` and the
+  `current`-th one (0-based, optional) also with `className="match current"`. Every pane
+  that filters today (commands, diffs, messages, errors, turns, tasks, todos, files,
+  recap, web) wraps the fields its filter tests (the pane's `searchText` or its inline
+  equivalent) in `<Marked>`: the command line and its output, the diff's path and lines
+  (the path, the hunk lines), the prompt and the answer, the error's text, the turn's
+  prompt, the task's command and output, the to-do's subject, the file's path, the
+  recap's lines, the page's title and address. Only rendered rows are marked
+  (`VirtualList` renders the rows on screen), so the cost is bounded whatever the session
+  holds. A collapsed entry (a long output, a long prompt) whose preview lines hold no
+  match shows, in place of its last preview line, the first line with a match, prefixed
+  "…", and its header ends with the entry's match count ("· 3 matches"); `Enter` expands
+  as before. `shell.css`: `.match` is a yellow-tinted background with the text colour
+  kept, `.match.current` an orange one with a 1 px outline, both readable in dark and
+  light (the theme variables `--match`, `--match-current`; `lib/theme.ts` lists them
+  with the others). **Test:** `find.test.ts` (`occurrences`: none for an empty needle,
+  overlapping text like "aaa" / "aa" gives offsets 0 and 1, case-insensitive);
+  `commands.test.tsx` (a filter marks the word in a command and in its output; a
+  collapsed output whose preview has no match shows the matching line and "· N matches").
+  **9.9b Next and previous.** The leaf's filter box (`layout/Board.tsx`) gains, to its
+  right, a counter "3 of 12" (or "no matches", or nothing while the pane reports no
+  count) and two buttons ↑ ↓ (titles "previous match (Shift+Enter)", "next match
+  (Enter)"). `Enter` in the box steps to the next match, `Shift+Enter` to the previous,
+  `Escape` clears the filter and closes the box as today; the box stays open while the
+  filter is active, as today. Two pane keys, `find_next` (`Ctrl+g`) and `find_prev`
+  (`Ctrl+Shift+g`), do the same with the focus in the pane (`lib/keys.ts`, scope `pane`,
+  panes commands, diffs, messages, errors, turns; the keys table in the help lists them
+  by itself). The box's buttons and keys go through `paneAction(action, path)`, so the
+  pane receives `find_next` / `find_prev` on its leaf like every pane key. `PaneProps`
+  gains `setFound(found: { index: number; total: number } | null): void` (`panes/types.ts`;
+  documented in `docs/PANES.md`; a user pane may call it too through the SDK, with the
+  `found` message added to `sdk/pane-sdk` and `USER_PANES.md`); the leaf keeps the value
+  in state and shows it in the box; a pane that never calls it shows no counter. A hook
+  `useFind(shown, textOf, needle, props)` in `lib/find.ts`: it counts the occurrences
+  over `shown` (the same list and the same text the filter tested, so the counter agrees
+  with what is visible), keeps the current one as `{ key, n }` (the item's key and the
+  occurrence number inside it, so a live list that grows keeps the place; a key that
+  disappears moves to the first match), listens to `find_next` / `find_prev` through
+  `usePaneKey`, calls `props.setFound` whenever the count or the position changes and
+  `null` on unmount or when the filter is cleared, and returns `{ reveal, currentOf(key) }`:
+  `reveal` is the index of the current item for `VirtualList` (`revealAlign="auto"`, like
+  an arrow step), and `currentOf(key)` the occurrence number a row passes to `<Marked>`
+  as `current` (one running count through the row's fields, in the order the pane's
+  `searchText` joins them). A step to a match inside a collapsed part of an entry
+  expands that entry (the pane's `open` map) before the reveal; after the row renders,
+  the `.match.current` element is scrolled into view inside the list
+  (`scrollIntoView({ block: "nearest" })`), so a hit deep in a tall output is on screen.
+  The found entry becomes the pane's current entry: `g`, `Enter` and `y` act on it, as
+  after an arrow step (`lib/jump` `currentOf` order: landed, clicked, newest, unchanged),
+  and nothing is selected in the other panes until `g`. The panes with a `VirtualList`
+  of entries get the stepping: commands, diffs, messages, errors, turns. The others (tasks,
+  todos, files, recap, web) call `setFound({ index: 0, total })` for the count only, and
+  their `Enter` / `Shift+Enter` do nothing (the buttons are hidden when `total` is the
+  whole report). **Test:** `find.test.ts` (`useFind` with a stand-in list: next wraps to
+  the first, prev from the first wraps to the last, an item removed moves to the first
+  match, a needle change resets to the first, the count reported each time);
+  `commands.test.tsx` (`/` then Enter twice: the box says "2 of N", the list's reveal is
+  the second match's row, the row's second occurrence is `.current`; a match inside a
+  collapsed output opens it; Shift+Enter goes back; Escape clears the marks and the
+  counter); `App.test.tsx` (`Ctrl+g` in a focused commands pane with a filter steps, the
+  same key without a filter does nothing).
+  **Help (rule 13):** `10-start.md`, a new section "Find in a pane" after "Following":
+  `{key:filter}` hides what does not match and marks every match; Enter and Shift+Enter
+  in the box (or `{key:find_next}` / `{key:find_prev}`) step through them, a collapsed
+  entry opens on its match, Escape clears. `20-panes.md`: one line under the list panes.
+  `docs/PARITY.md` `/` row: "marks the matches; Enter / Shift+Enter, `find_next` /
+  `find_prev` step; the reference only hides". **Decisions-log line:** `Ctrl+g` for
+  `find_next`, because `n` is taken (notes) and F3 needs `fn` on a Mac keyboard; the
+  stepping is per pane, not across the board, because a filter is per pane. **Done when
+  (9.9):** on the owner's Mac, zoomed messages with `/` and a word Claude used often:
+  every occurrence is marked, the box says "1 of N", Enter moves the list to each in turn
+  and wraps, a hit inside a collapsed answer expands it and is on screen, Shift+Enter goes
+  back, `Ctrl+g` does the same from the pane, Escape leaves no mark and no counter; the
+  same in commands with a word deep in a long output; typing in the box on a session with
+  thousands of entries shows no visible lag.
 
 **Deferred by the owner (2026-11-30; cost is not a constraint on the owner's plan):**
 budget alerts (a daily and weekly USD limit with one notification), a compaction warning
