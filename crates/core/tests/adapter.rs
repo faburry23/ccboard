@@ -296,12 +296,16 @@ fn unknown_shapes_are_counted_by_kind() {
 
 #[test]
 fn fixtures_have_no_unknown_shapes() {
-    for name in [
-        "tasks.jsonl",
-        "todowrite.jsonl",
-        "questions.jsonl",
-        "interrupted.jsonl",
-    ] {
+    // review ADP-9: every fixture, not a list that misses the ones added later; drift
+    // has unknown shapes on purpose (its own tests) and mixed is checked below
+    let mut names: Vec<String> = std::fs::read_dir(common::fixtures())
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".jsonl") && n != "drift.jsonl" && n != "mixed.jsonl")
+        .collect();
+    names.sort();
+    assert!(names.len() >= 11, "{names:?}");
+    for name in &names {
         let (adapter, _) = parse(name);
         assert!(
             adapter.skipped().is_empty(),

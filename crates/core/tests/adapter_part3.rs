@@ -3,7 +3,6 @@
 
 mod common;
 
-use ccboard_core::adapter::Adapter;
 use ccboard_core::adapter::claude::ClaudeAdapter;
 use ccboard_core::model::{BackgroundKind, ContextKind, Event, TodoSource};
 use common::{feed_json, parse};
@@ -370,23 +369,4 @@ fn background_events() {
         news[2].output_path.as_deref(),
         Some(std::path::Path::new("/nowhere/bg2.output"))
     );
-}
-
-#[test]
-fn every_fixture_parses_without_unknown_shapes() {
-    for name in [
-        "claims.jsonl",
-        "risky.jsonl",
-        "secrets.jsonl",
-        "usermod.jsonl",
-        "todowrite.jsonl",
-        "tasks.jsonl",
-    ] {
-        let (adapter, _) = parse(name);
-        assert!(
-            adapter.skipped().is_empty(),
-            "{name}: {:?}",
-            adapter.skipped()
-        );
-    }
 }
