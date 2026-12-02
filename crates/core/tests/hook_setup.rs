@@ -61,7 +61,10 @@ fn merge_adds_the_three_events_and_keeps_the_users_own() {
     let stop = merged["hooks"]["Stop"].as_array().unwrap();
     assert_eq!(stop.len(), 2, "the user's own Stop hook stays");
     assert_eq!(stop[0]["hooks"][0]["command"], "say done");
-    assert_eq!(merged["hooks"]["PreToolUse"], users_own()["hooks"]["PreToolUse"]);
+    assert_eq!(
+        merged["hooks"]["PreToolUse"],
+        users_own()["hooks"]["PreToolUse"]
+    );
     // a second merge changes nothing
     let (again, changed) = merge(merged.clone(), &snippet(&command_for(APP), false));
     assert!(!changed);

@@ -127,7 +127,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ccboard-paths-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let from_env = std::env::var_os("CCBOARD_DEBUG").is_some_and(|v| v == "1");
-        assert_eq!(super::debug_wanted(&dir), from_env, "no flag: the environment decides");
+        assert_eq!(
+            super::debug_wanted(&dir),
+            from_env,
+            "no flag: the environment decides"
+        );
         std::fs::write(dir.join(super::DEBUG_FLAG), b"on\n").unwrap();
         assert!(super::debug_wanted(&dir));
         std::fs::remove_dir_all(&dir).unwrap();

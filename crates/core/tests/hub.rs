@@ -1610,7 +1610,10 @@ fn the_first_page_is_the_newest_events_and_says_how_many_came_before() {
     );
     let (last, rest) = chunks.split_last().unwrap();
     assert_eq!(last["before"], 300);
-    assert!(rest.iter().all(|f| f.get("before").is_none()), "only the last chunk");
+    assert!(
+        rest.iter().all(|f| f.get("before").is_none()),
+        "only the last chunk"
+    );
     // turn 1 is not on the page and still comes back
     hub.receive(
         id,
@@ -1736,13 +1739,17 @@ fn a_history_answer_larger_than_one_chunk_says_more_until_the_last() {
     let path = s.logs().join("big.jsonl");
     let prompt = json!({"type": "user", "message": {"role": "user", "content": "go"}});
     let big = "x".repeat(CHUNK_BYTES + CHUNK_BYTES / 5);
-    let answer = json!({"type": "assistant", "message": {"content": [{"type": "text", "text": big}]}});
+    let answer =
+        json!({"type": "assistant", "message": {"content": [{"type": "text", "text": big}]}});
     let mut data = format!("{prompt}\n");
     for _ in 0..3 {
         data.push_str(&format!("{answer}\n"));
     }
     // a second turn, so turn 1 is a whole turn
-    data.push_str(&format!("{}\n", json!({"type": "user", "message": {"role": "user", "content": "next"}})));
+    data.push_str(&format!(
+        "{}\n",
+        json!({"type": "user", "message": {"role": "user", "content": "next"}})
+    ));
     std::fs::write(&path, data).unwrap();
     let hub = s.hub(false);
     let (id, rx) = hub.connect();
@@ -1754,9 +1761,16 @@ fn a_history_answer_larger_than_one_chunk_says_more_until_the_last() {
     );
     let frames = drain(&rx);
     assert!(frames.len() >= 3, "{} frames", frames.len());
-    assert!(frames.iter().all(|f| f["type"] == "events" && f["history"] == true));
+    assert!(
+        frames
+            .iter()
+            .all(|f| f["type"] == "events" && f["history"] == true)
+    );
     let (last, rest) = frames.split_last().unwrap();
-    assert!(rest.iter().all(|f| f["more"] == true), "every chunk but the last");
+    assert!(
+        rest.iter().all(|f| f["more"] == true),
+        "every chunk but the last"
+    );
     assert!(last.get("more").is_none(), "the last one says nothing");
     let n: usize = frames
         .iter()

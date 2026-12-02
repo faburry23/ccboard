@@ -227,7 +227,10 @@ pub fn check_moved<R: Runtime>(app: &AppHandle<R>) {
     std::thread::spawn(move || {
         let registered = read().ok().and_then(|v| hook_setup::registered(&v));
         if registered.as_ref().is_some_and(moved) {
-            notify(&app, "ccboard's hook points to a moved app · Help → Update hook…");
+            notify(
+                &app,
+                "ccboard's hook points to a moved app · Help → Update hook…",
+            );
         }
     });
 }
@@ -261,7 +264,9 @@ mod tests {
         let there = dir.join("ccboard");
         std::fs::write(&there, b"").unwrap();
         assert!(!moved(&hook(&there.to_string_lossy())));
-        assert!(moved(&hook(&dir.join("gone").join("ccboard").to_string_lossy())));
+        assert!(moved(&hook(
+            &dir.join("gone").join("ccboard").to_string_lossy()
+        )));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

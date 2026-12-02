@@ -225,7 +225,10 @@ fn act<R: Runtime>(app: &AppHandle<R>, id: &str) {
                 }
                 Err(e) => {
                     tracing::warn!(error = %e, "menu: the debug log flag was not written");
-                    notify(app, &format!("the debug log setting could not be saved ({e})"));
+                    notify(
+                        app,
+                        &format!("the debug log setting could not be saved ({e})"),
+                    );
                 }
             }
         }
@@ -327,8 +330,14 @@ mod tests {
         let me = std::env::current_exe().unwrap();
         let folder = me.parent().unwrap().to_string_lossy().into_owned();
         let command = hook_command();
-        assert!(command.trim_start_matches('"').starts_with(&folder), "{command}");
+        assert!(
+            command.trim_start_matches('"').starts_with(&folder),
+            "{command}"
+        );
         assert!(command.ends_with("ccboard hook") || command.ends_with("ccboard\" hook"));
-        assert!(ccboard_core::hook_setup::parse(&command).is_some(), "{command}");
+        assert!(
+            ccboard_core::hook_setup::parse(&command).is_some(),
+            "{command}"
+        );
     }
 }

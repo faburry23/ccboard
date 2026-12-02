@@ -150,7 +150,11 @@ fn an_invalid_regex_is_searched_as_the_words_typed() {
     assert!(hits[0].line.contains("C++"));
     let valid = search(&s.conn, r"to C\+\+", &kinds(&["prompts"])).unwrap();
     assert_eq!(valid.len(), 1, "a valid regex still is one: {valid:?}");
-    assert!(search(&s.conn, "C++ rust", &kinds(&["prompts"])).unwrap().is_empty());
+    assert!(
+        search(&s.conn, "C++ rust", &kinds(&["prompts"]))
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]

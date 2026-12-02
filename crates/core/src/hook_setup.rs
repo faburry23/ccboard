@@ -31,8 +31,7 @@ pub fn command_for(program: &str) -> String {
 /// The `settings.json` fragment that registers `command` (from [`command_for`]) for the
 /// three events; `carry_over` adds `--carry-over` on SessionStart.
 pub fn snippet(command: &str, carry_over: bool) -> Value {
-    let entry =
-        |cmd: &str| json!([{"hooks": [{"type": "command", "command": cmd, "timeout": 5}]}]);
+    let entry = |cmd: &str| json!([{"hooks": [{"type": "command", "command": cmd, "timeout": 5}]}]);
     let start = if carry_over {
         format!("{command} --carry-over")
     } else {

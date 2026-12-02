@@ -236,7 +236,10 @@ pub fn live_sessions(claude_dir: &Path) -> Vec<LiveSession> {
         else {
             continue;
         };
-        let Some(id) = d.get("sessionId").and_then(Value::as_str).filter(|s| !s.is_empty())
+        let Some(id) = d
+            .get("sessionId")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
         else {
             continue;
         };
@@ -249,10 +252,17 @@ pub fn live_sessions(claude_dir: &Path) -> Vec<LiveSession> {
             continue;
         }
         let live = interpret(&d);
-        let started = d.get("startedAt").and_then(Value::as_f64).map(|ms| ms as i64);
+        let started = d
+            .get("startedAt")
+            .and_then(Value::as_f64)
+            .map(|ms| ms as i64);
         let session = LiveSession {
             id: id.to_string(),
-            cwd: d.get("cwd").and_then(Value::as_str).unwrap_or("").to_string(),
+            cwd: d
+                .get("cwd")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
             state: live.state,
             since: live.since,
             started,
