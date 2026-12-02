@@ -795,13 +795,18 @@ impl Inner {
         let kept = f.events_of_turn(turn, None);
         let kept = kept.map(|events| events.into_iter().filter(|e| e.turn == turn).collect());
         let events = kept.unwrap_or_else(|| f.reread_turn(turn).events);
-        let frames: Vec<ServerFrame> = chunks(&events)
+        let parts = chunks(&events);
+        let n = parts.len();
+        // the board gathers the chunks until one says no more follow
+        let frames: Vec<ServerFrame> = parts
             .into_iter()
-            .map(|events| ServerFrame::Events {
+            .enumerate()
+            .map(|(i, events)| ServerFrame::Events {
                 sub: sub.into(),
                 events,
                 replay: false,
                 history: true,
+                more: i + 1 < n,
             })
             .collect();
         for frame in &frames {
@@ -1044,6 +1049,7 @@ impl Inner {
                     events: chunk.clone(),
                     replay,
                     history: false,
+                    more: false,
                 });
             }
         }

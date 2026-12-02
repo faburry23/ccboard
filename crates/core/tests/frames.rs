@@ -193,6 +193,7 @@ fn every_server_frame() -> Vec<ServerFrame> {
             events: vec![event()],
             replay: false,
             history: false,
+            more: false,
         },
         ServerFrame::State {
             sub: sub(),

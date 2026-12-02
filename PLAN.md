@@ -2190,6 +2190,11 @@ One line per decision the plan did not make: date, step, decision, why.
   are unchanged. A row shows a state, a time and a folder name, never what Claude runs. A
   click re-subscribes `main` to that session id (an explicit, sticky subscription); a
   reconnect goes back to the page's live subscription.
+- 2026-12-02 · review · A `history` answer in several chunks (a turn with over 1 MB of
+  events) lost its later chunks: the board resolved on the first one. `events` frames of
+  a history answer carry `more: true` on every chunk but the last (absent otherwise, so
+  live events and old boards are unchanged) and the board gathers them. The strip's
+  pinned session (3.2) goes back to live when it ends or is the only one left.
 
 ## Appendix A — events
 
@@ -2255,7 +2260,7 @@ Server → client
 | `none` | `sub`, `project`, `recent: string[]` | no session yet |
 | `snapshot` | `sub`, `events[]`, `more: bool`, `tail_seq`, `before?` (last chunk: older events left out, 9.7b) | history in chunks: the newest 2,000 events |
 | `live` | `sessions[{id, cwd, state, since?, started?}]` | every running Claude Code session, newest first (3.2): the strip's rows |
-| `events` | `sub`, `events[]`, `replay: bool`, `history: bool` | |
+| `events` | `sub`, `events[]`, `replay: bool`, `history: bool`, `more?: bool` (a history answer's chunk with more to come) | |
 | `state` | `sub`, `slice`, `snapshot?`, `delta?` | derived state |
 | `status` | `sub`, `state`, `detail`, `since`, `doing` | on change and every 5 s |
 | `select` | `sub`, `turn`, `call?`, `file?`, `seq?`, `src?`, `origin` | from another client |

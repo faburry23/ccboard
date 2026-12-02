@@ -65,6 +65,8 @@ export type ServerFrame =
       events: BoardEvent[];
       replay: boolean;
       history: boolean;
+      /** A history answer's chunk with more chunks to come. */
+      more?: boolean;
     }
   | {
       type: "state";

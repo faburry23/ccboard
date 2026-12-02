@@ -32,8 +32,11 @@ const api: BoardApi = {
   copy: (text) => void navigator.clipboard?.writeText(text),
   history: (turn) =>
     new Promise<BoardEvent[]>((resolve) => {
-      // the answer for this turn (another request may be answered first); a server
-      // that never answers gives nothing after 10 s instead of a promise that hangs
+      // the answer for this turn (another request may be answered first), gathered
+      // from its chunks until one says no more follow (a turn larger than one chunk
+      // lost its later chunks before, review 2026-12-02); a server that never answers
+      // gives nothing after 10 s instead of a promise that hangs
+      const gathered: BoardEvent[] = [];
       const done = (events: BoardEvent[]) => {
         clearTimeout(timer);
         off();
@@ -42,7 +45,9 @@ const api: BoardApi = {
       const off = transport.onFrame((f) => {
         if (f.type !== "events" || !f.history) return;
         const mine = f.events.filter((e) => e.turn === turn);
-        if (mine.length > 0 || f.events.length === 0) done(mine);
+        if (f.events.length > 0 && mine.length === 0) return; // another turn's answer
+        gathered.push(...mine);
+        if (!f.more) done(gathered);
       });
       const timer = setTimeout(() => done([]), 10_000);
       transport.send({ type: "history", sub: "main", turn });

@@ -1726,3 +1726,49 @@ fn every_running_session_is_reported_for_the_strip() {
     let (_, rx2) = hub.connect();
     assert_eq!(types(&drain(&rx2)), ["welcome", "live"]);
 }
+
+#[test]
+fn a_history_answer_larger_than_one_chunk_says_more_until_the_last() {
+    // review 2026-12-02: the board gathered only the first chunk of a turn's history; now
+    // every chunk but the last carries `more: true`
+    use ccboard_core::protocol::hub::CHUNK_BYTES;
+    let s = setup();
+    let path = s.logs().join("big.jsonl");
+    let prompt = json!({"type": "user", "message": {"role": "user", "content": "go"}});
+    let big = "x".repeat(CHUNK_BYTES + CHUNK_BYTES / 5);
+    let answer = json!({"type": "assistant", "message": {"content": [{"type": "text", "text": big}]}});
+    let mut data = format!("{prompt}\n");
+    for _ in 0..3 {
+        data.push_str(&format!("{answer}\n"));
+    }
+    // a second turn, so turn 1 is a whole turn
+    data.push_str(&format!("{}\n", json!({"type": "user", "message": {"role": "user", "content": "next"}})));
+    std::fs::write(&path, data).unwrap();
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    drain(&rx);
+    hub.receive(
+        id,
+        &json!({"type": "history", "sub": "main", "turn": 1}).to_string(),
+    );
+    let frames = drain(&rx);
+    assert!(frames.len() >= 3, "{} frames", frames.len());
+    assert!(frames.iter().all(|f| f["type"] == "events" && f["history"] == true));
+    let (last, rest) = frames.split_last().unwrap();
+    assert!(rest.iter().all(|f| f["more"] == true), "every chunk but the last");
+    assert!(last.get("more").is_none(), "the last one says nothing");
+    let n: usize = frames
+        .iter()
+        .map(|f| f["events"].as_array().unwrap().len())
+        .sum();
+    assert_eq!(n, 4, "the prompt and the three answers");
+    // a one-chunk answer has no `more` either
+    hub.receive(
+        id,
+        &json!({"type": "history", "sub": "main", "turn": 2}).to_string(),
+    );
+    let frames = drain(&rx);
+    assert_eq!(frames.len(), 1);
+    assert!(frames[0].get("more").is_none());
+}

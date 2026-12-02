@@ -417,6 +417,10 @@ pub enum ServerFrame {
         replay: bool,
         /// The answer to a `history` request.
         history: bool,
+        /// More chunks of this `history` answer follow (a turn larger than one chunk);
+        /// absent on the last one and on live events.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        more: bool,
     },
     /// Derived state: a whole slice or one change.
     State {
