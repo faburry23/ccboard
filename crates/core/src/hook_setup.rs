@@ -51,10 +51,8 @@ pub fn parse(command: &str) -> Option<Hook> {
     let cmd = command.trim();
     let (program, carry_over) = if let Some(p) = cmd.strip_suffix(" hook --carry-over") {
         (p, true)
-    } else if let Some(p) = cmd.strip_suffix(" hook") {
-        (p, false)
     } else {
-        return None;
+        (cmd.strip_suffix(" hook")?, false)
     };
     let program = program.trim();
     let program = program
