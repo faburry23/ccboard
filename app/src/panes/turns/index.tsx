@@ -3,10 +3,11 @@
 // selects the turn in every pane.
 import { useMemo, useState } from "react";
 
-import { Marked } from "../../lib/find";
+import { Marked, useFind } from "../../lib/find";
 import { duration, parseTs } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { useJump } from "../../lib/jump";
+import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
@@ -35,7 +36,9 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["turns"],
   tile: false,
-  keys: [],
+  keys: DEFAULT_KEYS.filter(
+    (k) => k.id === "find_next" || k.id === "find_prev",
+  ),
 };
 
 const useTurns = () => useEntries<Turn>("turns");
@@ -123,16 +126,24 @@ function Full(props: PaneProps) {
   };
   usePaneKey("next_entry", () => stepEntry(1));
   usePaneKey("prev_entry", () => stepEntry(-1));
+  // 9.9b: the filter's matches in turn (in the prompts the filter tests)
+  const find = useFind({
+    shown,
+    keyOf: (t) => String(t.turn),
+    textOf: (t) => t.prompt,
+    rowOf: (turn) => `.turn-line[data-turn="${turn}"]`,
+    props,
+  });
   if (turns.length === 0) return <div className="dim">No turns yet</div>;
   return (
-    <div className="turns-full">
+    <div className="turns-full" ref={find.root}>
       <VirtualList
         items={shown}
         keyOf={(t) => String(t.turn)}
         following={props.following}
         dividerAt={divider}
-        reveal={reveal ?? goto}
-        revealAlign={reveal != null ? "start" : "auto"}
+        reveal={find.reveal ?? reveal ?? goto}
+        revealAlign={find.reveal == null && reveal != null ? "start" : "auto"}
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}

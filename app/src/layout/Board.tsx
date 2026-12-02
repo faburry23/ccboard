@@ -9,11 +9,11 @@ import {
 } from "react";
 
 import { useEdge } from "../lib/edge";
-import { Needle } from "../lib/find";
+import { foundText, Needle, type Found } from "../lib/find";
 import { useFollowState } from "../lib/follow";
 import { copied, notify } from "../lib/notice";
 import { hint } from "../lib/keys";
-import { LeafArgs, LeafContext, PANE_KEY } from "../lib/paneKeys";
+import { LeafArgs, LeafContext, PANE_KEY, sendPaneKey } from "../lib/paneKeys";
 import { PANES } from "../panes/registry";
 import { PaneFrame, modeFor } from "../shell/PaneFrame";
 import { useBoardApi } from "../shell/context";
@@ -92,6 +92,8 @@ function Leaf({
   const selection = useBoard((s) => s.selection);
   const api = useBoardApi();
   const filter = useUi((s) => s.filters[path] ?? "");
+  // the filter box's counter, as the pane reports it (9.9b)
+  const [found, setFound] = useState<Found | null>(null);
   const { following, left, pause, follow } = useFollowState(
     seconds,
     filter !== "",
@@ -190,6 +192,7 @@ function Leaf({
                 },
                 requestHistory: api.history,
                 filter,
+                setFound,
                 following,
                 pause,
                 follow,
@@ -202,23 +205,58 @@ function Leaf({
             />
           </Needle.Provider>
           {filterOpen ? (
-            <input
-              className="filter-box"
-              autoFocus
-              aria-label="filter"
-              value={filter}
-              onChange={(e) => {
-                setFilter(e.target.value);
-                pause();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  setFilter("");
-                  useUi.setState({ filterOpen: null });
-                  follow();
-                }
-              }}
-            />
+            <div className="filter-bar">
+              <input
+                className="filter-box"
+                autoFocus
+                aria-label="filter"
+                value={filter}
+                onChange={(e) => {
+                  setFilter(e.target.value);
+                  pause();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setFilter("");
+                    useUi.setState({ filterOpen: null });
+                    follow();
+                  } else if (e.key === "Enter") {
+                    // like an editor's find: Enter the next match, Shift+Enter the previous
+                    e.preventDefault();
+                    sendPaneKey(target, e.shiftKey ? "find_prev" : "find_next");
+                  }
+                }}
+              />
+              {filter && found ? (
+                <>
+                  <span className="find-count" aria-label="matches">
+                    {foundText(found)}
+                  </span>
+                  {found.steps !== false && found.total > 0 ? (
+                    <>
+                      <button
+                        type="button"
+                        className="find-step"
+                        title="previous match (Shift+Enter)"
+                        aria-label="previous match"
+                        onClick={() => sendPaneKey(target, "find_prev")}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="find-step"
+                        title="next match (Enter)"
+                        aria-label="next match"
+                        onClick={() => sendPaneKey(target, "find_next")}
+                      >
+                        ↓
+                      </button>
+                    </>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
           ) : null}
           {!following && !tile ? (
             <button type="button" className="paused-marker" onClick={follow}>

@@ -2068,6 +2068,17 @@ One line per decision the plan did not make: date, step, decision, why.
   otherwise build tens of thousands of elements per keystroke. A collapsed entry swaps in
   its first matching line and shows "· N matches" only when nothing it shows has a match;
   in diffs that is per file (the file's shown lines), the count on the block's first file.
+- 2026-12-02 · 9.9b · `Ctrl+g` for `find_next` because `n` is taken (notes) and F3 needs
+  fn on a Mac keyboard; `keyName` now keeps Shift in a letter's chord with Ctrl or Cmd
+  ("Ctrl+Shift+g"), as `find_prev` needs (a capital alone and a symbol's Shift are as
+  before). The stepping is per pane (a filter is per pane). The match stepped to is the
+  n-th mark of its entry's element once drawn, found after render, not a `current` number
+  passed through every row's fields: a row marks several fields and its collapsed form
+  draws fewer, so only the drawn marks agree with what is seen; an entry that draws fewer
+  than n is opened, and when it still has fewer (a field the row never shows) the last
+  one is current. Before the first step the box says "12 matches". User panes count
+  (`found` in the bridge and the SDK), they do not step. The count-only panes are tasks,
+  to-dos, files, recap and web.
 
 ## Appendix A — events
 

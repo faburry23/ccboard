@@ -3,7 +3,7 @@
 // changed in; a click selects that turn.
 import { useEffect, useMemo, useState } from "react";
 
-import { Marked } from "../../lib/find";
+import { Marked, useFindCount } from "../../lib/find";
 import { FLASH_MS } from "../../lib/jump";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
@@ -110,6 +110,12 @@ function Full(props: PaneProps) {
       ),
     [t, byPriority, showDone, filter],
   );
+  // 9.9b: the filter box counts the matches
+  const findTexts = useMemo(
+    () => items.map((i) => `${i.subject}\n${i.active_form ?? ""}`),
+    [items],
+  );
+  useFindCount(findTexts, props);
   if (!t || t.items.length === 0)
     return <div className="dim todo-empty">{EMPTY_HINT}</div>;
   const done = t.done;

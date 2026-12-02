@@ -115,6 +115,9 @@ export interface Pane {
   /** Select something in every pane. */
   select(sel: Omit<Selection, "origin">): void;
   copy(text: string): void;
+  /** What the filter box's counter shows: the match you show as current (0-based, -1 for
+   * none) of how many your pane holds for `props.filter`; null for no counter. */
+  found(found: { index: number; total: number } | null): void;
   /** The events of an older turn. */
   history(turn: number): Promise<BoardEvent[]>;
   /** Read-only SQL on the database (needs `permissions.query`, accepted at install). */
@@ -269,6 +272,8 @@ export function connect(channel: Channel = windowChannel()): Promise<Pane> {
         },
         select: (sel: Omit<Selection, "origin">) => send({ type: "select", sel }),
         copy: (text: string) => send({ type: "copy", text }),
+        found: (found: { index: number; total: number } | null) =>
+          send({ type: "found", found }),
         history: (turn: number) => ask<BoardEvent[]>({ type: "history", turn }),
         query: (sql: string, params: string[] = [], limit?: number) =>
           ask<Rows>({ type: "query", sql, params, limit }),

@@ -11,6 +11,7 @@ import {
   MatchCount,
   occurrences,
   previewWith,
+  useFind,
   useNeedle,
 } from "../../lib/find";
 import { DEFAULT_KEYS, hint } from "../../lib/keys";
@@ -108,7 +109,13 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["errors"],
   tile: false,
-  keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
+  keys: DEFAULT_KEYS.filter(
+    (k) =>
+      k.id === "expand" ||
+      k.id === "sync" ||
+      k.id === "find_next" ||
+      k.id === "find_prev",
+  ),
 };
 
 const useErrors = () => useEntries<ErrorEntry>("errors");
@@ -177,6 +184,7 @@ function Block({
     <div
       className={`error-block${quiet(e.kind) ? " quiet" : ""}${selected ? " selected" : ""}`}
       data-seq={e.seq}
+      data-error={e.id}
       onClick={onSelect}
       onDoubleClick={onToggle}
     >
@@ -242,11 +250,22 @@ function Full(props: PaneProps) {
   usePaneKey("ack", () => ack(shown.map((x) => String(x.id))));
   const divider = useNewDivider(shown.length, props.following);
   const { reveal, flash, mine } = useJump(shown, props.selection);
-  const current = currentOf(
+  // 9.9b: the filter's matches in turn
+  const find = useFind({
     shown,
-    reveal,
-    shown.find((x) => x.id === cursor),
-  );
+    keyOf: (x) => String(x.id),
+    textOf: (x) => `${x.kind}\n${x.title}\n${x.detail}`,
+    rowOf: (id) => `[data-error="${id}"]`,
+    expand: (x) => setOpen((m) => new Map(m).set(x.id, true)),
+    props,
+  });
+  const current =
+    find.item ??
+    currentOf(
+      shown,
+      reveal,
+      shown.find((x) => x.id === cursor),
+    );
   const [goto, setGoto] = useState<number | null>(null);
   const stepEntry = (by: number) => {
     const i = current ? shown.indexOf(current) : -1;
@@ -280,7 +299,7 @@ function Full(props: PaneProps) {
     () => current && props.copy(`${current.title}\n${current.detail}`),
   );
   return (
-    <div className="errors-full">
+    <div className="errors-full" ref={find.root}>
       <div className="errors-head">
         <Counts counts={counts} />
         {cleared ? (
@@ -343,8 +362,8 @@ function Full(props: PaneProps) {
         keyOf={(x) => String(x.id)}
         following={props.following}
         dividerAt={divider}
-        reveal={reveal ?? goto}
-        revealAlign={reveal != null ? "start" : "auto"}
+        reveal={find.reveal ?? reveal ?? goto}
+        revealAlign={find.reveal == null && reveal != null ? "start" : "auto"}
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}

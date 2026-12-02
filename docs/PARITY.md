@@ -36,7 +36,7 @@ pane or a key here, or a reason why not. Checked 2026-11-28.
 | click, `g` | click | a click selects; there is no separate `g` |
 | double-click, `enter` | double-click, `Enter` | `expand` |
 | `[` / `]` | `[` / `]` | `prev_turn` / `next_turn`, sent to other clients too |
-| `/` | `/` | `filter`; Escape clears; marks every match, a folded entry shows its first matching line (9.9a; the reference only hides) |
+| `/` | `/` | `filter`; Escape clears; marks every match, a folded entry shows its first matching line (9.9a); Enter / Shift+Enter, `find_next` / `find_prev` step through them with a counter (9.9b); the reference only hides |
 | `End` / `f` | `End` / `f` | End: the focused pane; `f`: every pane |
 | `n` | `n` | `notes_toggle` |
 | `x` | `x` | `failures_only` in commands and tasks |

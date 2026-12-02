@@ -55,6 +55,12 @@ first line with a match in place of its last line, after "…", and its first li
 many matches it has ("· 3 matches"); {key:expand} opens it. `Escape` clears the filter and
 the marks.
 
+The box counts the matches ("12 matches", then "3 of 12"). `Enter` in the box goes to the
+next one and `Shift+Enter` to the previous, as the ↓ and ↑ beside it do; with the focus in
+the pane, {key:find_next} and {key:find_prev} do the same. The list scrolls to it, a folded
+entry opens on it, and it is the entry {key:sync}, {key:expand} and {key:copy} act on. In
+commands, diffs, messages, errors and turns; the other panes count only.
+
 ## The pane menu
 
 {key:pane_menu}, or a right-click on a pane's title, opens the pane menu: add a pane on a

@@ -4,7 +4,7 @@
 // all); a click selects the turn.
 import { useCallback, useMemo, useState } from "react";
 
-import { Marked } from "../../lib/find";
+import { Marked, useFindCount } from "../../lib/find";
 import { duration, size } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS } from "../../lib/keys";
@@ -143,6 +143,12 @@ function Full(props: PaneProps) {
         : all,
     [all, filter],
   );
+  // 9.9b: the filter box counts the matches
+  const findTexts = useMemo(
+    () => shown.map((w) => [w.tool, w.target, ...w.hits.flat()].join("\n")),
+    [shown],
+  );
+  useFindCount(findTexts, props);
   const divider = useNewDivider(shown.length, props.following);
   const { reveal, flash, mine } = useJump(shown, props.selection);
   const current = currentOf(

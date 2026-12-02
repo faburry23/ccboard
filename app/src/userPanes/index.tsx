@@ -12,6 +12,7 @@
 //                  {ccboard: 1, type: "ping"}
 //   pane → board   {ccboard: 1, type: "hello"}
 //                  {ccboard: 1, type: "select", sel} · "copy" {text} · "pong"
+//                  {ccboard: 1, type: "found", found: {index, total} | null}  (9.9b)
 //                  {ccboard: 1, type: "history", req, turn}
 //                  {ccboard: 1, type: "query", req, sql, params?, limit?}
 //                  {ccboard: 1, type: "settings.get", req, key?}
@@ -125,6 +126,23 @@ export function useBridge(
         case "copy":
           if (typeof m.text === "string") propsRef.current.copy(m.text);
           break;
+        case "found": {
+          // the filter box's counter; a user pane counts, it does not step (9.9b)
+          const f = m.found as { index?: unknown; total?: unknown } | null;
+          const total = Number(f?.total);
+          propsRef.current.setFound(
+            f && Number.isFinite(total) && total >= 0
+              ? {
+                  index: Number.isFinite(Number(f.index))
+                    ? Number(f.index)
+                    : -1,
+                  total,
+                  steps: false,
+                }
+              : null,
+          );
+          break;
+        }
         case "history":
           void propsRef.current
             .requestHistory(Number(m.turn))

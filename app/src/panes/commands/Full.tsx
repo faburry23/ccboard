@@ -10,6 +10,7 @@ import {
   MatchCount,
   occurrences,
   previewWith,
+  useFind,
   useNeedle,
 } from "../../lib/find";
 import { duration } from "../../lib/format";
@@ -150,11 +151,22 @@ export function Full(props: PaneProps) {
     undefined,
     (c, sel) => !!sel.call && c.id === sel.call,
   );
-  const current = currentOf(
+  // 9.9b: Enter / Shift+Enter in the filter box, Ctrl+g / Ctrl+Shift+g: the matches in turn
+  const find = useFind({
     shown,
-    reveal,
-    shown.find((c) => c.id === cursor),
-  );
+    keyOf: (c) => c.id,
+    textOf: searchText,
+    rowOf: (id) => `[data-call=${JSON.stringify(id)}]`,
+    expand: (c) => setOpen((m) => new Map(m).set(c.seq, true)),
+    props,
+  });
+  const current =
+    find.item ??
+    currentOf(
+      shown,
+      reveal,
+      shown.find((c) => c.id === cursor),
+    );
   const [top, setTop] = useState(0);
   const headTurn =
     top > 0 && shown[top] && shown[top - 1]?.turn === shown[top].turn
@@ -211,7 +223,7 @@ export function Full(props: PaneProps) {
       props.copy(fullOutput(current.id) ?? current.output_tail.join("\n")),
   );
   return (
-    <div className="commands-full">
+    <div className="commands-full" ref={find.root}>
       <OlderNote dropped={dropped} />
       <div className="pane-tools">
         <span className="dim">
@@ -242,8 +254,8 @@ export function Full(props: PaneProps) {
         keyOf={(c) => c.id}
         following={props.following}
         dividerAt={divider}
-        reveal={reveal ?? goto}
-        revealAlign={reveal != null ? "start" : "auto"}
+        reveal={find.reveal ?? reveal ?? goto}
+        revealAlign={find.reveal == null && reveal != null ? "start" : "auto"}
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}

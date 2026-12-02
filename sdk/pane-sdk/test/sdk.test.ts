@@ -52,9 +52,13 @@ test("calls: select and copy are sent; history, query and settings wait for the 
   const pane = await waiting;
   pane.select({ turn: 3 });
   pane.copy("hi");
+  pane.found({ index: -1, total: 4 });
+  pane.found(null);
   expect(board.sent.slice(1)).toEqual([
     { ccboard: 1, type: "select", sel: { turn: 3 } },
     { ccboard: 1, type: "copy", text: "hi" },
+    { ccboard: 1, type: "found", found: { index: -1, total: 4 } },
+    { ccboard: 1, type: "found", found: null },
   ]);
   const rows = pane.query("SELECT 1", [], 5);
   const q = board.sent.at(-1)!;

@@ -38,6 +38,9 @@ export interface PaneProps {
   copy(text: string): void;
   requestHistory(turn: number): Promise<Event[]>;
   filter: string;                  // current filter text for this pane ("" when none)
+  setFound(found: {index: number; total: number; steps?: boolean} | null): void;
+                                   // the filter box's counter ("3 of 12"; 9.9b); lib/find's
+                                   // useFind steps a list pane, useFindCount counts only
   following: boolean; pause(): void; follow(): void;
 }
 ```

@@ -6,7 +6,7 @@
 // reads the folder only while asked.
 import { useEffect, useMemo, useState } from "react";
 
-import { Marked } from "../../lib/find";
+import { Marked, useFindCount } from "../../lib/find";
 import { DEFAULT_KEYS, hint } from "../../lib/keys";
 import { openInEditor } from "../../lib/editor";
 import { usePaneKey } from "../../lib/paneKeys";
@@ -279,6 +279,8 @@ function Full(props: PaneProps) {
         (!filter || p.toLowerCase().includes(filter)),
     );
   }, [project, touched, touchedOnly, filter]);
+  // 9.9b: the filter box counts the matches (in the paths, as the filter tests them)
+  useFindCount(paths, props);
   const list = useMemo(
     () => rows(paths, root, touched),
     [paths, root, touched],

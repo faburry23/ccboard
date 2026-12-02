@@ -95,6 +95,15 @@ test("key names from keyboard events and the action they trigger", () => {
   );
   expect(keyName({ key: "[", altKey: true, ctrlKey: true })).toBe("Ctrl+Alt+[");
   expect(keyName({ key: "Enter" })).toBe("Enter");
+  // Shift belongs to a letter's chord with Ctrl or Cmd (find_prev, 9.9b), not to a capital
+  expect(keyName({ key: "G", ctrlKey: true, shiftKey: true })).toBe(
+    "Ctrl+Shift+g",
+  );
+  expect(keyName({ key: "g", ctrlKey: true })).toBe("Ctrl+g");
+  expect(keyName({ key: "+", metaKey: true, shiftKey: true })).toBe("Cmd++");
+  expect(actionFor("Ctrl+g", {}, "commands")).toBe("find_next");
+  expect(actionFor("Ctrl+Shift+g", {}, "messages")).toBe("find_prev");
+  expect(actionFor("Ctrl+g", {}, "notes")).toBeNull();
   expect(actionFor("t", {}, "files")).toBe("files_touched");
   expect(actionFor("t", {}, "commands")).toBeNull();
   expect(actionFor("z", {}, "files")).toBe("zoom");

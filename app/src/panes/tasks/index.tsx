@@ -4,7 +4,7 @@
 // click selects its turn.
 import { useEffect, useMemo, useState } from "react";
 
-import { Marked } from "../../lib/find";
+import { Marked, useFindCount } from "../../lib/find";
 import { duration, parseTs } from "../../lib/format";
 import { FLASH_MS } from "../../lib/jump";
 import { DEFAULT_KEYS } from "../../lib/keys";
@@ -206,6 +206,15 @@ function Full(props: PaneProps) {
       }),
     [tasks, showFinished, showFailed, filter, exact, seen],
   );
+  // 9.9b: the filter box counts the matches (this pane does not step through them)
+  const findTexts = useMemo(
+    () =>
+      shown.map(
+        (t) => `${t.label}\n${t.command}\n${t.summary}\n${t.last_event}`,
+      ),
+    [shown],
+  );
+  useFindCount(findTexts, props);
   usePaneKey("ack", () =>
     ack(shown.filter((t) => state(t) !== "running").map((t) => t.task_id)),
   );

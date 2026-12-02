@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import frames from "../../../../tests/fixtures/frames/mixed.json";
 import { leaves } from "../../layout/tree";
 import { useNotice } from "../../lib/notice";
+import { BoardContext } from "../../shell/context";
 import { Shell, paneAction } from "../../shell/Shell";
 import { entries } from "../../store/slices";
 import { resetBoard, useBoard } from "../../store/store";
@@ -373,4 +374,79 @@ test("collapsed, with no match in its preview: the matching line and the count (
   expect(output()).not.toContain("… building gamma");
   expect(output()).toContain("building gamma");
   expect(block().querySelector(".match-count")).toBeNull();
+});
+
+test("Enter and Shift+Enter in the filter box step through the matches (9.9b)", () => {
+  one();
+  const copied: string[] = [];
+  render(
+    <BoardContext.Provider
+      value={{
+        send: () => {},
+        copy: (t) => void copied.push(t),
+        history: async () => [],
+      }}
+    >
+      <Shell sizes={{ "": { w: 900, h: 600 } }} />
+    </BoardContext.Provider>,
+  );
+  act(() => transport.push(longCall()));
+  act(() => void fireEvent.keyDown(window, { key: "/" }));
+  const box = screen.getByLabelText("filter") as HTMLInputElement;
+  fireEvent.change(box, { target: { value: "building" } });
+  const count = () => screen.queryByLabelText("matches")?.textContent;
+  expect(count()).toBe("3 matches");
+  const block = () => document.querySelector('[data-call="toolu_find"]')!;
+  const current = () => {
+    const m = block().querySelector("mark.match.current");
+    return m
+      ? Array.from(block().querySelectorAll("mark.match")).indexOf(m)
+      : null;
+  };
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(count()).toBe("1 of 3");
+  expect(current()).toBe(0); // the swapped line of the collapsed entry
+  // the second one is in the hidden part: the entry opens on it
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(count()).toBe("2 of 3");
+  expect(block().querySelector(".call-output")?.textContent).toContain(
+    "building beta",
+  );
+  expect(current()).toBe(1);
+  fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
+  expect(count()).toBe("1 of 3");
+  expect(current()).toBe(0);
+  // the buttons do the same
+  fireEvent.click(screen.getByLabelText("previous match"));
+  expect(count()).toBe("3 of 3");
+  fireEvent.click(screen.getByLabelText("next match"));
+  expect(count()).toBe("1 of 3");
+  // y copies the entry stepped to
+  act(() => paneAction("copy", ""));
+  expect(copied).toEqual(["make check"]);
+  // Escape: no filter, no marks, no counter
+  fireEvent.keyDown(box, { key: "Escape" });
+  expect(document.querySelector(".pane mark")).toBeNull();
+  expect(screen.queryByLabelText("matches")).toBeNull();
+});
+
+test("Ctrl+g steps from the pane; without a filter it does nothing (9.9b)", () => {
+  one();
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  act(() => transport.push(longCall()));
+  act(() => void fireEvent.keyDown(window, { key: "g", ctrlKey: true }));
+  expect(document.querySelector("mark.match.current")).toBeNull();
+  act(() => useUi.setState({ filters: { "": "alpha" }, filterOpen: "" }));
+  expect(screen.getByLabelText("matches").textContent).toBe("2 matches");
+  act(() => void fireEvent.keyDown(window, { key: "g", ctrlKey: true }));
+  expect(screen.getByLabelText("matches").textContent).toBe("1 of 2");
+  act(
+    () =>
+      void fireEvent.keyDown(window, {
+        key: "G",
+        ctrlKey: true,
+        shiftKey: true,
+      }),
+  );
+  expect(screen.getByLabelText("matches").textContent).toBe("2 of 2");
 });

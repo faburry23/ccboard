@@ -1,6 +1,7 @@
 // The pane contract (PLAN 9.2).
 import type { ComponentType } from "react";
 
+import type { Found } from "../lib/find";
 import type { KeyDef } from "../lib/keys";
 import type { BoardState, Selection } from "../store/store";
 import type { BoardEvent, SliceName } from "../store/types";
@@ -38,6 +39,9 @@ export interface PaneProps {
   requestHistory(turn: number): Promise<BoardEvent[]>;
   /** The pane's filter text ("" when none). */
   filter: string;
+  /** What the filter box's counter shows ("3 of 12"); null when the pane has no count
+   * (9.9b). A pane that never calls it shows no counter. */
+  setFound(found: Found | null): void;
   following: boolean;
   pause(): void;
   follow(): void;

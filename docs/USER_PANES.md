@@ -212,6 +212,7 @@ pane.onChange(() => ...);         // after any of those
 
 pane.select({ turn: 3 });         // select in every pane
 pane.copy("text");
+pane.found({ index: -1, total: 3 }); // the filter box's counter for props.filter; null: none
 await pane.history(2);            // an older turn's events
 await pane.query("SELECT ...", ["param"], 50); // {columns, rows}; needs permissions.query
 await pane.settings.get("key"); await pane.settings.all(); await pane.settings.set("key", value);
@@ -239,6 +240,7 @@ From the page:
 | `pong` | | answer every `ping`, or after 10 s the frame shows "failed · reload" |
 | `select` | `sel: {turn, seq?, call?, file?}` | select something in every pane |
 | `copy` | `text` | copy to the clipboard |
+| `found` | `found: {index, total}` or `null` | the filter box's counter ("3 matches"; `index` from 0, -1 for none); a user pane counts, it does not step |
 | `history` | `req`, `turn` | the events of an older turn; answered by `reply` |
 | `query` | `req`, `sql`, `params?`, `limit?` | read-only SQL (needs `permissions.query`, accepted); answered by `reply` with `{columns, rows}` |
 | `settings.get` | `req`, `key?` | this pane's own settings (one key, or all) |

@@ -264,6 +264,20 @@ export const DEFAULT_KEYS: KeyDef[] = [
     panes: ["files"],
   },
   {
+    id: "find_next",
+    key: "Ctrl+g",
+    what: "the next match of the filter",
+    scope: "pane",
+    panes: ["commands", "diffs", "messages", "errors", "turns"],
+  },
+  {
+    id: "find_prev",
+    key: "Ctrl+Shift+g",
+    what: "the previous match of the filter",
+    scope: "pane",
+    panes: ["commands", "diffs", "messages", "errors", "turns"],
+  },
+  {
     id: "new_entry",
     key: "Ctrl+n",
     what: "new timestamped entry",
@@ -397,7 +411,10 @@ export function keyName(e: {
     e.ctrlKey ? "Ctrl" : "",
     e.altKey ? "Alt" : "",
   ].filter(Boolean);
-  if (e.shiftKey && !printable) mods.push("Shift");
+  // Shift is part of a letter's chord with Ctrl or Cmd (Ctrl+Shift+g is not Ctrl+g, 9.9b);
+  // alone it makes the capital, and with a symbol it is how the symbol is typed
+  const letter = printable && e.key.toLowerCase() !== e.key.toUpperCase();
+  if (e.shiftKey && (!printable || (letter && mods.length))) mods.push("Shift");
   const key = printable && mods.length ? e.key.toLowerCase() : e.key;
   return [...mods, key].join("+");
 }

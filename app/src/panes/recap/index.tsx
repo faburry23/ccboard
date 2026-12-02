@@ -4,7 +4,7 @@
 // tokens and cost, questions, and the watchers' flags. A click selects the turn.
 import { useMemo } from "react";
 
-import { Marked } from "../../lib/find";
+import { Marked, useFindCount } from "../../lib/find";
 import { duration, parseTs } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { useJump } from "../../lib/jump";
@@ -206,6 +206,13 @@ function Full(props: PaneProps) {
         : turns,
     [turns, filter],
   );
+  // 9.9b: the filter box counts the matches
+  const findTexts = useMemo(
+    () =>
+      shown.map((t) => `${t.prompt}\n${Object.keys(t.files ?? {}).join("\n")}`),
+    [shown],
+  );
+  useFindCount(findTexts, props);
   const divider = useNewDivider(shown.length, props.following);
   const { reveal, flash, mine } = useJump(shown, props.selection);
   if (turns.length === 0) return <div className="dim">No turns yet</div>;

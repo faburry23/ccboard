@@ -9,6 +9,7 @@ import {
   MatchCount,
   occurrences,
   previewWith,
+  useFind,
   useNeedle,
 } from "../../lib/find";
 import { duration } from "../../lib/format";
@@ -75,7 +76,12 @@ const manifest: PaneManifest = {
   slices: ["diffs", "calls", "turns"],
   tile: false,
   keys: DEFAULT_KEYS.filter(
-    (k) => k.id === "expand" || k.id === "sync" || k.id === "diff_side",
+    (k) =>
+      k.id === "expand" ||
+      k.id === "sync" ||
+      k.id === "diff_side" ||
+      k.id === "find_next" ||
+      k.id === "find_prev",
   ),
 };
 
@@ -407,11 +413,22 @@ function Full(props: PaneProps) {
     else if (missing && known) notify(`no file changes in turn ${sel.turn}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel]);
-  const current = currentOf(
+  // 9.9b: the filter's matches in turn
+  const find = useFind({
     shown,
-    reveal,
-    shown.find((d) => d.call_id === cursor),
-  );
+    keyOf: (d) => d.call_id,
+    textOf: (d) => searchText(d, calls[d.call_id]),
+    rowOf: (id) => `[data-call=${JSON.stringify(id)}]`,
+    expand: (d) => setOpen((m) => new Map(m).set(d.seq, true)),
+    props,
+  });
+  const current =
+    find.item ??
+    currentOf(
+      shown,
+      reveal,
+      shown.find((d) => d.call_id === cursor),
+    );
   const [top, setTop] = useState(0);
   const headTurn =
     top > 0 && shown[top] && shown[top - 1]?.turn === shown[top].turn
@@ -484,7 +501,7 @@ function Full(props: PaneProps) {
   );
   if (diffs.length === 0) return <div className="dim">No file changes yet</div>;
   return (
-    <div className="diffs-full">
+    <div className="diffs-full" ref={find.root}>
       <OlderNote dropped={dropped} />
       <div className="pane-tools">
         <span />
@@ -513,8 +530,8 @@ function Full(props: PaneProps) {
         keyOf={(d) => d.call_id}
         following={props.following}
         dividerAt={divider}
-        reveal={reveal ?? goto}
-        revealAlign={reveal != null ? "start" : "auto"}
+        reveal={find.reveal ?? reveal ?? goto}
+        revealAlign={find.reveal == null && reveal != null ? "start" : "auto"}
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}

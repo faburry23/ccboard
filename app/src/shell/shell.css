@@ -224,10 +224,30 @@
 .leaf {
   position: relative;
 }
-.filter-box {
+/* the filter box with the find counter and ↑ ↓ (9.9b) */
+.filter-bar {
   position: absolute;
   top: 24px;
   right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+.find-count {
+  color: var(--fg-muted);
+  white-space: nowrap;
+  min-width: 5em;
+  text-align: right;
+}
+.find-step {
+  font: inherit;
+  padding: 0 6px;
+}
+.filter-box {
   font: inherit;
   background: var(--panel-2);
   color: var(--fg);

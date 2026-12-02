@@ -15,6 +15,7 @@ import {
   occurrences,
   previewWith,
   rehypeMark,
+  useFind,
   useNeedle,
 } from "../../lib/find";
 import { useNewDivider } from "../../lib/follow";
@@ -38,7 +39,12 @@ const manifest: PaneManifest = {
   slices: ["events"],
   tile: false,
   keys: DEFAULT_KEYS.filter(
-    (k) => k.id === "notes_toggle" || k.id === "expand" || k.id === "sync",
+    (k) =>
+      k.id === "notes_toggle" ||
+      k.id === "expand" ||
+      k.id === "sync" ||
+      k.id === "find_next" ||
+      k.id === "find_prev",
   ),
 };
 
@@ -138,13 +144,21 @@ function Message({
   const plugins = useMemo(() => (needle ? [rehypeMark(needle)] : []), [needle]);
   if (r.kind === "notice" || r.kind === "compaction")
     return (
-      <div className={`message ${r.kind}`} data-seq={r.seq}>
+      <div
+        className={`message ${r.kind}`}
+        data-seq={r.seq}
+        data-row={`${r.kind}:${r.seq}`}
+      >
         <Marked text={r.kind === "compaction" ? `── ${r.text} ──` : r.text} />
       </div>
     );
   if (r.kind === "slash")
     return (
-      <div className="message slash" data-seq={r.seq}>
+      <div
+        className="message slash"
+        data-seq={r.seq}
+        data-row={`${r.kind}:${r.seq}`}
+      >
         <div className="who">
           › <Marked text={r.text || "command output"} />
         </div>
@@ -184,6 +198,7 @@ function Message({
     <div
       className={`message ${you ? "you" : "claude"}${r.kind === "note" ? " note" : ""}${e.is_error === true ? " error" : ""}${selected ? " selected" : ""}`}
       data-seq={r.seq}
+      data-row={`${r.kind}:${r.seq}`}
       onClick={onSelect}
       onDoubleClick={you ? onToggle : undefined}
     >
@@ -275,13 +290,22 @@ function Full(props: PaneProps) {
   const divider = useNewDivider(shown.length, props.following);
   const { reveal, flash, mine } = useJump(shown, props.selection);
   const prompts = shown.filter((r) => r.kind === "prompt");
-  // the prompt of the row landed on (a selection made elsewhere), else the clicked one
-  const landed =
-    reveal == null
+  // 9.9b: the filter's matches in turn; a match in a long prompt opens it
+  const find = useFind({
+    shown,
+    keyOf: (r) => `${r.kind}:${r.seq}`,
+    textOf: (r) => `${r.text}\n${r.output ?? ""}`,
+    rowOf: (key) => `[data-row="${key}"]`,
+    expand: (r) => setOpen((m) => new Map(m).set(r.seq, true)),
+    props,
+  });
+  const promptAt = (i: number | null) =>
+    i == null
       ? undefined
-      : [...shown.slice(0, reveal + 1)]
-          .reverse()
-          .find((r) => r.kind === "prompt");
+      : [...shown.slice(0, i + 1)].reverse().find((r) => r.kind === "prompt");
+  // the prompt of the match stepped to, of the row landed on (a selection made
+  // elsewhere), else the clicked one
+  const landed = promptAt(find.reveal) ?? promptAt(reveal);
   const current =
     landed ??
     prompts.find((r) => r.seq === cursor) ??
@@ -322,7 +346,7 @@ function Full(props: PaneProps) {
   usePaneKey("expand", () => current && toggle(current.seq));
   usePaneKey("copy", () => current && props.copy(current.text));
   return (
-    <div className="messages-full">
+    <div className="messages-full" ref={find.root}>
       {history ? (
         <button type="button" className="history-note" onClick={props.follow}>
           ⟲ history from turn {history.turn} (older than shown) · ▼ back to
@@ -352,8 +376,8 @@ function Full(props: PaneProps) {
         keyOf={(r) => `${r.kind}:${r.seq}`}
         following={props.following}
         dividerAt={divider}
-        reveal={reveal ?? goto}
-        revealAlign={reveal != null ? "start" : "auto"}
+        reveal={find.reveal ?? reveal ?? goto}
+        revealAlign={find.reveal == null && reveal != null ? "start" : "auto"}
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}
