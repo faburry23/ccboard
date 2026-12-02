@@ -1,6 +1,7 @@
 //! Git: branch, ahead/behind, uncommitted files (marking those Claude changed this
 //! session) and the commits made during the session. Only read-only git commands run
-//! (`rev-parse`, `status`, `log`), and only when the caller asks for a refresh.
+//! (`rev-parse`, `status`, `log`), and only when the caller asks for a refresh (the hub:
+//! after a tool result, at most every `GIT_EVERY`).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -13,8 +14,6 @@ use super::turns::normalize;
 use super::{Delta, Slice, set};
 use crate::model::{Event, EventBody, ToolCall};
 
-/// Seconds between refreshes the caller should use.
-pub const REFRESH_SECS: u64 = 5;
 /// Commits listed.
 pub const MAX_COMMITS: usize = 50;
 /// Uncommitted files listed; `dirty_count` has them all (review STA-2).
