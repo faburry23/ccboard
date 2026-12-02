@@ -118,7 +118,8 @@
       }
     ],
     "more": false,
-    "tail_seq": 4
+    "tail_seq": 4,
+    "before": 0
   },
   {
     "type": "state",

@@ -113,7 +113,9 @@ change's diff.
 ## Messages (`messages`)
 
 Your prompts and Claude's answers, as Markdown. {key:notes_toggle} shows Claude's progress
-notes between the answers.
+notes between the answers. A long session opens on its newest part ("older entries not
+shown"); {key:prev_turn} and {key:next_turn}, or a click in the turns pane, bring an older
+turn back.
 
 ## Web page (`page`)
 

@@ -36,6 +36,9 @@ use crate::store::search::iso;
 pub const QUEUE_MAX: usize = 1000;
 /// A snapshot or events frame stays under this many bytes of events.
 pub const CHUNK_BYTES: usize = 1 << 20;
+/// The events a new subscription gets (9.7b): the newest this many, not the whole ring;
+/// older turns come back through `history`.
+pub const FIRST_PAGE: usize = 2_000;
 /// A follower nobody subscribes to is closed after this long.
 pub const IDLE_CLOSE: Duration = Duration::from_secs(30);
 /// The status is sent on change and at least this often.
@@ -1292,14 +1295,19 @@ fn greeting(f: &Follower, sub: &str, history: &HistorySpec, switched: bool) -> V
         meta,
         switched,
     }];
-    let all: Vec<Event> = f.history().cloned().collect();
-    let events: &[Event] = match history {
-        HistorySpec::Named(n) if n == "tail" => &[],
-        HistorySpec::Count(n) => &all[all.len().saturating_sub(*n as usize)..],
-        _ => &all,
+    let kept = f.kept();
+    let wanted = match history {
+        HistorySpec::Named(n) if n == "tail" => 0,
+        HistorySpec::Count(n) => usize::try_from(*n).unwrap_or(usize::MAX),
+        _ => FIRST_PAGE,
     };
-    let tail_seq = all.last().map_or(0, |e| e.seq);
-    let parts = chunks(events);
+    let skip = kept.saturating_sub(wanted);
+    // only the page is cloned, never the whole ring
+    let events: Vec<Event> = f.history().skip(skip).cloned().collect();
+    let tail_seq = f.history().last().map_or(0, |e| e.seq);
+    // what was left out: the ring's older events and those it already dropped
+    let before = skip as u64 + f.dropped();
+    let parts = chunks(&events);
     let last = parts.len() - 1;
     for (i, events) in parts.into_iter().enumerate() {
         out.push(ServerFrame::Snapshot {
@@ -1307,6 +1315,7 @@ fn greeting(f: &Follower, sub: &str, history: &HistorySpec, switched: bool) -> V
             events,
             more: i < last,
             tail_seq,
+            before: (i == last).then_some(before),
         });
     }
     for slice in SLICES {

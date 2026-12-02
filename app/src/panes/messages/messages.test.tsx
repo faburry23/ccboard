@@ -99,3 +99,19 @@ test("full: a long prompt collapses to 12 lines; Enter expands it", () => {
   act(() => paneAction("expand", ""));
   expect(prompt()).toContain("line 20");
 });
+
+test("a first page that left older events out says so (9.7b)", () => {
+  const t = showPane("messages", FULL);
+  expect(document.body.textContent).not.toContain("older entries not shown");
+  act(() =>
+    t.push({
+      type: "snapshot",
+      sub: "main",
+      events: [],
+      more: false,
+      tail_seq: 45,
+      before: 120,
+    }),
+  );
+  expect(document.body.textContent).toContain("older entries not shown");
+});

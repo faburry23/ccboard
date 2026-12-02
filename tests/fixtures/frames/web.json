@@ -317,7 +317,8 @@
       }
     ],
     "more": false,
-    "tail_seq": 12
+    "tail_seq": 12,
+    "before": 0
   },
   {
     "type": "state",

@@ -186,6 +186,7 @@ fn every_server_frame() -> Vec<ServerFrame> {
             events: vec![event()],
             more: true,
             tail_seq: 3,
+            before: Some(300),
         },
         ServerFrame::Events {
             sub: sub(),

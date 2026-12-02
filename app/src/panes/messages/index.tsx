@@ -262,7 +262,10 @@ function Full(props: PaneProps) {
     if (props.following && history) setHistory(null);
   }, [props.following, history]);
   const keys = useUi((s) => s.keys);
-  const cut = live.length >= EVENTS_MAX && oldest > 1;
+  // older events than the board holds: dropped by its own ring, or left out of the
+  // server's first page (9.7b); [ and ] or a click in turns bring a turn back
+  const olderEvents = useBoard((s) => s.olderEvents);
+  const cut = (live.length >= EVENTS_MAX && oldest > 1) || olderEvents > 0;
   useEffect(() => {
     if (!sel || notes || sel.src !== "commands") return;
     const i = landing(withNotes, sel);

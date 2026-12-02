@@ -402,6 +402,10 @@ pub enum ServerFrame {
         more: bool,
         /// The newest event's seq so far.
         tail_seq: u64,
+        /// On the last chunk only: the events older than this first page that the server
+        /// still holds or can read again (9.7b); 0 when nothing was left out.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        before: Option<u64>,
     },
     /// New events.
     Events {

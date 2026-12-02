@@ -2089,6 +2089,12 @@ One line per decision the plan did not make: date, step, decision, why.
   config `cargo clippy --workspace`, `cargo test` and `make dev` would fail until a release
   `ccboard` had been built and copied. The app's own executable is `ccboard-app`, so the
   bundled `Contents/MacOS/ccboard` does not collide with it.
+- 2026-12-02 · 9.7b · `before` is an optional field, present on the last snapshot chunk
+  only (0 when nothing was left out), so older clients and the other chunks are unchanged;
+  the recorded frame fixtures gain `"before": 0`. Only the messages pane reads it: the
+  commands, diffs and other list panes list from slices, which are sent whole and are not
+  cut by the first page, so their "older entries" line stays the slices' own `dropped`;
+  the help sentence is under messages only.
 
 ## Appendix A — events
 
@@ -2152,7 +2158,7 @@ Server → client
 | `welcome` | `v: 1`, `server{version, pid, started}` | |
 | `session` | `sub`, `session{id, path, cwd, project, title, started}`, `meta`, `switched: bool` | after `switched: true` the board resets its panes |
 | `none` | `sub`, `project`, `recent: string[]` | no session yet |
-| `snapshot` | `sub`, `events[]`, `more: bool`, `tail_seq` | history in chunks |
+| `snapshot` | `sub`, `events[]`, `more: bool`, `tail_seq`, `before?` (last chunk: older events left out, 9.7b) | history in chunks: the newest 2,000 events |
 | `events` | `sub`, `events[]`, `replay: bool`, `history: bool` | |
 | `state` | `sub`, `slice`, `snapshot?`, `delta?` | derived state |
 | `status` | `sub`, `state`, `detail`, `since`, `doing` | on change and every 5 s |

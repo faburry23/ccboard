@@ -84,7 +84,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `welcome` | `v: 1`, `server{version, pid, started}` | |
 | `session` | `sub`, `session{id, path, cwd, project, title, started}`, `meta`, `switched: bool` | after `switched: true` the board resets its panes |
 | `none` | `sub`, `project`, `recent: string[]` | no session yet |
-| `snapshot` | `sub`, `events[]`, `more: bool`, `tail_seq` | history in chunks |
+| `snapshot` | `sub`, `events[]`, `more: bool`, `tail_seq`, `before?` | history in chunks: with `history: "all"` the newest 2,000 events (`FIRST_PAGE`, 9.7b); the last chunk's `before` counts the older events left out (0 when none), which `history` brings back turn by turn |
 | `events` | `sub`, `events[]`, `replay: bool`, `history: bool` | |
 | `state` | `sub`, `slice`, `snapshot?`, `delta?` | derived state |
 | `status` | `sub`, `state`, `detail`, `since`, `doing` | on change and every 5 s |

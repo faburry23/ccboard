@@ -46,6 +46,9 @@ export interface BoardState {
   tailSeq: number;
   /** Still receiving the history. */
   loading: boolean;
+  /** Events older than the first page that the server left out (9.7b): a turn among
+   * them comes back through history on demand. */
+  olderEvents: number;
   session: SessionInfo | null;
   meta: Record<string, unknown>;
   /** No session yet for the project (and recent folders that have one). */
@@ -125,6 +128,7 @@ export const initialState = (): BoardState => ({
   events: [],
   tailSeq: 0,
   loading: false,
+  olderEvents: 0,
   session: null,
   meta: {},
   none: null,

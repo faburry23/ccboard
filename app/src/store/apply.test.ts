@@ -121,11 +121,23 @@ describe("each frame type", () => {
       },
     ]);
     expect([s.events.length, s.loading, s.tailSeq]).toEqual([2, true, 2]);
+    expect(s.olderEvents).toBe(0);
     s = replay(
-      [{ type: "snapshot", sub: "main", events: [], more: false, tail_seq: 2 }],
+      [
+        {
+          type: "snapshot",
+          sub: "main",
+          events: [],
+          more: false,
+          tail_seq: 2,
+          before: 300,
+        },
+      ],
       s,
     );
     expect(s.loading).toBe(false);
+    // 9.7b: the last chunk says how many older events the first page left out
+    expect(s.olderEvents).toBe(300);
     const many = Array.from({ length: EVENTS_MAX + 10 }, (_, i) => ev(i + 3));
     s = replay(
       [

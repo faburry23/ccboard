@@ -1570,3 +1570,65 @@ fn the_archive_is_swept_with_the_retention_settings() {
     hub.set_recording(true);
     assert_eq!(hub.clean_now(), 1);
 }
+
+#[test]
+fn the_first_page_is_the_newest_events_and_says_how_many_came_before() {
+    // 9.7b: a subscription gets the newest FIRST_PAGE events, not the whole ring; the last
+    // snapshot chunk says how many older ones were left out; history still answers
+    use ccboard_core::protocol::hub::FIRST_PAGE;
+    let prompt =
+        |text: String| json!({"type": "user", "message": {"role": "user", "content": text}});
+    let write = |s: &Setup, n: usize| {
+        let data: String = (0..n)
+            .map(|i| format!("{}\n", prompt(format!("p{i}"))))
+            .collect();
+        std::fs::write(s.logs().join("long.jsonl"), data).unwrap();
+    };
+    let snapshots = |frames: &[Value]| -> Vec<Value> {
+        frames
+            .iter()
+            .filter(|f| f["type"] == "snapshot")
+            .cloned()
+            .collect()
+    };
+    let s = setup();
+    write(&s, FIRST_PAGE + 300);
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    let frames = drain(&rx);
+    let chunks = snapshots(&frames);
+    let events: Vec<&Value> = chunks
+        .iter()
+        .flat_map(|f| f["events"].as_array().unwrap())
+        .collect();
+    assert_eq!(events.len(), FIRST_PAGE);
+    assert_eq!(events[0]["text"], "p300", "the newest, from the 301st on");
+    assert_eq!(
+        events.last().unwrap()["text"],
+        format!("p{}", FIRST_PAGE + 299)
+    );
+    let (last, rest) = chunks.split_last().unwrap();
+    assert_eq!(last["before"], 300);
+    assert!(rest.iter().all(|f| f.get("before").is_none()), "only the last chunk");
+    // turn 1 is not on the page and still comes back
+    hub.receive(
+        id,
+        &json!({"type": "history", "sub": "main", "turn": 1}).to_string(),
+    );
+    let frames = drain(&rx);
+    assert_eq!(frames[0]["events"][0]["text"], "p0");
+    // a short log: everything, before 0
+    let s = setup();
+    write(&s, 50);
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    let chunks = snapshots(&drain(&rx));
+    let n: usize = chunks
+        .iter()
+        .map(|f| f["events"].as_array().unwrap().len())
+        .sum();
+    assert_eq!(n, 50);
+    assert_eq!(chunks.last().unwrap()["before"], 0);
+}

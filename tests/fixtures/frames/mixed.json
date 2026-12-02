@@ -749,7 +749,8 @@
       }
     ],
     "more": false,
-    "tail_seq": 45
+    "tail_seq": 45,
+    "before": 0
   },
   {
     "type": "state",

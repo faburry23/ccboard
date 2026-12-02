@@ -56,6 +56,8 @@ export type ServerFrame =
       events: BoardEvent[];
       more: boolean;
       tail_seq: number;
+      /** On the last chunk: older events left out of this first page (9.7b). */
+      before?: number;
     }
   | {
       type: "events";

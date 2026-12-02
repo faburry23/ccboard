@@ -41,6 +41,7 @@ export function applyFrame(
           file: null,
           events: [],
           tailSeq: 0,
+          olderEvents: 0,
           loading: true,
           selection: null,
           taskOutput: {},
@@ -55,6 +56,7 @@ export function applyFrame(
         loading: true,
         events: [],
         tailSeq: 0,
+        olderEvents: 0,
       };
     case "none":
       return {
@@ -71,6 +73,8 @@ export function applyFrame(
         ...touched,
         events: withEvents(s.events, f.events),
         tailSeq: Math.max(f.tail_seq, tail(f.events, s.tailSeq)),
+        // the last chunk says how many older events the first page left out (9.7b)
+        olderEvents: f.before ?? s.olderEvents,
         loading: f.more,
       };
     case "events":

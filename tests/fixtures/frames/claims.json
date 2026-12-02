@@ -234,7 +234,8 @@
       }
     ],
     "more": false,
-    "tail_seq": 6
+    "tail_seq": 6,
+    "before": 0
   },
   {
     "type": "state",
