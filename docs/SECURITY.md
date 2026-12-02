@@ -11,6 +11,9 @@ prints the same list with the real paths on your machine and the port in use.
 | `~/.claude/projects/<project>/<session-id>.jsonl` | the session log Claude Code writes |
 | `~/.claude/projects/<project>/<session-id>/tool-results/*.txt` | large tool outputs Claude Code spilled to disk |
 | `~/.claude/sessions/<pid>.json` | whether a Claude Code process is live and what it is doing |
+| `<app dir>/sessions/<session-id>.json` | the hook's pointer files, about once a second: which log belongs to which session; then the log each one names, wherever the hook was told it is |
+| `<app dir>/wake` | only its modification time: the hook touched it, so read the live status now |
+| `<app dir>/debug-log.on` | at every start: only whether it exists |
 | `~/.claude/settings.json` | the desktop app, at start and when you click its Help → … hook item: only whether ccboard's hook is registered, and where (`ccboard init` reads it before adding the hook) |
 | `<app dir>/panes/<id>/` | your installed panes' files, served to the board under a strict Content-Security-Policy (step 8.1) |
 | a settings file you name | only `ccboard config import <file>` or the settings screen's Import…: the file you pick, nothing else (`config export` writes only the file you name) |
@@ -27,7 +30,7 @@ If `CLAUDE_CONFIG_DIR` is set, ccboard reads under that folder instead of `~/.cl
 | `~/.claude/settings.json` | only when you say yes to the app's Help → Install hook… (or Update hook…, Remove hook…) or run `ccboard init` and answer `y` | the hook registration (added, moved to this app, or taken out; your own hooks stay) |
 | `<app dir>/ccboard.sqlite` | while the app or `ccboard serve` runs | your settings, layouts, notes and bookmarks; and, while recording is on, the index used for search and statistics |
 | `<app dir>/archive/<session-id>.jsonl` and `<app dir>/archive/<session-id>/tool-results/` | while recording is on | copies of the session logs |
-| `<app dir>/sessions/<session-id>.json` | when the hook runs | which log belongs to the live session |
+| `<app dir>/sessions/<session-id>.json` | when the hook runs; the app removes one whose log is gone once it is a day old | which log belongs to the live session |
 | `<app dir>/wake` | when the hook runs | touched so the board refreshes at once |
 | `<app dir>/debug.log` | only when `CCBOARD_DEBUG=1`, or Help → Debug log is ticked | debug messages: ids, paths, counts and errors, never session content |
 | `<app dir>/debug-log.on` | when you tick the app's Help → Debug log (removed when you untick it) | turns the debug log on at the next start |
