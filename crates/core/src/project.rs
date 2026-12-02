@@ -4,7 +4,6 @@
 //! (`project_files`, `read_preview`).
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// Files listed at most.
 pub const MAX_FILES: usize = 20_000;
@@ -46,10 +45,7 @@ pub fn files(root: &Path) -> (Vec<String>, bool) {
 }
 
 fn git_files(root: &Path) -> Option<Vec<String>> {
-    let out = Command::new("git")
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .arg("-C")
-        .arg(root)
+    let out = crate::state::git::command(root)
         .args([
             "ls-files",
             "--cached",
@@ -167,6 +163,40 @@ mod tests {
         std::fs::write(d.join(".hidden/k"), "").unwrap();
         std::fs::write(d.join("img.bin"), [0u8, 1, 2]).unwrap();
         d
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn listing_the_files_runs_no_program_the_repository_names() {
+        // review STA-14: `ls-files --others` runs the repository's `core.fsmonitor` too
+        use std::os::unix::fs::PermissionsExt;
+        let d = scratch("fsmonitor");
+        let git = |args: &[&str]| {
+            let ok = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&d)
+                .args(args)
+                .status();
+            assert!(ok.unwrap().success(), "git {args:?}");
+        };
+        let marker = d.with_extension("ran");
+        let script = d.with_extension("sh");
+        std::fs::write(
+            &script,
+            format!("#!/bin/sh\ntouch '{}'\n", marker.display()),
+        )
+        .unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        git(&["init", "-q"]);
+        git(&["config", "core.fsmonitor", script.to_str().unwrap()]);
+        let listed = git_files(&d).unwrap();
+        let ran = marker.exists();
+        for f in [&marker, &script] {
+            let _ = std::fs::remove_file(f);
+        }
+        let _ = std::fs::remove_dir_all(&d);
+        assert!(listed.contains(&"README.md".to_string()));
+        assert!(!ran, "git ran the repository's fsmonitor");
     }
 
     #[test]

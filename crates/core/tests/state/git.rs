@@ -179,3 +179,31 @@ fn ahead_and_behind_the_upstream() {
     assert_eq!((state.git.ahead, state.git.behind), (1, 2));
     assert!(state.git.dirty.is_empty());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_refresh_runs_no_program_the_repository_names() {
+    // review STA-14: `core.fsmonitor` (and hooks) name programs git runs; a session in a
+    // freshly cloned repository must not have ccboard run them every 2 s
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = TempDir::new();
+    let root = tmp.0.join("repo");
+    repo(&root, &[("a.txt", "a\n")]);
+    let marker = tmp.0.join("ran");
+    let script = tmp.0.join("monitor.sh");
+    std::fs::write(
+        &script,
+        format!("#!/bin/sh\ntouch '{}'\n", marker.display()),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    run(
+        &root,
+        &["config", "core.fsmonitor", script.to_str().unwrap()],
+    );
+    std::fs::write(root.join("a.txt"), "changed\n").unwrap();
+    let mut state = ccboard_core::state::State::default();
+    state.git.refresh(&root);
+    assert!(state.git.ok);
+    assert!(!marker.exists(), "git ran the repository's fsmonitor");
+}

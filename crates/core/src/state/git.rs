@@ -68,16 +68,26 @@ pub struct Git {
     pub since: Option<String>,
 }
 
-fn git(root: &Path, args: &[&str]) -> Option<String> {
+/// A git command in `root` that writes nothing and runs nothing the repository names.
+pub(crate) fn command(root: &Path) -> Command {
+    let mut git = Command::new("git");
     // `git status` may refresh and rewrite the index (taking index.lock) unless told not
     // to: that is a write, and it can make a git command Claude runs at the same moment fail
-    let out = Command::new("git")
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .arg("-C")
-        .arg(root)
-        .args(args)
-        .output()
-        .ok()?;
+    git.env("GIT_OPTIONAL_LOCKS", "0");
+    // and the repository's config may name programs git runs (`core.fsmonitor`, hooks):
+    // a session may be in a freshly cloned repository, so none of them run (review STA-14)
+    git.args([
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+    ]);
+    git.arg("-C").arg(root);
+    git
+}
+
+fn git(root: &Path, args: &[&str]) -> Option<String> {
+    let out = command(root).args(args).output().ok()?;
     out.status
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())

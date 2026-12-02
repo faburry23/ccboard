@@ -80,7 +80,9 @@ written.
 - The core library contains no network code. CI fails if it ever depends on an HTTP or
   WebSocket library.
 - Git commands are read-only: `status`, `log`, `diff`, `rev-parse`, `branch`, `show`,
-  `ls-files`, run so that git does not refresh its index.
+  `ls-files`, run so that git does not refresh its index, and with `core.fsmonitor` and
+  `core.hooksPath` turned off, so a repository's own config never makes ccboard run a
+  program it names.
 - Notifications and webhooks carry the state (for example "needs approval") and the pane
   name, never the content of the session.
 - Exports redact secrets by default.
