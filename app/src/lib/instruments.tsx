@@ -71,13 +71,16 @@ export function Gauge({ share, mark }: { share: number; mark?: number }) {
   );
 }
 
-/** A sparkline of `values`, oldest first; the newest point is marked. */
+/** A sparkline of `values`, oldest first; the newest point is marked. `height` (CSS px)
+ * lets a pane make it as tall as it has room for (9.8b). */
 export function Sparkline({
   values,
   label,
+  height,
 }: {
   values: number[];
   label: string;
+  height?: number;
 }) {
   const ref = useCanvas(
     (ctx, w, h, el) => {
@@ -100,9 +103,15 @@ export function Sparkline({
         3,
       );
     },
-    [values.join(",")],
+    [values.join(","), height],
   );
   return (
-    <canvas ref={ref} className="sparkline" role="img" aria-label={label} />
+    <canvas
+      ref={ref}
+      className="sparkline"
+      role="img"
+      aria-label={label}
+      style={height != null ? { height } : undefined}
+    />
   );
 }

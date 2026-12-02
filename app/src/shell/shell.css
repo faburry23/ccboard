@@ -511,11 +511,11 @@
 .tests-head {
   margin-bottom: 4px;
 }
+/* gauges and sparklines fill the pane (9.8b); a pane may set a sparkline's height */
 .gauge,
 .sparkline {
   display: block;
   width: 100%;
-  max-width: 360px;
 }
 .gauge {
   height: 10px;
@@ -681,7 +681,8 @@ a {
 }
 .sys-cores {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  /* as many columns as fit 120 px each (9.8b) */
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 4px;
 }
 .notes-editor {

@@ -76,8 +76,12 @@ function Tile() {
   );
 }
 
+/** A sparkline's height in a pane of this size: an eighth of it, 28 to 160 px (9.8b). */
+export const sparkHeight = (size: { h: number }) =>
+  Math.round(Math.min(160, Math.max(28, size.h / 8)));
+
 function Full(props: PaneProps) {
-  void props;
+  const height = sparkHeight(props.size);
   const s = useSample();
   const history = useBoard((st) => st.systemHistory as unknown as Sample[]);
   if (!s) return <div className="dim">waiting for the first sample…</div>;
@@ -109,13 +113,18 @@ function Full(props: PaneProps) {
       </div>
       <div className="sys-row">
         <span className="sys-label">CPU</span>
-        <Sparkline values={history.map(cpu)} label="CPU over time" />
+        <Sparkline
+          values={history.map(cpu)}
+          label="CPU over time"
+          height={height}
+        />
       </div>
       <div className="sys-row">
         <span className="sys-label">memory</span>
         <Sparkline
           values={history.map((h) => share(h.mem) * 100)}
           label="memory over time"
+          height={height}
         />
       </div>
       <div className="sys-row">
@@ -123,6 +132,7 @@ function Full(props: PaneProps) {
         <Sparkline
           values={history.map(claudeCpu)}
           label="Claude's CPU over time"
+          height={height}
         />
       </div>
     </div>

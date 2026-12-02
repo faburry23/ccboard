@@ -93,3 +93,19 @@ test("samples are asked for only while a system pane is on screen", () => {
     "system_off",
   ]);
 });
+
+test("full: the sparklines grow with the pane (9.8b)", () => {
+  const heights = (size: { w: number; h: number }) => {
+    const t = showPane("system", size);
+    act(() => t.push(sample(2)));
+    const out = Array.from(
+      document.querySelectorAll<HTMLCanvasElement>(".system-full .sparkline"),
+    ).map((c) => c.style.height);
+    reset();
+    return out;
+  };
+  const normal = heights(FULL);
+  const big = heights({ w: 1600, h: 1000 });
+  expect(normal).toEqual(["88px", "88px", "88px"]); // 700 / 8
+  expect(big).toEqual(["125px", "125px", "125px"]); // 1000 / 8
+});
