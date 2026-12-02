@@ -137,6 +137,23 @@ fn index_and_search_by_kind() {
 }
 
 #[test]
+fn an_invalid_regex_is_searched_as_the_words_typed() {
+    // review 2026-12-02: "C++" is not a regex; the search found nothing and said nothing
+    let s = store();
+    s.add_text(
+        "cpp-session",
+        "{\"type\": \"user\", \"timestamp\": \"2026-11-24T10:00:00.000Z\", \"message\": {\"role\": \"user\", \"content\": \"port the parser to C++ please\"}}\n",
+    );
+    index::ensure(&s.conn, &s.archive).unwrap();
+    let hits = search(&s.conn, "C++", &kinds(&["prompts"])).unwrap();
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert!(hits[0].line.contains("C++"));
+    let valid = search(&s.conn, r"to C\+\+", &kinds(&["prompts"])).unwrap();
+    assert_eq!(valid.len(), 1, "a valid regex still is one: {valid:?}");
+    assert!(search(&s.conn, "C++ rust", &kinds(&["prompts"])).unwrap().is_empty());
+}
+
+#[test]
 fn an_empty_query_with_a_kind_lists_the_newest() {
     // phase 9.3a: the prompt library is the prompts kind with no query; no FTS, newest
     // session first, then its latest line
