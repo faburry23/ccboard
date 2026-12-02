@@ -75,6 +75,11 @@
   sparklines fill (8bb124e), 9.8c priorities and "…" (9749bd8). Owner: cost smallest and
   zoomed, system zoomed, no pane spills on the iPad screen.
 
+- [ ] Deferred by the owner, written up 2026-12-02 (PLAN 9.10 to 9.12; build only when the
+  owner schedules them): 9.10 budget alerts (daily and weekly USD limits, one notice each,
+  the spend in Settings), 9.11 compaction warning (one notice at 85 % of the context),
+  9.12 turn-cost outliers (a mark in turns, recap and cost).
+
 ## Report of the unattended run (2026-11-30 afternoon)
 
 Every box in review.md section B and in PLAN phase 9 is ticked; nothing is blocked.
