@@ -27,8 +27,16 @@ fmt:
 
 # The .app only: the .dmg is the release's job (4.4, release.yml), and hdiutil fails to
 # unmount its image on macOS 27 ("Resource busy") after the .app is already built.
+# The `ccboard` command rides inside it for the hook (9.6b): Tauri wants the target triple
+# in the sidecar's file name and drops it when bundling (Contents/MacOS/ccboard). The
+# sidecar is named in tauri.sidecar.json, merged here only, so `cargo clippy` and `make
+# dev` never need the file.
+SIDECAR = app/src-tauri/binaries/ccboard-$(shell rustc -vV | sed -n 's/host: //p')
 build:
-	pnpm -C app tauri build --bundles app
+	cargo build --release -p ccboard
+	mkdir -p app/src-tauri/binaries
+	cp target/release/ccboard $(SIDECAR)
+	pnpm -C app tauri build --bundles app --config src-tauri/tauri.sidecar.json
 
 # PLAN section 15. Example: make measure MEASURE_ARGS="--find --seconds 600"
 # The eight-hour run (4.5): make measure MEASURE_ARGS="--find --seconds 28800 --interval 30 --log measure.csv"

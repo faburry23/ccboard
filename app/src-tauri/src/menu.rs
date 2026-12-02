@@ -5,7 +5,7 @@
 //! database and stay in the pane menu (the menu is built once, at start). On Windows and
 //! Linux Tauri draws the same menu inside the window.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tauri::menu::{AboutMetadata, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Runtime};
@@ -181,6 +181,24 @@ fn act<R: Runtime>(app: &AppHandle<R>, id: &str) {
     }
 }
 
+/// The `ccboard` command bundled next to the app's own executable (9.6b): Tauri puts an
+/// `externalBin` in `Contents/MacOS` without its target triple.
+pub fn hook_program(exe: &Path) -> PathBuf {
+    let name = if cfg!(windows) {
+        "ccboard.exe"
+    } else {
+        "ccboard"
+    };
+    exe.parent().unwrap_or(Path::new(".")).join(name)
+}
+
+/// The command the hook runs from this app: `<the app's folder>/ccboard hook`, quoted
+/// when the path has a space.
+pub fn hook_command() -> String {
+    let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("ccboard-app"));
+    ccboard_core::hook_setup::command_for(&hook_program(&exe).to_string_lossy())
+}
+
 fn open<R: Runtime>(app: &AppHandle<R>, path: &Path) {
     if let Err(e) = app.opener().open_path(path.to_string_lossy(), None::<&str>) {
         tracing::warn!(error = %e, "menu: opening a path failed");
@@ -215,5 +233,26 @@ mod tests {
                 "{hash} is not in the menu"
             );
         }
+    }
+
+    #[test]
+    fn the_hook_runs_the_command_next_to_the_app() {
+        let exe = Path::new("/Applications/ccboard.app/Contents/MacOS/ccboard-app");
+        assert_eq!(
+            hook_program(exe),
+            Path::new("/Applications/ccboard.app/Contents/MacOS/ccboard")
+        );
+        let spaced = Path::new("/Users/me/My Apps/ccboard.app/Contents/MacOS/ccboard-app");
+        assert_eq!(
+            ccboard_core::hook_setup::command_for(&hook_program(spaced).to_string_lossy()),
+            "\"/Users/me/My Apps/ccboard.app/Contents/MacOS/ccboard\" hook"
+        );
+        // this test binary's own folder, as the app's would be
+        let me = std::env::current_exe().unwrap();
+        let folder = me.parent().unwrap().to_string_lossy().into_owned();
+        let command = hook_command();
+        assert!(command.trim_start_matches('"').starts_with(&folder), "{command}");
+        assert!(command.ends_with("ccboard hook") || command.ends_with("ccboard\" hook"));
+        assert!(ccboard_core::hook_setup::parse(&command).is_some(), "{command}");
     }
 }

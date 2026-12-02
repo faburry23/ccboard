@@ -2083,6 +2083,12 @@ One line per decision the plan did not make: date, step, decision, why.
   --carry-over` **and** the program's file name is `ccboard` (or `ccboard.exe`), so Remove
   never takes out someone else's `… hook` command; `command_for(program)` builds the
   quoted command for `init` and the app alike. `Hook.command` holds the program's path.
+- 2026-12-02 · 9.6b · The sidecar is named in `app/src-tauri/tauri.sidecar.json`, merged
+  by `make build` (`tauri build --config`) instead of in `tauri.conf.json`: `tauri-build`
+  checks that every `externalBin` file exists on every compile, so with it in the main
+  config `cargo clippy --workspace`, `cargo test` and `make dev` would fail until a release
+  `ccboard` had been built and copied. The app's own executable is `ccboard-app`, so the
+  bundled `Contents/MacOS/ccboard` does not collide with it.
 
 ## Appendix A — events
 

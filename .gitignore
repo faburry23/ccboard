@@ -5,6 +5,7 @@ node_modules/
 app/dist/
 app/src-tauri/gen/
 app/src-tauri/target/
+app/src-tauri/binaries/
 sdk/*/dist/
 # Test and tool output
 *.sqlite
