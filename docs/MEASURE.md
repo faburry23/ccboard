@@ -13,6 +13,7 @@ Measured on the owner's Mac (Apple silicon), averaged over 60 s unless stated.
 | Desktop app, `twelve` layout, Claude idle | under 0.5 % CPU, under 150 MB RSS (all of the app's processes) |
 | Desktop app, Claude working | under 5 % CPU |
 | Replay of a 220 MB / 30k-line log | first frame under 3 s, complete under 5 s |
+| First subscription to a 200 MB session (server) | under 150 MB peak RSS above idle; first `snapshot` under 2 s (step 9.7) |
 | Launch to first frame | under 0.5 s warm, 1.5 s cold |
 | Eight-hour run | RSS growth under 20 % |
 | Installer size, macOS | under 20 MB |
@@ -101,3 +102,12 @@ turn 1; `ccboard measure <pid> --seconds 12` over the same time.
 The peak is the catch-up: 20,000 kept events of 11 KB each, plus their frames on the way
 out. It falls back once the board has them. Not a budget row today (section 15 has none for
 a first subscription to a huge log), but the owner should know it.
+
+### 9.7 · first subscription after the lighter first page · not measured yet
+
+`make bench` now runs `a_first_subscription_to_a_220_mb_log_stays_small`: a hub on the
+replay test's 228 MB log, one subscriber, the test process's RSS before, with the frames
+queued and after draining. Its numbers, and Activity Monitor's peak for `ccboard-app` while
+the board opens the longest archived session (Sessions → replay at 0), go here. They were
+not taken when 9.7 was built (2026-12-02): the eight-hour run (4.5) was on the machine and
+the owner asked for no tests until it ended. Compare with the B.14 row above (701 MB peak).

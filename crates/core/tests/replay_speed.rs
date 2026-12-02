@@ -163,3 +163,78 @@ fn history_of_turn_1_of_a_220_mb_log_in_under_200_ms() {
     assert_eq!(turn.events.len(), 3);
     assert!(took.as_millis() < 200, "{took:?}");
 }
+
+/// This process's resident memory, in bytes.
+fn rss() -> u64 {
+    use sysinfo::{Pid, ProcessesToUpdate, System};
+    let pid = Pid::from_u32(std::process::id());
+    let mut system = System::new();
+    system.refresh_processes(ProcessesToUpdate::Some(&[pid]), true);
+    system.process(pid).map_or(0, |p| p.memory())
+}
+
+#[test]
+#[ignore]
+fn a_first_subscription_to_a_220_mb_log_stays_small() {
+    // 9.7c: a hub greeting one subscriber on the generated log sends the newest
+    // FIRST_PAGE events, not 20,000 of 11 KB: the process grows by under 150 MB (it peaked
+    // at 701 MB before, docs/MEASURE.md, review B.14)
+    use std::sync::Arc;
+
+    use ccboard_core::protocol::hub::{FIRST_PAGE, Hub, HubConfig};
+    use ccboard_core::shell::NoopShell;
+    let tmp = TempDir::new();
+    let path = tmp.join("big.jsonl");
+    let (bytes, _) = write_log(&path, 10_000, 11_000);
+    let dirs = Dirs {
+        claude: tmp.join("claude"),
+        app: tmp.join("app"),
+    };
+    let session = std::fs::canonicalize(&path).unwrap();
+    let before = rss();
+    let start = Instant::now();
+    let hub = Hub::new(HubConfig {
+        dirs,
+        project: tmp.join("project"),
+        record: false,
+        shell: Arc::new(NoopShell),
+    });
+    let (id, rx) = hub.connect();
+    hub.receive(
+        id,
+        &json!({"type": "subscribe", "sub": "main", "session": session, "history": "all"})
+            .to_string(),
+    );
+    hub.tick();
+    let greeted = start.elapsed();
+    // the frames wait in the queue now: the most this greeting holds at once
+    let queued = rss();
+    let (mut snapshot_events, mut frame_bytes, mut before_field) = (0, 0, None);
+    while let Ok(text) = rx.try_recv() {
+        frame_bytes += text.len();
+        let frame: Value = serde_json::from_str(&text).unwrap();
+        if frame["type"] == "snapshot" {
+            snapshot_events += frame["events"].as_array().unwrap().len();
+            if frame.get("before").is_some() {
+                before_field = frame["before"].as_u64();
+            }
+        }
+    }
+    let after = rss();
+    let peak = queued.max(after);
+    let growth = peak.saturating_sub(before);
+    println!(
+        "{:.0} MB log: greeted in {:.2} s; {snapshot_events} events, {:.1} MB of frames; \
+         RSS {:.0} MB before, {:.0} MB queued, {:.0} MB drained: +{:.0} MB",
+        bytes as f64 / 1e6,
+        greeted.as_secs_f64(),
+        frame_bytes as f64 / 1e6,
+        before as f64 / 1e6,
+        queued as f64 / 1e6,
+        after as f64 / 1e6,
+        growth as f64 / 1e6,
+    );
+    assert_eq!(snapshot_events, FIRST_PAGE);
+    assert!(before_field.unwrap_or(0) > 0, "older events left out");
+    assert!(growth < 150_000_000, "grew {growth} bytes");
+}
