@@ -373,3 +373,51 @@ fn a_turn_is_read_again_from_where_it_starts() {
     drain(&mut tail);
     assert_eq!(tail.reread_turn(2).events, f.reread_turn(2).events);
 }
+
+#[test]
+fn the_history_is_bounded_by_bytes_too() {
+    // 9.7a: long outputs made 20,000 kept events hundreds of MB; at most 24 MB are kept,
+    // the newest, and a dropped turn still comes back from the log
+    use ccboard_core::follow::follower::{HISTORY_MAX, HISTORY_MAX_BYTES};
+    let s = setup();
+    let path = s.tmp.join("big.jsonl");
+    let filler = "x".repeat(20 * 1024);
+    let prompts = 1_600; // 1,600 events of 20 KB: about 32 MB
+    let data: String = (0..prompts)
+        .map(|i| {
+            let text = format!("p{i} {filler}");
+            format!(
+                "{}\n",
+                json!({"type": "user", "message": {"role": "user", "content": text}})
+            )
+        })
+        .collect();
+    std::fs::write(&path, data).unwrap();
+    let mut f = Follower::new(session_at(path.clone()), &s.dirs, Options::default());
+    drain(&mut f);
+    let kept: Vec<Event> = f.history().cloned().collect();
+    let bytes: usize = kept
+        .iter()
+        .map(|e| serde_json::to_string(e).unwrap().len())
+        .sum();
+    assert!(bytes <= HISTORY_MAX_BYTES, "{bytes} bytes kept");
+    assert_eq!(bytes, f.kept_bytes());
+    assert!(kept.len() < prompts && kept.len() < HISTORY_MAX);
+    assert!(kept.len() > prompts / 2, "{} kept", kept.len());
+    assert_eq!(f.kept(), kept.len());
+    assert_eq!(f.dropped() as usize, prompts - kept.len());
+    // the newest ones
+    let all = direct(&path);
+    assert_eq!(kept.last(), all.last());
+    assert_eq!(kept, all[all.len() - kept.len()..].to_vec());
+    // turn 1 is gone from the history and comes back from the log
+    assert!(f.events_of_turn(1, None).is_none());
+    let first = f.reread_turn(1);
+    assert_eq!(first.events.len(), 1);
+    assert_eq!(first.events, all[..1].to_vec());
+    // a small session keeps every event
+    let mut small = Follower::new(s.session("mixed.jsonl"), &s.dirs, Options::default());
+    drain(&mut small);
+    assert_eq!(small.dropped(), 0);
+    assert_eq!(small.kept(), direct(&s.tmp.join("mixed.jsonl")).len());
+}

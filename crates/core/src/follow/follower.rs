@@ -17,6 +17,9 @@ use crate::watch::Watchers;
 
 /// Events kept for jumps into old turns; older ones are dropped.
 pub const HISTORY_MAX: usize = 20_000;
+/// The most bytes of events kept, as JSON (9.7a): with long outputs the count alone kept
+/// hundreds of MB. Whichever limit is passed first drops the oldest events.
+pub const HISTORY_MAX_BYTES: usize = 24 << 20;
 /// The most bytes one poll reads.
 pub const MAX_READ_PER_POLL: u64 = 64 * 1024 * 1024;
 /// The shortest time between two reads of Claude's live status (unless woken).
@@ -60,6 +63,12 @@ pub struct Follower {
     replaying: bool,
     answered: bool,
     history: VecDeque<Event>,
+    /// Each kept event's size as JSON, measured once when it is remembered.
+    sizes: VecDeque<usize>,
+    /// The sum of `sizes`.
+    bytes: usize,
+    /// Events dropped from the front since the log was first read.
+    dropped: u64,
     state: State,
     watchers: Watchers,
     announced: HashSet<String>,
@@ -113,6 +122,9 @@ impl Follower {
             replaying: true,
             answered: false,
             history: VecDeque::new(),
+            sizes: VecDeque::new(),
+            bytes: 0,
+            dropped: 0,
             state: State::default(),
             watchers: Watchers::with_rules(&dirs.app),
             announced: HashSet::new(),
@@ -309,6 +321,9 @@ impl Follower {
         self.adapter = ClaudeAdapter::new();
         self.turn_starts.clear();
         self.history.clear();
+        self.sizes.clear();
+        self.bytes = 0;
+        self.dropped = 0;
         self.state = State::default();
         let rules = self.watchers.risk.rules.take();
         self.watchers = Watchers::default();
@@ -329,9 +344,20 @@ impl Follower {
                 _ => {}
             }
         }
-        self.history.extend(events.iter().cloned());
-        let extra = self.history.len().saturating_sub(HISTORY_MAX);
-        self.history.drain(..extra);
+        for event in events {
+            let size = json_size(event);
+            self.history.push_back(event.clone());
+            self.sizes.push_back(size);
+            self.bytes += size;
+        }
+        // the oldest go while either limit is passed (one event, however big, stays)
+        while self.history.len() > HISTORY_MAX
+            || (self.bytes > HISTORY_MAX_BYTES && self.history.len() > 1)
+        {
+            self.history.pop_front();
+            self.bytes -= self.sizes.pop_front().unwrap_or(0);
+            self.dropped += 1;
+        }
     }
 
     /// The live status, when it is due (or the wake file was touched) and changed.
@@ -424,9 +450,25 @@ impl Follower {
         self.replaying
     }
 
-    /// Every event kept (the newest [`HISTORY_MAX`]).
+    /// Every event kept (the newest [`HISTORY_MAX`], at most [`HISTORY_MAX_BYTES`]).
     pub fn history(&self) -> impl Iterator<Item = &Event> {
         self.history.iter()
+    }
+
+    /// How many events are kept now.
+    pub fn kept(&self) -> usize {
+        self.history.len()
+    }
+
+    /// The bytes the kept events take as JSON.
+    pub fn kept_bytes(&self) -> usize {
+        self.bytes
+    }
+
+    /// Events dropped from the front of the history since the log was first read (an
+    /// older turn still comes back through [`Follower::reread_turn`]).
+    pub fn dropped(&self) -> u64 {
+        self.dropped
     }
 
     /// The kept events from the start of `turn` on (at most `limit`), or `None` when
@@ -439,6 +481,23 @@ impl Follower {
         let rest = self.history.iter().skip(start).cloned();
         Some(rest.take(limit.unwrap_or(usize::MAX)).collect())
     }
+}
+
+/// An event's size as JSON, counted without building the string.
+fn json_size(event: &Event) -> usize {
+    struct Count(usize);
+    impl std::io::Write for Count {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0 += buf.len();
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    let _ = serde_json::to_writer(&mut count, event);
+    count.0
 }
 
 /// When a file last changed, in ms since 1970.
