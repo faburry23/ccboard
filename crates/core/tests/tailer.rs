@@ -104,6 +104,22 @@ fn large_file_is_read_in_chunks() {
 }
 
 #[test]
+fn a_log_that_vanishes_mid_read_leaves_nothing_more() {
+    // review 2026-12-02: the follower reads on while `more` is set; a log removed between
+    // two chunks (its folder deleted during a replay) must not keep it reading forever
+    let dir = TempDir::new();
+    let p = dir.join("s.jsonl");
+    let lines: Vec<Vec<u8>> = (0..20).map(|i| format!("line{i}\n").into_bytes()).collect();
+    append(&p, &lines.concat());
+    let mut t = Tailer::with_chunk(&p, 0, 10);
+    t.poll();
+    assert!(t.more, "more chunks to read");
+    std::fs::remove_file(&p).unwrap();
+    assert!(t.poll().is_empty());
+    assert!(!t.more, "nothing more while the file is gone");
+}
+
+#[test]
 fn end_offset_is_after_the_last_complete_line() {
     let dir = TempDir::new();
     let p = dir.join("s.jsonl");

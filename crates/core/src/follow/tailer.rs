@@ -179,6 +179,9 @@ impl Tailer {
         }
         self.reset = false;
         let Ok(meta) = std::fs::metadata(&self.path) else {
+            // gone or unreadable: nothing more until it is back (a caller that reads while
+            // `more` is set would never stop otherwise)
+            self.more = false;
             return Vec::new();
         };
         let id = file_id(&meta);
@@ -195,6 +198,7 @@ impl Tailer {
             return Vec::new();
         }
         let Ok(data) = self.read_at(read_pos) else {
+            self.more = false;
             return Vec::new();
         };
         self.more = read_pos + (data.len() as u64) < meta.len();
