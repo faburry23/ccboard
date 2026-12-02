@@ -31,6 +31,7 @@ build:
 	pnpm -C app tauri build --bundles app
 
 # PLAN section 15. Example: make measure MEASURE_ARGS="--find --seconds 600"
+# The eight-hour run (4.5): make measure MEASURE_ARGS="--find --seconds 28800 --interval 30 --log measure.csv"
 MEASURE_ARGS ?= --find --seconds 60
 measure:
 	cargo build --release -q -p ccboard

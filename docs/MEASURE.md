@@ -25,6 +25,11 @@ whose command line contains `ccboard`, plus `claude`, once per second, and print
 average and peak CPU and RSS per process. For the webview helper processes, also note
 Activity Monitor's numbers.
 
+The table ends with each process's first and last RSS and the growth between them; `--log
+FILE` appends one CSV line per sample (`seconds,pid,program,cpu_percent,rss_bytes`), for a
+curve. The eight-hour run (4.5):
+`make measure MEASURE_ARGS="--find --seconds 28800 --interval 30 --log measure.csv"`.
+
 Write each result below with the date, the commit, the machine, the layout, and what
 Claude was doing.
 

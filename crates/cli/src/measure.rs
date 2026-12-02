@@ -3,6 +3,7 @@
 //! Read-only: it only looks at processes.
 
 use std::collections::BTreeSet;
+use std::io::Write;
 use std::time::{Duration, Instant};
 
 use ccboard_core::paths::claude_dir;
@@ -21,6 +22,10 @@ pub struct Args {
     /// Seconds between samples.
     #[arg(long, default_value_t = 1.0)]
     interval: f64,
+    /// Also append every sample to this CSV file (seconds, pid, program, cpu %, rss bytes),
+    /// for a long run (PLAN 4.5: eight hours, one sample every 30 s).
+    #[arg(long, value_name = "FILE")]
+    log: Option<std::path::PathBuf>,
 }
 
 struct Track {
@@ -45,15 +50,41 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
         anyhow::bail!("no processes (give pids or --find)");
     }
     let mut tracks: Vec<Track> = pids.iter().map(|pid| track(&system, *pid)).collect();
-    let end = Instant::now() + Duration::from_secs_f64(args.seconds);
+    let started = Instant::now();
+    let end = started + Duration::from_secs_f64(args.seconds);
     let watched: Vec<Pid> = pids.iter().copied().collect();
+    let mut log = match &args.log {
+        Some(path) => {
+            let new = !path.exists();
+            let mut f = std::fs::OpenOptions::new()
+                .append(true)
+                .create(true)
+                .open(path)?;
+            if new {
+                writeln!(f, "seconds,pid,program,cpu_percent,rss_bytes")?;
+            }
+            Some(f)
+        }
+        None => None,
+    };
     while Instant::now() < end {
         std::thread::sleep(Duration::from_secs_f64(args.interval)); // the sampling interval
         system.refresh_processes_specifics(ProcessesToUpdate::Some(&watched), true, refresh);
+        let at = started.elapsed().as_secs_f64();
         for t in &mut tracks {
             if let Some(p) = system.process(t.pid) {
                 t.cpu.push(p.cpu_usage());
                 t.rss.push(p.memory());
+                if let Some(f) = log.as_mut() {
+                    let program = t.label.split(' ').next().unwrap_or("");
+                    writeln!(
+                        f,
+                        "{at:.0},{},{program},{:.1},{}",
+                        t.pid,
+                        p.cpu_usage(),
+                        p.memory()
+                    )?;
+                }
             }
         }
     }
@@ -133,21 +164,40 @@ fn avg_u(v: &[u64]) -> f64 {
 
 fn print_table(tracks: &[Track], args: &Args) {
     let rows: Vec<&Track> = tracks.iter().filter(|t| !t.cpu.is_empty()).collect();
+    // first and last RSS and the growth between them: PLAN 4.5 asks for under 20 % over
+    // eight hours
     println!(
-        "{:<34} {:>7} {:>9} {:>9} {:>11} {:>11}",
-        "process", "pid", "avg CPU%", "max CPU%", "avg RSS MB", "max RSS MB"
+        "{:<34} {:>7} {:>9} {:>9} {:>11} {:>11} {:>9} {:>9} {:>7}",
+        "process",
+        "pid",
+        "avg CPU%",
+        "max CPU%",
+        "avg RSS MB",
+        "max RSS MB",
+        "first MB",
+        "last MB",
+        "growth"
     );
     for t in &rows {
         let max_cpu = t.cpu.iter().copied().fold(0.0f32, f32::max);
         let max_rss = t.rss.iter().copied().max().unwrap_or(0);
+        let (first, last) = (t.rss[0] as f64, t.rss[t.rss.len() - 1] as f64);
+        let growth = if first > 0.0 {
+            format!("{:+.0}%", (last - first) / first * 100.0)
+        } else {
+            String::new()
+        };
         println!(
-            "{:<34} {:>7} {:>9.1} {:>9.1} {:>11.1} {:>11.1}",
+            "{:<34} {:>7} {:>9.1} {:>9.1} {:>11.1} {:>11.1} {:>9.1} {:>9.1} {:>7}",
             t.label.chars().take(34).collect::<String>(),
             t.pid,
             avg_f(&t.cpu),
             max_cpu,
             avg_u(&t.rss) / 1e6,
-            max_rss as f64 / 1e6
+            max_rss as f64 / 1e6,
+            first / 1e6,
+            last / 1e6,
+            growth
         );
     }
     let ours: Vec<&&Track> = rows

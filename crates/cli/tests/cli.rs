@@ -506,6 +506,29 @@ fn measure_samples_a_process() {
                 .args(["measure", &me, "--seconds", "0.3", "--interval", "0.1"]),
         );
     assert!(code == 0 && out.contains("avg CPU%"), "{out}");
+    assert!(
+        out.contains("growth"),
+        "first, last and growth for the eight-hour run"
+    );
+    // --log appends a CSV line per sample (PLAN 4.5)
+    let log = env.work().join("m.csv");
+    let (_, code) = stdout(env.cmd().args([
+        "measure",
+        &me,
+        "--seconds",
+        "0.3",
+        "--interval",
+        "0.1",
+        "--log",
+        log.to_str().unwrap(),
+    ]));
+    assert_eq!(code, 0);
+    let csv = std::fs::read_to_string(&log).unwrap();
+    assert!(
+        csv.starts_with("seconds,pid,program,cpu_percent,rss_bytes\n"),
+        "{csv}"
+    );
+    assert!(csv.lines().count() >= 3, "{csv}");
 }
 
 #[test]
