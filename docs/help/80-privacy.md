@@ -4,8 +4,9 @@
   Claude Code spilled to disk, your project's files only while the files pane is open, and
   a background task's last lines only while you look at it.
 - **It writes** only in its own data folder: a copy of each session (the archive), a
-  database, its settings and your panes. `ccboard init` adds the hook to Claude Code's
-  settings, after showing the change and asking.
+  database, its settings and your panes. Claude Code's `settings.json` only when you say
+  yes to Help → Install hook… (or Update, or Remove) or run `ccboard init`: the hook's
+  three entries, after showing the change and asking.
 - **It deletes** old archived sessions past the limits you set, never Claude Code's own
   logs.
 - **It listens** on `127.0.0.1` only, behind a random token, unless you add `--tailscale`.

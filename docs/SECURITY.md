@@ -11,6 +11,7 @@ prints the same list with the real paths on your machine and the port in use.
 | `~/.claude/projects/<project>/<session-id>.jsonl` | the session log Claude Code writes |
 | `~/.claude/projects/<project>/<session-id>/tool-results/*.txt` | large tool outputs Claude Code spilled to disk |
 | `~/.claude/sessions/<pid>.json` | whether a Claude Code process is live and what it is doing |
+| `~/.claude/settings.json` | the desktop app, at start and when you click its Help → … hook item: only whether ccboard's hook is registered, and where (`ccboard init` reads it before adding the hook) |
 | `<app dir>/panes/<id>/` | your installed panes' files, served to the board under a strict Content-Security-Policy (step 8.1) |
 | a settings file you name | only `ccboard config import <file>` or the settings screen's Import…: the file you pick, nothing else (`config export` writes only the file you name) |
 | `<app dir>/rules.toml` | your own risk rules (step 6.1), when the file exists; read again when it changes |
@@ -23,7 +24,7 @@ If `CLAUDE_CONFIG_DIR` is set, ccboard reads under that folder instead of `~/.cl
 
 | Path | When | What |
 |---|---|---|
-| `~/.claude/settings.json` | once, only when you run `ccboard init` and answer `y` | the hook registration |
+| `~/.claude/settings.json` | only when you say yes to the app's Help → Install hook… (or Update hook…, Remove hook…) or run `ccboard init` and answer `y` | the hook registration (added, moved to this app, or taken out; your own hooks stay) |
 | `<app dir>/ccboard.sqlite` | while the app or `ccboard serve` runs | your settings, layouts, notes and bookmarks; and, while recording is on, the index used for search and statistics |
 | `<app dir>/archive/<session-id>.jsonl` and `<app dir>/archive/<session-id>/tool-results/` | while recording is on | copies of the session logs |
 | `<app dir>/sessions/<session-id>.json` | when the hook runs | which log belongs to the live session |

@@ -17,6 +17,9 @@ use crate::tray;
 /// The items that open the data folder and the debug log (no hash: the app does it).
 const DATA_FOLDER: &str = "menu:data-folder";
 const DEBUG_LOG: &str = "menu:debug-log";
+/// Every item the app acts on itself (no hash): those two and the hook's (9.6c).
+#[cfg(test)]
+const APP_SIDE: [&str; 3] = [DATA_FOLDER, DEBUG_LOG, crate::hook_menu::ID];
 
 /// The View menu's layouts: the board's presets (`app/src/layout/tree.ts`).
 pub const LAYOUTS: [&str; 6] = ["one", "two", "four", "eight", "twelve", "default"];
@@ -144,11 +147,14 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let help_items = item(app, "Help")?;
     let data = MenuItem::with_id(app, DATA_FOLDER, "Open data folder", true, None::<&str>)?;
     let log = MenuItem::with_id(app, DEBUG_LOG, "Open debug log", true, None::<&str>)?;
+    // Install / Update / Remove hook… (9.6c): optional, labelled for what is registered
+    let hook = crate::hook_menu::item(app)?;
     let mut help_refs = refs(&help_items);
     let sep4 = line()?;
     help_refs.push(&sep4);
     help_refs.push(&data);
     help_refs.push(&log);
+    help_refs.push(&hook);
     let help = Submenu::with_items(app, "Help", true, &help_refs)?;
 
     let menu = Menu::with_items(app, &[&ccboard, &file, &edit, &view, &window, &help])?;
@@ -176,6 +182,7 @@ fn act<R: Runtime>(app: &AppHandle<R>, id: &str) {
                 tracing::warn!(error = %e, "notification not shown");
             }
         }
+        crate::hook_menu::ID => crate::hook_menu::act(app),
         hash if hash.starts_with('#') => tray::show(app, Some(hash)),
         _ => {} // the tray's own items and the system's
     }
@@ -233,6 +240,16 @@ mod tests {
                 "{hash} is not in the menu"
             );
         }
+    }
+
+    #[test]
+    fn the_app_side_items_send_no_hash() {
+        let items = items();
+        for id in APP_SIDE {
+            assert!(!id.starts_with('#'), "{id}");
+            assert!(items.iter().all(|(_, _, h)| h != id), "{id}");
+        }
+        assert!(APP_SIDE.contains(&"menu:hook"));
     }
 
     #[test]

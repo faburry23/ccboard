@@ -84,6 +84,16 @@ bookmarks the selected turn with a label, {key:next_mark} jumps to the next book
 as plain text, ready to paste in a chat: the state, what Claude waits for, the last five
 commands, the files changed, the tests, the cost and the findings. 40 lines at most.
 
+## The hook (optional)
+
+The board works without it: it finds the newest session by itself and reads Claude Code's
+live status. The hook adds two things: a new session shows on the board at once, and the
+open to-dos of the previous session can be carried into a new one (after `/clear`), which
+is the one thing ccboard ever hands to Claude. In the desktop app, Help → Install hook…
+shows what Claude Code will run, asks, then asks about the to-dos; the same item says
+Update hook… when the hook points to another copy of the app, and Remove hook… once it is
+in. From a terminal, `ccboard init` does the same. Nothing asks you about it otherwise.
+
 ## Help
 
 {key:help} opens this help; the filter box above hides what does not match.

@@ -4,6 +4,7 @@
 //! runs once, and can start at login (step 4.1); it shows notifications, opens links in
 //! the system browser and saves exports (step 4.2). The board never uses Tauri IPC (PLAN 4.1).
 
+mod hook_menu;
 mod menu;
 mod shell;
 mod tray;
@@ -59,6 +60,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .build()?;
     tray::create(app.handle(), running.hub.clone(), dirs)?;
     menu::create(app.handle())?;
+    // the hook is optional: one word at start only when ours points to a moved app (9.6c)
+    hook_menu::check_moved(app.handle());
     app.manage(Server(Mutex::new(Some(running))));
     Ok(())
 }
