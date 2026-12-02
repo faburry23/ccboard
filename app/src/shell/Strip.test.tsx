@@ -89,7 +89,8 @@ test("one running session: no rows; several: one row each, a click follows it (3
   // the pinned session is gone: the rows go, and the board follows live again
   act(() => t.push(live([])));
   expect(screen.queryByLabelText("running sessions")).toBeNull();
-  expect(sent.filter((f) => f.type === "subscribe").at(-1)).toEqual({
+  const subs = sent.filter((f) => f.type === "subscribe");
+  expect(subs[subs.length - 1]).toEqual({
     type: "subscribe",
     sub: "main",
     project: null,

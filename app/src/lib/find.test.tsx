@@ -196,7 +196,10 @@ function setup(items: Item[], filter = "ab") {
   );
   const r = render(view(items, filter));
   const key = (action: string) => act(() => sendPaneKey(target, action));
-  const last = () => setFound.mock.calls.at(-1)?.[0];
+  const last = () => {
+    const calls = setFound.mock.calls;
+    return calls[calls.length - 1]?.[0];
+  };
   const current = () => {
     const m = document.querySelector("mark.match.current");
     const row = m?.closest("[data-k]");
@@ -211,7 +214,7 @@ function setup(items: Item[], filter = "ab") {
     key,
     last,
     current,
-    reveal: () => reveals.at(-1),
+    reveal: () => reveals[reveals.length - 1],
     rerender: (its: Item[], f = filter, sel: Selection | null = null) =>
       r.rerender(view(its, f, sel)),
   };
