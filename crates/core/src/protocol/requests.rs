@@ -62,8 +62,16 @@ impl Inner {
                     sub,
                 }
             }
-            ClientFrame::NotesSet { sub, text } => {
+            ClientFrame::NotesSet { sub, session, text } => {
                 let sid = sub_session(self, &sub)?;
+                if session != sid {
+                    // typed for a session `sub` no longer follows (review PAN-1)
+                    return Some(error(
+                        "wrong_session",
+                        "these notes are for another session",
+                        Some(&sub),
+                    ));
+                }
                 notes::notes_set(self.db.as_ref()?, &sid, &text).logged()?;
                 ServerFrame::Notes { text, sub }
             }

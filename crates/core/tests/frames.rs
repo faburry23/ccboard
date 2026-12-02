@@ -43,6 +43,7 @@ fn every_client_frame() -> Vec<ClientFrame> {
         ClientFrame::NotesGet { sub: sub() },
         ClientFrame::NotesSet {
             sub: sub(),
+            session: "s1".into(),
             text: "n".into(),
         },
         ClientFrame::MarksGet { sub: sub() },

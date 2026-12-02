@@ -56,7 +56,8 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `select` | `sub`, `turn`, `call?`, `file?`, `seq?` (the clicked entry's log line), `src?` (the pane) | the user selected something |
 | `history` | `sub`, `turn` | events of one turn no longer in the client's window |
 | `state_get` | `sub`, `slice` | full snapshot of one slice |
-| `notes_get` / `notes_set` | `sub`, `text?` | |
+| `notes_get` | `sub` | |
+| `notes_set` | `sub`, `session`, `text?` | `session` is the one the notes were typed for: unless `sub` follows it, the reply is `error` `wrong_session` and nothing is saved |
 | `marks_get` / `marks_set` | `sub`, `turns: number[]`, `marks?: [{turn, line?, label?}]` (replaces every bookmark when given) | bookmarks |
 | `layouts_list` / `layout_get` / `layout_put` / `layout_delete` | `name?`, `tree?` | |
 | `settings_get` / `settings_put` | `values?` | includes changed keys |

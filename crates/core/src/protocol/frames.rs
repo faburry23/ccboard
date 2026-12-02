@@ -110,6 +110,8 @@ pub enum ClientFrame {
     NotesSet {
         /// The subscription.
         sub: String,
+        /// The session the notes were typed for: refused unless `sub` follows it.
+        session: String,
         /// The new notes.
         #[serde(default)]
         text: String,

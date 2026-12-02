@@ -441,6 +441,36 @@ fn a_silent_client_is_dropped_after_a_minute() {
 }
 
 #[test]
+fn notes_for_another_session_are_refused() {
+    // review PAN-1: a save typed for one session must never land in the one `sub`
+    // follows when it arrives
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(true);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick();
+    drain(&rx);
+    let ask = |frame: Value| {
+        hub.receive(id, &frame.to_string());
+        drain(&rx)
+    };
+    ask(json!({"type": "notes_set", "sub": "main", "session": "s1", "text": "s1's notes"}));
+    let got = ask(
+        json!({"type": "notes_set", "sub": "main", "session": "other", "text": "typed for other"}),
+    );
+    assert_eq!(
+        (got[0]["type"].clone(), got[0]["code"].clone()),
+        (json!("error"), json!("wrong_session")),
+        "{got:?}"
+    );
+    assert_eq!(
+        ask(json!({"type": "notes_get", "sub": "main"}))[0]["text"],
+        "s1's notes"
+    );
+}
+
+#[test]
 fn requests_read_and_write_the_store() {
     let s = setup();
     s.log("mixed.jsonl", "s1");
@@ -453,7 +483,8 @@ fn requests_read_and_write_the_store() {
         hub.receive(id, &frame.to_string());
         drain(&rx)
     };
-    let got = ask(json!({"type": "notes_set", "sub": "main", "text": "remember this"}));
+    let got =
+        ask(json!({"type": "notes_set", "sub": "main", "session": "s1", "text": "remember this"}));
     assert_eq!(
         (got[0]["type"].clone(), got[0]["text"].clone()),
         (json!("notes"), json!("remember this"))
@@ -546,7 +577,7 @@ fn without_recording_settings_and_layouts_still_work() {
     ask(json!({"type": "layout_put", "name": "last", "tree": tree}));
     let layout = ask(json!({"type": "layout_get", "name": "last"}));
     assert_eq!(layout[0]["tree"], tree);
-    let notes = ask(json!({"type": "notes_set", "sub": "main", "text": "kept"}));
+    let notes = ask(json!({"type": "notes_set", "sub": "main", "session": "s1", "text": "kept"}));
     assert_eq!(notes[0]["text"], "kept");
     // and still nothing is archived
     hub.tick();

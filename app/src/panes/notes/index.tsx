@@ -77,21 +77,30 @@ function Full(props: PaneProps) {
   const [state, setState] = useState<"saved" | "editing">("saved");
   const area = useRef<HTMLTextAreaElement>(null);
   const editing = useRef(false);
-  // the server's text replaces ours unless the user is typing
+  // the session the text in the editor was typed for (review PAN-1)
+  const editFor = useRef(session);
+  // the server's text replaces ours unless the user is typing; a switch drops the edit:
+  // its save would go to the session the board follows now, which the server refuses
   useEffect(() => {
+    if (editFor.current !== session) {
+      editFor.current = session;
+      editing.current = false;
+      setState("saved");
+    }
     if (!editing.current) setText(saved);
   }, [saved, session]);
   useEffect(() => {
-    if (state !== "editing") return;
+    if (state !== "editing" || !session || editFor.current !== session) return;
     const t = setTimeout(() => {
-      api.send({ type: "notes_set", sub: "main", text });
+      api.send({ type: "notes_set", sub: "main", session, text });
       editing.current = false;
       setState("saved");
     }, SAVE_AFTER_MS);
     return () => clearTimeout(t);
-  }, [text, state, api]);
+  }, [text, state, session, api]);
   const change = (next: string) => {
     editing.current = true;
+    editFor.current = session;
     setText(next);
     setState("editing");
   };
