@@ -53,8 +53,9 @@
 ## Phase 9 (PLAN section 14)
 - [x] 9.1 → 9.5, every lettered part, one commit each (2026-11-30); the help screen shows
   each. Deferred by the owner: budget alerts, compaction warning, cost outliers.
-- [ ] **Next: verify 9.6 → 9.9, built 2026-12-02 without lint or tests.** Every lettered
-  part is committed (e4b106c … 9749bd8), but the eight-hour run (4.5) was on the machine and
+- [ ] **Next: verify 9.6 → 9.9, built 2026-12-02 without lint or tests**, with the
+  folded-output fix (73b6102), the 3.6 recording fix (2e1c314) and 3.2's session rows
+  (522bbca). Every lettered part is committed (e4b106c … 522bbca), but the eight-hour run (4.5) was on the machine and
   the owner asked for no lint, tests or builds until it ended. Nothing has been compiled or
   run. Once 4.5 is over, in this order:
   1. `make fmt` (the Rust was formatted by hand; rustfmt may move lines), then
