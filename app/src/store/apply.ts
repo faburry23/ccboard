@@ -233,6 +233,8 @@ export function applyFrame(
         ...touched,
         errors: [...s.errors.slice(-19), { code: f.code, message: f.message }],
       };
+    case "live":
+      return { ...touched, live: f.sessions };
     default:
       return touched; // welcome, pong, replies a screen asked for, unknown types
   }

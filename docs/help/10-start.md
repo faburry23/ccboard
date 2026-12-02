@@ -10,6 +10,10 @@ The line at the top says Claude's state in a word you can read from across the r
 **WORKING**, **YOUR TURN**, **NEEDS APPROVAL** or **NEEDS INPUT**, with how long it has
 been so. Next to it: the project, the turn, and the panes you paused.
 
+With several Claude Code sessions running, a row below lists each one: its state, how long
+a working one has worked, and its project. The one on the board says so; click another to
+put it on the board instead.
+
 ## Panes, tiles and full views
 
 Each pane shows one thing: commands, diffs, cost, to-dos, and so on

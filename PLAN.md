@@ -2103,6 +2103,12 @@ One line per decision the plan did not make: date, step, decision, why.
   through a context (`ShowsMore`), so `Counters` stays without props. The context pane
   picks its blocks by priority but draws them in its usual order; "skills available"
   comes last. Questions: what waits, the permission detail, past answers.
+- 2026-12-02 · 3.2 · Several sessions: the hub reads `<claude dir>/sessions/*.json` once a
+  second (as the locator does) and sends a board-wide `live` frame when the list changes, and
+  after `welcome` when it is not empty, so the recorded frames and a board with one session
+  are unchanged. A row shows a state, a time and a folder name, never what Claude runs. A
+  click re-subscribes `main` to that session id (an explicit, sticky subscription); a
+  reconnect goes back to the page's live subscription.
 
 ## Appendix A — events
 
@@ -2167,6 +2173,7 @@ Server → client
 | `session` | `sub`, `session{id, path, cwd, project, title, started}`, `meta`, `switched: bool` | after `switched: true` the board resets its panes |
 | `none` | `sub`, `project`, `recent: string[]` | no session yet |
 | `snapshot` | `sub`, `events[]`, `more: bool`, `tail_seq`, `before?` (last chunk: older events left out, 9.7b) | history in chunks: the newest 2,000 events |
+| `live` | `sessions[{id, cwd, state, since?, started?}]` | every running Claude Code session, newest first (3.2): the strip's rows |
 | `events` | `sub`, `events[]`, `replay: bool`, `history: bool` | |
 | `state` | `sub`, `slice`, `snapshot?`, `delta?` | derived state |
 | `status` | `sub`, `state`, `detail`, `since`, `doing` | on change and every 5 s |

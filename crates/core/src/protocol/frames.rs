@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::follow::LiveState;
+use crate::follow::{LiveSession, LiveState};
 use crate::model::{Event, SessionMeta};
 use crate::state::Op;
 
@@ -665,6 +665,12 @@ pub enum ServerFrame {
     },
     /// The answer to `ping`.
     Pong,
+    /// Every Claude Code session running now (3.2): the strip shows one row per session
+    /// when there are several; on change, and on connecting when there are any.
+    Live {
+        /// The sessions, newest first.
+        sessions: Vec<LiveSession>,
+    },
     /// A frame type this client does not know (ignored).
     #[serde(other)]
     Unknown,
@@ -741,7 +747,7 @@ pub const CLIENT_TYPES: [&str; 35] = [
 ];
 
 /// The `type` names of every server frame.
-pub const SERVER_TYPES: [&str; 33] = [
+pub const SERVER_TYPES: [&str; 34] = [
     "welcome",
     "session",
     "none",
@@ -775,4 +781,5 @@ pub const SERVER_TYPES: [&str; 33] = [
     "export",
     "error",
     "pong",
+    "live",
 ];

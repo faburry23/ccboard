@@ -192,7 +192,9 @@ Decided where the plan did not say (each has its Decisions-log line in PLAN 18 u
 - Other devices (7.1): set aside by the owner, 2026-11-29. Nothing to build.
 
 ## Gaps found by the audit of 2026-11-28 (not yet fixed)
-- [ ] 3.2: the strip shows one session; several sessions as rows need the hub to report them.
+- [x] 3.2: the strip shows one session; several sessions as rows need the hub to report them.
+  Done 2026-12-02 (not yet run, see 9.6 → 9.9): the hub sends a `live` frame with every
+  running session; the strip shows a row each when there are several; a click follows one.
 - [x] Core: the findings slice is not capped (the other list slices keep 5,000) and keys its
   entries by index. Now capped like calls and diffs, keyed by its number in the session.
 - [x] Core: the errors slice is sent whole ("set") on every new entry, so a session with

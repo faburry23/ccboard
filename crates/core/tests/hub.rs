@@ -1661,3 +1661,68 @@ fn the_settings_screens_recording_acts_at_once() {
     put(json!({"recording": false}));
     assert!(!ccboard_core::store::settings::recording(&s.dirs.app));
 }
+
+#[test]
+fn every_running_session_is_reported_for_the_strip() {
+    // 3.2: one row per running Claude Code session; the list goes to every client when it
+    // changes, and to a new client right after welcome
+    let s = setup();
+    let hub = s.hub(false);
+    let (_id, rx) = hub.connect();
+    hub.tick();
+    assert!(
+        !types(&drain(&rx)).contains(&"live".to_string()),
+        "none running: nothing sent"
+    );
+    let live = |n: u32, id: &str, cwd: &str, status: &str, started: u64| {
+        std::fs::write(
+            s.dirs.claude.join(format!("sessions/{n}.json")),
+            json!({"pid": std::process::id(), "sessionId": id, "cwd": cwd,
+                   "status": status, "startedAt": started})
+            .to_string(),
+        )
+        .unwrap();
+    };
+    live(1, "older", "/work/api", "idle", 1_000);
+    live(2, "newer", "/work/web", "busy", 2_000);
+    // a dead process is not listed
+    std::fs::write(
+        s.dirs.claude.join("sessions/3.json"),
+        json!({"pid": 999_999_999u64, "sessionId": "gone", "cwd": "/x", "status": "busy"})
+            .to_string(),
+    )
+    .unwrap();
+    hub.tick_at(Instant::now() + Duration::from_secs(2));
+    let frames = drain(&rx);
+    let live_frames: Vec<&Value> = frames.iter().filter(|f| f["type"] == "live").collect();
+    assert_eq!(live_frames.len(), 1);
+    let rows: Vec<(String, String, String)> = live_frames[0]["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| {
+            (
+                r["id"].as_str().unwrap().to_string(),
+                r["cwd"].as_str().unwrap().to_string(),
+                r["state"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("newer".into(), "/work/web".into(), "working".into()),
+            ("older".into(), "/work/api".into(), "your_turn".into()),
+        ]
+    );
+    // unchanged: nothing more
+    hub.tick_at(Instant::now() + Duration::from_secs(4));
+    assert!(!types(&drain(&rx)).contains(&"live".to_string()));
+    // a change goes out again
+    live(1, "older", "/work/api", "busy", 1_000);
+    hub.tick_at(Instant::now() + Duration::from_secs(6));
+    assert!(types(&drain(&rx)).contains(&"live".to_string()));
+    // a board that connects now gets the list after welcome
+    let (_, rx2) = hub.connect();
+    assert_eq!(types(&drain(&rx2)), ["welcome", "live"]);
+}

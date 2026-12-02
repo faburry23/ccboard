@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use ccboard_core::follow::LiveState;
+use ccboard_core::follow::{LiveSession, LiveState};
 use ccboard_core::model::{Event, EventBody, SessionMeta, UserPrompt};
 use ccboard_core::protocol::frames::*;
 use ccboard_core::state::Op;
@@ -330,6 +330,15 @@ fn every_server_frame() -> Vec<ServerFrame> {
             sub: None,
         },
         ServerFrame::Pong,
+        ServerFrame::Live {
+            sessions: vec![LiveSession {
+                id: "s1".into(),
+                cwd: "/p".into(),
+                state: LiveState::Working,
+                since: Some(1),
+                started: Some(0),
+            }],
+        },
     ]
 }
 

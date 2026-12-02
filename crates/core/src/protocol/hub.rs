@@ -125,6 +125,10 @@ pub(super) struct Inner {
     wake_tx: Sender<()>,
     /// When the archive is swept next (set on the first tick).
     next_clean: Option<Instant>,
+    /// The Claude Code sessions running, as last sent (3.2).
+    live: Vec<crate::follow::LiveSession>,
+    /// When they are looked at next.
+    next_live: Option<Instant>,
 }
 
 impl Hub {
@@ -147,6 +151,8 @@ impl Hub {
             system: None,
             wake_tx: wake_tx.clone(),
             next_clean: None,
+            live: Vec::new(),
+            next_live: None,
         };
         Arc::new(Self {
             inner: Mutex::new(inner),
@@ -179,6 +185,12 @@ impl Hub {
             started: inner.started.clone(),
         };
         inner.send(id, &ServerFrame::Welcome { v: VERSION, server });
+        if !inner.live.is_empty() {
+            let frame = ServerFrame::Live {
+                sessions: inner.live.clone(),
+            };
+            inner.send(id, &frame);
+        }
         (id, rx)
     }
 
@@ -841,6 +853,7 @@ impl Inner {
             self.tick_entry(&key, now);
         }
         self.system_sample();
+        self.live_sessions(now);
         match self.next_clean {
             None => self.next_clean = Some(now + CLEAN_FIRST),
             Some(t) if now >= t => {
@@ -848,6 +861,27 @@ impl Inner {
                 self.clean();
             }
             Some(_) => {}
+        }
+    }
+
+    /// Every Claude Code session running, once a second: sent to every client when the
+    /// list changed (3.2). Never sent while there was none and still is none.
+    fn live_sessions(&mut self, now: Instant) {
+        if self.next_live.is_some_and(|t| now < t) {
+            return;
+        }
+        self.next_live = Some(now + LOCATE_EVERY);
+        let live = crate::follow::live_sessions(&self.cfg.dirs.claude);
+        if live == self.live {
+            return;
+        }
+        self.live = live;
+        let frame = ServerFrame::Live {
+            sessions: self.live.clone(),
+        };
+        let ids: Vec<u64> = self.clients.keys().copied().collect();
+        for id in ids {
+            self.send(id, &frame);
         }
     }
 

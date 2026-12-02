@@ -162,7 +162,17 @@ export type ServerFrame =
       content: string;
     }
   | { type: "error"; code: string; message: string; sub?: string }
-  | { type: "pong" };
+  | { type: "pong" }
+  | { type: "live"; sessions: LiveSession[] };
+
+/** A Claude Code session running now (3.2): the strip's rows. */
+export interface LiveSession {
+  id: string;
+  cwd: string;
+  state: LiveState;
+  since?: number | null;
+  started?: number | null;
+}
 
 export type ClientFrame = { type: string; [field: string]: unknown };
 

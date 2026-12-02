@@ -208,3 +208,62 @@ pub fn pid_alive(pid: u32) -> bool {
     system.refresh_processes_specifics(what, true, ProcessRefreshKind::nothing());
     system.process(pid).is_some()
 }
+
+/// One Claude Code process alive now, as the strip lists it (3.2): never what it runs or
+/// asks, only its state.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LiveSession {
+    /// The session id.
+    pub id: String,
+    /// The folder it was started in.
+    pub cwd: String,
+    /// What Claude is doing there.
+    pub state: LiveState,
+    /// When that state began, in ms since 1970, when known.
+    pub since: Option<i64>,
+    /// When the process started, in ms since 1970, when known.
+    pub started: Option<i64>,
+}
+
+/// Every Claude Code process alive now (`<claude dir>/sessions/<pid>.json` with a live
+/// pid), newest start first, one per session id (the newest file's).
+pub fn live_sessions(claude_dir: &Path) -> Vec<LiveSession> {
+    let mut out: Vec<(i64, LiveSession)> = Vec::new();
+    for path in json_files(&claude_dir.join("sessions")) {
+        let Some(d) = std::fs::read(&path)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        else {
+            continue;
+        };
+        let Some(id) = d.get("sessionId").and_then(Value::as_str).filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+        let alive = d
+            .get("pid")
+            .and_then(Value::as_u64)
+            .and_then(|p| u32::try_from(p).ok())
+            .is_some_and(pid_alive);
+        if !alive {
+            continue;
+        }
+        let live = interpret(&d);
+        let started = d.get("startedAt").and_then(Value::as_f64).map(|ms| ms as i64);
+        let session = LiveSession {
+            id: id.to_string(),
+            cwd: d.get("cwd").and_then(Value::as_str).unwrap_or("").to_string(),
+            state: live.state,
+            since: live.since,
+            started,
+        };
+        match out.iter_mut().find(|(_, s)| s.id == session.id) {
+            Some(seen) if updated(&d) > seen.0 => *seen = (updated(&d), session),
+            Some(_) => {}
+            None => out.push((updated(&d), session)),
+        }
+    }
+    let mut list: Vec<LiveSession> = out.into_iter().map(|(_, s)| s).collect();
+    list.sort_by(|a, b| b.started.cmp(&a.started).then_with(|| a.id.cmp(&b.id)));
+    list
+}
