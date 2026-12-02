@@ -9,7 +9,7 @@ that have it, and its box counts and steps through the matches
 ## Commands (`commands`)
 
 Every command Claude ran, with the first lines of the command and the last lines of the
-output, its status (✓, ✗, ~ for a harmless non-zero exit), its duration and a mark when it
+output (all of a short one), its status (✓, ✗, ~ for a harmless non-zero exit), its duration and a mark when it
 was risky (⚠ caution, ☠ danger), and ↻ on the call that closed a loop (see errors). Other tools are one line each. A rule per turn shows the
 prompt; a click on it selects the turn, and while a long turn scrolls by its rule stays
 at the top of the pane. {key:expand} opens an entry, {key:failures_only} shows failures

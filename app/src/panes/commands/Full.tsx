@@ -30,9 +30,11 @@ import type { PaneProps } from "../types";
 import {
   FAILED,
   GLYPH,
+  foldedOutput,
   fullOutput,
   searchText,
   useCalls,
+  wholeOutput,
   type Call,
 } from "./data";
 
@@ -59,15 +61,19 @@ function Entry({
     ? (
         fullOutput(c.id) ?? [...c.output_head, ...c.output_tail].join("\n")
       ).split("\n")
-    : c.output_tail;
-  const hidden = c.output_lines - c.output_tail.length;
+    : foldedOutput(c);
+  const hidden = c.output_lines - foldedOutput(c).length;
   // 9.9a: collapsed, with no match in what shows, the first matching line takes the
   // place of the last one shown, and the header says how many matches the entry has
   let count = 0;
   if (!open && needle && c.name === "Bash") {
     const shown = [...command, ...output];
     const inCommand = previewWith(command, lines.slice(COMMAND_LINES), needle);
-    const inOutput = previewWith(output, c.output_head, needle);
+    const inOutput = previewWith(
+      output,
+      wholeOutput(c) ? [] : c.output_head,
+      needle,
+    );
     if (!shown.some((l) => holds(l, needle))) {
       if (inCommand.swapped) command = inCommand.lines;
       else if (inOutput.swapped) output = inOutput.lines;
@@ -220,7 +226,10 @@ export function Full(props: PaneProps) {
     "copy_more",
     () =>
       current &&
-      props.copy(fullOutput(current.id) ?? current.output_tail.join("\n")),
+      props.copy(
+        fullOutput(current.id) ??
+          [...current.output_head, ...current.output_tail].join("\n"),
+      ),
   );
   return (
     <div className="commands-full" ref={find.root}>

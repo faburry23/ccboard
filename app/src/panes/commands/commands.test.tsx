@@ -294,14 +294,14 @@ test("↓ and ↑ select the next and previous entry, like a click (found 2026-1
 });
 
 /** A finished command with a 20-line output: three head lines kept, five tail lines. */
-const longCall = (): ServerFrame =>
+const longCall = (extra: Record<string, unknown> = {}): ServerFrame =>
   ({
     type: "state",
     sub: "main",
     slice: "calls",
     delta: {
       op: "upsert",
-      key: "toolu_find",
+      key: extra.id ?? "toolu_find",
       value: {
         id: "toolu_find",
         turn: 3,
@@ -321,6 +321,7 @@ const longCall = (): ServerFrame =>
         output_lines: 20,
         output_bytes: 300,
         sidechain: false,
+        ...extra,
       },
     },
   }) as ServerFrame;
@@ -449,4 +450,33 @@ test("Ctrl+g steps from the pane; without a filter it does nothing (9.9b)", () =
       }),
   );
   expect(screen.getByLabelText("matches").textContent).toBe("2 of 2");
+});
+
+test("folded, a short output shows whole; a long one its last lines (bug, 2026-12-02)", () => {
+  one();
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  const output = (id: string) =>
+    document.querySelector(`[data-call="${id}"] .call-output`)?.textContent ??
+    null;
+  // one line of output, kept in the head: it was not shown at all when folded
+  expect(output("toolu_bash_ok")).toBe("1 passed in 0.01s");
+  expect(output("toolu_bash_fail")).toContain("can't open file 'missing.py'");
+  // six lines: three in the head, three in the tail; all six, nothing "above"
+  act(() =>
+    transport.push(
+      longCall({
+        id: "toolu_six",
+        seq: 9_001,
+        output_head: ["l1", "l2", "l3"],
+        output_tail: ["l4", "l5", "l6"],
+        output_lines: 6,
+      }),
+    ),
+  );
+  expect(output("toolu_six")).toBe("l1\nl2\nl3\nl4\nl5\nl6");
+  // twenty lines: the last five, and how many are above
+  act(() => transport.push(longCall()));
+  expect(output("toolu_find")).toBe(
+    "… 15 lines above · Enter to expand\ntest one ok\ntest two ok\nerror: alpha failed\ntest four ok\ndone",
+  );
 });

@@ -51,6 +51,17 @@ export function fullOutput(id: string): string | null {
   return e ? String(e.content ?? "") : null;
 }
 
+/** True when the first and last lines kept hold the whole output (the core keeps the
+ * first 3 and the last 5, never a line twice: an output of 8 lines or fewer). */
+export const wholeOutput = (c: Call): boolean =>
+  c.output_head.length + c.output_tail.length >= c.output_lines;
+
+/** What a folded entry shows of the output: all of a short one, else its last lines.
+ * (Showing only the tail hid a 1-to-3-line output entirely, and the first 3 lines of a
+ * 4-to-8-line one: the core puts those in the head.) */
+export const foldedOutput = (c: Call): string[] =>
+  wholeOutput(c) ? [...c.output_head, ...c.output_tail] : c.output_tail;
+
 export const searchText = (c: Call): string =>
   [c.summary, c.command ?? "", ...c.output_head, ...c.output_tail]
     .join("\n")
