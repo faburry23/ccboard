@@ -53,19 +53,27 @@
 ## Phase 9 (PLAN section 14)
 - [x] 9.1 → 9.5, every lettered part, one commit each (2026-11-30); the help screen shows
   each. Deferred by the owner: budget alerts, compaction warning, cost outliers.
-- [ ] **Next: 9.9 Find in a pane** (owner, 2026-12-02; before 9.6): 9.9a every match of the
-  filter is marked, a collapsed entry shows its first matching line and its match count;
-  9.9b the filter box counts ("3 of 12") and ↑ ↓ / Enter / Shift+Enter / `Ctrl+g` /
-  `Ctrl+Shift+g` step through the matches, expanding a collapsed entry on its match.
-- [ ] Then 9.6 The hook from the app (added by the owner 2026-12-01): 9.6a the hook
-  logic in the core, 9.6b the command inside the `.app`, 9.6c the Help menu item. Useful,
-  never necessary: the app works without the hook and never nags.
-- [ ] Then 9.7 A lighter first page (owner, 2026-12-01): the event ring bounded by bytes
-  (24 MB), the first page the newest 2,000 events with `before` on the last chunk, a
-  budget row and a bench test. Fixes the 701 MB spike of docs/MEASURE.md (review B.14).
-- [ ] Then 9.8 Panes that fit their size (owner, 2026-12-01): panes get their size, gauges
-  and sparklines fill it, each state pane shows its blocks by priority and "…" when one is
-  left out.
+- [ ] **Next: verify 9.6 → 9.9, built 2026-12-02 without lint or tests.** Every lettered
+  part is committed (e4b106c … 9749bd8), but the eight-hour run (4.5) was on the machine and
+  the owner asked for no lint, tests or builds until it ended. Nothing has been compiled or
+  run. Once 4.5 is over, in this order:
+  1. `make fmt` (the Rust was formatted by hand; rustfmt may move lines), then
+     `make lint && make test`. Fix what fails, one commit per step it belongs to.
+  2. `make bench` and write its numbers (the new first-subscription test) into
+     docs/MEASURE.md's "9.7 · not measured yet" section.
+  3. `make build`, then check `target/release/bundle/macos/ccboard.app/Contents/MacOS/ccboard
+     --version` runs (9.6b).
+  4. Only then tick 9.6, 9.7, 9.8 and 9.9 in PLAN.md and here.
+- [ ] 9.9 Find in a pane: 9.9a marks (e4b106c), 9.9b counter and stepping (63b920b).
+  Owner: the 9.9 Done-when on the Mac (zoomed messages and commands).
+- [ ] 9.6 The hook from the app: 9.6a core (25d7ae6), 9.6b sidecar (10c9fc8), 9.6c Help
+  menu item (56952a3). Owner: the 9.6 Done-when from `/Applications`.
+- [ ] 9.7 A lighter first page: 9.7a byte bound (4341029), 9.7b first page and `before`
+  (0a98e63), 9.7c budget row and bench test (4f9a367). Owner: open the longest archived
+  session; Activity Monitor's peak for `ccboard-app` under 150 MB above idle.
+- [ ] 9.8 Panes that fit their size: 9.8a size and fit (ea58e8c), 9.8b gauges and
+  sparklines fill (8bb124e), 9.8c priorities and "…" (9749bd8). Owner: cost smallest and
+  zoomed, system zoomed, no pane spills on the iPad screen.
 
 ## Report of the unattended run (2026-11-30 afternoon)
 
