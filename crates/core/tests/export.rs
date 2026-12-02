@@ -119,7 +119,7 @@ fn html_answers_keep_no_script_links() {
     assert!(out.contains(r#"href="https://example.com/a?b=1""#), "{out}");
     assert!(out.contains(r##"href="#top""##), "{out}");
     assert!(out.contains(r#"href="mailto:a@b.c""#), "{out}");
-    assert_eq!(out.matches(r#"href="#">"#).count(), 2, "{out}");
+    assert_eq!(out.matches(r##"href="#">"##).count(), 2, "{out}");
 }
 
 #[test]
