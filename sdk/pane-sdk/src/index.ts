@@ -173,6 +173,7 @@ export function connect(channel: Channel = windowChannel()): Promise<Pane> {
       id: "",
       props: {
         mode: "full",
+        size: { w: 0, h: 0 },
         visible: true,
         focused: false,
         zoomed: false,
