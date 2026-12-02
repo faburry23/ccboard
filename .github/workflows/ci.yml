@@ -30,7 +30,9 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: app/pnpm-lock.yaml
+          cache-dependency-path: |
+            app/pnpm-lock.yaml
+            sdk/pane-sdk/pnpm-lock.yaml
 
       - name: Linux Tauri system packages
         if: runner.os == 'Linux'
@@ -48,6 +50,10 @@ jobs:
 
       - name: Board dependencies
         run: pnpm -C app install --frozen-lockfile
+
+      # make lint and make test also run the SDK's tsc and vitest (Decisions 8.2).
+      - name: Pane SDK dependencies
+        run: pnpm -C sdk/pane-sdk install --frozen-lockfile
 
       - name: cargo deny check bans (core only)
         run: cargo deny --manifest-path crates/core/Cargo.toml check bans
