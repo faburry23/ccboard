@@ -180,6 +180,7 @@ function Leaf({
                 useUi.setState({ focused: path, menu: true })
               }
               pane={{
+                size,
                 visible: !hidden && windowVisible,
                 focused,
                 zoomed,

@@ -18,6 +18,7 @@ export function fakeBoard() {
       pane: "letter-count",
       props: {
         mode: "full",
+        size: { w: 600, h: 400 },
         visible: true,
         focused: false,
         zoomed: false,

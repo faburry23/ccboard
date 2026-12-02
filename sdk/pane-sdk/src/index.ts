@@ -31,6 +31,8 @@ export interface Selection {
 /** The board's PaneProps as data (PLAN 9.2). */
 export interface Props {
   mode: "tile" | "full";
+  /** The pane's size in CSS px, its title row included (9.8). */
+  size: { w: number; h: number };
   visible: boolean;
   focused: boolean;
   zoomed: boolean;

@@ -27,6 +27,7 @@ test("props, slices, events and status reach their callbacks; messages of others
   pane.onSlice<{ entries: unknown[] }>("turns", (t) => seen.push(`turns ${t.entries.length}`));
   pane.onEvents((e) => seen.push(`events ${e.length}`));
   const off = pane.onStatus((s) => seen.push(`status ${s?.state}`));
+  expect(pane.props.size).toEqual({ w: 600, h: 400 }); // 9.8: the pane's size
   board.say({ type: "props", props: { ...pane.props, mode: "tile" } });
   board.say({ type: "slice", name: "turns", value: { entries: [1, 2] } });
   board.say({ type: "slice", name: "cost", value: {} });

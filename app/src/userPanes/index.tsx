@@ -41,6 +41,7 @@ export const settingsKey = (id: string) => `pane:${id}`;
 function propsData(p: PaneProps) {
   return {
     mode: p.mode,
+    size: p.size,
     visible: p.visible,
     focused: p.focused,
     zoomed: p.zoomed,

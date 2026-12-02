@@ -26,6 +26,9 @@ export interface PaneManifest {
 
 export interface PaneProps {
   mode: "tile" | "full";
+  /** The leaf's measured size in CSS px, the title row included (9.8): what a pane shows
+   * can follow it (lib/fit). */
+  size: { w: number; h: number };
   /** False when hidden, zoomed away, or the window is hidden. */
   visible: boolean;
   focused: boolean;

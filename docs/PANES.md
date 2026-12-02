@@ -31,6 +31,8 @@ pane is visible and focused or zoomed.
 ```ts
 export interface PaneProps {
   mode: "tile" | "full";
+  size: { w: number; h: number };  // the leaf's CSS px, title row included (9.8); show what
+                                   // fits with lib/fit's fit(size, blocks)
   visible: boolean;                // false when hidden, zoomed away, or the window is hidden
   focused: boolean;
   selection: Selection | null;
