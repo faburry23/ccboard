@@ -465,3 +465,25 @@ fn a_turn_whose_start_was_dropped_is_reread_from_the_log() {
         front.turn + 1
     );
 }
+
+#[test]
+fn a_resumed_session_is_found_after_its_process_died() {
+    // review FOL-3: the reader kept the file it found while that said "dead", so after a
+    // crash and `claude --resume` (a new <pid>.json, same session) it read not running
+    let s = setup();
+    let me = std::process::id();
+    let sessions = s.dirs.claude.join("sessions");
+    std::fs::create_dir_all(&sessions).unwrap();
+    let write = |name: &str, pid: u32, status: &str| {
+        let body =
+            json!({"pid": pid, "sessionId": "s", "status": status, "statusUpdatedAt": 1_000});
+        std::fs::write(sessions.join(name), body.to_string()).unwrap();
+    };
+    let mut reader = StatusReader::new(&s.dirs.claude, "s");
+    write("1.json", me, "idle");
+    assert_eq!(reader.read(LogFacts::default()).state, LiveState::YourTurn);
+    write("1.json", 999_999_999, "idle"); // the process is gone, its file stays
+    write("2.json", me, "busy"); // the resumed one
+    let st = reader.read(LogFacts::default());
+    assert_eq!(st.state, LiveState::Working, "{st:?}");
+}

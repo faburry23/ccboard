@@ -76,11 +76,16 @@ impl StatusReader {
     /// The status now: from Claude Code's file when there is one with a live process,
     /// else inferred from the log.
     pub fn read(&mut self, facts: LogFacts) -> LiveStatus {
-        let found = self
+        let cached = self
             .file
             .as_deref()
             .and_then(|f| read_live(f, &self.session_id));
-        let found = found.or_else(|| self.scan());
+        // a cached file whose process died is looked past: a resumed session has a new
+        // file (review FOL-3)
+        let found = match cached {
+            Some(Live::Running(d)) => Some(Live::Running(d)),
+            _ => self.scan(),
+        };
         match found {
             Some(Live::Running(d)) => interpret(&d),
             Some(Live::Dead) => LiveStatus::default(),
