@@ -7,19 +7,26 @@
 
 use std::path::{Path, PathBuf};
 
-use tauri::menu::{AboutMetadata, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, Runtime};
+use tauri::menu::{
+    AboutMetadata, CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu,
+};
+use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::tray;
 
-/// The items that open the data folder and the debug log (no hash: the app does it).
+/// The items that open the data folder and the debug log, and the one that turns the log
+/// on for the next start (9.13; no hash: the app does it).
 const DATA_FOLDER: &str = "menu:data-folder";
 const DEBUG_LOG: &str = "menu:debug-log";
-/// Every item the app acts on itself (no hash): those two and the hook's (9.6c).
+const DEBUG_FLAG: &str = "menu:debug-flag";
+/// Every item the app acts on itself (no hash): those three and the hook's (9.6c).
 #[cfg(test)]
-const APP_SIDE: [&str; 3] = [DATA_FOLDER, DEBUG_LOG, crate::hook_menu::ID];
+const APP_SIDE: [&str; 4] = [DATA_FOLDER, DEBUG_LOG, DEBUG_FLAG, crate::hook_menu::ID];
+
+/// The tick item for the debug log flag, kept to follow the file.
+struct FlagItem<R: Runtime>(CheckMenuItem<R>);
 
 /// The View menu's layouts: the board's presets (`app/src/layout/tree.ts`).
 pub const LAYOUTS: [&str; 6] = ["one", "two", "four", "eight", "twelve", "default"];
@@ -147,6 +154,19 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let help_items = item(app, "Help")?;
     let data = MenuItem::with_id(app, DATA_FOLDER, "Open data folder", true, None::<&str>)?;
     let log = MenuItem::with_id(app, DEBUG_LOG, "Open debug log", true, None::<&str>)?;
+    // 9.13: ticked while the flag file is there; the log starts at the next start
+    let flag_on = ccboard_core::paths::app_dir()
+        .join(ccboard_core::paths::DEBUG_FLAG)
+        .exists();
+    let flag = CheckMenuItem::with_id(
+        app,
+        DEBUG_FLAG,
+        "Debug log (from the next start)",
+        true,
+        flag_on,
+        None::<&str>,
+    )?;
+    app.manage(FlagItem(flag.clone()));
     // Install / Update / Remove hook… (9.6c): optional, labelled for what is registered
     let hook = crate::hook_menu::item(app)?;
     let mut help_refs = refs(&help_items);
@@ -154,6 +174,7 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     help_refs.push(&sep4);
     help_refs.push(&data);
     help_refs.push(&log);
+    help_refs.push(&flag);
     help_refs.push(&hook);
     let help = Submenu::with_items(app, "Help", true, &help_refs)?;
 
@@ -163,7 +184,8 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     Ok(())
 }
 
-/// What a menu item does: the board's hash, or the data folder or the debug log opened.
+/// What a menu item does: the board's hash, or the data folder or the debug log opened,
+/// or the debug log flag written or removed (9.13).
 fn act<R: Runtime>(app: &AppHandle<R>, id: &str) {
     let dir = ccboard_core::paths::app_dir();
     match id {
@@ -172,14 +194,39 @@ fn act<R: Runtime>(app: &AppHandle<R>, id: &str) {
             let log = dir.join(ccboard_core::paths::DEBUG_LOG);
             if log.exists() {
                 open(app, &log);
-            } else if let Err(e) = app
-                .notification()
-                .builder()
-                .title("ccboard")
-                .body("no debug log yet · start ccboard with CCBOARD_DEBUG=1")
-                .show()
-            {
-                tracing::warn!(error = %e, "notification not shown");
+            } else {
+                notify(
+                    app,
+                    "no debug log yet · Help → Debug log, then quit and open ccboard again",
+                );
+            }
+        }
+        DEBUG_FLAG => {
+            let flag = dir.join(ccboard_core::paths::DEBUG_FLAG);
+            let on = !flag.exists();
+            let written = if on {
+                std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&flag, b"on\n"))
+            } else {
+                std::fs::remove_file(&flag)
+            };
+            match written {
+                Ok(()) => {
+                    if let Some(item) = app.try_state::<FlagItem<R>>() {
+                        let _ = item.0.set_checked(on);
+                    }
+                    notify(
+                        app,
+                        if on {
+                            "debug log on from the next start of ccboard · Help → Open debug log shows it"
+                        } else {
+                            "debug log off from the next start of ccboard"
+                        },
+                    );
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, "menu: the debug log flag was not written");
+                    notify(app, &format!("the debug log setting could not be saved ({e})"));
+                }
             }
         }
         crate::hook_menu::ID => crate::hook_menu::act(app),
@@ -204,6 +251,18 @@ pub fn hook_program(exe: &Path) -> PathBuf {
 pub fn hook_command() -> String {
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("ccboard-app"));
     ccboard_core::hook_setup::command_for(&hook_program(&exe).to_string_lossy())
+}
+
+fn notify<R: Runtime>(app: &AppHandle<R>, body: &str) {
+    if let Err(e) = app
+        .notification()
+        .builder()
+        .title("ccboard")
+        .body(body)
+        .show()
+    {
+        tracing::warn!(error = %e, "notification not shown");
+    }
 }
 
 fn open<R: Runtime>(app: &AppHandle<R>, path: &Path) {

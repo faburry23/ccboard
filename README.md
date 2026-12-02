@@ -44,6 +44,11 @@ zooms the focused pane, `,` opens the settings (keys included), `s` the archived
 - [docs/SECURITY.md](docs/SECURITY.md): everything ccboard reads, writes, deletes and
   listens on, and what it never does. `ccboard audit` prints it with your real paths.
 - [docs/USER_PANES.md](docs/USER_PANES.md): write your own pane.
-- Something wrong? Start ccboard with `CCBOARD_DEBUG=1` in the environment and look at
-  `debug.log` in its data folder (`~/Library/Application Support/ccboard` on macOS). It
-  holds ids, paths and errors, never your session's content.
+- Something wrong? In the app, Help → Debug log (from the next start), quit and open it
+  again, then Help → Open debug log. From a terminal, start ccboard with `CCBOARD_DEBUG=1`
+  in the environment; the file is `debug.log` in its data folder
+  (`~/Library/Application Support/ccboard` on macOS). It holds ids, paths and errors,
+  never your session's content.
+- Giving it to someone to test? `make tester` makes a zip with the app, the steps
+  (TESTER.md) and two scripts: the app with the debug log on, and CPU and memory samples
+  to a CSV.

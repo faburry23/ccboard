@@ -29,7 +29,8 @@ If `CLAUDE_CONFIG_DIR` is set, ccboard reads under that folder instead of `~/.cl
 | `<app dir>/archive/<session-id>.jsonl` and `<app dir>/archive/<session-id>/tool-results/` | while recording is on | copies of the session logs |
 | `<app dir>/sessions/<session-id>.json` | when the hook runs | which log belongs to the live session |
 | `<app dir>/wake` | when the hook runs | touched so the board refreshes at once |
-| `<app dir>/debug.log` | only when `CCBOARD_DEBUG=1` | debug messages |
+| `<app dir>/debug.log` | only when `CCBOARD_DEBUG=1`, or Help → Debug log is ticked | debug messages: ids, paths, counts and errors, never session content |
+| `<app dir>/debug-log.on` | when you tick the app's Help → Debug log (removed when you untick it) | turns the debug log on at the next start |
 | `<app dir>/server.json` | while a server runs | its port and process id, for `ccboard audit` |
 | `~/Library/Application Support/com.felipeburry.ccboard/.window-state.json` (macOS; the platform's config folder elsewhere) | desktop app, when it quits | the window's position and size |
 | `~/Library/LaunchAgents/ccboard.plist` (macOS; the platform's equivalent elsewhere) | desktop app, only when you tick "Launch at login" (removed when you untick it) | starts the app when you log in |

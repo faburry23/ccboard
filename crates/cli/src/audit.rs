@@ -67,7 +67,12 @@ pub fn run() -> anyhow::Result<u8> {
         (
             "write",
             format!("{app}/debug.log"),
-            "only when CCBOARD_DEBUG=1",
+            "only when CCBOARD_DEBUG=1 or the app's Help → Debug log is ticked",
+        ),
+        (
+            "write",
+            format!("{app}/debug-log.on"),
+            "the app's Help → Debug log (removed when unticked)",
         ),
         (
             "listen",

@@ -44,12 +44,22 @@ impl Dirs {
 
 /// The debug log's file name in the app folder.
 pub const DEBUG_LOG: &str = "debug.log";
+/// The flag file that turns the debug log on at the next start without the environment
+/// variable (the app's Help → Debug log, 9.13): its presence is the setting. A file, not
+/// a database row: the log starts before the database opens, and the command shares it.
+pub const DEBUG_FLAG: &str = "debug-log.on";
 
-/// When `CCBOARD_DEBUG=1`, send this process's `tracing` messages to `<app>/debug.log`
-/// (appended; PLAN 11). Otherwise nothing is installed and nothing is written. True when
-/// the log is on. Call it once, first thing in a binary.
+/// Whether the debug log is wanted: `CCBOARD_DEBUG=1` in the environment, or the flag
+/// file in the app folder.
+pub fn debug_wanted(app: &Path) -> bool {
+    std::env::var_os("CCBOARD_DEBUG").is_some_and(|v| v == "1") || app.join(DEBUG_FLAG).exists()
+}
+
+/// When the debug log is wanted (`debug_wanted`), send this process's `tracing` messages
+/// to `<app>/debug.log` (appended; PLAN 11). Otherwise nothing is installed and nothing
+/// is written. True when the log is on. Call it once, first thing in a binary.
 pub fn debug_log(app: &Path) -> bool {
-    if std::env::var_os("CCBOARD_DEBUG").is_none_or(|v| v != "1") {
+    if !debug_wanted(app) {
         return false;
     }
     let _ = std::fs::create_dir_all(app);
@@ -106,5 +116,20 @@ pub fn birth(path: &std::path::Path) -> f64 {
             Err(_) => secs(m.modified()),
         },
         Err(_) => 0.0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_flag_file_turns_the_debug_log_on() {
+        // 9.13: the app's Help → Debug log writes the flag; the next start reads it
+        let dir = std::env::temp_dir().join(format!("ccboard-paths-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let from_env = std::env::var_os("CCBOARD_DEBUG").is_some_and(|v| v == "1");
+        assert_eq!(super::debug_wanted(&dir), from_env, "no flag: the environment decides");
+        std::fs::write(dir.join(super::DEBUG_FLAG), b"on\n").unwrap();
+        assert!(super::debug_wanted(&dir));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

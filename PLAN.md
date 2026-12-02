@@ -1662,6 +1662,28 @@ only when the owner schedules them (TODO.md), in any order, each on its own.
   **Done when (9.12):** on the owner's archive, a session with a runaway turn shows it
   marked in turns, recap and cost, and a session of even turns shows no mark.
 
+- [ ] **9.13 Tester kit** (S; one commit; written and built 2026-12-02, not yet run) A
+  tester without Rust needs three things: a way to turn the debug log on without a
+  terminal, a way to measure CPU and memory as the owner does (4.5), and a page that says
+  how to open an unsigned app and what to send back. **Do:** (1) Help → "Debug log (from
+  the next start)", a tick item: ticked, it writes `<app dir>/debug-log.on`; unticked, it
+  removes it; `paths::debug_wanted` honours the file next to `CCBOARD_DEBUG=1`, so the
+  app and the command start the log at their next start; a notification says so. Help →
+  Open debug log's notice names the item instead of the variable. (2) `scripts/tester/`:
+  `TESTER.md`; `ccboard-debug.command` (quits ccboard, opens it with `CCBOARD_DEBUG=1` for
+  that run, finds the app in /Applications or next to the script); `ccboard-measure.command`
+  (asks for the hours, runs the bundled `ccboard measure --find --interval 30 --log` into
+  `~/Desktop/ccboard-measure-<date>.csv`). (3) `make tester`: the .app, TESTER.md and the
+  scripts zipped as `target/release/ccboard-tester.zip`. **Files:** `crates/core/src/paths.rs`,
+  `app/src-tauri/src/menu.rs`, `scripts/tester/*`, `Makefile`, `docs/SECURITY.md`,
+  `README.md`. **Test:** `paths::tests::the_flag_file_turns_the_debug_log_on`;
+  `menu::tests::the_app_side_items_send_no_hash` (the new id). **Help (rule 13):**
+  `90-troubleshooting.md` "The debug log" and "Testing ccboard for someone else";
+  `40-screens.md` the Help menu's items. **Done when:** on the owner's Mac, Help → Debug
+  log ticks, a restart writes `debug.log` and Help → Open debug log opens it; `make tester`
+  gives a zip; on a Mac without Rust the two scripts run from the unzipped folder and the
+  CSV has rows for `ccboard-app` and `claude`.
+
 **Later, not in this plan:** a `ccboard mcp` command exposing `query_readonly` and
 `search` to an MCP client, so Claude itself can ask about past sessions with targeted
 queries. Read-only and opt-in, like `--carry-over`, because results enter Claude's
@@ -2204,6 +2226,11 @@ One line per decision the plan did not make: date, step, decision, why.
   exported answer's Markdown link keeps only http, https, mailto, relative and anchor
   destinations (`javascript:` became `#`). The history and approvals tables show the
   local day, as the sessions screen does.
+- 2026-12-02 · 9.13 · The debug log's switch is a flag file in the app folder, not a
+  settings row: the log starts before the database opens, and the `ccboard` command
+  shares the folder. The tester's scripts are `.command` files (a double-click opens
+  Terminal) in `scripts/tester/`, zipped with the .app by `make tester`; no installer and
+  no signing yet (4.4), so TESTER.md says how to open an unsigned app once.
 
 ## Appendix A — events
 

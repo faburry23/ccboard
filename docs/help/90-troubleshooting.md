@@ -25,9 +25,19 @@ printed, or the desktop app.
 
 ## The debug log
 
-Start ccboard with `CCBOARD_DEBUG=1` in the environment and look at `debug.log` in its
-data folder (on macOS `~/Library/Application Support/ccboard`; the desktop app's Help →
-Open debug log). It holds ids, paths, counts and errors, never your session's content.
+In the desktop app: Help → Debug log (from the next start), then quit ccboard and open it
+again. Help → Open debug log shows the file; untick the item to stop writing it from the
+next start. From a terminal, `CCBOARD_DEBUG=1` in the environment does the same for that
+run. The file is `debug.log` in the data folder (on macOS `~/Library/Application
+Support/ccboard`). It holds ids, paths, counts and errors, never your session's content,
+so it is safe to send with a problem report.
+
+## Testing ccboard for someone else
+
+`make tester` builds a zip with the app, a TESTER.md that says how to open an unsigned
+app and what to send back, `ccboard-debug.command` (opens the app with the debug log on
+for that run) and `ccboard-measure.command` (CPU and memory samples of ccboard and Claude
+Code every 30 s into a CSV on the Desktop: numbers only).
 
 ## The board freezes with a web page open
 

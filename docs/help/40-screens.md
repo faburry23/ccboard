@@ -70,7 +70,8 @@ browser tab downloads the file.
 
 ccboard (About, Settings…, Quit), File (Export…, Sessions…, Search…, Close Window), Edit, View (Zoom
 pane, Pane menu…, Layouts with Saved layouts…, Follow all, Copy board as text, Theme, Density), Window and Help (ccboard Help,
-Keys, Open data folder, Open debug log). Every item does what its key does.
+Keys, Open data folder, Open debug log, Debug log (from the next start), Install hook…).
+Every item does what its key does.
 
 ## The menu bar icon (desktop app)
 

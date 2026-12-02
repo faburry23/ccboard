@@ -1,5 +1,5 @@
 # The only commands you need. Run from the repository root.
-.PHONY: dev test lint fmt build measure bench clean examples
+.PHONY: dev test lint fmt build tester measure bench clean examples
 
 NETWORK_CRATES := reqwest|hyper|axum|ureq|tungstenite
 
@@ -37,6 +37,17 @@ build:
 	mkdir -p app/src-tauri/binaries
 	cp target/release/ccboard $(SIDECAR)
 	pnpm -C app tauri build --bundles app --config src-tauri/tauri.sidecar.json
+
+# The tester kit (9.13): the .app with TESTER.md and the two scripts a tester without
+# Rust runs (the app with the debug log on; CPU and memory samples to a CSV), zipped.
+# `-y` keeps the symbolic links inside the .app's frameworks.
+tester: build
+	rm -rf target/release/tester && mkdir -p target/release/tester
+	cp -R target/release/bundle/macos/ccboard.app target/release/tester/
+	cp scripts/tester/TESTER.md scripts/tester/*.command target/release/tester/
+	chmod +x target/release/tester/*.command
+	cd target/release/tester && rm -f ../ccboard-tester.zip && zip -qry ../ccboard-tester.zip .
+	@echo "target/release/ccboard-tester.zip"
 
 # PLAN section 15. Example: make measure MEASURE_ARGS="--find --seconds 600"
 # The eight-hour run (4.5): make measure MEASURE_ARGS="--find --seconds 28800 --interval 30 --log measure.csv"

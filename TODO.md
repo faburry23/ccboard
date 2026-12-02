@@ -78,6 +78,10 @@
 - [ ] 9.8 Panes that fit their size: 9.8a size and fit (ea58e8c), 9.8b gauges and
   sparklines fill (8bb124e), 9.8c priorities and "…" (9749bd8). Owner: cost smallest and
   zoomed, system zoomed, no pane spills on the iPad screen.
+- [ ] 9.13 Tester kit (built 2026-12-02 evening, not run): after the verification pass,
+  `make tester`; Help → Debug log ticks, a restart writes debug.log; unzip the kit on a Mac
+  without Rust (or a fresh user) and double-click both `.command` files. Then send the zip
+  to the tester with TESTER.md's four steps.
 
 - [ ] Deferred by the owner, written up 2026-12-02 (PLAN 9.10 to 9.12; build only when the
   owner schedules them): 9.10 budget alerts (daily and weekly USD limits, one notice each,

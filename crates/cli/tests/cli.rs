@@ -135,6 +135,28 @@ fn the_debug_log_is_written_only_when_asked() {
         again,
         "the hook writes no debug line"
     );
+    // 9.13: the app's Help → Debug log leaves a flag file; the command honours it too
+    std::fs::write(env.app().join("debug-log.on"), b"on\n").unwrap();
+    let (_, code) = stdout(env.cmd().arg("status"));
+    assert_eq!(code, 5);
+    assert_eq!(
+        std::fs::read_to_string(&log)
+            .unwrap()
+            .matches("debug log started")
+            .count(),
+        3,
+        "the flag file turns the log on without the variable"
+    );
+    std::fs::remove_file(env.app().join("debug-log.on")).unwrap();
+    stdout(env.cmd().arg("status"));
+    assert_eq!(
+        std::fs::read_to_string(&log)
+            .unwrap()
+            .matches("debug log started")
+            .count(),
+        3,
+        "unticked: nothing more"
+    );
 }
 
 #[test]
