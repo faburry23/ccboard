@@ -7,7 +7,10 @@ use serde_json::json;
 use super::{common::TempDir, events_of};
 
 fn run(dir: &Path, args: &[&str]) {
+    // commits get a fixed date, never the clock's
     let ok = Command::new("git")
+        .env("GIT_COMMITTER_DATE", "2025-12-01T10:00:00Z")
+        .env("GIT_AUTHOR_DATE", "2025-12-01T10:00:00Z")
         .arg("-C")
         .arg(dir)
         .args(args)
@@ -231,4 +234,46 @@ fn a_thousand_dirty_files_at_most() {
     assert_eq!(state.git.dirty_count, 1_005);
     assert!(state.git.dirty[0].path.ends_with("/n1004.txt") && state.git.dirty[0].claude);
     assert!(state.git.dirty[1].path.ends_with("/n0000.txt"));
+}
+
+#[test]
+fn commits_since_the_session_started_and_unicode_paths() {
+    // review STA-17: no test covered `since` or a non-ASCII path that is not a rename
+    let tmp = TempDir::new();
+    let root = tmp.0.join("repo");
+    repo(&root, &[("café.md", "a\n")]);
+    for (date, msg) in [
+        ("2026-01-01T10:00:00Z", "before"),
+        ("2026-06-01T10:00:00Z", "during"),
+    ] {
+        let ok = Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(["commit", "-q", "--allow-empty", "-m", msg])
+            .env("GIT_COMMITTER_DATE", date)
+            .env("GIT_AUTHOR_DATE", date)
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok);
+    }
+    std::fs::write(root.join("café.md"), "b\n").unwrap();
+    std::fs::write(root.join("日本 語.txt"), "n\n").unwrap();
+    let mut state = ccboard_core::state::State::default();
+    state.git.since = Some("2026-03-01T00:00:00.000Z".into());
+    state.git.refresh(&root);
+    let subjects: Vec<&str> = state
+        .git
+        .commits
+        .iter()
+        .map(|c| c.subject.as_str())
+        .collect();
+    assert_eq!(subjects, ["during"]);
+    assert_eq!(
+        rows(&state),
+        [
+            (" M".into(), "café.md".into()),
+            ("??".into(), "日本 語.txt".into())
+        ]
+    );
 }
