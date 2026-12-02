@@ -360,7 +360,13 @@ fn a_turn_is_read_again_from_where_it_starts() {
     let turns = f.adapter().meta().turns;
     assert!(turns >= 6);
     for turn in 0..=turns {
-        let want: Vec<Event> = all.iter().filter(|e| e.turn == turn).cloned().collect();
+        // rereads leave task lists out (review ADP-5)
+        let want: Vec<Event> = all
+            .iter()
+            .filter(|e| e.turn == turn)
+            .filter(|e| !matches!(e.body, ccboard_core::model::EventBody::TodoUpdate(_)))
+            .cloned()
+            .collect();
         let got = f.reread_turn(turn);
         assert_eq!(got.events, want, "turn {turn}");
     }
@@ -486,4 +492,50 @@ fn a_resumed_session_is_found_after_its_process_died() {
     write("2.json", me, "busy"); // the resumed one
     let st = reader.read(LogFacts::default());
     assert_eq!(st.state, LiveState::Working, "{st:?}");
+}
+
+#[test]
+fn a_reread_turn_is_the_live_turn() {
+    // review ADP-5: the reread started from the turn's own first line, knowing no call
+    // made before it: a result whose call came in the turn before (a prompt queued while
+    // the call ran) had no tool, and a task update listed only "Task #N" placeholders
+    use ccboard_core::model::EventBody;
+    let s = setup();
+    let path = s.tmp.join("queued.jsonl");
+    let lines = [
+        json!({"type": "user", "message": {"role": "user", "content": "plan it"}}),
+        json!({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "c1", "name": "TaskCreate", "input": {"subject": "Write tests", "description": "d"}}]}}),
+        json!({"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "c1", "content": "Task #1 created successfully: Write tests"}]},
+            "toolUseResult": {"task": {"id": "1", "subject": "Write tests"}}}),
+        json!({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "b1", "name": "Bash", "input": {"command": "make test"}}]}}),
+        // typed while make runs: turn 2 starts before the result
+        json!({"type": "attachment", "attachment": {"type": "queued_command", "prompt": "also the docs"}}),
+        json!({"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "b1", "content": "ok"}]}}),
+        json!({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "u1", "name": "TaskUpdate", "input": {"taskId": "1", "status": "in_progress"}}]}}),
+        json!({"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "u1", "content": "Updated task #1 status"}]}}),
+        json!({"type": "user", "message": {"role": "user", "content": "go on"}}),
+        json!({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "u2", "name": "TaskUpdate", "input": {"taskId": "1", "status": "completed"}}]}}),
+        json!({"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "u2", "content": "Updated task #1 status"}]}}),
+    ];
+    let data: String = lines.iter().map(|l| format!("{l}\n")).collect();
+    std::fs::write(&path, data).unwrap();
+    let mut f = Follower::new(session_at(path.clone()), &s.dirs, Options::default());
+    let live = drain(&mut f);
+    for turn in [2, 3] {
+        let want: Vec<Event> = live
+            .iter()
+            .filter(|e| e.turn == turn && !matches!(e.body, EventBody::TodoUpdate(_)))
+            .cloned()
+            .collect();
+        assert!(want.len() >= 3, "turn {turn}: {want:?}");
+        assert_eq!(f.reread_turn(turn).events, want, "turn {turn}");
+    }
 }

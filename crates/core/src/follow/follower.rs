@@ -91,7 +91,7 @@ pub struct TurnStart {
 /// One turn read again from the log: its events and the bytes read to get them.
 #[derive(Debug, Default)]
 pub struct Reread {
-    /// The turn's events, as a reading from line 1 gives them.
+    /// The turn's events, as a reading from line 1 gives them (without `TodoUpdate`).
     pub events: Vec<Event>,
     /// The bytes read.
     pub read: u64,
@@ -240,19 +240,25 @@ impl Follower {
         let Some(start) = self.turn_start(turn) else {
             return out;
         };
+        // from the turn before: a call made there can have its result in this turn (a
+        // prompt queued while it ran), and the adapter must know it (review ADP-5)
+        let from = (turn >= 2)
+            .then(|| self.turn_start(turn - 1))
+            .flatten()
+            .unwrap_or(start);
         let Ok(mut file) = std::fs::File::open(&self.session.path) else {
             return out;
         };
-        if file.seek(std::io::SeekFrom::Start(start.offset)).is_err() {
+        if file.seek(std::io::SeekFrom::Start(from.offset)).is_err() {
             return out;
         }
         let end = self.turn_start(turn + 1).map(|t| t.offset);
         let mut reader = std::io::BufReader::new(file);
-        // the turn's prompt is the first line: the adapter counts it as `turn`
-        let mut adapter = ClaudeAdapter::resume(turn.saturating_sub(1), start.lines);
+        // the first line is a prompt: the adapter counts it as `from.turn`
+        let mut adapter = ClaudeAdapter::resume(from.turn.saturating_sub(1), from.lines);
         let mut line = Vec::new();
         loop {
-            if end.is_some_and(|end| start.offset + out.read >= end) {
+            if end.is_some_and(|end| from.offset + out.read >= end) {
                 break;
             }
             line.clear();
@@ -261,7 +267,9 @@ impl Follower {
                 _ => break,
             }
             for e in adapter.feed(&line) {
-                if e.turn == turn {
+                // a task list rebuilt from part of the log names tasks made earlier only
+                // as "Task #N": the to-dos pane has the whole list from its slice
+                if e.turn == turn && !matches!(e.body, EventBody::TodoUpdate(_)) {
                     out.events.push(e);
                 }
             }
