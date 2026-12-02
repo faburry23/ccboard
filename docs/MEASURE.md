@@ -125,5 +125,9 @@ the owner asked for no tests until it ended. Compare with the B.14 row above (70
 | Replay, 228 MB (same run) | first batch 0.32 s, complete 1.08 s | |
 
 The frames fell from 151.5 MB to 76.2 MB, but the growth is about the 701 MB of B.14: what
-the process holds is not the first page's frames. Activity Monitor's peak for `ccboard-app`
+the process holds is not the first page's frames.
+
+Sampled every 10 ms during the replay and the greeting (review FOL-11, same day): peak
+716 MB, 680 MB queued, 581 MB drained, **+709 MB**. The peak is during the replay, above
+what the queued and drained samples showed. Activity Monitor's peak for `ccboard-app`
 is not taken yet.

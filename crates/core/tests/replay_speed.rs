@@ -6,7 +6,7 @@
 mod common;
 
 use std::io::Write;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use ccboard_core::follow::{Follower, Options, Session, Source};
 use ccboard_core::paths::Dirs;
@@ -192,6 +192,22 @@ fn a_first_subscription_to_a_220_mb_log_stays_small() {
     };
     let session = std::fs::canonicalize(&path).unwrap();
     let before = rss();
+    // the peak is during the replay and the greeting, not after: sampled all along
+    // (review FOL-11; the sleep is the sampling interval, not a wait)
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    let (stop, sampled) = (
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicU64::new(0)),
+    );
+    let sampler = {
+        let (stop, sampled) = (stop.clone(), sampled.clone());
+        std::thread::spawn(move || {
+            while !stop.load(Ordering::Relaxed) {
+                sampled.fetch_max(rss(), Ordering::Relaxed);
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        })
+    };
     let start = Instant::now();
     let hub = Hub::new(HubConfig {
         dirs,
@@ -221,15 +237,18 @@ fn a_first_subscription_to_a_220_mb_log_stays_small() {
         }
     }
     let after = rss();
-    let peak = queued.max(after);
+    stop.store(true, Ordering::Relaxed);
+    sampler.join().unwrap();
+    let peak = sampled.load(Ordering::Relaxed).max(queued).max(after);
     let growth = peak.saturating_sub(before);
     println!(
         "{:.0} MB log: greeted in {:.2} s; {snapshot_events} events, {:.1} MB of frames; \
-         RSS {:.0} MB before, {:.0} MB queued, {:.0} MB drained: +{:.0} MB",
+         RSS {:.0} MB before, {:.0} MB peak, {:.0} MB queued, {:.0} MB drained: +{:.0} MB",
         bytes as f64 / 1e6,
         greeted.as_secs_f64(),
         frame_bytes as f64 / 1e6,
         before as f64 / 1e6,
+        peak as f64 / 1e6,
         queued as f64 / 1e6,
         after as f64 / 1e6,
         growth as f64 / 1e6,
