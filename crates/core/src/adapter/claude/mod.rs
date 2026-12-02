@@ -146,6 +146,10 @@ impl ClaudeAdapter {
     }
 
     fn line(&mut self, d: &Value) -> Vec<Event> {
+        #[cfg(test)]
+        if PANIC_IN_LINE.with(std::cell::Cell::get) {
+            panic!("a bug in the adapter (test)");
+        }
         self.update_meta(d);
         let kind = d.get("type").and_then(Value::as_str);
         match kind {
@@ -260,4 +264,37 @@ fn project_name(cwd: &str) -> Option<String> {
     let trimmed = cwd.trim_end_matches(['/', '\\']);
     let name = trimmed.rsplit(['/', '\\']).next()?;
     (!name.is_empty()).then(|| name.to_string())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests only: make `line` panic, as a bug in the adapter would.
+    static PANIC_IN_LINE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_adapter_panic_counts_one_adapter_error_and_the_next_line_parses() {
+        // ported from ref test_parser.py test_adapter_errors_are_counted_and_strict_still_raises
+        // (no strict mode here: the Rust adapter has none)
+        let mut a = ClaudeAdapter::default();
+        let prompt = br#"{"type": "user", "message": {"content": "hello"}}"#;
+        PANIC_IN_LINE.with(|p| p.set(true));
+        let events = a.feed(br#"{"type": "assistant", "message": {}}"#);
+        PANIC_IN_LINE.with(|p| p.set(false));
+        assert!(events.is_empty());
+        assert_eq!(a.skipped().get("adapter-error"), 1);
+        let events = a.feed(prompt);
+        assert!(matches!(
+            events[..],
+            [Event {
+                body: EventBody::UserPrompt(_),
+                ..
+            }]
+        ));
+        assert_eq!(a.skipped().get("adapter-error"), 1);
+    }
 }

@@ -2231,6 +2231,9 @@ One line per decision the plan did not make: date, step, decision, why.
   shares the folder. The tester's scripts are `.command` files (a double-click opens
   Terminal) in `scripts/tester/`, zipped with the .app by `make tester`; no installer and
   no signing yet (4.4), so TESTER.md says how to open an unsigned app once.
+- 2026-12-02 · review ADP-1 · The release profile unwinds on panic (the default; it
+  aborted since 0.1), so 1.2's per-line `catch_unwind` holds in the shipped app too: an
+  adapter bug costs one line, counted as `adapter-error`. A test keeps `abort` out.
 
 ## Appendix A — events
 

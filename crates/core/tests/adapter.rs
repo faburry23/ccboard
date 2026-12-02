@@ -578,3 +578,23 @@ fn a_shape_is_keys_and_types_to_a_few_levels() {
     );
     assert!(!s.contains("secret") && !s.contains("pytest") && !s.contains("Which"));
 }
+
+#[test]
+fn release_builds_unwind_so_an_adapter_panic_costs_one_line() {
+    // review ADP-1: `feed` catches a panic per line (Decisions 1.2), which does nothing
+    // when the release profile aborts on panic; the counting itself is tested in
+    // adapter/claude/mod.rs (tests always unwind, whatever the profile says)
+    let manifest =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml")).unwrap();
+    let release = manifest
+        .split("[profile.release]")
+        .nth(1)
+        .expect("a [profile.release] section");
+    let release = release.split("\n[").next().unwrap();
+    assert!(
+        !release
+            .lines()
+            .any(|l| l.replace(' ', "") == "panic=\"abort\""),
+        "[profile.release] aborts on panic:{release}"
+    );
+}
