@@ -103,7 +103,7 @@ The peak is the catch-up: 20,000 kept events of 11 KB each, plus their frames on
 out. It falls back once the board has them. Not a budget row today (section 15 has none for
 a first subscription to a huge log), but the owner should know it.
 
-### 9.7 · first subscription after the lighter first page · not measured yet
+### 9.7 · first subscription after the lighter first page · over budget
 
 `make bench` now runs `a_first_subscription_to_a_220_mb_log_stays_small`: a hub on the
 replay test's 228 MB log, one subscriber, the test process's RSS before, with the frames
@@ -111,3 +111,19 @@ queued and after draining. Its numbers, and Activity Monitor's peak for `ccboard
 the board opens the longest archived session (Sessions → replay at 0), go here. They were
 not taken when 9.7 was built (2026-12-02): the eight-hour run (4.5) was on the machine and
 the owner asked for no tests until it ended. Compare with the B.14 row above (701 MB peak).
+
+`make bench`, 2026-12-02, release build on the owner's Mac (the test FAILED):
+
+| Measure | Value | Budget |
+|---|---|---|
+| Subscribe to greeted (one `tick`) | 1.23 s | first `snapshot` under 2 s |
+| First page | 2,000 events (`before` set), 76.2 MB of frames | |
+| Test process RSS | 8 MB before, 682 MB with the frames queued, 588 MB drained | |
+| Growth | **+675 MB** | under 150 MB |
+| Paced replay, 228 MB (same run) | 30,000 events in 1.22 s | under 2 s |
+| `history` for turn 1 (same run) | 3 events, 22,746 bytes, 0.18 ms | under 200 ms |
+| Replay, 228 MB (same run) | first batch 0.32 s, complete 1.08 s | |
+
+The frames fell from 151.5 MB to 76.2 MB, but the growth is about the 701 MB of B.14: what
+the process holds is not the first page's frames. Activity Monitor's peak for `ccboard-app`
+is not taken yet.
