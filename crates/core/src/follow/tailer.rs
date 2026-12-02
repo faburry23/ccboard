@@ -201,7 +201,7 @@ impl Tailer {
             self.more = false;
             return Vec::new();
         };
-        self.more = read_pos + (data.len() as u64) < meta.len();
+        self.more = more_after(read_pos, data.len(), meta.len());
         self.buf.extend_from_slice(&data);
         self.take_lines()
     }
@@ -307,5 +307,26 @@ pub fn end_offset(path: &Path) -> u64 {
     match tail.iter().rposition(|b| *b == b'\n') {
         Some(i) => size - back + i as u64 + 1,
         None => size - back,
+    }
+}
+
+/// Whether a read of `got` bytes at `read_pos` left more of a file of `len` bytes. A
+/// read of nothing never does, whatever the size says (review FOL-6).
+fn more_after(read_pos: u64, got: usize, len: u64) -> bool {
+    got > 0 && read_pos + (got as u64) < len
+}
+
+#[cfg(test)]
+mod more_tests {
+    use super::more_after;
+
+    #[test]
+    fn a_read_of_nothing_is_never_more() {
+        // review FOL-6: a file system whose size runs ahead of its data (a network or FUSE
+        // mount) returns 0 bytes while the size says more; `more` kept read_lines looping
+        // with nothing read, under the hub lock
+        assert!(!more_after(100, 0, 500), "0 bytes read, more set");
+        assert!(more_after(100, 50, 500));
+        assert!(!more_after(100, 400, 500));
     }
 }
