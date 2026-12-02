@@ -53,7 +53,11 @@
 ## Phase 9 (PLAN section 14)
 - [x] 9.1 → 9.5, every lettered part, one commit each (2026-11-30); the help screen shows
   each. Deferred by the owner: budget alerts, compaction warning, cost outliers.
-- [ ] **Next: 9.6 The hook from the app** (added by the owner 2026-12-01): 9.6a the hook
+- [ ] **Next: 9.9 Find in a pane** (owner, 2026-12-02; before 9.6): 9.9a every match of the
+  filter is marked, a collapsed entry shows its first matching line and its match count;
+  9.9b the filter box counts ("3 of 12") and ↑ ↓ / Enter / Shift+Enter / `Ctrl+g` /
+  `Ctrl+Shift+g` step through the matches, expanding a collapsed entry on its match.
+- [ ] Then 9.6 The hook from the app (added by the owner 2026-12-01): 9.6a the hook
   logic in the core, 9.6b the command inside the `.app`, 9.6c the Help menu item. Useful,
   never necessary: the app works without the hook and never nags.
 - [ ] Then 9.7 A lighter first page (owner, 2026-12-01): the event ring bounded by bytes
@@ -260,6 +264,9 @@ Decided where the plan did not say (each has its Decisions-log line in PLAN 18 u
 - [ ] 4.5 All-day measurement (S). Do: eight hours on the owner's side monitor on a working day,
   `make measure` every 30 s. Done when: numbers in docs/MEASURE.md meet section 15 and memory
   grew less than 20 % (owner).
+  Run started by the owner 2026-12-02 on top of 7ee0fac (`--find --seconds 28800 --interval 30
+  --log ~/Desktop/measure.csv`). The WebKit helper (Activity Monitor, 127.0.0.1:49553) used
+  64 MB at the start; the sampler does not see it, so note its end value by hand.
 
 ## Later phases (added to this list phase by phase, as the owner asked)
 - Phase 5, active panes:
