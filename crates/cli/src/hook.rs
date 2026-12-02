@@ -171,14 +171,3 @@ fn copy_notes(dirs: &Dirs, from: &str, to: &str) {
         ),
     );
 }
-
-/// The `settings.json` fragment that registers the hook.
-pub fn settings_snippet(command: &str, carry_over: bool) -> Value {
-    let entry = |cmd: &str| json!([{"hooks": [{"type": "command", "command": cmd, "timeout": 5}]}]);
-    let start = if carry_over {
-        format!("{command} --carry-over")
-    } else {
-        command.to_string()
-    };
-    json!({"hooks": {"SessionStart": entry(&start), "Notification": entry(command), "Stop": entry(command)}})
-}

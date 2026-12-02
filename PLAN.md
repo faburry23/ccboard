@@ -2079,6 +2079,10 @@ One line per decision the plan did not make: date, step, decision, why.
   one is current. Before the first step the box says "12 matches". User panes count
   (`found` in the bridge and the SDK), they do not step. The count-only panes are tasks,
   to-dos, files, recap and web.
+- 2026-12-02 · 9.6a · A hook is "ours" when its command ends in ` hook` or ` hook
+  --carry-over` **and** the program's file name is `ccboard` (or `ccboard.exe`), so Remove
+  never takes out someone else's `… hook` command; `command_for(program)` builds the
+  quoted command for `init` and the app alike. `Hook.command` holds the program's path.
 
 ## Appendix A — events
 

@@ -5,6 +5,7 @@
 pub mod adapter;
 pub mod export;
 pub mod follow;
+pub mod hook_setup;
 pub mod model;
 pub mod panes;
 pub mod paths;

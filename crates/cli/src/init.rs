@@ -3,11 +3,10 @@
 
 use std::io::{BufRead, Write};
 
+use ccboard_core::hook_setup;
 use ccboard_core::paths::claude_dir;
 use ccboard_core::store::archive::write_atomic;
 use serde_json::{Value, json};
-
-use crate::hook::settings_snippet;
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -24,53 +23,11 @@ fn hook_command() -> String {
     let exe = std::env::current_exe()
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_else(|_| "ccboard".into());
-    let quoted = if exe.contains(' ') {
-        format!("\"{exe}\"")
-    } else {
-        exe
-    };
-    format!("{quoted} hook")
-}
-
-/// `settings` with our hook entries added where they are missing.
-pub fn merge(mut settings: Value, snippet: &Value) -> (Value, bool) {
-    if !settings.is_object() {
-        settings = json!({});
-    }
-    let mut changed = false;
-    let hooks = settings
-        .as_object_mut()
-        .unwrap()
-        .entry("hooks")
-        .or_insert_with(|| json!({}));
-    if !hooks.is_object() {
-        *hooks = json!({});
-    }
-    for (event, entries) in snippet["hooks"].as_object().unwrap() {
-        let list = hooks
-            .as_object_mut()
-            .unwrap()
-            .entry(event.clone())
-            .or_insert_with(|| json!([]));
-        if !list.is_array() {
-            *list = json!([]);
-        }
-        let ours = |e: &Value| {
-            e.to_string().contains(" hook\"") || e.to_string().contains(" hook --carry-over")
-        };
-        if list.as_array().unwrap().iter().any(ours) {
-            continue;
-        }
-        list.as_array_mut()
-            .unwrap()
-            .extend(entries.as_array().unwrap().iter().cloned());
-        changed = true;
-    }
-    (settings, changed)
+    hook_setup::command_for(&exe)
 }
 
 pub fn run(args: &Args) -> anyhow::Result<u8> {
-    let snippet = settings_snippet(&hook_command(), args.carry_over);
+    let snippet = hook_setup::snippet(&hook_command(), args.carry_over);
     let path = claude_dir().join("settings.json");
     println!(
         "Add this to {}:\n\n{}\n",
@@ -97,7 +54,7 @@ pub fn run(args: &Args) -> anyhow::Result<u8> {
         })?,
         Err(_) => json!({}),
     };
-    let (merged, changed) = merge(current, &snippet);
+    let (merged, changed) = hook_setup::merge(current, &snippet);
     if !changed {
         println!("The hook is already registered in {}.", path.display());
         return Ok(0);
