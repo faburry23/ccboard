@@ -1408,6 +1408,7 @@
       "ahead": 0,
       "behind": 0,
       "dirty": [],
+      "dirty_count": 0,
       "commits": []
     }
   },
@@ -1474,6 +1475,7 @@
         "ahead": 0,
         "behind": 0,
         "dirty": [],
+        "dirty_count": 0,
         "commits": []
       }
     }

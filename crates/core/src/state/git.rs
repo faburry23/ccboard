@@ -17,6 +17,10 @@ use crate::model::{Event, EventBody, ToolCall};
 pub const REFRESH_SECS: u64 = 5;
 /// Commits listed.
 pub const MAX_COMMITS: usize = 50;
+/// Uncommitted files listed; `dirty_count` has them all (review STA-2).
+pub const MAX_DIRTY: usize = 1_000;
+/// A git command running longer is killed, and that refresh reads nothing.
+pub const GIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// One uncommitted file.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -55,8 +59,10 @@ pub struct Git {
     pub ahead: u64,
     /// Commits behind the upstream.
     pub behind: u64,
-    /// Uncommitted files.
+    /// Uncommitted files, at most `MAX_DIRTY`: past that, those Claude changed first.
     pub dirty: Vec<Dirty>,
+    /// Uncommitted files in all.
+    pub dirty_count: usize,
     /// Commits since the session started.
     pub commits: Vec<Commit>,
     #[serde(skip)]
@@ -86,11 +92,45 @@ pub(crate) fn command(root: &Path) -> Command {
     git
 }
 
+/// Run `cmd` and read its stdout; `None` when it fails to start or runs past `limit`
+/// (it is killed then).
+fn output_within(
+    mut cmd: Command,
+    limit: std::time::Duration,
+) -> Option<(std::process::ExitStatus, Vec<u8>)> {
+    use std::io::Read;
+    use std::process::Stdio;
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut stdout = child.stdout.take()?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    // stdout is read on its own thread, so a full pipe never blocks the child
+    std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = stdout.read_to_end(&mut buf);
+        let _ = tx.send(buf);
+    });
+    match rx.recv_timeout(limit) {
+        Ok(buf) => child.wait().ok().map(|status| (status, buf)),
+        Err(_) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            None
+        }
+    }
+}
+
 fn git(root: &Path, args: &[&str]) -> Option<String> {
-    let out = command(root).args(args).output().ok()?;
-    out.status
+    let mut cmd = command(root);
+    cmd.args(args);
+    let (status, stdout) = output_within(cmd, GIT_TIMEOUT)?;
+    status
         .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+        .then(|| String::from_utf8_lossy(&stdout).into_owned())
 }
 
 impl Git {
@@ -144,6 +184,12 @@ impl Git {
                     self.push_dirty(&xy.replace('.', " "), top, path);
                 }
             }
+        }
+        self.dirty_count = self.dirty.len();
+        if self.dirty.len() > MAX_DIRTY {
+            // a stable sort: git's order within each group
+            self.dirty.sort_by_key(|d| !d.claude);
+            self.dirty.truncate(MAX_DIRTY);
         }
     }
 
@@ -217,5 +263,24 @@ impl Slice for Git {
             }
             _ => Vec::new(),
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_command_past_its_limit_is_killed() {
+        // review STA-2: a hung git (a network mount, a huge repository) held the hub
+        let mut slow = Command::new("sleep");
+        slow.arg("5");
+        let out = output_within(slow, std::time::Duration::from_millis(100));
+        assert!(out.is_none(), "a hung git was not killed: {out:?}");
+        let mut quick = Command::new("echo");
+        quick.arg("hi");
+        let (status, stdout) = output_within(quick, std::time::Duration::from_secs(60)).unwrap();
+        assert!(status.success());
+        assert_eq!(stdout, b"hi\n");
     }
 }

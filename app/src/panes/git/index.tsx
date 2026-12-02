@@ -25,9 +25,14 @@ interface Git {
   branch: string;
   ahead: number;
   behind: number;
+  /** At most 1,000 rows (those Claude changed first); `dirty_count` counts them all. */
   dirty: Dirty[];
+  dirty_count?: number;
   commits: Commit[];
 }
+
+/** Uncommitted files in all, the rows past the core's cap included. */
+const dirtyCount = (g: Git): number => g.dirty_count ?? g.dirty.length;
 
 /** Uncommitted files listed before "… N more". */
 export const DIRTY_SHOWN = 80;
@@ -85,7 +90,7 @@ function Counters() {
   const g = useGit();
   if (!g?.ok) return null;
   return (
-    <span>{g.dirty.length ? `${g.dirty.length} uncommitted` : "clean"}</span>
+    <span>{dirtyCount(g) ? `${dirtyCount(g)} uncommitted` : "clean"}</span>
   );
 }
 
@@ -100,9 +105,9 @@ function Tile() {
       <ShowsMore when />
       <Branch g={g} />
       <div>
-        {g.dirty.length ? (
+        {dirtyCount(g) ? (
           <>
-            {g.dirty.length} uncommitted
+            {dirtyCount(g)} uncommitted
             {claude ? (
               <span className="c-edit"> · {claude} ✎ claude</span>
             ) : null}
@@ -131,14 +136,12 @@ function Full(props: PaneProps) {
     return <div className="dim">{g.error || "not a git repository"}</div>;
   // 9.8c: by priority, as many as fit: branch and counts; uncommitted; commits
   const dirty = Math.min(g.dirty.length, DIRTY_SHOWN);
+  const more = dirtyCount(g) - dirty;
   const blocks = [
     { key: "branch", h: ROW },
     {
       key: "dirty",
-      h:
-        SUB +
-        ROW * Math.max(1, dirty) +
-        (g.dirty.length > DIRTY_SHOWN ? ROW : 0),
+      h: SUB + ROW * Math.max(1, dirty) + (more > 0 ? ROW : 0),
     },
     { key: "commits", h: SUB + ROW * Math.max(1, g.commits.length) },
   ];
@@ -152,7 +155,7 @@ function Full(props: PaneProps) {
       {shown.has("dirty") ? (
         <div data-block="dirty">
           <div className="git-sub">
-            <strong>uncommitted ({g.dirty.length})</strong>
+            <strong>uncommitted ({dirtyCount(g)})</strong>
           </div>
           {g.dirty.length === 0 ? <div className="diff-plus">clean</div> : null}
           {g.dirty.slice(0, DIRTY_SHOWN).map((d) => (
@@ -166,9 +169,7 @@ function Full(props: PaneProps) {
               {d.claude ? <span className="c-edit"> ✎ claude</span> : null}
             </div>
           ))}
-          {g.dirty.length > DIRTY_SHOWN ? (
-            <div className="dim">… {g.dirty.length - DIRTY_SHOWN} more</div>
-          ) : null}
+          {more > 0 ? <div className="dim">… {more} more</div> : null}
         </div>
       ) : null}
       {shown.has("commits") ? (

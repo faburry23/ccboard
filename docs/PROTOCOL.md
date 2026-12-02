@@ -33,6 +33,8 @@ in [the event model](../PLAN.md#appendix-a--events).
   or `{"op": "set", "value": {...}}` (the whole slice replaced). The key is a call id, a
   path, a turn number, or (`findings`, `errors`) the entry's number in the session,
   depending on the slice.
+- `git` lists at most 1,000 uncommitted files in `dirty` (past that, those Claude changed
+  first) and counts them all in `dirty_count`.
 - The capped list slices (`calls`, `diffs`, `findings`, `errors`) keep the newest 5,000
   entries. `errors` is `{"entries": [{"id", "kind", "turn", "seq", "title", "detail",
   "call_id"}], "dropped", "drift", "rules"}`: a new entry is an `upsert` keyed by its `id`;

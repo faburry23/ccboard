@@ -62,3 +62,21 @@ test("tile and full for a repository", () => {
     "2 files, 10+, 3-",
   );
 });
+
+test("a capped list counts every uncommitted file (review STA-2)", () => {
+  // the core sends at most 1,000 rows and the count of all of them
+  const capped = structuredClone(repo) as typeof repo & {
+    delta: { value: Record<string, unknown> };
+  };
+  capped.delta.value.dirty_count = 1_500;
+  showPane("git", TILE, [capped]);
+  expect(texts(".git-tile > div")[1]).toBe("1500 uncommitted · 1 ✎ claude");
+  reset();
+  showPane("git", FULL, [capped]);
+  expect(document.querySelector(".git-sub")?.textContent).toBe(
+    "uncommitted (1500)",
+  );
+  expect(
+    document.querySelector('[data-block="dirty"] > :last-child')?.textContent,
+  ).toBe("… 1498 more");
+});

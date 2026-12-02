@@ -207,3 +207,28 @@ fn a_refresh_runs_no_program_the_repository_names() {
     assert!(state.git.ok);
     assert!(!marker.exists(), "git ran the repository's fsmonitor");
 }
+
+#[test]
+fn a_thousand_dirty_files_at_most() {
+    // review STA-2: the list went out whole on every refresh; the pane shows 80 rows
+    let tmp = TempDir::new();
+    let root = tmp.0.join("repo");
+    repo(&root, &[("a.txt", "a\n")]);
+    for i in 0..1_005 {
+        std::fs::write(root.join(format!("n{i:04}.txt")), "n\n").unwrap();
+    }
+    // Claude wrote the last one: it stays in the list past the cap
+    let last = root.join("n1004.txt").to_string_lossy().into_owned();
+    let events = events_of(vec![
+        json!({"type": "user", "message": {"content": "write"}}),
+        json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "w1", "name": "Write", "input": {"file_path": last, "content": "n\n"}}]}}),
+        json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "w1", "content": "ok"}]}, "toolUseResult": {"filePath": last}}),
+    ]);
+    let mut state = ccboard_core::state::State::default();
+    state.apply_all(&events);
+    state.git.refresh(&root);
+    assert_eq!(state.git.dirty.len(), 1_000);
+    assert_eq!(state.git.dirty_count, 1_005);
+    assert!(state.git.dirty[0].path.ends_with("/n1004.txt") && state.git.dirty[0].claude);
+    assert!(state.git.dirty[1].path.ends_with("/n0000.txt"));
+}
