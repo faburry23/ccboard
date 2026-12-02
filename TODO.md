@@ -55,7 +55,9 @@
   each. Deferred by the owner: budget alerts, compaction warning, cost outliers.
 - [ ] **Next: verify 9.6 → 9.9, built 2026-12-02 without lint or tests**, with the
   folded-output fix (73b6102), the 3.6 recording fix (2e1c314), 3.2's session rows
-  (522bbca) and the review fixes of the afternoon (2582b26 and after). Every lettered part
+  (522bbca), the review fixes of the afternoon (2582b26 and after) and the whole-codebase
+  review of the evening (tailer `more`, locator `any`, search regex fallback, export links,
+  local days; each commit says "lint and tests NOT run"). Every lettered part
   is committed, but the eight-hour run (4.5) was on the machine and
   the owner asked for no lint, tests or builds until it ended. Nothing has been compiled or
   run. Once 4.5 is over, in this order:

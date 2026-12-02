@@ -107,6 +107,22 @@ fn markdown_has_prompts_answers_commands_and_diffs() {
 }
 
 #[test]
+fn html_answers_keep_no_script_links() {
+    // review 2026-12-02: raw HTML is shown as text, but a Markdown link to `javascript:`
+    // survived into the export as a working link
+    use ccboard_core::export::html::markdown;
+    let out = markdown(
+        "[run](javascript:alert(1)) and [docs](https://example.com/a?b=1) and [top](#top) \
+         and [mail](mailto:a@b.c) and [odd](JavaScript:void(0))",
+    );
+    assert!(!out.to_ascii_lowercase().contains("javascript:"), "{out}");
+    assert!(out.contains(r#"href="https://example.com/a?b=1""#), "{out}");
+    assert!(out.contains(r##"href="#top""##), "{out}");
+    assert!(out.contains(r#"href="mailto:a@b.c""#), "{out}");
+    assert_eq!(out.matches(r#"href="#">"#).count(), 2, "{out}");
+}
+
+#[test]
 fn only_streams_and_thinking() {
     let md = |only: Option<&str>, thinking| {
         let o = Options {

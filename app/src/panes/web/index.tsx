@@ -111,8 +111,9 @@ function Block({
         )}{" "}
         <span className={o.cls}>{o.text}</span>
       </div>
-      {hits.map(([title, url]) => (
-        <div key={url} className="web-hit">
+      {hits.map(([title, url], i) => (
+        // a search can list one address twice: the key is the position too
+        <div key={`${i}:${url}`} className="web-hit">
           ·{" "}
           <a href={url} {...linkProps(api, url)}>
             <Marked text={title} />

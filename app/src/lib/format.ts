@@ -22,6 +22,14 @@ export function money(usd: number | null | undefined): string {
   return usd == null ? "" : `$${usd.toFixed(2)}`;
 }
 
+/** The local calendar day of a time, "YYYY-MM-DD": the day the user saw it happen (the
+ * sessions screen's days are local too; the UTC day is off by one in the evening). */
+export function localDay(ms: number): string {
+  const d = new Date(ms);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
 /** Milliseconds since 1970 of an ISO time, or null. */
 export function parseTs(ts: string | null | undefined): number | null {
   if (!ts) return null;

@@ -2195,6 +2195,15 @@ One line per decision the plan did not make: date, step, decision, why.
   a history answer carry `more: true` on every chunk but the last (absent otherwise, so
   live events and old boards are unchanged) and the board gathers them. The strip's
   pinned session (3.2) goes back to live when it ends or is the only one left.
+- 2026-12-02 · review · Reading the whole codebase for the tester build. `any` (the newest
+  session anywhere) followed the newest hook pointer whatever its age; a pointer outlives
+  its session (the hook removed, a log deleted), so a log written after both the pointer
+  and its transcript wins now. A search pattern with regex characters that is not a valid
+  regex ("C++") is searched as the words typed instead of finding nothing. The tailer
+  says `more: false` when its log is gone (the follower read on while `more` was set). An
+  exported answer's Markdown link keeps only http, https, mailto, relative and anchor
+  destinations (`javascript:` became `#`). The history and approvals tables show the
+  local day, as the sessions screen does.
 
 ## Appendix A — events
 

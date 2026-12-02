@@ -5,7 +5,7 @@
 //! Everything from the log is escaped. Answers are rendered from Markdown with raw HTML
 //! shown as text, so session content cannot inject markup or scripts.
 
-use pulldown_cmark::{Event as Md, Options as MdOptions, Parser, html::push_html};
+use pulldown_cmark::{Event as Md, Options as MdOptions, Parser, Tag, html::push_html};
 
 use super::markdown::{NO_OUTPUT, PASTE_TAG, cut, diff_label};
 use super::transcript::{Item, Step, Transcript};
@@ -84,11 +84,43 @@ pub fn markdown(text: &str) -> String {
     let options = MdOptions::ENABLE_TABLES | MdOptions::ENABLE_STRIKETHROUGH;
     let events = Parser::new_ext(text, options).map(|ev| match ev {
         Md::Html(raw) | Md::InlineHtml(raw) => Md::Text(raw),
+        // a link to anything but a page or an address runs nothing from the export
+        Md::Start(Tag::Link {
+            link_type,
+            dest_url,
+            title,
+            id,
+        }) if !safe_link(&dest_url) => Md::Start(Tag::Link {
+            link_type,
+            dest_url: "#".into(),
+            title,
+            id,
+        }),
         other => other,
     });
     let mut out = String::new();
     push_html(&mut out, events);
     out
+}
+
+/// A link the export keeps: a web page, a mail address, or a relative path or anchor.
+/// Any other scheme (`javascript:`, `data:`, `file:`) could run or read something when
+/// the exported file is opened (review 2026-12-02).
+fn safe_link(url: &str) -> bool {
+    let Some(colon) = url.find(':') else {
+        return true;
+    };
+    let scheme = &url[..colon];
+    if !scheme
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+    {
+        return true; // not a scheme: "a/b:c" is a path
+    }
+    matches!(
+        scheme.to_ascii_lowercase().as_str(),
+        "http" | "https" | "mailto"
+    )
 }
 
 fn status(r: Option<&ToolResult>) -> String {

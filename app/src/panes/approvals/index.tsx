@@ -5,6 +5,7 @@
 // prompt was answered, at most once every 5 s. A list pane: no tile.
 import { useEffect, useRef, useState } from "react";
 
+import { localDay } from "../../lib/format";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useBoardApi } from "../../shell/context";
@@ -69,8 +70,7 @@ function useApprovals(visible: boolean): Approval[] | null {
   return reply as Approval[] | null;
 }
 
-const day = (secs: number) =>
-  secs ? new Date(secs * 1000).toISOString().slice(0, 10) : "";
+const day = (secs: number) => (secs ? localDay(secs * 1000) : "");
 
 function Full(props: PaneProps) {
   const rows = useApprovals(props.visible);

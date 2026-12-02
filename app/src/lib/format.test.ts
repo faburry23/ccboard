@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { duration, money, size } from "./format";
+import { duration, localDay, money, size } from "./format";
 
 test("durations, sizes, money", () => {
   expect(duration(null)).toBe("");
@@ -11,4 +11,10 @@ test("durations, sizes, money", () => {
   expect(size(18234)).toBe("17.8KB");
   expect(size(16 * 1024 ** 3)).toBe("16.0GB");
   expect(money(4.2)).toBe("$4.20");
+});
+
+test("localDay is the calendar day where the user is", () => {
+  // 23:30 local on 5 January: the UTC day may already be the 6th
+  expect(localDay(new Date(2026, 0, 5, 23, 30).getTime())).toBe("2026-01-05");
+  expect(localDay(new Date(2026, 11, 2, 0, 10).getTime())).toBe("2026-12-02");
 });

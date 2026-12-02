@@ -4,7 +4,7 @@
 // selected in another pane (files, diffs), else the newest changed.
 import { useEffect, useMemo, useState } from "react";
 
-import { parseTs } from "../../lib/format";
+import { localDay, parseTs } from "../../lib/format";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useEntries } from "../../lib/slice";
@@ -66,7 +66,7 @@ function useHistory(file: string | null, visible: boolean): Change[] | null {
 
 const day = (ts: string | null) => {
   const t = parseTs(ts);
-  return t == null ? "" : new Date(t).toISOString().slice(0, 10);
+  return t == null ? "" : localDay(t);
 };
 const projectName = (p: string | null) =>
   (p ?? "").split("/").filter(Boolean).pop() ?? "";
