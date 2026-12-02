@@ -109,19 +109,23 @@ test("the full view: every call, failures only, filter, expand, copy", () => {
   void copied;
   // the progress note before the edit is in messages only (review B.18)
   expect(screen.queryByText(/Let me fix the greeting/)).toBeNull();
-  // the button opens every block; Enter still closes one; the button closes all
+  // the button opens every block; Enter still closes one; the button closes all.
+  // toolu_big's output is one line, shown whole when folded too (73b6102), so these
+  // checks use a twenty-line output: folded, its first lines are hidden
   fireEvent.doubleClick(big); // closed again
-  const bigOut = () =>
-    document.querySelector('[data-call="toolu_big"] .call-output')
+  act(() => transport.push(longCall()));
+  const long = document.querySelector('[data-call="toolu_find"]')!;
+  const longOut = () =>
+    document.querySelector('[data-call="toolu_find"] .call-output')
       ?.textContent ?? "";
-  expect(bigOut()).not.toContain("line 1");
+  expect(longOut()).not.toContain("building alpha");
   fireEvent.click(screen.getByText("expand all"));
-  expect(bigOut()).toContain("line 1");
-  fireEvent.doubleClick(big);
-  expect(bigOut()).not.toContain("line 1");
+  expect(longOut()).toContain("building alpha");
+  fireEvent.doubleClick(long);
+  expect(longOut()).not.toContain("building alpha");
   fireEvent.click(screen.getByText("collapse all"));
   expect(screen.getByText("expand all")).toBeTruthy();
-  expect(bigOut()).not.toContain("line 1");
+  expect(longOut()).not.toContain("building alpha");
 });
 
 test("following pauses on a click and resumes on f; new entries go under the divider", () => {
