@@ -187,15 +187,31 @@ fn a_paced_replay_gives_lines_by_their_time() {
         .as_bytes(),
     );
     // 100 times faster: the first two lines are due at once; the spaced one 100 s later
-    // is a second of replay, and the line without a time goes with it
+    // is a second of replay, and the line without a time goes with it. Lines are gathered
+    // until they are there, whatever a slow machine does to the timing (review FOL-7); a
+    // time read from inside a string (2030) would hold the second line back for years
     let mut t = Tailer::paced(&p, 100.0);
-    assert_eq!(t.poll().len(), 2);
-    assert_eq!(t.replay_state(), Some((false, false)));
+    let mut got: Vec<Vec<u8>> = Vec::new();
+    let wait = std::time::Duration::from_secs(5);
     common::wait_until(
-        || t.poll().len() == 2,
-        std::time::Duration::from_secs(5),
-        "the last line",
+        || {
+            got.extend(t.poll());
+            got.len() >= 2
+        },
+        wait,
+        "the first two lines",
     );
+    assert!(got[1].starts_with(b"{\"text\""));
+    common::wait_until(
+        || {
+            got.extend(t.poll());
+            got.len() >= 4
+        },
+        wait,
+        "the spaced line and the one without a time",
+    );
+    assert_eq!(got.len(), 4);
+    assert_eq!(got[3], b"{\"no\":\"time\"}\n".to_vec());
     assert_eq!(
         t.replay_state(),
         Some((false, true)),

@@ -59,7 +59,9 @@ pub struct Follower {
     status: StatusReader,
     wake: Wake,
     live: Option<LiveStatus>,
-    next_status: Option<Instant>,
+    /// Time since an origin of its own: when the status is next read (review FOL-7).
+    clock: Box<dyn Fn() -> Duration + Send>,
+    next_status: Option<Duration>,
     replaying: bool,
     answered: bool,
     history: VecDeque<Event>,
@@ -105,6 +107,13 @@ impl Follower {
         })
     }
 
+    /// The same follower with `clock` as the time since some origin, for the once a
+    /// second status read (tests step it instead of waiting).
+    pub fn with_clock(mut self, clock: Box<dyn Fn() -> Duration + Send>) -> Self {
+        self.clock = clock;
+        self
+    }
+
     /// A follower whose tailer is made by `make` (tests use small chunks).
     pub fn with_tailer(
         session: Session,
@@ -118,6 +127,10 @@ impl Follower {
             status: StatusReader::new(&dirs.claude, &session.session_id),
             wake: Wake::new(&dirs.app),
             live: None,
+            clock: {
+                let origin = Instant::now();
+                Box::new(move || origin.elapsed())
+            },
             next_status: None,
             replaying: true,
             answered: false,
@@ -370,7 +383,7 @@ impl Follower {
 
     /// The live status, when it is due (or the wake file was touched) and changed.
     fn read_status(&mut self) -> Option<LiveStatus> {
-        let now = Instant::now();
+        let now = (self.clock)();
         let woken = self.wake.fired();
         if !woken && self.next_status.is_some_and(|due| now < due) {
             return None;

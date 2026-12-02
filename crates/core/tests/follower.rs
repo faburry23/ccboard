@@ -12,7 +12,7 @@ use ccboard_core::follow::tailer::Tailer;
 use ccboard_core::follow::watch::Watch;
 use ccboard_core::follow::{Follower, LiveState, Options, Session, Source};
 use ccboard_core::model::Event;
-use ccboard_core::paths::{Dirs, now_secs};
+use ccboard_core::paths::Dirs;
 use common::{TempDir, append, fixtures, parse_bytes, set_mtime, wait_until};
 use serde_json::json;
 
@@ -203,7 +203,7 @@ fn events_of_turn() {
 fn live_status_states() {
     let s = setup();
     let me = std::process::id();
-    let now = (now_secs() * 1000.0) as i64;
+    let now: i64 = 1_764_000_000_000;
     let mut reader = StatusReader::new(&s.dirs.claude, "s");
     let read = |reader: &mut StatusReader| reader.read(LogFacts::default());
     s.live_file(json!({"pid": me, "sessionId": "s", "status": "busy", "statusUpdatedAt": now}));
@@ -275,7 +275,9 @@ fn the_follower_infers_from_its_log() {
     let call = json!({"type": "assistant", "message": {"stop_reason": "tool_use",
         "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "make"}}]}});
     append(&path, format!("{call}\n").as_bytes());
-    let mut f = Follower::new(session_at(path.clone()), &s.dirs, Options::default());
+    // the clock stands still: only the wake makes the follower read the status again
+    let mut f = Follower::new(session_at(path.clone()), &s.dirs, Options::default())
+        .with_clock(Box::new(|| Duration::ZERO));
     set_mtime(&path, 1_000.0);
     let batch = f.poll();
     let working = batch.status.unwrap();
@@ -286,7 +288,7 @@ fn the_follower_infers_from_its_log() {
     let answer = json!({"type": "assistant", "message": {"stop_reason": "end_turn", "content": [{"type": "text", "text": "Built."}]}});
     append(&path, format!("{result}\n{answer}\n").as_bytes());
     set_mtime(&path, 2_000.0);
-    touch_wake(&s.dirs.app);
+    touch_wake(&s.dirs.app, 10.0);
     let turn = f.poll().status.unwrap();
     assert_eq!(
         (turn.state, turn.since),
@@ -296,32 +298,47 @@ fn the_follower_infers_from_its_log() {
     // the log grows, the state stays: its start stays too
     append(&path, b"{}\n");
     set_mtime(&path, 3_000.0);
-    touch_wake(&s.dirs.app);
+    touch_wake(&s.dirs.app, 20.0); // a time of its own: the wake fires (review FOL-7)
     assert!(f.poll().status.is_none());
 }
 
-fn touch_wake(app: &Path) {
+/// What the hook does on Notification and Stop; `t` must differ from any earlier touch.
+fn touch_wake(app: &Path, t: f64) {
     let wake = app.join("wake");
     std::fs::write(&wake, b"").unwrap();
-    set_mtime(&wake, now_secs() + 1.0); // a different time than any earlier touch
+    set_mtime(&wake, t);
 }
 
 #[test]
 fn status_is_read_once_a_second_unless_woken() {
+    // the follower's clock is stepped by hand: a slow machine cannot make it pass or fail
+    use ccboard_core::follow::follower::STATUS_EVERY;
+    use std::sync::{Arc, Mutex};
     let s = setup();
     let me = std::process::id();
     s.live_file(json!({"pid": me, "sessionId": "s1", "status": "busy"}));
-    let mut f = Follower::new(s.session("mixed.jsonl"), &s.dirs, Options::default());
+    let now = Arc::new(Mutex::new(Duration::ZERO));
+    let clock = now.clone();
+    let mut f = Follower::new(s.session("mixed.jsonl"), &s.dirs, Options::default())
+        .with_clock(Box::new(move || *clock.lock().unwrap()));
+    let at = |t: Duration| *now.lock().unwrap() = t;
     assert_eq!(f.poll().status.unwrap().state, LiveState::Working);
     s.live_file(json!({"pid": me, "sessionId": "s1", "status": "idle"}));
-    for _ in 0..5 {
-        assert!(
-            f.poll().status.is_none(),
-            "within the second: not read again"
-        );
+    for ms in [0, 300, 999] {
+        at(Duration::from_millis(ms));
+        assert!(f.poll().status.is_none(), "{ms} ms: not read again");
     }
-    touch_wake(&s.dirs.app); // what the hook does on Notification and Stop
+    touch_wake(&s.dirs.app, 10.0); // what the hook does on Notification and Stop
     assert_eq!(f.poll().status.unwrap().state, LiveState::YourTurn);
+    // and without a wake, a second after the last read
+    s.live_file(json!({"pid": me, "sessionId": "s1", "status": "busy"}));
+    at(Duration::from_millis(1_500));
+    assert!(
+        f.poll().status.is_none(),
+        "half a second after the wake's read"
+    );
+    at(Duration::from_millis(999) + STATUS_EVERY);
+    assert_eq!(f.poll().status.unwrap().state, LiveState::Working);
 }
 
 #[test]
