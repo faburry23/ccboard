@@ -1,10 +1,11 @@
 // Questions (Appendix D): what Claude is waiting on you for. Tile: the first open
 // question and its option count, or "Nothing waiting". Full: every open question with
 // its options, the permission prompt and its detail, the last answers.
+import { fit, present, ShowsMore } from "../../lib/fit";
 import { useWhole } from "../../lib/slice";
 import { useBoard, type BoardState } from "../../store/store";
 import { definePane } from "../definePane";
-import type { PaneManifest } from "../types";
+import type { PaneManifest, PaneProps } from "../types";
 
 interface Option {
   label?: string;
@@ -55,11 +56,16 @@ function useWaiting() {
 function Tile() {
   const { open, prompt, dialog } = useWaiting();
   if (prompt)
-    return <div className="status-denied">⚠ needs approval · {prompt}</div>;
+    return (
+      <div className="status-denied">
+        <ShowsMore when />⚠ needs approval · {prompt}
+      </div>
+    );
   if (open.length) {
     const first = open[0];
     return (
       <div>
+        <ShowsMore when />
         <div>{first.question}</div>
         <div className="dim">
           {(first.options ?? []).length} options
@@ -72,22 +78,50 @@ function Tile() {
   return <div className="dim">Nothing waiting</div>;
 }
 
-function Full() {
+/** Rows a block takes, in CSS px (9.8c). */
+const ROW = 20;
+
+function Full(props: PaneProps) {
   const { q, open, prompt, dialog, risks, doing } = useWaiting();
+  // 9.8c: by priority, as many as fit: what waits (the open question and its options);
+  // the permission prompt's detail; past answers
+  const answered = q?.answered ?? [];
+  const blocks = present([
+    {
+      key: "waiting",
+      h:
+        ROW * (prompt ? 1 : 0) +
+        ROW * (dialog ? 1 : 0) +
+        open.reduce((n, o) => n + ROW * (2 + (o.options ?? []).length), 0) +
+        (!prompt && !dialog && open.length === 0 ? ROW : 0),
+    },
+    !!prompt &&
+      (!!doing || risks.length > 0) && {
+        key: "detail",
+        h: (doing ? ROW * 2 : 0) + ROW * risks.length,
+      },
+    answered.length > 0 && { key: "answers", h: ROW * (answered.length + 1) },
+  ]);
+  const shown = new Set(fit(props.size, blocks));
   return (
-    <div className="questions-full">
+    <div className="questions-full" data-block="waiting">
+      <ShowsMore when={shown.size < blocks.length} />
       {prompt ? (
         <div className="permission">
           <div className="status-denied">
             ⚠ Claude needs your approval · {prompt}
           </div>
-          {doing ? <code>{doing}</code> : null}
-          {risks.map((r) => (
-            <div key={r.text + r.detail} className="status-denied">
-              ☠ {r.level.toUpperCase()} · {r.text}{" "}
-              <span className="dim">{r.detail}</span>
+          {shown.has("detail") ? (
+            <div data-block="detail">
+              {doing ? <code>{doing}</code> : null}
+              {risks.map((r) => (
+                <div key={r.text + r.detail} className="status-denied">
+                  ☠ {r.level.toUpperCase()} · {r.text}{" "}
+                  <span className="dim">{r.detail}</span>
+                </div>
+              ))}
             </div>
-          ))}
+          ) : null}
         </div>
       ) : null}
       {dialog ? <div>▣ a dialog is open in Claude Code</div> : null}
@@ -117,10 +151,10 @@ function Full() {
       {!prompt && !dialog && open.length === 0 ? (
         <div className="dim">Nothing waiting</div>
       ) : null}
-      {q?.answered.length ? (
-        <div className="answered dim">
+      {answered.length && shown.has("answers") ? (
+        <div className="answered dim" data-block="answers">
           <div>Last answers</div>
-          {q.answered.map(([question, answer]) => (
+          {answered.map(([question, answer]) => (
             <div key={question}>
               {question} → <strong>{answer}</strong>
             </div>

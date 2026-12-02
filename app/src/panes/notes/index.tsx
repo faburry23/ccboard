@@ -4,6 +4,7 @@
 // bookmark count. Full: the editor and the bookmarks.
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { fit, ShowsMore } from "../../lib/fit";
 import { DEFAULT_KEYS, hint } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useBoardApi } from "../../shell/context";
@@ -53,6 +54,7 @@ function Tile() {
     : lines[lines.length - 1];
   return (
     <div className="notes-tile">
+      <ShowsMore when />
       {lines.length === 0 ? <div className="dim">No notes yet</div> : null}
       {lastHead ? <div className="dim">{lastHead.slice(3)}</div> : null}
       {body ? <div>{body}</div> : null}
@@ -107,9 +109,15 @@ function Full(props: PaneProps) {
     });
   }, [text, turn]);
   usePaneKey("new_entry", newEntry);
-  void props;
+  // 9.8c: the editor fills what is there; the bookmarks below it only when 120 px remain
+  const blocks = [
+    { key: "editor", h: 20 + 80 },
+    { key: "marks", h: 120 },
+  ];
+  const shown = new Set(fit(props.size, blocks));
   return (
     <div className="notes-full">
+      <ShowsMore when={shown.size < blocks.length} />
       <div className="dim notes-head">
         notes · {hint("new_entry", keys)} new entry ·{" "}
         {state === "saved" ? "saved" : "saving…"}
@@ -128,32 +136,34 @@ function Full(props: PaneProps) {
           }
         }}
       />
-      <div className="notes-marks">
-        {marks.length === 0 ? (
-          <span className="dim">
-            bookmarks: none yet ({hint("mark", keys)} on a turn;{" "}
-            {hint("next_mark", keys)} jumps to the next)
-          </span>
-        ) : (
-          <>
-            <strong>
-              bookmarks · {hint("next_mark", keys)} jumps to the next
-            </strong>
-            {markList.map((m) => (
-              <div
-                key={`${m.turn}:${m.line ?? ""}`}
-                className="notes-mark"
-                onClick={() =>
-                  props.select({ turn: m.turn, seq: m.line ?? null })
-                }
-              >
-                ★ turn {m.turn}
-                {m.label ? <span className="dim"> {m.label}</span> : null}
-              </div>
-            ))}
-          </>
-        )}
-      </div>
+      {shown.has("marks") ? (
+        <div className="notes-marks" data-block="marks">
+          {marks.length === 0 ? (
+            <span className="dim">
+              bookmarks: none yet ({hint("mark", keys)} on a turn;{" "}
+              {hint("next_mark", keys)} jumps to the next)
+            </span>
+          ) : (
+            <>
+              <strong>
+                bookmarks · {hint("next_mark", keys)} jumps to the next
+              </strong>
+              {markList.map((m) => (
+                <div
+                  key={`${m.turn}:${m.line ?? ""}`}
+                  className="notes-mark"
+                  onClick={() =>
+                    props.select({ turn: m.turn, seq: m.line ?? null })
+                  }
+                >
+                  ★ turn {m.turn}
+                  {m.label ? <span className="dim"> {m.label}</span> : null}
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -109,3 +109,31 @@ test("full: the sparklines grow with the pane (9.8b)", () => {
   expect(normal).toEqual(["88px", "88px", "88px"]); // 700 / 8
   expect(big).toEqual(["125px", "125px", "125px"]); // 1000 / 8
 });
+
+test("by priority, as many blocks as fit; '…' when one is left out (9.8c)", () => {
+  const blocksAt = (size: { w: number; h: number }) => {
+    const t = showPane("system", size);
+    act(() => t.push(sample(2)));
+    const out = {
+      blocks: Array.from(
+        document.querySelectorAll(".pane-body [data-block]"),
+      ).map((b) => b.getAttribute("data-block")),
+      more: document.querySelector(".pane-counters .more") != null,
+    };
+    reset();
+    return out;
+  };
+  expect(blocksAt({ w: 200, h: 90 })).toEqual({
+    blocks: ["gauges", "claude"],
+    more: true,
+  });
+  expect(blocksAt(TILE)).toEqual({ blocks: ["gauges", "claude"], more: true });
+  const all = ["gauges", "claude", "swapload", "cores", "sparks"];
+  expect(blocksAt(FULL)).toEqual({ blocks: all, more: false });
+  expect(blocksAt({ w: 1600, h: 1000 })).toEqual({ blocks: all, more: false });
+  // a full view without room for the sparklines leaves them out
+  expect(blocksAt({ w: 500, h: 260 })).toEqual({
+    blocks: ["gauges", "claude", "swapload", "cores"],
+    more: true,
+  });
+});

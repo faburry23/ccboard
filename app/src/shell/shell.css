@@ -224,6 +224,12 @@
 .leaf {
   position: relative;
 }
+/* "…" at the end of a title row's counters: a bigger pane shows more (9.8c) */
+.pane-counters .more {
+  margin-left: 4px;
+  color: var(--fg-dim);
+  cursor: help;
+}
 /* the filter box with the find counter and ↑ ↓ (9.9b) */
 .filter-bar {
   position: absolute;

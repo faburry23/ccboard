@@ -1,6 +1,7 @@
 // Git (Appendix D; the reference's git pane). Tile: the branch, how many files are
 // uncommitted (how many of them Claude changed), the commits made this session. Full:
 // the branch with ahead/behind, the uncommitted files with "✎ claude", and the commits.
+import { fit, ShowsMore } from "../../lib/fit";
 import { parseTs } from "../../lib/format";
 import { useWhole } from "../../lib/slice";
 import { useBoard } from "../../store/store";
@@ -96,6 +97,7 @@ function Tile() {
   const claude = g.dirty.filter((d) => d.claude).length;
   return (
     <div className="git-tile">
+      <ShowsMore when />
       <Branch g={g} />
       <div>
         {g.dirty.length ? (
@@ -117,44 +119,76 @@ function Tile() {
   );
 }
 
+/** Rows a block takes, in CSS px (9.8c). */
+const ROW = 20;
+const SUB = 28;
+
 function Full(props: PaneProps) {
-  void props;
   const g = useGit();
   const root = useBoard((s) => s.session?.cwd ?? "");
   if (!g) return <div className="dim">reading git…</div>;
   if (!g.ok)
     return <div className="dim">{g.error || "not a git repository"}</div>;
+  // 9.8c: by priority, as many as fit: branch and counts; uncommitted; commits
+  const dirty = Math.min(g.dirty.length, DIRTY_SHOWN);
+  const blocks = [
+    { key: "branch", h: ROW },
+    {
+      key: "dirty",
+      h:
+        SUB +
+        ROW * Math.max(1, dirty) +
+        (g.dirty.length > DIRTY_SHOWN ? ROW : 0),
+    },
+    { key: "commits", h: SUB + ROW * Math.max(1, g.commits.length) },
+  ];
+  const shown = new Set(fit(props.size, blocks));
   return (
     <div className="git-full">
-      <Branch g={g} />
-      <div className="git-sub">
-        <strong>uncommitted ({g.dirty.length})</strong>
+      <ShowsMore when={shown.size < blocks.length} />
+      <div data-block="branch">
+        <Branch g={g} />
       </div>
-      {g.dirty.length === 0 ? <div className="diff-plus">clean</div> : null}
-      {g.dirty.slice(0, DIRTY_SHOWN).map((d) => (
-        <div key={d.path} className="git-row">
-          <span className={d.status.trim() === "??" ? "dim" : "status-input"}>
-            {d.status.padEnd(2)}{" "}
-          </span>
-          {rel(d.path, root)}
-          {d.claude ? <span className="c-edit"> ✎ claude</span> : null}
+      {shown.has("dirty") ? (
+        <div data-block="dirty">
+          <div className="git-sub">
+            <strong>uncommitted ({g.dirty.length})</strong>
+          </div>
+          {g.dirty.length === 0 ? <div className="diff-plus">clean</div> : null}
+          {g.dirty.slice(0, DIRTY_SHOWN).map((d) => (
+            <div key={d.path} className="git-row">
+              <span
+                className={d.status.trim() === "??" ? "dim" : "status-input"}
+              >
+                {d.status.padEnd(2)}{" "}
+              </span>
+              {rel(d.path, root)}
+              {d.claude ? <span className="c-edit"> ✎ claude</span> : null}
+            </div>
+          ))}
+          {g.dirty.length > DIRTY_SHOWN ? (
+            <div className="dim">… {g.dirty.length - DIRTY_SHOWN} more</div>
+          ) : null}
         </div>
-      ))}
-      {g.dirty.length > DIRTY_SHOWN ? (
-        <div className="dim">… {g.dirty.length - DIRTY_SHOWN} more</div>
       ) : null}
-      <div className="git-sub">
-        <strong>commits this session ({g.commits.length})</strong>
-      </div>
-      {g.commits.length === 0 ? <div className="dim">none yet</div> : null}
-      {g.commits.map((c) => (
-        <div key={c.hash} className="git-row">
-          <span className="status-input">{c.hash} </span>
-          <span className="dim">{clock(c.time)} </span>
-          {c.subject.slice(0, 90)}
-          {c.stat ? <span className="dim"> {shortStat(c.stat)}</span> : null}
+      {shown.has("commits") ? (
+        <div data-block="commits">
+          <div className="git-sub">
+            <strong>commits this session ({g.commits.length})</strong>
+          </div>
+          {g.commits.length === 0 ? <div className="dim">none yet</div> : null}
+          {g.commits.map((c) => (
+            <div key={c.hash} className="git-row">
+              <span className="status-input">{c.hash} </span>
+              <span className="dim">{clock(c.time)} </span>
+              {c.subject.slice(0, 90)}
+              {c.stat ? (
+                <span className="dim"> {shortStat(c.stat)}</span>
+              ) : null}
+            </div>
+          ))}
         </div>
-      ))}
+      ) : null}
     </div>
   );
 }

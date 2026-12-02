@@ -19,6 +19,10 @@ a ring; {key:focus_left} {key:focus_right} {key:focus_up} {key:focus_down} move 
 and a click in a pane focuses it. At an edge of the board the focus goes on to the next
 pane in reading order, around the board, so one arrow held down visits every pane.
 
+A state pane shows what fits, most important first, and more as it grows: zoomed, the cost
+pane shows every table and the system pane's sparklines fill the board. When something is
+left out, the pane's title row ends with "…": a bigger pane shows more.
+
 ## Zoom
 
 {key:zoom} zooms the focused pane to fill the board, and again brings every pane back. A

@@ -2095,6 +2095,14 @@ One line per decision the plan did not make: date, step, decision, why.
   commands, diffs and other list panes list from slices, which are sent whole and are not
   cut by the first page, so their "older entries" line stays the slices' own `dropped`;
   the help sentence is under messages only.
+- 2026-12-02 · 9.8 · `size` is the leaf's size with its title row (fit takes off
+  `TITLE_ROW`, 24 px); block heights are estimates in px per pane (a line, a table row, a
+  sparkline's height), not measured from the DOM, so the choice is the same in tests and
+  never loops. `fit` stops at the first block that does not fit (a prefix of the priority
+  list). A tile always shows "…" (the full view has more); the "…" reaches the frame
+  through a context (`ShowsMore`), so `Counters` stays without props. The context pane
+  picks its blocks by priority but draws them in its usual order; "skills available"
+  comes last. Questions: what waits, the permission detail, past answers.
 
 ## Appendix A — events
 

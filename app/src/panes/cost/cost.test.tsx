@@ -70,8 +70,9 @@ test("tile: the saved total, then with usage the gauge and the forecast", () => 
   expect(document.querySelector(".context-now")?.textContent).toContain(
     "≈ 7 turns to auto-compact at this rate",
   );
+  // a tile always leaves the full view's blocks out: "…" (9.8c)
   expect(document.querySelector(".pane-counters")?.textContent).toBe(
-    "≈ $4.21 · 62 %",
+    "≈ $4.21 · 62 %…",
   );
 });
 
@@ -98,4 +99,34 @@ test("full: the /cost lines, models, context and tokens per turn", () => {
     "1390020.0kFix the greeting and run the tests",
     "264.2k8.0kWhat does this screenshot show?",
   ]);
+});
+
+/** The blocks shown, in order, and whether the title row says a bigger pane shows more. */
+const blocksAt = (size: { w: number; h: number }) => {
+  const t = showPane("cost", size);
+  act(() => t.push(live));
+  const out = {
+    blocks: Array.from(
+      document.querySelectorAll(".pane-body [data-block]"),
+    ).map((b) => b.getAttribute("data-block")),
+    more: document.querySelector(".pane-counters .more") != null,
+  };
+  reset();
+  return out;
+};
+
+test("by priority, as many blocks as fit; '…' when one is left out (9.8c)", () => {
+  expect(blocksAt({ w: 200, h: 90 })).toEqual({
+    blocks: ["total"],
+    more: true,
+  });
+  expect(blocksAt(TILE)).toEqual({ blocks: ["total", "context"], more: true });
+  const all = ["total", "context", "models", "spark", "time", "lines", "turns"];
+  expect(blocksAt(FULL)).toEqual({ blocks: all, more: false });
+  expect(blocksAt({ w: 1600, h: 1000 })).toEqual({ blocks: all, more: false });
+  // a full view a little too short for the newest turns' table leaves it out
+  expect(blocksAt({ w: 600, h: 300 })).toEqual({
+    blocks: ["total", "context", "models", "spark", "time", "lines"],
+    more: true,
+  });
 });

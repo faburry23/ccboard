@@ -2,9 +2,10 @@
 // 5 s, red when the pane holds danger or something that needs the user), a title row
 // with the pane's name and counters, the tile or full view chosen by the leaf's size,
 // and an error boundary so a pane that throws never takes the board down.
-import { Component, type ReactNode } from "react";
+import { Component, useState, type ReactNode } from "react";
 
 import type { Edge } from "../lib/edge";
+import { More } from "../lib/fit";
 import { PANES } from "../panes/registry";
 import { leaves, readingOrder } from "../layout/tree";
 import { useBoard } from "../store/store";
@@ -103,6 +104,8 @@ export function PaneFrame({
   onFocus,
 }: FrameProps) {
   useBoard((s) => s.userPanes); // a user pane registered later: render again
+  // a state pane that left a block out says so; the counters end with "…" (9.8c)
+  const [more, setMore] = useState(false);
   const module = PANES[view];
   const mode = modeFor(view, size);
   const title = module ? module.manifest.title : `unknown pane: ${view}`;
@@ -134,13 +137,20 @@ export function PaneFrame({
         </span>
         <span className="pane-counters">
           {module?.Counters ? <module.Counters /> : null}
+          {more ? (
+            <span className="more" title="a bigger pane shows more">
+              …
+            </span>
+          ) : null}
           {pane.zoomed ? <ZoomPick /> : null}
         </span>
       </header>
       <div className="pane-body">
         {View ? (
           <Boundary name={view}>
-            <View {...pane} mode={mode} />
+            <More.Provider value={setMore}>
+              <View {...pane} mode={mode} />
+            </More.Provider>
           </Boundary>
         ) : null}
       </div>
