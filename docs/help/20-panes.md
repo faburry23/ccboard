@@ -2,6 +2,8 @@
 
 One section per pane, in the order the pane menu adds them. Keys listed here work while
 the pane has the focus. Every pane also takes the board's keys ([keys](30-keys.md)).
+In every list pane the filter ({key:filter}) marks the text it found, not only the entries
+that have it ([find in a pane](10-start.md)).
 
 ## Commands (`commands`)
 

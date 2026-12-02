@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { useEdge } from "../lib/edge";
+import { Needle } from "../lib/find";
 import { useFollowState } from "../lib/follow";
 import { copied, notify } from "../lib/notice";
 import { hint } from "../lib/keys";
@@ -165,39 +166,41 @@ function Leaf({
     >
       <LeafContext.Provider value={target}>
         <LeafArgs.Provider value={args}>
-          <PaneFrame
-            view={view}
-            size={size}
-            edge={edge}
-            unread={unread}
-            onFocus={() => useUi.setState({ focused: path })}
-            onTitleDoubleClick={() => toggleZoom(path)}
-            onTitleContextMenu={() =>
-              useUi.setState({ focused: path, menu: true })
-            }
-            pane={{
-              visible: !hidden && windowVisible,
-              focused,
-              zoomed,
-              toggleZoom: () => toggleZoom(path),
-              selection,
-              select,
-              copy: (text: string) => {
-                api.copy(text);
-                notify(copied(text));
-              },
-              requestHistory: api.history,
-              filter,
-              following,
-              pause,
-              follow,
-              args,
-              setArgs: (next: Record<string, unknown>) =>
-                useUi.setState((s) => ({
-                  tree: replaceAt(s.tree, path, { view, args: next }),
-                })),
-            }}
-          />
+          <Needle.Provider value={filter}>
+            <PaneFrame
+              view={view}
+              size={size}
+              edge={edge}
+              unread={unread}
+              onFocus={() => useUi.setState({ focused: path })}
+              onTitleDoubleClick={() => toggleZoom(path)}
+              onTitleContextMenu={() =>
+                useUi.setState({ focused: path, menu: true })
+              }
+              pane={{
+                visible: !hidden && windowVisible,
+                focused,
+                zoomed,
+                toggleZoom: () => toggleZoom(path),
+                selection,
+                select,
+                copy: (text: string) => {
+                  api.copy(text);
+                  notify(copied(text));
+                },
+                requestHistory: api.history,
+                filter,
+                following,
+                pause,
+                follow,
+                args,
+                setArgs: (next: Record<string, unknown>) =>
+                  useUi.setState((s) => ({
+                    tree: replaceAt(s.tree, path, { view, args: next }),
+                  })),
+              }}
+            />
+          </Needle.Provider>
           {filterOpen ? (
             <input
               className="filter-box"

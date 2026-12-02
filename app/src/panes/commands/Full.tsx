@@ -4,6 +4,14 @@
 // the messages pane (the owner, 2026-11-30; review B.18).
 import { useCallback, useMemo, useState } from "react";
 
+import {
+  holds,
+  Marked,
+  MatchCount,
+  occurrences,
+  previewWith,
+  useNeedle,
+} from "../../lib/find";
 import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { firstChanged, openInEditor } from "../../lib/editor";
@@ -42,15 +50,29 @@ function Entry({
   onSelect(): void;
   onToggle(): void;
 }) {
+  const needle = useNeedle();
   const mark = c.risk === "Danger" ? "☠ " : c.risk === "Caution" ? "⚠ " : "";
   const lines = (c.command ?? c.summary).split("\n");
-  const command = open ? lines : lines.slice(0, COMMAND_LINES);
-  const output = open
+  let command = open ? lines : lines.slice(0, COMMAND_LINES);
+  let output = open
     ? (
         fullOutput(c.id) ?? [...c.output_head, ...c.output_tail].join("\n")
       ).split("\n")
     : c.output_tail;
   const hidden = c.output_lines - c.output_tail.length;
+  // 9.9a: collapsed, with no match in what shows, the first matching line takes the
+  // place of the last one shown, and the header says how many matches the entry has
+  let count = 0;
+  if (!open && needle && c.name === "Bash") {
+    const shown = [...command, ...output];
+    const inCommand = previewWith(command, lines.slice(COMMAND_LINES), needle);
+    const inOutput = previewWith(output, c.output_head, needle);
+    if (!shown.some((l) => holds(l, needle))) {
+      if (inCommand.swapped) command = inCommand.lines;
+      else if (inOutput.swapped) output = inOutput.lines;
+      count = occurrences(searchText(c), needle).length;
+    }
+  }
   return (
     <div
       className={`call status-${c.status}${selected ? " selected" : ""}`}
@@ -70,7 +92,9 @@ function Entry({
         {mark}
         {GLYPH[c.status]} {c.name === "Bash" ? "$ " : ""}
         {/* a summary already starts with the tool's label ("Edit …/a.py") */}
-        <code>{c.name === "Bash" ? command.join("\n") : c.summary}</code>
+        <code>
+          <Marked text={c.name === "Bash" ? command.join("\n") : c.summary} />
+        </code>
         {!open && lines.length > COMMAND_LINES ? (
           <span className="dim">
             {" "}
@@ -84,13 +108,14 @@ function Entry({
         {c.status === "note" && c.note ? (
           <span className="dim"> {c.note}</span>
         ) : null}
+        <MatchCount n={count} />
       </div>
       {c.name === "Bash" && output.length > 0 && output.join("").trim() ? (
         <pre className="call-output">
           {!open && hidden > 0
             ? `… ${hidden} lines above · Enter to expand\n`
             : ""}
-          {output.join("\n")}
+          <Marked text={output.join("\n")} />
         </pre>
       ) : null}
     </div>

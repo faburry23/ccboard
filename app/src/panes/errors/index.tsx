@@ -5,6 +5,14 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { useAck } from "../../lib/ack";
+import {
+  holds,
+  Marked,
+  MatchCount,
+  occurrences,
+  previewWith,
+  useNeedle,
+} from "../../lib/find";
 import { DEFAULT_KEYS, hint } from "../../lib/keys";
 import { useNewDivider } from "../../lib/follow";
 import { usePaneKey } from "../../lib/paneKeys";
@@ -153,8 +161,18 @@ function Block({
   onSelect(): void;
   onToggle(): void;
 }) {
+  const needle = useNeedle();
   const lines = e.detail.trim() ? e.detail.trim().split("\n") : [];
-  const shown = open ? lines : lines.slice(0, DETAIL_LINES);
+  let shown = open ? lines : lines.slice(0, DETAIL_LINES);
+  // 9.9a: collapsed, with no match in what shows, the first matching line is shown
+  let count = 0;
+  if (!open && needle && !holds(e.title, needle)) {
+    const p = previewWith(shown, lines.slice(DETAIL_LINES), needle);
+    if (p.swapped) {
+      shown = p.lines;
+      count = occurrences(`${e.title}\n${e.detail}`, needle).length;
+    }
+  }
   return (
     <div
       className={`error-block${quiet(e.kind) ? " quiet" : ""}${selected ? " selected" : ""}`}
@@ -167,11 +185,14 @@ function Block({
           {label(e.kind)}
         </span>
         <span className="dim"> turn {e.turn} </span>
-        <strong>{e.title.split(/\s+/).join(" ").slice(0, 160)}</strong>
+        <strong>
+          <Marked text={e.title.split(/\s+/).join(" ").slice(0, 160)} />
+        </strong>
+        <MatchCount n={count} />
       </div>
       {shown.length ? (
         <pre className={`error-detail${quiet(e.kind) ? " dim" : ""}`}>
-          {shown.join("\n")}
+          <Marked text={shown.join("\n")} />
         </pre>
       ) : null}
       {!open && lines.length > DETAIL_LINES ? (

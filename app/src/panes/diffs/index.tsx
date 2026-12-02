@@ -4,6 +4,13 @@
 // running, not applied, and "you changed this file".
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 
+import {
+  Marked,
+  MatchCount,
+  occurrences,
+  previewWith,
+  useNeedle,
+} from "../../lib/find";
 import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS } from "../../lib/keys";
@@ -102,12 +109,32 @@ function Counters() {
   return parts.length ? <span>{parts.join(" · ")}</span> : null;
 }
 
+/** The last row of a collapsed file that shows no match of the filter, when a row it
+ * leaves out has one (9.9a): "…" and that line, marked. Null when nothing changes. */
+function matchRow(
+  shown: string[],
+  hidden: string[],
+  needle: string,
+): JSX.Element | null {
+  const p = previewWith(shown, hidden, needle);
+  return p.swapped ? (
+    <div key="match" className="dl match-line">
+      <Marked text={p.lines[p.lines.length - 1]} />
+    </div>
+  ) : null;
+}
+
+const sideTexts = (r: SideRow): string[] =>
+  [r.left?.text, r.right?.text].filter((t): t is string => t != null);
+
 /** One file side by side (phase 9.4c): old on the left, new on the right; `budget` rows
- * at most (null: all). Returns the rows and what is left. */
+ * at most (null: all). Returns the rows, what is left, and whether the last row was
+ * swapped for a matching line (`needle`, 9.9a). */
 export function sideRows(
   d: FileDiff,
   budget: number | null,
-): [JSX.Element[], number] {
+  needle = "",
+): [JSX.Element[], number, boolean] {
   const all: SideRow[] =
     d.content != null && d.hunks.length === 0
       ? d.content
@@ -119,7 +146,7 @@ export function sideRows(
   const cell = (s: Side | undefined, cls: string) => (
     <div className={`sd ${s ? cls : "empty"}`}>
       <span className="gut">{s ? String(s.no).padStart(4) : "    "} </span>
-      {s?.text ?? ""}
+      <Marked text={s?.text ?? ""} />
     </div>
   );
   const rows = shown.map((r, i) =>
@@ -134,27 +161,49 @@ export function sideRows(
       </div>
     ),
   );
-  return [rows, all.length - shown.length];
+  const swap =
+    budget != null && needle && shown.length < all.length
+      ? matchRow(
+          shown.flatMap(sideTexts),
+          all.slice(shown.length).flatMap(sideTexts),
+          needle,
+        )
+      : null;
+  if (swap) rows.splice(Math.max(0, rows.length - 1), 1, swap);
+  return [rows, all.length - shown.length, swap != null];
 }
 
-/** One file's rows; `budget` lines at most (null: all). Returns the rows and what is left. */
+/** One file's rows; `budget` lines at most (null: all). Returns the rows, what is left,
+ * and whether the last row was swapped for a matching line (`needle`, 9.9a). */
 export function fileRows(
   d: FileDiff,
   budget: number | null,
-): [JSX.Element[], number] {
+  needle = "",
+): [JSX.Element[], number, boolean] {
   const rows: JSX.Element[] = [];
+  const swapLast = (shown: string[], hidden: string[]) => {
+    const swap =
+      budget != null && needle && hidden.length
+        ? matchRow(shown, hidden, needle)
+        : null;
+    if (swap) rows.splice(Math.max(0, rows.length - 1), 1, swap);
+    return swap != null;
+  };
   if (d.content != null && d.hunks.length === 0) {
     const lines = d.content.replace(/\n$/, "").split("\n");
     const shown = budget == null ? lines : lines.slice(0, budget);
     shown.forEach((l, i) =>
       rows.push(
         <div key={i} className="dl add">
-          <span className="gut">{String(i + 1).padStart(4)} </span>+ {l}
+          <span className="gut">{String(i + 1).padStart(4)} </span>+{" "}
+          <Marked text={l} />
         </div>,
       ),
     );
-    return [rows, lines.length - shown.length];
+    const swapped = swapLast(shown, lines.slice(shown.length));
+    return [rows, lines.length - shown.length, swapped];
   }
+  const texts: string[] = [];
   const total = d.hunks.reduce((n, h) => n + h.lines.length + 1, 0);
   let used = 0;
   d.hunks.forEach((h, hi) => {
@@ -173,9 +222,10 @@ export function fileRows(
       if (sign === "\\") {
         rows.push(
           <div key={`${hi}.${li}`} className="dl dim">
-            {line}
+            <Marked text={line} />
           </div>,
         );
+        texts.push(line);
         return;
       }
       const oldCol = sign === " " || sign === "-" ? String(oldN++) : "";
@@ -188,13 +238,19 @@ export function fileRows(
         <div key={`${hi}.${li}`} className={`dl ${cls}`}>
           <span className="gut">{gutter}</span>
           {sign === "+" || sign === "-" ? `${sign} ` : "  "}
-          {line.slice(1)}
+          <Marked text={line.slice(1)} />
         </div>,
       );
+      texts.push(line);
     });
     used += lines.length;
   });
-  return [rows, Math.max(0, total - used)];
+  // the lines shown are the first of all the hunks' lines, in order
+  const swapped = swapLast(
+    texts,
+    d.hunks.flatMap((h) => h.lines).slice(texts.length),
+  );
+  return [rows, Math.max(0, total - used), swapped];
 }
 
 function Block({
@@ -214,7 +270,19 @@ function Block({
   onSelect(): void;
   onToggle(): void;
 }) {
+  const needle = useNeedle();
   const state = d.running ? "running" : d.failed ? "error" : "ok";
+  const built = d.files.map((f, i) =>
+    (side ? sideRows : fileRows)(
+      f,
+      open ? null : i === 0 ? DIFF_LINES : MORE_FILE_LINES,
+      needle,
+    ),
+  );
+  // 9.9a: a collapsed block that had to show a matching line says how many it has
+  const count = built.some((b) => b[2])
+    ? occurrences(searchText(d, call), needle).length
+    : 0;
   return (
     <div
       className={`diff-block status-${state}${selected ? " selected" : ""}`}
@@ -223,16 +291,15 @@ function Block({
       onDoubleClick={onToggle}
     >
       {d.files.map((f, i) => {
-        const [rows, left] = (side ? sideRows : fileRows)(
-          f,
-          open ? null : i === 0 ? DIFF_LINES : MORE_FILE_LINES,
-        );
+        const [rows, left] = built[i];
         return (
           <div key={f.path + i} className="diff-file">
             <div className="diff-head">
               {call?.sidechain ? <span className="badge">subagent</span> : null}{" "}
               <strong>{KIND[f.kind]}</strong>{" "}
-              <strong>{shortPath(f.path)}</strong>{" "}
+              <strong>
+                <Marked text={shortPath(f.path)} />
+              </strong>{" "}
               <span className="diff-plus">+{f.added}</span>{" "}
               <span className="diff-minus">−{f.removed}</span>
               {i === 0 && d.running ? (
@@ -253,10 +320,14 @@ function Block({
                   ✎ you changed this file after Claude's edit
                 </span>
               ) : null}
+              {i === 0 ? <MatchCount n={count} /> : null}
             </div>
             {i === 0 && d.tool === "Bash" && call?.command ? (
               <div className="dim">
-                $ {call.command.trim().split("\n")[0].slice(0, 150)}
+                ${" "}
+                <Marked
+                  text={call.command.trim().split("\n")[0].slice(0, 150)}
+                />
               </div>
             ) : null}
             {i === 0 && d.failed && call ? (

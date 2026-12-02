@@ -4,6 +4,7 @@
 // click selects its turn.
 import { useEffect, useMemo, useState } from "react";
 
+import { Marked } from "../../lib/find";
 import { duration, parseTs } from "../../lib/format";
 import { FLASH_MS } from "../../lib/jump";
 import { DEFAULT_KEYS } from "../../lib/keys";
@@ -98,7 +99,9 @@ function Head({ t, now }: { t: Task; now: number }) {
       <span className="dim">
         turn {t.turn} · {elapsed(t, now)}{" "}
       </span>
-      <strong>{t.label || t.command.split("\n")[0]}</strong>
+      <strong>
+        <Marked text={t.label || t.command.split("\n")[0]} />
+      </strong>
       {t.kind === "Monitor" ? <span className="prio"> monitor</span> : null}
       {t.moved ? (
         <span className="dim">
@@ -250,13 +253,19 @@ function Full(props: PaneProps) {
           <Head t={t} now={now} />
           {t.command ? (
             <div className="dim">
-              $ {t.command.split("\n")[0].slice(0, 200)}
+              $ <Marked text={t.command.split("\n")[0].slice(0, 200)} />
             </div>
           ) : null}
           {t.last_event ? (
-            <pre className="call-output">{t.last_event}</pre>
+            <pre className="call-output">
+              <Marked text={t.last_event} />
+            </pre>
           ) : null}
-          {t.summary ? <div className="dim">{t.summary}</div> : null}
+          {t.summary ? (
+            <div className="dim">
+              <Marked text={t.summary} />
+            </div>
+          ) : null}
           {t.events > 1 ? <div className="dim">{t.events} events</div> : null}
           {open === t.task_id ? (
             <div className="task-output">
@@ -271,7 +280,7 @@ function Full(props: PaneProps) {
                   </div>
                   {outputs[t.task_id].lines.length ? (
                     <pre className="call-output">
-                      {outputs[t.task_id].lines.join("\n")}
+                      <Marked text={outputs[t.task_id].lines.join("\n")} />
                     </pre>
                   ) : null}
                 </>

@@ -1106,6 +1106,22 @@ a {
 .search-hits tr.selected {
   background: var(--panel-2);
 }
+/* Find in a pane (9.9a): every match of the filter, the text keeping its colour; the
+   one stepped to (9.9b) in orange with an outline. A collapsed entry's matching line. */
+mark.match {
+  background: var(--match);
+  color: inherit;
+  border-radius: 2px;
+  box-shadow: inset 0 -2px 0 var(--state-input);
+}
+mark.match.current {
+  background: var(--match-current);
+  outline: 1px solid var(--find-claim);
+  box-shadow: none;
+}
+.match-line {
+  color: var(--fg-muted);
+}
 .search-hits mark {
   background: var(--accent);
   color: var(--bg);

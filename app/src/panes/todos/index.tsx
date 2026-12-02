@@ -3,6 +3,7 @@
 // changed in; a click selects that turn.
 import { useEffect, useMemo, useState } from "react";
 
+import { Marked } from "../../lib/find";
 import { FLASH_MS } from "../../lib/jump";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
@@ -152,7 +153,10 @@ function Full(props: PaneProps) {
             props.pause();
           }}
         >
-          {MARK[i.status] ?? "?"} <span className="todo-text">{text(i)}</span>
+          {MARK[i.status] ?? "?"}{" "}
+          <span className="todo-text">
+            <Marked text={text(i)} />
+          </span>
           {i.priority != null ? (
             <span className="prio"> P{i.priority}</span>
           ) : null}

@@ -9,6 +9,14 @@ import {
 } from "react";
 import Markdown from "react-markdown";
 
+import {
+  Marked,
+  MatchCount,
+  occurrences,
+  previewWith,
+  rehypeMark,
+  useNeedle,
+} from "../../lib/find";
 import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS, hint } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
@@ -125,24 +133,43 @@ function Message({
   onToggle(): void;
 }) {
   const e = r.event;
+  const needle = useNeedle();
+  // 9.9a: the filter's matches marked inside the Markdown as well
+  const plugins = useMemo(() => (needle ? [rehypeMark(needle)] : []), [needle]);
   if (r.kind === "notice" || r.kind === "compaction")
     return (
       <div className={`message ${r.kind}`} data-seq={r.seq}>
-        {r.kind === "compaction" ? `── ${r.text} ──` : r.text}
+        <Marked text={r.kind === "compaction" ? `── ${r.text} ──` : r.text} />
       </div>
     );
   if (r.kind === "slash")
     return (
       <div className="message slash" data-seq={r.seq}>
-        <div className="who">› {r.text || "command output"}</div>
+        <div className="who">
+          › <Marked text={r.text || "command output"} />
+        </div>
         {r.output?.trim() ? (
-          <pre className="slash-output">{r.output.trim()}</pre>
+          <pre className="slash-output">
+            <Marked text={r.output.trim()} />
+          </pre>
         ) : null}
       </div>
     );
   const you = r.kind === "prompt";
   const lines = r.text.replace(/^\n+|\n+$/g, "").split("\n");
   const cut = you && !open && lines.length > PROMPT_LINES;
+  // 9.9a: a long prompt, collapsed, with no match in its first lines shows the first
+  // matching line in place of its last one, and says how many matches it has
+  const p = cut
+    ? previewWith(
+        lines.slice(0, PROMPT_LINES),
+        lines.slice(PROMPT_LINES),
+        needle,
+      )
+    : null;
+  const count = p?.swapped
+    ? occurrences(`${r.text}\n${r.output ?? ""}`, needle).length
+    : 0;
   const who = you
     ? e.queued
       ? "You (sent while Claude was working)"
@@ -162,10 +189,11 @@ function Message({
     >
       <div className="who">
         {who} <span className="dim">turn {r.turn}</span>
+        <MatchCount n={count} />
       </div>
       <div className="md">
-        <Markdown skipHtml components={MD}>
-          {cut ? lines.slice(0, PROMPT_LINES).join("\n") : r.text}
+        <Markdown skipHtml components={MD} rehypePlugins={plugins}>
+          {p ? p.lines.join("\n") : r.text}
         </Markdown>
       </div>
       {cut ? (

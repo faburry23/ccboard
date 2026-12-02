@@ -3,6 +3,7 @@
 // selects the turn in every pane.
 import { useMemo, useState } from "react";
 
+import { Marked } from "../../lib/find";
 import { duration, parseTs } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { useJump } from "../../lib/jump";
@@ -86,7 +87,9 @@ function Line({
       {t.duration_ms ? (
         <span className="dim">{duration(t.duration_ms)} </span>
       ) : null}
-      <em>{t.preview}</em>
+      <em>
+        <Marked text={t.preview} />
+      </em>
     </div>
   );
 }

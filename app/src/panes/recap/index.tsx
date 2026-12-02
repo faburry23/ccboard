@@ -4,6 +4,7 @@
 // tokens and cost, questions, and the watchers' flags. A click selects the turn.
 import { useMemo } from "react";
 
+import { Marked } from "../../lib/find";
 import { duration, parseTs } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { useJump } from "../../lib/jump";
@@ -108,7 +109,8 @@ function Card({
         {files.slice(0, MAX_FILES).map(([p, [add, rem]], i) => (
           <span key={p}>
             {i ? ", " : ""}
-            {rel(p, root)} <span className="diff-plus">+{add}</span>{" "}
+            <Marked text={rel(p, root)} />{" "}
+            <span className="diff-plus">+{add}</span>{" "}
             <span className="diff-minus">−{rem}</span>
           </span>
         ))}
@@ -152,7 +154,9 @@ function Card({
           {t.duration_ms ? `  ${duration(t.duration_ms)}` : ""}
         </span>
         {t.running ? <span className="c-running"> ◐ working</span> : null}{" "}
-        <em>{t.preview}</em>
+        <em>
+          <Marked text={t.preview} />
+        </em>
       </div>
       {bits.length ? (
         <div className="recap-bits">

@@ -2060,6 +2060,14 @@ One line per decision the plan did not make: date, step, decision, why.
   out of the settings file). The errors pane groups by kind, worst first, log order inside.
   A step with ↑/↓ scrolls just enough to keep the entry in view; a jump from another pane
   still puts it at the top.
+- 2026-12-02 · 9.9a · The marking lives in `lib/find.tsx` (a component needs JSX; its test
+  is `find.test.tsx`). The leaf hands its filter text to the rows through a context
+  (`Needle`), so no pane passes it down by hand. Messages mark inside the Markdown with a
+  small rehype plugin of our own (`rehypeMark`; no new dependency). One text marks at most
+  1,000 matches (`MARK_CAP`): one letter typed on an expanded 10,000-line output would
+  otherwise build tens of thousands of elements per keystroke. A collapsed entry swaps in
+  its first matching line and shows "· N matches" only when nothing it shows has a match;
+  in diffs that is per file (the file's shown lines), the count on the block's first file.
 
 ## Appendix A — events
 

@@ -291,3 +291,86 @@ test("↓ and ↑ select the next and previous entry, like a click (found 2026-1
   act(() => void fireEvent.keyDown(window, { key: "ArrowUp" }));
   expect(useBoard.getState().selection?.call).toBe("toolu_edit1"); // the first stays
 });
+
+/** A finished command with a 20-line output: three head lines kept, five tail lines. */
+const longCall = (): ServerFrame =>
+  ({
+    type: "state",
+    sub: "main",
+    slice: "calls",
+    delta: {
+      op: "upsert",
+      key: "toolu_find",
+      value: {
+        id: "toolu_find",
+        turn: 3,
+        seq: 9_000,
+        name: "Bash",
+        summary: "$ make check",
+        command: "make check",
+        status: "ok",
+        output_head: ["building alpha", "building beta", "building gamma"],
+        output_tail: [
+          "test one ok",
+          "test two ok",
+          "error: alpha failed",
+          "test four ok",
+          "done",
+        ],
+        output_lines: 20,
+        output_bytes: 300,
+        sidechain: false,
+      },
+    },
+  }) as ServerFrame;
+
+test("a filter marks the word in a command and in its output (9.9a)", () => {
+  one();
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  act(() => transport.push(longCall()));
+  const block = () => document.querySelector('[data-call="toolu_find"]')!;
+  const marks = (sel: string) =>
+    Array.from(block().querySelectorAll(`${sel} mark.match`)).map(
+      (m) => m.textContent,
+    );
+  act(() => useUi.setState({ filters: { "": "MAKE" } }));
+  expect(marks("code")).toEqual(["make"]);
+  expect(block().querySelector("code")?.textContent).toBe("make check");
+  // the match is in the preview (the output's last lines): marked there, nothing swapped
+  act(() => useUi.setState({ filters: { "": "alpha" } }));
+  expect(marks(".call-output")).toEqual(["alpha"]);
+  expect(block().querySelector(".call-output")?.textContent).toContain("done");
+  expect(block().querySelector(".match-count")).toBeNull();
+  // no filter: no mark anywhere in the pane
+  act(() => useUi.setState({ filters: { "": "" } }));
+  expect(document.querySelector(".pane mark")).toBeNull();
+});
+
+test("collapsed, with no match in its preview: the matching line and the count (9.9a)", () => {
+  one();
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  act(() => transport.push(longCall()));
+  const block = () => document.querySelector('[data-call="toolu_find"]')!;
+  const output = () => block().querySelector(".call-output")?.textContent ?? "";
+  // "building" is only in the first lines, which the collapsed entry does not show
+  act(() => useUi.setState({ filters: { "": "building" } }));
+  expect(output()).toContain("… building alpha");
+  expect(output()).not.toContain("done"); // the last preview line gave its place
+  expect(output()).toContain("test four ok");
+  expect(
+    Array.from(block().querySelectorAll(".call-output mark.match")).map(
+      (m) => m.textContent,
+    ),
+  ).toEqual(["building"]);
+  expect(block().querySelector(".match-count")?.textContent).toBe(
+    " · 3 matches",
+  );
+  // one match: singular; expanded, the entry shows its own lines and no count
+  act(() => useUi.setState({ filters: { "": "gamma" } }));
+  expect(output()).toContain("… building gamma");
+  expect(block().querySelector(".match-count")?.textContent).toBe(" · 1 match");
+  fireEvent.doubleClick(block());
+  expect(output()).not.toContain("… building gamma");
+  expect(output()).toContain("building gamma");
+  expect(block().querySelector(".match-count")).toBeNull();
+});

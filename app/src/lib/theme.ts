@@ -18,6 +18,8 @@ export const TOKENS = {
     "--fg": "#E6E9EF",
     "--fg-muted": "#A7AEBA",
     "--fg-dim": "#818996",
+    "--match": "#4D3F00",
+    "--match-current": "#663000",
   },
   light: {
     "--state-working": "#1F5FD6",
@@ -35,10 +37,16 @@ export const TOKENS = {
     "--fg": "#14181E",
     "--fg-muted": "#4C5563",
     "--fg-dim": "#656D78",
+    "--match": "#FFDD66",
+    "--match-current": "#FFBF75",
   },
 } as const;
 
 export const SURFACES = ["--bg", "--panel", "--panel-2"] as const;
+/** The backgrounds of a find match (9.9a): the text keeps its colour on them, so the body
+ * and the muted text (outputs) must stay readable. */
+export const MARKS = ["--match", "--match-current"] as const;
+export const ON_MARKS = ["--fg", "--fg-muted"] as const;
 export const TEXT = [
   "--fg",
   "--fg-muted",

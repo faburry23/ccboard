@@ -20,6 +20,9 @@
   --fg-dim: #818996;
   --diff-add: #16351f;
   --diff-del: #3d1a1e;
+  /* find in a pane (9.9a): a match, and the one stepped to */
+  --match: #4d3f00;
+  --match-current: #663000;
   --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   --fs-body: 13px;
@@ -48,6 +51,8 @@
   --fg-dim: #656d78;
   --diff-add: #e3f6e8;
   --diff-del: #fbe4e6;
+  --match: #ffdd66;
+  --match-current: #ffbf75;
   color-scheme: light;
 }
 

@@ -47,6 +47,14 @@ strip says how many are paused. {key:follow} follows again everywhere, `End` in 
 focused pane. After a while without a key or a scroll the panes follow again by themselves
 (Settings → Follow again after).
 
+## Find in a pane
+
+{key:filter} opens the filter box in the focused pane: only the entries with the text stay,
+and every place the text appears in them is marked. A long entry that is folded shows the
+first line with a match in place of its last line, after "…", and its first line says how
+many matches it has ("· 3 matches"); {key:expand} opens it. `Escape` clears the filter and
+the marks.
+
 ## The pane menu
 
 {key:pane_menu}, or a right-click on a pane's title, opens the pane menu: add a pane on a

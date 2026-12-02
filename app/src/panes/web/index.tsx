@@ -4,6 +4,7 @@
 // all); a click selects the turn.
 import { useCallback, useMemo, useState } from "react";
 
+import { Marked } from "../../lib/find";
 import { duration, size } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS } from "../../lib/keys";
@@ -101,10 +102,12 @@ function Block({
         <strong>{w.tool === "WebFetch" ? "fetch " : "search "}</strong>
         {w.tool === "WebFetch" ? (
           <a href={w.target} {...linkProps(api, w.target)}>
-            {w.target}
+            <Marked text={w.target} />
           </a>
         ) : (
-          <em>“{w.target}”</em>
+          <em>
+            “<Marked text={w.target} />”
+          </em>
         )}{" "}
         <span className={o.cls}>{o.text}</span>
       </div>
@@ -112,7 +115,7 @@ function Block({
         <div key={url} className="web-hit">
           ·{" "}
           <a href={url} {...linkProps(api, url)}>
-            {title}
+            <Marked text={title} />
           </a>
         </div>
       ))}

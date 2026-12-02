@@ -6,6 +6,7 @@
 // reads the folder only while asked.
 import { useEffect, useMemo, useState } from "react";
 
+import { Marked } from "../../lib/find";
 import { DEFAULT_KEYS, hint } from "../../lib/keys";
 import { openInEditor } from "../../lib/editor";
 import { usePaneKey } from "../../lib/paneKeys";
@@ -330,7 +331,7 @@ function Full(props: PaneProps) {
                   className="dim files-dir"
                   style={{ paddingLeft: r.depth * 12 }}
                 >
-                  {r.label}
+                  <Marked text={r.label} />
                 </div>
               ) : (
                 <div
@@ -355,7 +356,7 @@ function Full(props: PaneProps) {
                   }}
                   title="double-click copies the full path"
                 >
-                  {r.label}
+                  <Marked text={r.label} />
                   {r.touch ? (
                     <span className="c-edit"> {marks(r.touch)}</span>
                   ) : null}
