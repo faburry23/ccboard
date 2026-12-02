@@ -311,7 +311,7 @@ export function Shell({
     else api.send({ type: "layout_get", name: "last" });
     api.send({ type: "settings_get" });
     // a new connection subscribes to the live session again
-    useBoard.setState({ replaying: null });
+    useBoard.setState({ replaying: null, pinned: null });
   }, [api, connection]);
   const settings = useBoard((s) => s.settings);
   useEffect(() => applySettings(settings), [settings]);

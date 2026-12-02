@@ -119,6 +119,21 @@ test("a hidden list keeps its last rows instead of drawing every one", async () 
     />,
   );
   expect(drawn()).toBe(5);
+  // and to one with nothing yet: no rows, and no spacer the height of the old list
+  rerender(
+    <VirtualList
+      items={[]}
+      keyOf={(x) => x}
+      render={(x) => <span>{x}</span>}
+      following={false}
+      dividerAt={null}
+      onScrollUp={() => {}}
+      onBottom={() => {}}
+    />,
+  );
+  expect(drawn()).toBe(0);
+  const spacer = container.querySelector(".vlist > div") as HTMLElement | null;
+  expect(spacer?.style.height).toBe("0px");
 });
 
 test("a hidden leaf keeps its last size, so a state pane does not fall to its tile", async () => {

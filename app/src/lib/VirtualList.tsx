@@ -105,7 +105,13 @@ export function VirtualList<T>({
       {all ? (
         items.map(row)
       ) : (
-        <div style={{ height: kept.current.total, position: "relative" }}>
+        <div
+          style={{
+            // no spacer once the items are gone (a session switch while hidden)
+            height: items.length ? kept.current.total : 0,
+            position: "relative",
+          }}
+        >
           <div style={{ transform: `translateY(${rows[0]?.start ?? 0}px)` }}>
             {rows.map((r) => row(items[r.index], r.index))}
           </div>

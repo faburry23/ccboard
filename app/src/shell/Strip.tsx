@@ -11,6 +11,7 @@ import { useUi } from "../store/ui";
 import { entries } from "../store/slices";
 import { useBoard } from "../store/store";
 import type { LiveSession, LiveState } from "../store/types";
+import { liveSubscribe } from "../transport/live";
 import { useBoardApi } from "./context";
 
 export const WORDS: Record<LiveState, [string, string]> = {
@@ -39,10 +40,21 @@ const projectOf = (cwd: string | null | undefined) =>
 export function SessionRows({ now }: { now: number }) {
   const live = useBoard((s) => s.live);
   const current = useBoard((s) => s.session?.id ?? null);
+  const pinned = useBoard((s) => s.pinned);
   const api = useBoardApi();
+  // the pinned session ended, or it is the only one left: back to following live, so the
+  // board is never stuck on a session that is gone
+  const back =
+    pinned != null && !live.some((r) => r.id === pinned && live.length > 1);
+  useEffect(() => {
+    if (!back) return;
+    useBoard.setState({ pinned: null });
+    api.send(liveSubscribe());
+  }, [back, api]);
   if (live.length < 2) return null;
   const show = (r: LiveSession) => {
     if (r.id === current) return;
+    useBoard.setState({ pinned: r.id });
     api.send({
       type: "subscribe",
       sub: "main",

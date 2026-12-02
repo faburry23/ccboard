@@ -52,6 +52,9 @@ export interface BoardState {
   olderEvents: number;
   /** Every Claude Code session running now (3.2): the strip's rows when several. */
   live: LiveSession[];
+  /** The session a strip row put on the board (3.2); the board goes back to the page's
+   * live subscription when it ends. Null while following live. */
+  pinned: string | null;
   session: SessionInfo | null;
   meta: Record<string, unknown>;
   /** No session yet for the project (and recent folders that have one). */
@@ -133,6 +136,7 @@ export const initialState = (): BoardState => ({
   loading: false,
   olderEvents: 0,
   live: [],
+  pinned: null,
   session: null,
   meta: {},
   none: null,

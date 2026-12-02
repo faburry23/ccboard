@@ -164,16 +164,19 @@ fn finish<R: Runtime>(app: AppHandle<R>, change: Change) {
 pub fn act<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
     match current() {
-        State::Here => app
-            .dialog()
-            .message("Remove ccboard's hook from Claude Code's settings?")
-            .title("Remove ccboard's hook?")
-            .buttons(MessageDialogButtons::YesNo)
-            .show(move |yes| {
-                if yes {
-                    finish(app, Change::Remove);
-                }
-            }),
+        State::Here => {
+            let asker = app.clone();
+            asker
+                .dialog()
+                .message("Remove ccboard's hook from Claude Code's settings?")
+                .title("Remove ccboard's hook?")
+                .buttons(MessageDialogButtons::YesNo)
+                .show(move |yes| {
+                    if yes {
+                        finish(app, Change::Remove);
+                    }
+                });
+        }
         found => {
             let updating = found == State::Elsewhere;
             let command = hook_command();
