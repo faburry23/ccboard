@@ -340,7 +340,9 @@ impl Locator {
         }
     }
 
-    /// The newest pointer, else the newest log anywhere.
+    /// The newest pointer, unless a log anywhere was written after both it and its
+    /// transcript (a pointer outlives its session: the hook removed afterwards, a log
+    /// deleted); else the newest log anywhere.
     fn poll_any(&mut self) {
         let pointers = json_files(&self.dirs.app.join("sessions"));
         let newest_pointer = pointers.iter().max_by(|a, b| mtime(a).total_cmp(&mtime(b)));
@@ -349,16 +351,25 @@ impl Locator {
                 .get("transcript_path")?
                 .as_str()
                 .map(PathBuf::from)?;
-            Some((path, mtime(p)))
+            // when the hook wrote it, or when its session last wrote: whichever is later
+            let active = mtime(p).max(mtime(&path));
+            Some((path, mtime(p), active))
         });
-        let found = from_pointer.or_else(|| {
+        let newest_log = || {
             let logs = subdirs(&self.dirs.claude.join("projects"))
                 .into_iter()
                 .flat_map(|d| jsonl_files(&d));
             let newest = logs.max_by(|a, b| mtime(a).total_cmp(&mtime(b)))?;
             let started = birth(&newest);
             Some((newest, started))
-        });
+        };
+        let found = match from_pointer {
+            Some((path, started, active)) => match newest_log() {
+                Some((log, log_started)) if mtime(&log) > active => Some((log, log_started)),
+                _ => Some((path, started)),
+            },
+            None => newest_log(),
+        };
         let Some((path, started)) = found else { return };
         if self.current.as_ref().is_none_or(|c| c.path != path) {
             self.current = Some(Session {

@@ -231,6 +231,22 @@ fn any_follows_the_newest_pointer() {
 }
 
 #[test]
+fn any_leaves_a_stale_pointer_for_a_newer_log() {
+    // review 2026-12-02: a pointer outlives its session (the hook removed afterwards, or
+    // the log deleted); a log written since then is the live one
+    let s = setup();
+    let (a, b) = (s.folder("A"), s.folder("B"));
+    let sb = s.log(&b, "b1", Some(now_secs() - 3600.0));
+    s.pointer(&b, &sb);
+    set_mtime(
+        &s.dirs.app.join("sessions").join("b1.json"),
+        now_secs() - 3000.0,
+    );
+    let sa = s.log(&a, "a1", Some(now_secs() - 5.0));
+    assert_eq!(s.locator(Target::Any).poll().unwrap().path, sa);
+}
+
+#[test]
 fn any_without_pointers_takes_the_newest_log() {
     let s = setup();
     let (a, b) = (s.folder("A"), s.folder("B"));
