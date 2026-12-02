@@ -153,9 +153,12 @@ fn json_files(dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// When the file last changed: `statusUpdatedAt`, else `updatedAt`, as `interpret` reads
+/// them (review FOL-15).
 fn updated(d: &Value) -> i64 {
-    d.get("statusUpdatedAt")
-        .and_then(Value::as_i64)
+    ["statusUpdatedAt", "updatedAt"]
+        .iter()
+        .find_map(|k| d.get(*k).and_then(Value::as_i64))
         .unwrap_or(0)
 }
 

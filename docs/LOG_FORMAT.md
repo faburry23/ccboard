@@ -41,6 +41,10 @@ copied. The format is not a stable API, so the parser must tolerate unknown
 - `~/.claude/sessions/<pid>.json` (bonus): `{pid, sessionId, cwd, startedAt,
   updatedAt, status, version, entrypoint, name, ...}` for each running CLI.
   The session locator can use it as a better fallback than "newest .jsonl".
+  The live status reads three more of its fields: `status` (`busy`, `idle` or
+  `waiting`), `waitingFor` (`permission prompt`, `input needed`, `dialog open`,
+  while waiting) and `statusUpdatedAt` (ms since 1970 of the last change; when it
+  is missing, `updatedAt` orders the files and dates the state).
 
 ## 2. Line types
 

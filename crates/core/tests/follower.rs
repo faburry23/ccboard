@@ -556,3 +556,22 @@ fn a_reread_turn_is_the_live_turn() {
         assert_eq!(f.reread_turn(turn).events, want, "turn {turn}");
     }
 }
+
+#[test]
+fn the_newest_live_file_wins_by_updated_at_too() {
+    // review FOL-15: files with `updatedAt` only (LOG_FORMAT's list) all ordered as 0, so
+    // the reader kept whichever file the folder listed first
+    let me = std::process::id();
+    for (newer, older) in [("1.json", "2.json"), ("2.json", "1.json")] {
+        let s = setup();
+        let sessions = s.dirs.claude.join("sessions");
+        let write = |name: &str, status: &str, at: u64| {
+            let body = json!({"pid": me, "sessionId": "s", "status": status, "updatedAt": at});
+            std::fs::write(sessions.join(name), body.to_string()).unwrap();
+        };
+        write(newer, "busy", 2_000);
+        write(older, "idle", 1_000);
+        let st = StatusReader::new(&s.dirs.claude, "s").read(LogFacts::default());
+        assert_eq!(st.state, LiveState::Working, "newest in {newer}");
+    }
+}
