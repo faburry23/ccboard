@@ -6,7 +6,8 @@
 bundled ones, the system's, or any font installed on your Mac by its name), how long a
 paused pane waits before
 following again, which notifications you get ([notifications](50-notifications.md)), a
-webhook, launch at login, recording, how long the archive is kept (days and MB, 0 for no
+webhook, launch at login, recording (it acts at once, the tray's Recording follows, and
+`ccboard serve` starts with it), how long the archive is kept (days and MB, 0 for no
 limit), and the keys.
 
 ### Settings and layouts as a file

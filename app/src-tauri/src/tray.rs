@@ -76,6 +76,10 @@ pub fn glance(info: &TrayInfo, now_ms: i64) -> (String, String) {
 /// The tray menu's two glance lines, kept to change their text.
 pub struct Glance<R: tauri::Runtime>(pub MenuItem<R>, pub MenuItem<R>);
 
+/// The tray's Recording item, kept so it follows a change made in the board's settings
+/// (3.6, `AppShell::recording`).
+pub struct RecordingItem(pub CheckMenuItem<tauri::Wry>);
+
 /// The words a state shows as the icon's tooltip.
 pub fn tooltip(state: LiveState) -> &'static str {
     match state {
@@ -136,6 +140,7 @@ pub fn create(app: &AppHandle, hub: Arc<Hub>, dirs: Dirs) -> tauri::Result<()> {
         ],
     )?;
     app.manage(Glance(state, waiting));
+    app.manage(RecordingItem(recording.clone()));
     TrayIconBuilder::with_id(TRAY)
         .icon(icon(LiveState::NotRunning))
         .tooltip(tooltip(LiveState::NotRunning))

@@ -71,6 +71,9 @@ pub trait Shell: Send + Sync {
     /// A notification event while the `webhook_url` setting is set. Hosts without network
     /// code do nothing.
     fn alert(&self, _alert: &Alert) {}
+    /// Recording was turned on or off from the board's settings (3.6): a host that shows
+    /// it elsewhere (the tray's Recording item) follows. Others do nothing.
+    fn recording(&self, _on: bool) {}
 }
 
 /// What the tray shows of the newest live session (phase 9.2c): its state, since when,

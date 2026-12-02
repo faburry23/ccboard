@@ -121,6 +121,13 @@ impl Inner {
                     ));
                 }
                 settings::put(self.db.as_ref()?, &values).logged()?;
+                // the settings screen's Recording acts at once, as the tray's does (3.6)
+                if let Some(on) = settings::recording_change(&values)
+                    && on != self.cfg.record
+                {
+                    self.set_record(on);
+                    self.cfg.shell.recording(on);
+                }
                 ServerFrame::Settings {
                     values: settings::get_all(self.db.as_ref()?).logged()?,
                 }

@@ -36,10 +36,12 @@ pub fn run(a: &Args) -> anyhow::Result<u8> {
     };
     let dirs = Dirs::from_env();
     warn_rules(&dirs);
+    // the saved setting, unless --no-record (3.6)
+    let record = !a.no_record && ccboard_core::store::settings::recording(&dirs.app);
     let cfg = ServeConfig {
         dirs,
         project,
-        record: !a.no_record,
+        record,
         port: a.port,
         allow: a.allow.clone(),
         shell: Arc::new(NoopShell),

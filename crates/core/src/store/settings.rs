@@ -25,6 +25,26 @@ pub fn get_all(conn: &Connection) -> rusqlite::Result<BTreeMap<String, Value>> {
     Ok(out)
 }
 
+/// The saved `recording` setting (PLAN 12): on when it is unset or the database cannot
+/// be read. The desktop app and `ccboard serve` start with it (3.6).
+pub fn recording(app_dir: &std::path::Path) -> bool {
+    crate::store::db::open(&crate::store::db_path(app_dir))
+        .ok()
+        .and_then(|c| get_all(&c).ok())
+        .and_then(|s| s.get("recording").and_then(Value::as_bool))
+        .unwrap_or(true)
+}
+
+/// What a settings change says about recording: on or off, back to on when the setting
+/// is removed (`null`), nothing when it is not in the change.
+pub fn recording_change(values: &BTreeMap<String, Value>) -> Option<bool> {
+    match values.get("recording")? {
+        Value::Bool(on) => Some(*on),
+        Value::Null => Some(true),
+        _ => None,
+    }
+}
+
 /// Store settings; a `null` value removes the setting (back to its default).
 pub fn put(conn: &Connection, values: &BTreeMap<String, Value>) -> rusqlite::Result<()> {
     let tx = conn.unchecked_transaction()?;

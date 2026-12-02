@@ -237,22 +237,7 @@ impl Hub {
     /// and later (the tray's "Recording" item). Replays are never recorded. The database
     /// stays open either way: it also holds the settings.
     pub fn set_recording(&self, on: bool) {
-        let mut inner = self.lock();
-        inner.cfg.record = on;
-        let archive = crate::store::archive_dir(&inner.cfg.dirs.app);
-        for entry in inner.entries.values_mut() {
-            if !on {
-                entry.recorder = None;
-                continue;
-            }
-            if entry.recorder.is_some() || entry.pace.is_some() {
-                continue;
-            }
-            if let Some(f) = entry.follower.as_ref() {
-                let s = f.session();
-                entry.recorder = Some(Recorder::new(&s.path, &s.session_id, &archive));
-            }
-        }
+        self.lock().set_record(on);
     }
 
     /// Serve a pane from this folder as it is, with what it asks for allowed
@@ -333,6 +318,26 @@ pub fn chunks(events: &[Event]) -> Vec<Vec<Event>> {
 }
 
 impl Inner {
+    /// Recording on or off for every session followed now and later (the tray, and the
+    /// board's settings since 3.6). Replays are never recorded.
+    pub(super) fn set_record(&mut self, on: bool) {
+        self.cfg.record = on;
+        let archive = crate::store::archive_dir(&self.cfg.dirs.app);
+        for entry in self.entries.values_mut() {
+            if !on {
+                entry.recorder = None;
+                continue;
+            }
+            if entry.recorder.is_some() || entry.pace.is_some() {
+                continue;
+            }
+            if let Some(f) = entry.follower.as_ref() {
+                let s = f.session();
+                entry.recorder = Some(Recorder::new(&s.path, &s.session_id, &archive));
+            }
+        }
+    }
+
     /// Queue a frame for a client; a full queue drops the client.
     pub(super) fn send(&mut self, id: u64, frame: &ServerFrame) {
         let Ok(text) = serde_json::to_string(frame) else {

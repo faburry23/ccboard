@@ -220,10 +220,11 @@ Decided where the plan did not say (each has its Decisions-log line in PLAN 18 u
 
 ## Next: the rest of phase 3 (PLAN section 14)
 - [x] 3.5 history: a row shows that change's diff inline (additions 1.3), from the archived log.
-- [ ] 3.6: the recording and archive-limit settings are stored but nothing reads them yet (the
+- [x] 3.6: the recording and archive-limit settings are stored but nothing reads them yet (the
   server takes `--no-record`, `ccboard clean` its own flags); notifications and launch at login
   act in phase 4. The archive limits: applied by the hub once an hour since review.md B.4
-  (2026-11-30); the `recording` setting is still read only by the desktop app at start.
+  (2026-11-30). The `recording` setting acts at once from the settings screen, the tray
+  follows, and `ccboard serve` starts with it (2026-12-02; not yet run, see 9.6 → 9.9).
 - [ ] 3.7: parity done (docs/PARITY.md); the measurement is above, with the owner.
 
 ## Phase 4: the desktop app (PLAN section 14; section 10)

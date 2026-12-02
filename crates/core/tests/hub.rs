@@ -1632,3 +1632,32 @@ fn the_first_page_is_the_newest_events_and_says_how_many_came_before() {
     assert_eq!(n, 50);
     assert_eq!(chunks.last().unwrap()["before"], 0);
 }
+
+#[test]
+fn the_settings_screens_recording_acts_at_once() {
+    // 3.6: recording off in the board's settings stops the archive now, not at the next
+    // start; removing the setting (back to its default) turns it on again
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(true);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick();
+    drain(&rx);
+    assert!(hub.recording());
+    let put = |values: Value| {
+        hub.receive(
+            id,
+            &json!({"type": "settings_put", "values": values}).to_string(),
+        );
+    };
+    put(json!({"recording": false}));
+    assert!(!hub.recording());
+    put(json!({"theme": "dark"}));
+    assert!(!hub.recording(), "another setting leaves it as it is");
+    put(json!({"recording": null}));
+    assert!(hub.recording());
+    // and the saved value is what the app and `ccboard serve` start with
+    put(json!({"recording": false}));
+    assert!(!ccboard_core::store::settings::recording(&s.dirs.app));
+}

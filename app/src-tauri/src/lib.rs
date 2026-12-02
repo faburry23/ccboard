@@ -13,7 +13,7 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
 use ccboard_core::paths::Dirs;
-use ccboard_core::store::{db, db_path, settings};
+use ccboard_core::store::settings;
 use ccboard_serve::{Running, ServeConfig};
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
@@ -26,15 +26,6 @@ pub fn board_url(addr: SocketAddr, token: &str) -> String {
     format!("http://{addr}/?token={token}&follow=any&app=1")
 }
 
-/// Whether recording is on: the saved setting (PLAN 12), on by default.
-fn recording(dirs: &Dirs) -> bool {
-    db::open(&db_path(&dirs.app))
-        .ok()
-        .and_then(|c| settings::get_all(&c).ok())
-        .and_then(|s| s.get("recording").and_then(|v| v.as_bool()))
-        .unwrap_or(true)
-}
-
 /// The server, kept for as long as the app runs.
 struct Server(Mutex<Option<Running>>);
 
@@ -44,7 +35,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let running = ccboard_serve::start(ServeConfig {
         dirs: dirs.clone(),
         project: home,
-        record: recording(&dirs),
+        record: settings::recording(&dirs.app),
         port: 0,
         allow: Vec::new(),
         shell: Arc::new(shell::AppShell::new(app.handle().clone())),

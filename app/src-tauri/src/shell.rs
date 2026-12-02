@@ -16,7 +16,7 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::tray::{Glance, TRAY, glance, icon};
+use crate::tray::{Glance, RecordingItem, TRAY, glance, icon};
 
 /// The Shell the server calls from its own threads.
 pub struct AppShell {
@@ -102,6 +102,17 @@ impl Shell for AppShell {
             }
         });
         Ok(None)
+    }
+
+    /// Recording was switched in the board's settings (3.6): the tray's item follows, on
+    /// the main thread, without waiting for it (the hub holds its lock here).
+    fn recording(&self, on: bool) {
+        let app = self.app.clone();
+        let _ = self.app.run_on_main_thread(move || {
+            if let Some(item) = app.try_state::<RecordingItem>() {
+                let _ = item.0.set_checked(on);
+            }
+        });
     }
 
     /// A web page pane's child webview over its leaf (step 4.3). Its label is
