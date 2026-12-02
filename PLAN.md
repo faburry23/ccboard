@@ -2234,6 +2234,11 @@ One line per decision the plan did not make: date, step, decision, why.
 - 2026-12-02 · review ADP-1 · The release profile unwinds on panic (the default; it
   aborted since 0.1), so 1.2's per-line `catch_unwind` holds in the shipped app too: an
   adapter bug costs one line, counted as `adapter-error`. A test keeps `abort` out.
+- 2026-12-02 · review FOL-1 · `any` is sticky like a project: the first look takes the
+  newest pointer unless a log was born after it and written after its session (else,
+  with no pointer, the newest log); after that only a pointer written or a log born
+  after the pick takes over. Reworks 37d62eb, whose stale-pointer case still holds.
+  The locator takes a test-only `with_birth`: a file's birth cannot be set everywhere.
 
 ## Appendix A — events
 

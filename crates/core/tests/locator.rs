@@ -65,6 +65,54 @@ impl Setup {
     }
 }
 
+/// Files' births as the test sets them; a file not named here was born at its mtime.
+#[derive(Clone, Default)]
+struct Births(std::sync::Arc<std::sync::Mutex<std::collections::HashMap<PathBuf, f64>>>);
+
+impl Births {
+    fn set(&self, path: &Path, t: f64) {
+        self.0.lock().unwrap().insert(path.to_path_buf(), t);
+    }
+}
+
+impl Setup {
+    /// A locator whose "now" is `now` and whose file births are `births`: every time it
+    /// reads is one the test set (no clock, no file system's own birth time).
+    fn locator_at(&self, target: Target, now: f64, births: &Births) -> Locator {
+        let births = births.clone();
+        Locator::with_clock(self.dirs.clone(), target, Box::new(move || now)).with_birth(Box::new(
+            move |p| {
+                let known = births.0.lock().unwrap().get(p).copied();
+                known.unwrap_or_else(|| ccboard_core::paths::mtime(p))
+            },
+        ))
+    }
+
+    /// A log born at `born` and last written at `written`.
+    fn log_at(
+        &self,
+        project: &Path,
+        id: &str,
+        births: &Births,
+        born: f64,
+        written: f64,
+    ) -> PathBuf {
+        let p = self.log(project, id, Some(written));
+        births.set(&p, born);
+        p
+    }
+
+    /// What the hook writes on SessionStart, written at `t`.
+    fn pointer_at(&self, project: &Path, log: &Path, t: f64) {
+        self.pointer(project, log);
+        let id = log.file_stem().unwrap().to_string_lossy();
+        set_mtime(
+            &self.dirs.app.join("sessions").join(format!("{id}.json")),
+            t,
+        );
+    }
+}
+
 fn project(p: &Path) -> Target {
     Target::Project(p.to_path_buf())
 }
@@ -287,4 +335,75 @@ fn project_folder_under_another_name_is_found_by_cwd() {
         recent_projects(&s.dirs.claude, 3),
         [proj.to_string_lossy().into_owned()]
     );
+}
+
+#[test]
+fn any_holds_the_pointer_while_two_hooked_sessions_write() {
+    // review FOL-1: A (older pointer) and B (newest pointer) both working; each write by
+    // A made `any` switch to A and the next write by B switch back, a whole log each time
+    let s = setup();
+    let b_ = Births::default();
+    let (a, b) = (s.folder("A"), s.folder("B"));
+    let la = s.log_at(&a, "a1", &b_, 100.0, 150.0);
+    let lb = s.log_at(&b, "b1", &b_, 200.0, 250.0);
+    s.pointer_at(&a, &la, 110.0);
+    s.pointer_at(&b, &lb, 210.0);
+    let mut loc = s.locator_at(Target::Any, 260.0, &b_);
+    assert_eq!(loc.poll().unwrap().path, lb);
+    for i in 0..10 {
+        let t = 300.0 + 2.0 * f64::from(i);
+        set_mtime(&la, t);
+        assert_eq!(loc.poll().unwrap().path, lb, "poll {i}: A wrote");
+        set_mtime(&lb, t + 1.0);
+        assert_eq!(loc.poll().unwrap().path, lb, "poll {i}: B wrote");
+    }
+}
+
+#[test]
+fn any_takes_a_fresh_log_without_a_pointer_once() {
+    // review FOL-1: a session started without the hook after the newest pointer wins,
+    // and keeps the board while the hooked session goes on writing
+    let s = setup();
+    let b_ = Births::default();
+    let (a, b) = (s.folder("A"), s.folder("B"));
+    let lb = s.log_at(&b, "b1", &b_, 200.0, 250.0);
+    s.pointer_at(&b, &lb, 210.0);
+    let mut loc = s.locator_at(Target::Any, 260.0, &b_);
+    assert_eq!(loc.poll().unwrap().path, lb);
+    let fresh = s.log_at(&a, "a1", &b_, 500.0, 501.0);
+    assert_eq!(loc.poll().unwrap().path, fresh);
+    for i in 0..10 {
+        let t = 600.0 + 2.0 * f64::from(i);
+        set_mtime(&lb, t);
+        assert_eq!(loc.poll().unwrap().path, fresh, "poll {i}: B wrote");
+        set_mtime(&fresh, t + 1.0);
+        assert_eq!(
+            loc.poll().unwrap().path,
+            fresh,
+            "poll {i}: the fresh one wrote"
+        );
+    }
+}
+
+#[test]
+fn any_without_pointers_is_sticky() {
+    // review FOL-1: with no pointer, the newest log won every poll, so two busy sessions
+    // without the hook flapped; now only a log born after the pick takes over
+    let s = setup();
+    let b_ = Births::default();
+    let (a, b) = (s.folder("A"), s.folder("B"));
+    let la = s.log_at(&a, "a1", &b_, 100.0, 150.0);
+    let lb = s.log_at(&b, "b1", &b_, 200.0, 250.0);
+    let mut loc = s.locator_at(Target::Any, 260.0, &b_);
+    assert_eq!(loc.poll().unwrap().path, lb);
+    for i in 0..10 {
+        let t = 300.0 + 2.0 * f64::from(i);
+        set_mtime(&la, t);
+        assert_eq!(loc.poll().unwrap().path, lb, "poll {i}: A wrote");
+        set_mtime(&lb, t + 1.0);
+    }
+    let fresh = s.log_at(&a, "a2", &b_, 400.0, 401.0);
+    assert_eq!(loc.poll().unwrap().path, fresh);
+    set_mtime(&lb, 500.0);
+    assert_eq!(loc.poll().unwrap().path, fresh);
 }

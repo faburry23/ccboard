@@ -87,6 +87,7 @@ pub struct Locator {
     dirs: Dirs,
     target: Target,
     clock: Box<dyn Fn() -> f64 + Send>,
+    birth: Box<dyn Fn(&Path) -> f64 + Send>,
     current: Option<Session>,
     locked_at: f64,
     level: Option<PathBuf>,
@@ -110,12 +111,20 @@ impl Locator {
             dirs,
             target,
             clock,
+            birth: Box::new(birth),
             current: None,
             locked_at: 0.0,
             level: None,
             dir_cwd: HashMap::new(),
             next_scan: 0.0,
         }
+    }
+
+    /// The same locator with `birth` as a file's creation time (tests: a file's birth
+    /// cannot be set on every system, its modification time can).
+    pub fn with_birth(mut self, birth: Box<dyn Fn(&Path) -> f64 + Send>) -> Self {
+        self.birth = birth;
+        self
     }
 
     /// The session to follow now. Compare with the previous value to notice a switch.
@@ -184,7 +193,7 @@ impl Locator {
         for path in jsonl_files(&logs_dir) {
             let session_id = stem(&path);
             out.push(Session {
-                started: birth(&path),
+                started: (self.birth)(&path),
                 active: mtime(&path),
                 session_id,
                 source: Source::File,
@@ -316,7 +325,7 @@ impl Locator {
         Session {
             session_id: stem(&path),
             source: Source::Explicit,
-            started: birth(&path),
+            started: (self.birth)(&path),
             active: mtime(&path),
             path,
         }
@@ -340,38 +349,63 @@ impl Locator {
         }
     }
 
-    /// The newest pointer, unless a log anywhere was written after both it and its
-    /// transcript (a pointer outlives its session: the hook removed afterwards, a log
-    /// deleted); else the newest log anywhere.
+    /// The newest session anywhere. The first look takes the newest pointer, unless a log
+    /// was born after that pointer and written after its session (a pointer outlives its
+    /// session: the hook removed, a session started without it); with no pointer, the
+    /// newest log. After that the choice is sticky as in `poll_project`: only a pointer
+    /// written, or a log born, after the current session was picked takes over, so
+    /// sessions writing at once never make it flap (review FOL-1).
     fn poll_any(&mut self) {
-        let pointers = json_files(&self.dirs.app.join("sessions"));
-        let newest_pointer = pointers.iter().max_by(|a, b| mtime(a).total_cmp(&mtime(b)));
-        let from_pointer = newest_pointer.and_then(|p| {
-            let path = read_json(p)?
-                .get("transcript_path")?
-                .as_str()
-                .map(PathBuf::from)?;
-            // when the hook wrote it, or when its session last wrote: whichever is later
-            let active = mtime(p).max(mtime(&path));
-            Some((path, mtime(p), active))
-        });
-        let newest_log = || {
-            let logs = subdirs(&self.dirs.claude.join("projects"))
-                .into_iter()
-                .flat_map(|d| jsonl_files(&d));
-            let newest = logs.max_by(|a, b| mtime(a).total_cmp(&mtime(b)))?;
-            let started = birth(&newest);
-            Some((newest, started))
+        let pointer = json_files(&self.dirs.app.join("sessions"))
+            .into_iter()
+            .map(|p| (mtime(&p), p))
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .and_then(|(written, p)| {
+                let path = read_json(&p)?
+                    .get("transcript_path")?
+                    .as_str()
+                    .map(PathBuf::from)?;
+                // when the hook wrote it, or when its session last wrote: whichever is later
+                let active = written.max(mtime(&path));
+                Some((path, written, active))
+            });
+        // every log: (path, born, written)
+        let logs: Vec<(PathBuf, f64, f64)> = subdirs(&self.dirs.claude.join("projects"))
+            .into_iter()
+            .flat_map(|d| jsonl_files(&d))
+            .map(|l| ((self.birth)(&l), mtime(&l), l))
+            .map(|(born, written, l)| (l, born, written))
+            .collect();
+        let newest_written = |logs: &mut dyn Iterator<Item = &(PathBuf, f64, f64)>| {
+            logs.max_by(|a, b| a.2.total_cmp(&b.2))
+                .map(|(l, born, _)| (l.clone(), *born))
         };
-        let found = match from_pointer {
-            Some((path, started, active)) => match newest_log() {
-                Some((log, log_started)) if mtime(&log) > active => Some((log, log_started)),
-                _ => Some((path, started)),
-            },
-            None => newest_log(),
+        let found = if self.current.is_none() {
+            match pointer {
+                Some((path, written, active)) => {
+                    let mut later = logs.iter().filter(|l| l.1 > written && l.2 > active);
+                    newest_written(&mut later).or(Some((path, written)))
+                }
+                None => newest_written(&mut logs.iter()),
+            }
+        } else {
+            let locked = self.locked_at;
+            let pointer = pointer
+                .filter(|p| p.1 > locked)
+                .map(|(path, written, _)| (path, written));
+            let log = logs
+                .iter()
+                .filter(|l| l.1 > locked)
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(l, born, _)| (l.clone(), *born));
+            [pointer, log]
+                .into_iter()
+                .flatten()
+                .max_by(|a, b| a.1.total_cmp(&b.1))
         };
         let Some((path, started)) = found else { return };
         if self.current.as_ref().is_none_or(|c| c.path != path) {
+            self.locked_at = (self.clock)().max(started);
             self.current = Some(Session {
                 session_id: stem(&path),
                 source: Source::Any,
