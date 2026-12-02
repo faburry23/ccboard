@@ -25,6 +25,33 @@ use crate::paths::{Dirs, birth, mtime, now_secs};
 
 /// Seconds between looks for a project's log folder under another name.
 const SCAN_EVERY: f64 = 30.0;
+/// Seconds between sweeps of pointers whose log is gone.
+const SWEEP_EVERY: f64 = 3600.0;
+/// A pointer whose log is gone is removed once it is this old (a new session's log
+/// appears only at its first prompt).
+const POINTER_KEEP: f64 = 86_400.0;
+
+/// What a pointer file says, parsed once per write.
+#[derive(Debug, Clone, Default)]
+struct Pointer {
+    cwd: Option<String>,
+    transcript: Option<PathBuf>,
+    session_id: Option<String>,
+}
+
+impl Pointer {
+    fn read(path: &Path) -> Self {
+        let Some(d) = read_json(path) else {
+            return Self::default();
+        };
+        let text = |k: &str| d.get(k).and_then(Value::as_str).map(str::to_string);
+        Self {
+            cwd: text("cwd"),
+            transcript: text("transcript_path").map(PathBuf::from),
+            session_id: text("session_id"),
+        }
+    }
+}
 
 /// Where a session was found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -93,6 +120,9 @@ pub struct Locator {
     level: Option<PathBuf>,
     dir_cwd: HashMap<String, String>,
     next_scan: f64,
+    /// Pointer files by path: when written, and what they say (review FOL-4).
+    pointer_cache: HashMap<PathBuf, (f64, Pointer)>,
+    next_sweep: f64,
 }
 
 impl Locator {
@@ -117,6 +147,8 @@ impl Locator {
             level: None,
             dir_cwd: HashMap::new(),
             next_scan: 0.0,
+            pointer_cache: HashMap::new(),
+            next_sweep: 0.0,
         }
     }
 
@@ -203,28 +235,50 @@ impl Locator {
         out
     }
 
-    /// Pointer files whose `cwd` is this folder.
-    fn pointers(&self, folder: &Path) -> Vec<Session> {
-        let mut out = Vec::new();
-        for file in json_files(&self.dirs.app.join("sessions")) {
-            let Some(d) = read_json(&file) else { continue };
-            if d.get("cwd").and_then(Value::as_str) != Some(&*folder.to_string_lossy()) {
+    /// Every pointer file: when it was written, and what it says. A file is parsed again
+    /// only when its mtime changes; once an hour, pointers whose log is gone and that are
+    /// a day old are removed (the hook writes one per session).
+    fn read_pointers(&mut self) -> Vec<(f64, Pointer)> {
+        let files = json_files(&self.dirs.app.join("sessions"));
+        let now = (self.clock)();
+        let sweep = now >= self.next_sweep;
+        if sweep {
+            self.next_sweep = now + SWEEP_EVERY;
+        }
+        let mut out = Vec::with_capacity(files.len());
+        for file in &files {
+            let written = mtime(file);
+            let pointer = match self.pointer_cache.get(file) {
+                Some((t, p)) if *t == written => p.clone(),
+                _ => {
+                    let p = Pointer::read(file);
+                    self.pointer_cache
+                        .insert(file.clone(), (written, p.clone()));
+                    p
+                }
+            };
+            let gone = pointer.transcript.as_ref().is_some_and(|t| !t.exists());
+            if sweep && gone && written < now - POINTER_KEEP && std::fs::remove_file(file).is_ok() {
+                self.pointer_cache.remove(file);
                 continue;
             }
-            let Some(path) = d
-                .get("transcript_path")
-                .and_then(Value::as_str)
-                .map(PathBuf::from)
-            else {
+            out.push((written, pointer));
+        }
+        self.pointer_cache.retain(|k, _| files.contains(k));
+        out
+    }
+
+    /// Pointer files whose `cwd` is this folder.
+    fn pointers(&mut self, folder: &Path) -> Vec<Session> {
+        let folder = folder.to_string_lossy();
+        let mut out = Vec::new();
+        for (t, p) in self.read_pointers() {
+            if p.cwd.as_deref() != Some(&*folder) {
                 continue;
-            };
-            let id = d
-                .get("session_id")
-                .and_then(Value::as_str)
-                .map(str::to_string);
-            let t = mtime(&file);
+            }
+            let Some(path) = p.transcript else { continue };
             out.push(Session {
-                session_id: id.unwrap_or_else(|| stem(&path)),
+                session_id: p.session_id.unwrap_or_else(|| stem(&path)),
                 source: Source::Pointer,
                 started: t,
                 active: t.max(mtime(&path)),
@@ -302,7 +356,9 @@ impl Locator {
             }
             let newest = jsonl_files(&sub)
                 .into_iter()
-                .max_by(|a, b| mtime(a).total_cmp(&mtime(b)));
+                .map(|l| (mtime(&l), l))
+                .max_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(_, l)| l);
             if let Some(cwd) = newest.as_deref().and_then(first_cwd) {
                 self.dir_cwd.insert(name, cwd);
             }
@@ -356,15 +412,12 @@ impl Locator {
     /// written, or a log born, after the current session was picked takes over, so
     /// sessions writing at once never make it flap (review FOL-1).
     fn poll_any(&mut self) {
-        let pointer = json_files(&self.dirs.app.join("sessions"))
+        let pointer = self
+            .read_pointers()
             .into_iter()
-            .map(|p| (mtime(&p), p))
             .max_by(|a, b| a.0.total_cmp(&b.0))
             .and_then(|(written, p)| {
-                let path = read_json(&p)?
-                    .get("transcript_path")?
-                    .as_str()
-                    .map(PathBuf::from)?;
+                let path = p.transcript?;
                 // when the hook wrote it, or when its session last wrote: whichever is later
                 let active = written.max(mtime(&path));
                 Some((path, written, active))
@@ -480,11 +533,14 @@ fn first_cwd(log: &Path) -> Option<String> {
 
 /// Folders of the most recently active sessions (the `cwd` in their logs), newest first.
 pub fn recent_projects(claude_dir: &Path, limit: usize) -> Vec<String> {
-    let mut logs: Vec<PathBuf> = subdirs(&claude_dir.join("projects"))
+    let logs: Vec<PathBuf> = subdirs(&claude_dir.join("projects"))
         .iter()
         .flat_map(|d| jsonl_files(d))
         .collect();
-    logs.sort_by(|a, b| mtime(b).total_cmp(&mtime(a)));
+    // one stat per log, not two per comparison (review FOL-4)
+    let mut logs: Vec<(f64, PathBuf)> = logs.into_iter().map(|l| (mtime(&l), l)).collect();
+    logs.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let logs = logs.into_iter().map(|(_, l)| l);
     let mut out: Vec<String> = Vec::new();
     for log in logs {
         if out.len() >= limit {

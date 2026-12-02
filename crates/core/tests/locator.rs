@@ -407,3 +407,48 @@ fn any_without_pointers_is_sticky() {
     set_mtime(&lb, 500.0);
     assert_eq!(loc.poll().unwrap().path, fresh);
 }
+
+#[test]
+fn pointers_of_logs_long_gone_are_swept() {
+    // review FOL-4: the hook writes one pointer per session and nothing removed them, so
+    // every poll read thousands; one whose log is gone and that is a day old goes
+    let s = setup();
+    let b_ = Births::default();
+    let a = s.folder("A");
+    let now = 1_000_000.0;
+    let kept_log = s.log_at(&a, "kept", &b_, 1_000.0, 2_000.0);
+    let gone = s.dirs.claude.join("projects").join("gone.jsonl");
+    let unborn = s.dirs.claude.join("projects").join("unborn.jsonl");
+    s.pointer_at(&a, &kept_log, 1_000.0); // its log is there
+    s.pointer_at(&a, &gone, 1_000.0); // its log is gone, long ago
+    s.pointer_at(&a, &unborn, now - 60.0); // a new session before its first prompt
+    let pointer = |id: &str| s.dirs.app.join("sessions").join(format!("{id}.json"));
+    s.locator_at(Target::Any, now, &b_).poll();
+    assert!(!pointer("gone").exists());
+    assert!(pointer("kept").exists() && pointer("unborn").exists());
+}
+
+#[test]
+fn pointers_are_parsed_again_only_when_written() {
+    // review FOL-4: each poll opened and parsed every pointer; they are kept by mtime
+    let s = setup();
+    let b_ = Births::default();
+    let (a, b) = (s.folder("A"), s.folder("B"));
+    let la = s.log_at(&a, "a1", &b_, 100.0, 150.0);
+    let other = s.log_at(&b, "b1", &b_, 100.0, 150.0);
+    let p = s.dirs.app.join("sessions").join("x.json");
+    let point = |cwd: &Path, t: f64| {
+        let body = json!({"transcript_path": other, "session_id": "b1", "cwd": cwd});
+        std::fs::write(&p, body.to_string()).unwrap();
+        set_mtime(&p, t);
+    };
+    point(&b, 200.0); // a pointer for B: nothing for A
+    let mut loc = s.locator_at(project(&a), 50.0, &b_);
+    assert_eq!(loc.poll().unwrap().path, la);
+    // the same file now names A, with the same mtime: still the parsed one in memory
+    point(&a, 200.0);
+    assert_eq!(loc.poll().unwrap().path, la, "the cached pointer");
+    // written again: read again, and a pointer newer than the pick takes over
+    set_mtime(&p, 250.0);
+    assert_eq!(loc.poll().unwrap().path, other);
+}
