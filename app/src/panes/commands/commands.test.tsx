@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -479,4 +480,53 @@ test("folded, a short output shows whole; a long one its last lines (bug, 2026-1
   expect(output("toolu_find")).toBe(
     "… 15 lines above · Enter to expand\ntest one ok\ntest two ok\nerror: alpha failed\ntest four ok\ndone",
   );
+});
+
+test("expanding a call older than the board's events reads its output from the log (9.7b)", async () => {
+  one();
+  const asked: number[] = [];
+  const full = Array.from({ length: 20 }, (_, i) => `full line ${i + 1}`).join(
+    "\n",
+  );
+  render(
+    <BoardContext.Provider
+      value={{
+        send: () => {},
+        copy: () => {},
+        history: async (turn) => {
+          asked.push(turn);
+          return [
+            {
+              kind: "ToolResult",
+              turn: 3,
+              seq: 9_001,
+              tool_use_id: "toolu_find",
+              content: full,
+            },
+          ];
+        },
+      }}
+    >
+      <Shell sizes={{ "": { w: 900, h: 600 } }} />
+    </BoardContext.Provider>,
+  );
+  act(() => transport.push(longCall()));
+  const output = () =>
+    document.querySelector('[data-call="toolu_find"] .call-output')
+      ?.textContent ?? "";
+  expect(output()).toContain("… 15 lines above");
+  fireEvent.doubleClick(document.querySelector('[data-call="toolu_find"]')!);
+  // opened before the answer: the lines it has
+  expect(output()).toContain("building alpha");
+  await waitFor(() => expect(output()).toContain("full line 20"));
+  expect(asked).toEqual([3]);
+  // folded and opened again: no second request
+  const block = document.querySelector('[data-call="toolu_find"]')!;
+  fireEvent.doubleClick(block);
+  fireEvent.doubleClick(block);
+  expect(asked).toEqual([3]);
+  expect(output()).toContain("full line 1");
+  // a short output asks nothing: the board has all of it
+  fireEvent.doubleClick(document.querySelector('[data-call="toolu_bash_ok"]')!);
+  expect(asked).toEqual([3]);
 });

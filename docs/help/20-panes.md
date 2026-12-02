@@ -12,8 +12,8 @@ Every command Claude ran, with the first lines of the command and the last lines
 output (all of a short one), its status (✓, ✗, ~ for a harmless non-zero exit), its duration and a mark when it
 was risky (⚠ caution, ☠ danger), and ↻ on the call that closed a loop (see errors). Other tools are one line each. A rule per turn shows the
 prompt; a click on it selects the turn, and while a long turn scrolls by its rule stays
-at the top of the pane. {key:expand} opens an entry, {key:failures_only} shows failures
-only. Progress notes are in the messages pane, not here.
+at the top of the pane. {key:expand} opens an entry (the full output of an old one is read
+from the log), {key:failures_only} shows failures only. Progress notes are in the messages pane, not here.
 
 ## Questions (`questions`)
 

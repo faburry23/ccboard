@@ -43,12 +43,15 @@ const COMMAND_LINES = 3;
 function Entry({
   c,
   open,
+  fetched,
   selected,
   onSelect,
   onToggle,
 }: {
   c: Call;
   open: boolean;
+  /** The full output read from the log for a call older than the board's events. */
+  fetched?: string;
   selected: boolean;
   onSelect(): void;
   onToggle(): void;
@@ -59,7 +62,9 @@ function Entry({
   let command = open ? lines : lines.slice(0, COMMAND_LINES);
   let output = open
     ? (
-        fullOutput(c.id) ?? [...c.output_head, ...c.output_tail].join("\n")
+        fullOutput(c.id) ??
+        fetched ??
+        [...c.output_head, ...c.output_tail].join("\n")
       ).split("\n")
     : foldedOutput(c);
   const hidden = c.output_lines - foldedOutput(c).length;
@@ -194,12 +199,30 @@ export function Full(props: PaneProps) {
   };
   usePaneKey("next_entry", () => stepEntry(1));
   usePaneKey("prev_entry", () => stepEntry(-1));
+  // the full output of a call whose result is older than the board's events (the first
+  // page is the newest 2,000, 9.7b): read from the log through history, once per call
+  const [fetched, setFetched] = useState<Map<string, string>>(new Map());
+  const fetchOutput = useCallback(
+    (c: Call) => {
+      if (fullOutput(c.id) != null || wholeOutput(c) || fetched.has(c.id))
+        return;
+      void props.requestHistory(c.turn).then((events) => {
+        const e = events.find(
+          (x) => x.kind === "ToolResult" && x.tool_use_id === c.id,
+        );
+        if (e) setFetched((m) => new Map(m).set(c.id, String(e.content ?? "")));
+      });
+    },
+    [props, fetched],
+  );
   const toggle = useCallback(
     (c: Call) => {
+      const opening = !(open.get(c.seq) ?? openAll);
       setOpen((m) => new Map(m).set(c.seq, !(m.get(c.seq) ?? openAll)));
       props.pause();
+      if (opening) fetchOutput(c);
     },
-    [props, openAll],
+    [props, openAll, open, fetchOutput],
   );
   usePaneKey("failures_only", () => setFailuresOnly((v) => !v));
   usePaneKey("sync", () => {
@@ -228,6 +251,7 @@ export function Full(props: PaneProps) {
       current &&
       props.copy(
         fullOutput(current.id) ??
+          fetched.get(current.id) ??
           [...current.output_head, ...current.output_tail].join("\n"),
       ),
   );
@@ -284,6 +308,7 @@ export function Full(props: PaneProps) {
             <Entry
               c={c}
               open={isOpen(c.seq)}
+              fetched={fetched.get(c.id)}
               selected={
                 props.selection?.call
                   ? props.selection.call === c.id
