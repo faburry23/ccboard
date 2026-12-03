@@ -6,7 +6,11 @@
   (2026-12-02), phases 1 (git parser, panic profile, notes) and 2 (following a session)
   too, phase 3 (the hub and the protocol: 3a, 3b and 3c, 2026-12-03) and phase 4
   (watchers and state slices, 2026-12-03), phase 5 (the adapter and background agents,
-  2026-12-03, from the owner's log survey); phase 6 is next. One session per phase.
+  2026-12-03, from the owner's log survey), phase 6 (store, search and export,
+  2026-12-03); phase 7a is next. One session per phase.
+  Phase 6 left open: the sessions screen's filter (`sessions()`, `LIKE '%query%'`)
+  still takes `_` and `%` as wildcards (STO-15; the session was told not to touch
+  sessions()); the day view uses one UTC offset for the year (STO-13, Decisions log).
   Phase 5 left unverified: `<bash-stderr>` alone and `<local-command-stderr>` were not
   in the owner's logs (LOG_FORMAT §4 says so); sidechain prompts are tested with
   made-up lines only.
