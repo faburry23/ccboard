@@ -411,13 +411,22 @@ pub fn clean(a: &CleanArgs) -> anyhow::Result<u8> {
     let archive = archive_dir(&dirs.app);
     let verb = if a.dry_run { "would remove" } else { "removed" };
     let mut locks = 0;
-    for s in archived(&archive).into_iter().filter(|s| !s.held) {
+    // as ccview: never the lock of a session Claude is still running (review STO-14)
+    let running: std::collections::HashSet<String> =
+        ccboard_core::follow::status::live_sessions(&dirs.claude)
+            .into_iter()
+            .map(|l| l.id)
+            .collect();
+    for s in archived(&archive)
+        .into_iter()
+        .filter(|s| !s.held && !running.contains(&s.session_id))
+    {
         let lock = archive.join(format!("{}.lock", s.session_id));
-        if lock.exists() {
+        if !lock.exists() {
+            continue;
+        }
+        if a.dry_run || ccboard_core::store::archive::remove_free_lock(&archive, &s.session_id) {
             locks += 1;
-            if !a.dry_run {
-                let _ = std::fs::remove_file(&lock);
-            }
         }
     }
     println!("{verb} {locks} stale lock file(s)");

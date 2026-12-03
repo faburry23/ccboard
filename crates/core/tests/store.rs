@@ -853,3 +853,23 @@ fn the_day_view_takes_the_sessions_that_started_in_its_window() {
         .collect();
     assert_eq!(got, [("2026-11-25", 1)]);
 }
+
+#[test]
+fn a_lock_a_recorder_holds_is_never_removed() {
+    // review STO-14: `clean` probed a lock, then unlinked it; a recorder taking it in
+    // between lost it, and a third could create a fresh one and record too (two writers
+    // on one archive). The removal itself must refuse a held lock.
+    use ccboard_core::store::archive::remove_free_lock;
+    let s = store();
+    let log = s._tmp.join("held.jsonl");
+    std::fs::copy(fixtures().join("mixed.jsonl"), &log).unwrap();
+    let mut r = Recorder::new(&log, "held", &s.archive);
+    r.poll(None);
+    assert!(r.owner);
+    let lock = s.archive.join("held.lock");
+    assert!(!remove_free_lock(&s.archive, "held"), "a held lock is kept");
+    assert!(lock.exists());
+    drop(r);
+    assert!(remove_free_lock(&s.archive, "held"), "a free one goes");
+    assert!(!lock.exists());
+}

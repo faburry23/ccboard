@@ -439,6 +439,22 @@ fn updated(dir: &Path, session_id: &str) -> f64 {
     )
 }
 
+/// Remove a session's lock file that no recorder holds; true when it was removed. The
+/// lock is taken first and the file unlinked while holding it, so a recorder cannot take
+/// it between a check and the removal (review STO-14).
+pub fn remove_free_lock(dir: &Path, session_id: &str) -> bool {
+    let path = dir.join(format!("{session_id}.lock"));
+    let Ok(file) = OpenOptions::new().write(true).open(&path) else {
+        return false;
+    };
+    if file.try_lock().is_err() {
+        return false; // a recorder holds it
+    }
+    let removed = std::fs::remove_file(&path).is_ok();
+    let _ = file.unlock();
+    removed
+}
+
 fn held(dir: &Path, session_id: &str) -> bool {
     let path = dir.join(format!("{session_id}.lock"));
     let Ok(file) = OpenOptions::new().write(true).open(&path) else {
