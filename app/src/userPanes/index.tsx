@@ -158,13 +158,22 @@ export function useBridge(
             );
             break;
           }
+          // the server reads `req` and `limit` as whole numbers: a frame it cannot read
+          // would get no answer, so the pane hears why now (review PRO-20)
+          if (!Number.isSafeInteger(Number(m.req)) || Number(m.req) < 0) {
+            reply(m.req, undefined, "query needs a whole-number req");
+            break;
+          }
           api.send({
             type: "query",
             pane: id,
             req: Number(m.req),
             sql: String(m.sql ?? ""),
             params: Array.isArray(m.params) ? m.params.map(String) : [],
-            limit: typeof m.limit === "number" ? m.limit : undefined,
+            limit:
+              typeof m.limit === "number" && m.limit >= 0
+                ? Math.floor(m.limit)
+                : undefined,
           });
           break;
         case "settings.get": {

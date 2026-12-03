@@ -115,6 +115,21 @@ test("an installed pane runs sandboxed from its own address, and gets its slices
   expect(useBoard.getState().selection?.turn).toBe(2);
 });
 
+test("a query with a req the server cannot read is answered, never left waiting", () => {
+  // review PRO-20: the server reads `req` and `limit` as whole numbers; a frame with 2.5
+  // did not parse there and the pane's promise never resolved
+  const { say, got, sent } = board(info(true));
+  say({ type: "query", req: 2.5, sql: "select 1" });
+  expect(last(got, "reply")).toMatchObject({ req: 2.5 });
+  expect((last(got, "reply") as { error?: string }).error).toMatch(/req/);
+  expect(sent.some((f) => f.type === "query")).toBe(false);
+  say({ type: "query", req: 9, sql: "select 1", limit: 3.7 });
+  expect(sent.find((f) => f.type === "query")).toMatchObject({
+    req: 9,
+    limit: 3,
+  });
+});
+
 test("query is refused without the permission, asked for with it", () => {
   const refused = board(info(false));
   refused.say({ type: "query", req: 7, sql: "select 1" });

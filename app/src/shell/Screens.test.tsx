@@ -495,3 +495,19 @@ test("settings: a font applies at once as a CSS variable and is saved", () => {
     "",
   );
 });
+
+test("settings: why recording stopped for the session is shown by its toggle", () => {
+  // review PRO-20: the `recorder` frame's `stopped` was stored and shown nowhere
+  const { t } = board();
+  act(() =>
+    t.push({
+      type: "recorder",
+      sub: "main",
+      on: false,
+      stopped: "the log no longer matches the archive",
+    } as ServerFrame),
+  );
+  key(",");
+  const dialog = screen.getByRole("dialog", { name: "Settings" });
+  expect(dialog.textContent).toContain("the log no longer matches the archive");
+});

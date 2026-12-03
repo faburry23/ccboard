@@ -389,6 +389,8 @@ export function clampScale(x: number): number {
 
 function Settings() {
   const keys = useUi((s) => s.keys);
+  // why this session's archive stopped growing, from the `recorder` frame (review PRO-20)
+  const stopped = useBoard((s) => s.recording?.stopped);
   const scale = useUi((s) => s.scale);
   const values = useBoard((s) => s.settings);
   const save = useSave();
@@ -559,7 +561,15 @@ function Settings() {
           </tr>
           <tr>
             <th>Recording (archive and index)</th>
-            <td>{toggle("recording")}</td>
+            <td>
+              {toggle("recording")}
+              {stopped && (
+                <span className="dim">
+                  {" "}
+                  stopped for this session: {stopped}
+                </span>
+              )}
+            </td>
           </tr>
           <tr>
             <th>Keep the archive (days)</th>
