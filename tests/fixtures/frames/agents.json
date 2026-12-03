@@ -346,6 +346,14 @@
     }
   },
   {
+    "type": "status",
+    "sub": "main",
+    "state": "working",
+    "detail": null,
+    "since": 1796065257333,
+    "doing": "Agent Check the tests"
+  },
+  {
     "type": "state",
     "sub": "main",
     "slice": "git",
@@ -362,13 +370,5 @@
         "commits": []
       }
     }
-  },
-  {
-    "type": "status",
-    "sub": "main",
-    "state": "working",
-    "detail": null,
-    "since": 1796065257333,
-    "doing": "Agent Check the tests"
   }
 ]

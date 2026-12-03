@@ -132,19 +132,34 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&stdout).into_owned())
 }
 
-impl Git {
-    /// Read git's view of `root` now (runs read-only git commands).
-    pub fn refresh(&mut self, root: &Path) -> Vec<Delta> {
+/// What one refresh read from git: no `&Git` needed, so it runs on a worker while the
+/// hub goes on (review PRO-6 = STA-2), and [`Git::apply_read`] then matches it with the files
+/// Claude changed.
+#[derive(Debug, Default)]
+pub struct GitRead {
+    /// `None`: not a git repository.
+    top: Option<String>,
+    branch: Option<String>,
+    ahead: u64,
+    behind: u64,
+    /// (two-letter status, absolute path), in git's order.
+    dirty: Vec<(String, String)>,
+    commits: Vec<Commit>,
+}
+
+impl GitRead {
+    /// Read git's view of `root` now (runs read-only git commands); commits from
+    /// `since` on.
+    pub fn read(root: &Path, since: Option<&str>) -> Self {
         let Some(top) = git(root, &["rev-parse", "--show-toplevel"]) else {
-            self.ok = false;
-            self.error = "not a git repository".into();
-            return vec![set(Self::NAME, &*self)];
+            return Self::default();
         };
         let top = top.trim().to_string();
-        (self.ok, self.error) = (true, String::new());
-        self.read_status(root, &top);
-        self.commits = self.read_commits(root);
-        vec![set(Self::NAME, &*self)]
+        let mut read = Self::default();
+        read.read_status(root, &top);
+        read.commits = read_commits(root, since);
+        read.top = Some(top);
+        read
     }
 
     /// Branch, ahead/behind and the uncommitted files, from one
@@ -153,19 +168,19 @@ impl Git {
     /// of its own, `u XY <8 fields> path` and `? path`; paths are relative to the top.
     fn read_status(&mut self, root: &Path, top: &str) {
         let status = git(root, &["status", "--porcelain=v2", "--branch", "-z"]).unwrap_or_default();
-        (self.ahead, self.behind) = (0, 0);
-        self.dirty.clear();
+        let dirty =
+            |status: &str, path: &str| (status.to_string(), normalize(&format!("{top}/{path}")));
         let mut fields = status.split('\0');
         while let Some(entry) = fields.next() {
             if let Some(head) = entry.strip_prefix("# branch.head ") {
-                self.branch = head.to_string();
+                self.branch = Some(head.to_string());
             } else if let Some(ab) = entry.strip_prefix("# branch.ab ") {
                 let mut parts = ab
                     .split(' ')
                     .map(|n| n.trim_start_matches(['+', '-']).parse().unwrap_or(0));
                 (self.ahead, self.behind) = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
             } else if let Some(path) = entry.strip_prefix("? ") {
-                self.push_dirty("??", top, path);
+                self.dirty.push(dirty("??", path));
             } else {
                 // the number of space-separated fields before the path, by record type
                 let before = match entry.split(' ').next() {
@@ -180,50 +195,74 @@ impl Git {
                 let mut parts = entry.splitn(before + 1, ' ');
                 let xy = parts.nth(1).unwrap_or("");
                 if let Some(path) = parts.nth(before - 2) {
-                    self.push_dirty(&xy.replace('.', " "), top, path);
+                    self.dirty.push(dirty(&xy.replace('.', " "), path));
                 }
             }
         }
+    }
+}
+
+fn read_commits(root: &Path, since: Option<&str>) -> Vec<Commit> {
+    let n = MAX_COMMITS.to_string();
+    let mut args = vec!["log", "--format=%h%x1f%cI%x1f%s", "--shortstat", "-n", &n];
+    let since = since.map(|s| format!("--since={s}"));
+    if let Some(since) = &since {
+        args.push(since);
+    }
+    let log = git(root, &args).unwrap_or_default();
+    let mut commits: Vec<Commit> = Vec::new();
+    for line in log.lines() {
+        let parts: Vec<&str> = line.splitn(3, '\u{1f}').collect();
+        if let [hash, time, subject] = parts[..] {
+            commits.push(Commit {
+                hash: hash.into(),
+                time: time.into(),
+                subject: subject.into(),
+                stat: String::new(),
+            });
+        } else if let (false, Some(last)) = (line.trim().is_empty(), commits.last_mut()) {
+            last.stat = line.trim().to_string();
+        }
+    }
+    commits
+}
+
+impl Git {
+    /// Read git's view of `root` now (runs read-only git commands) and apply it.
+    pub fn refresh(&mut self, root: &Path) -> Vec<Delta> {
+        let read = GitRead::read(root, self.since.as_deref());
+        self.apply_read(read)
+    }
+
+    /// What a [`GitRead`] found, with the files Claude changed marked.
+    pub fn apply_read(&mut self, read: GitRead) -> Vec<Delta> {
+        if read.top.is_none() {
+            self.ok = false;
+            self.error = "not a git repository".into();
+            return vec![set(Self::NAME, &*self)];
+        }
+        (self.ok, self.error) = (true, String::new());
+        if let Some(branch) = read.branch {
+            self.branch = branch;
+        }
+        (self.ahead, self.behind) = (read.ahead, read.behind);
+        self.dirty = read
+            .dirty
+            .into_iter()
+            .map(|(status, path)| Dirty {
+                status,
+                claude: self.changed.contains(&path),
+                path,
+            })
+            .collect();
         self.dirty_count = self.dirty.len();
         if self.dirty.len() > MAX_DIRTY {
             // a stable sort: git's order within each group
             self.dirty.sort_by_key(|d| !d.claude);
             self.dirty.truncate(MAX_DIRTY);
         }
-    }
-
-    fn push_dirty(&mut self, status: &str, top: &str, path: &str) {
-        let path = normalize(&format!("{top}/{path}"));
-        self.dirty.push(Dirty {
-            status: status.to_string(),
-            claude: self.changed.contains(&path),
-            path,
-        });
-    }
-
-    fn read_commits(&self, root: &Path) -> Vec<Commit> {
-        let n = MAX_COMMITS.to_string();
-        let mut args = vec!["log", "--format=%h%x1f%cI%x1f%s", "--shortstat", "-n", &n];
-        let since = self.since.as_ref().map(|s| format!("--since={s}"));
-        if let Some(since) = &since {
-            args.push(since);
-        }
-        let log = git(root, &args).unwrap_or_default();
-        let mut commits: Vec<Commit> = Vec::new();
-        for line in log.lines() {
-            let parts: Vec<&str> = line.splitn(3, '\u{1f}').collect();
-            if let [hash, time, subject] = parts[..] {
-                commits.push(Commit {
-                    hash: hash.into(),
-                    time: time.into(),
-                    subject: subject.into(),
-                    stat: String::new(),
-                });
-            } else if let (false, Some(last)) = (line.trim().is_empty(), commits.last_mut()) {
-                last.stat = line.trim().to_string();
-            }
-        }
-        commits
+        self.commits = read.commits;
+        vec![set(Self::NAME, &*self)]
     }
 }
 

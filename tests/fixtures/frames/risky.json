@@ -385,6 +385,14 @@
     }
   },
   {
+    "type": "status",
+    "sub": "main",
+    "state": "working",
+    "detail": null,
+    "since": 1795887130398,
+    "doing": "$ git push --force origin main"
+  },
+  {
     "type": "state",
     "sub": "main",
     "slice": "git",
@@ -401,13 +409,5 @@
         "commits": []
       }
     }
-  },
-  {
-    "type": "status",
-    "sub": "main",
-    "state": "working",
-    "detail": null,
-    "since": 1795887130398,
-    "doing": "$ git push --force origin main"
   }
 ]

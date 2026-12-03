@@ -680,6 +680,14 @@
     }
   },
   {
+    "type": "status",
+    "sub": "main",
+    "state": "your_turn",
+    "detail": null,
+    "since": 1795912265297,
+    "doing": ""
+  },
+  {
     "type": "state",
     "sub": "main",
     "slice": "git",
@@ -696,13 +704,5 @@
         "commits": []
       }
     }
-  },
-  {
-    "type": "status",
-    "sub": "main",
-    "state": "your_turn",
-    "detail": null,
-    "since": 1795912265297,
-    "doing": ""
   }
 ]

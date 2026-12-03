@@ -636,7 +636,6 @@ fn git_is_read_for_a_new_session_and_after_tool_results_only() {
     let (id, rx) = hub.connect();
     subscribe(&hub, id, "main");
     let t0 = Instant::now();
-    hub.tick_at(t0);
     let git_frames = |frames: &[Value]| -> Vec<Value> {
         frames
             .iter()
@@ -644,7 +643,21 @@ fn git_is_read_for_a_new_session_and_after_tool_results_only() {
             .cloned()
             .collect()
     };
-    let first = git_frames(&drain(&rx));
+    // git runs on a worker (review PRO-6): its frame comes on a later tick
+    let until_read = |at: Instant| {
+        let mut got = Vec::new();
+        wait_until(
+            || {
+                hub.tick_at(at);
+                got.extend(git_frames(&drain(&rx)));
+                !got.is_empty()
+            },
+            Duration::from_secs(10),
+            "git's frame",
+        );
+        got
+    };
+    let first = until_read(t0);
     assert_eq!(first.len(), 1, "read once for the new session");
     assert_eq!(first[0]["delta"]["value"]["branch"], "trunk");
     let path = first[0]["delta"]["value"]["dirty"][0]["path"]
@@ -659,8 +672,7 @@ fn git_is_read_for_a_new_session_and_after_tool_results_only() {
     let result = json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "g1", "content": ""}]}});
     std::fs::write(s.project.join("b.txt"), "").unwrap();
     append(&log, format!("{call}\n{result}\n").as_bytes());
-    hub.tick_at(t0 + Duration::from_secs(20));
-    let again = git_frames(&drain(&rx));
+    let again = until_read(t0 + Duration::from_secs(20));
     assert_eq!(again.len(), 1);
     assert_eq!(
         again[0]["delta"]["value"]["dirty"]

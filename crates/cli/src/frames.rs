@@ -30,6 +30,12 @@ pub fn frames_of(log: &Path) -> anyhow::Result<Vec<Value>> {
         &json!({"type": "subscribe", "sub": "main", "session": path, "history": "all"}).to_string(),
     );
     hub.tick();
+    // git is read on a worker: its frame (here "not a git repository") comes on a later
+    // tick, at most git's own timeout later
+    while hub.git_pending() {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        hub.tick();
+    }
     let mut out = Vec::new();
     while let Ok(text) = rx.try_recv() {
         out.push(normalize(serde_json::from_str(&text)?, &path));

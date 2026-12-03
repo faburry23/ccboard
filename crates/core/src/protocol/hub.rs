@@ -27,6 +27,7 @@ use crate::follow::{Follower, Locator, Options, Target};
 use crate::model::{Event, EventBody};
 use crate::paths::{Dirs, now_secs};
 use crate::shell::Shell;
+use crate::state::git::GitRead;
 use crate::state::{Delta, SLICES};
 use crate::store::archive::Recorder;
 use crate::store::db::Connection;
@@ -88,6 +89,8 @@ struct Entry {
     /// The replay state last sent: (paused, done).
     replay_sent: Option<(bool, bool)>,
     git_at: Option<Instant>,
+    /// Git being read on a worker for this log, off the hub's lock (review PRO-6 = STA-2).
+    git_job: Option<(PathBuf, Receiver<GitRead>)>,
     /// The system notifications of the session followed (session id, its notifier).
     notifier: (String, Notifier),
     /// The call a permission prompt asked about, until its result (phase 9.3b).
@@ -296,6 +299,11 @@ impl Hub {
             .values()
             .filter(|e| e.follower.is_some())
             .count()
+    }
+
+    /// Git is being read for some session; its frame comes on a later tick (review PRO-6).
+    pub fn git_pending(&self) -> bool {
+        self.lock().entries.values().any(|e| e.git_job.is_some())
     }
 
     /// The number of connected clients (tests).
@@ -697,6 +705,7 @@ impl Inner {
             project,
             git_due: true,
             git_at: None,
+            git_job: None,
             pace: None,
             replay_sent: None,
             notifier: Default::default(),
@@ -761,6 +770,7 @@ impl Inner {
             follower.poll(); // catch up before anyone is greeted
         }
         entry.follower = Some(follower);
+        entry.git_job = None;
         entry.last_status = None;
         entry.skipped_sent = 0;
         had
@@ -1003,15 +1013,32 @@ impl Inner {
     }
 
     /// Read git for the session's folder when something may have changed it, at most
-    /// every [`GIT_EVERY`]; never while nothing happens (idle stays at 0 % CPU).
+    /// every [`GIT_EVERY`]; never while nothing happens (idle stays at 0 % CPU). Git runs
+    /// on a worker (it can take seconds, or hang until its timeout): only applying what it
+    /// read happens here, under the hub's lock (review PRO-6 = STA-2).
     fn refresh_git(&mut self, key: &str, now: Instant) {
+        let wake = self.wake_tx.clone();
         let Some(entry) = self.entries.get_mut(key) else {
             return;
         };
-        let recent = entry.git_at.is_some_and(|t| now < t + GIT_EVERY);
         let Some(f) = entry.follower.as_mut() else {
             return;
         };
+        if let Some((path, job)) = &entry.git_job {
+            let read = match job.try_recv() {
+                Err(std::sync::mpsc::TryRecvError::Empty) => return,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => None,
+                // a read for a log the entry no longer follows is dropped
+                Ok(read) => (*path == f.session().path).then_some(read),
+            };
+            entry.git_job = None;
+            if let Some(read) = read {
+                let deltas = f.state_mut().git.apply_read(read);
+                self.send_batch(key, Vec::new(), false, deltas);
+            }
+            return;
+        }
+        let recent = entry.git_at.is_some_and(|t| now < t + GIT_EVERY);
         if !entry.git_due || recent || f.replaying() {
             return;
         }
@@ -1020,8 +1047,18 @@ impl Inner {
         };
         entry.git_due = false;
         entry.git_at = Some(now);
-        let deltas = f.state_mut().git.refresh(Path::new(&root));
-        self.send_batch(key, Vec::new(), false, deltas);
+        let since = f.state().git.since.clone();
+        let (tx, rx) = sync_channel(1);
+        entry.git_job = Some((f.session().path.clone(), rx));
+        let spawned = std::thread::Builder::new()
+            .name("ccboard-git".into())
+            .spawn(move || {
+                let _ = tx.send(GitRead::read(Path::new(&root), since.as_deref()));
+                let _ = wake.send(());
+            });
+        if let Err(e) = spawned {
+            tracing::warn!(error = %e, "git: cannot start a worker");
+        }
     }
 
     /// The entry's session changed (or its log was replaced): greet every subscriber again.
