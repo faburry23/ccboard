@@ -181,10 +181,14 @@ fn a_first_subscription_to_a_220_mb_log_stays_small() {
     // the frames wait in the queue now: the most this greeting holds at once
     let queued = rss();
     let (mut snapshot_events, mut frame_bytes, mut before_field) = (0, 0, None);
+    let mut first_kind: Option<String> = None;
     while let Ok(text) = rx.try_recv() {
         frame_bytes += text.len();
         let frame: Value = serde_json::from_str(&text).unwrap();
         if frame["type"] == "snapshot" {
+            if first_kind.is_none() {
+                first_kind = frame["events"][0]["kind"].as_str().map(str::to_string);
+            }
             snapshot_events += frame["events"].as_array().unwrap().len();
             if frame.get("before").is_some() {
                 before_field = frame["before"].as_u64();
@@ -208,7 +212,17 @@ fn a_first_subscription_to_a_220_mb_log_stays_small() {
         after as f64 / 1e6,
         growth as f64 / 1e6,
     );
-    assert_eq!(snapshot_events, FIRST_PAGE);
+    // the newest FIRST_PAGE events, grown back to their oldest turn's first event (review
+    // PRO-4; a turn of this log is 3 events, so at most 2 more), starting on the prompt
+    assert!(
+        (FIRST_PAGE..FIRST_PAGE + 3).contains(&snapshot_events),
+        "{snapshot_events} events on the first page"
+    );
+    assert_eq!(
+        first_kind.as_deref(),
+        Some("UserPrompt"),
+        "the page starts on a turn"
+    );
     assert!(before_field.unwrap_or(0) > 0, "older events left out");
     assert!(growth < 150_000_000, "grew {growth} bytes");
 }
