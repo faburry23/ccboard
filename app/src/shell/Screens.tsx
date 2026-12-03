@@ -585,9 +585,9 @@ function Settings() {
         Notifications and launch at login act in the desktop app. The archive
         limits are applied about once an hour while recording is on (0 means no
         limit for that one); a session used in the last 24 hours is never
-        removed, and notes and bookmarks always stay. Recording: the desktop app
-        reads it when it starts and its tray item switches it at once;{" "}
-        <code>ccboard serve</code> takes <code>--no-record</code>.
+        removed, and notes and bookmarks always stay. Recording acts at once and
+        the tray's Recording item follows it; <code>ccboard serve</code> starts
+        with it, unless it was started with <code>--no-record</code>.
       </p>
       <ConfigFile />
       <KeysEditor />
