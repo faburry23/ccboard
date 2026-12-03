@@ -4,7 +4,13 @@
 
 - [ ] **Next: the review's fix plan, docs/review/2026-12-02-phases.md.** Phase 0 is done
   (2026-12-02), phases 1 (git parser, panic profile, notes) and 2 (following a session)
-  too; phase 3 is next. One session per phase.
+  too, and phase 3 (the hub and the protocol: 3a, 3b and 3c, 2026-12-03); phase 4 is
+  next. One session per phase.
+  Phase 3 left for later: the project listing (`project_files`, `git ls-files` or a walk)
+  and `history`'s reread of an old turn still run under the hub's lock (PRO-6 names them;
+  3a's list did not). `make bench` after phase 3: greet 1.28 s, paced 1.24 s, turn-1
+  history 0.15 ms, replay 0.34 / 1.12 s; 9.7 still fails as before (+699 MB; +678 and
+  +695 MB at the commit before phase 3, same machine, same hour).
 
 ## Done: the lead's review of 2026-11-30 (`review.md`)
 - [x] Section B, every item, one commit each (B.1–B.4, B.17, B.5 earlier; B.6–B.16 and B.18
