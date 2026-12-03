@@ -236,6 +236,54 @@ fn status_says_an_error_with_a_code_of_its_own() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn serve_stops_cleanly_on_sigterm() {
+    // review SYS-21: SIGTERM (`ccboard ps --kill`) ended `ccboard serve` without running
+    // any destructor: a `tailscale serve` child stayed, routing the tailnet to a dead
+    // port, and server.json stayed. Tailscale cannot run here; server.json, removed only
+    // by a clean stop, shows whether the stop was clean.
+    let env = Env::new();
+    let bin = assert_cmd::cargo::cargo_bin("ccboard");
+    let mut serve = std::process::Command::new(bin)
+        .arg("serve")
+        .env("CLAUDE_CONFIG_DIR", env.claude())
+        .env("CCBOARD_DIR", env.app())
+        .env("HOME", &env.root)
+        .current_dir(env.work())
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let info = env.app().join("server.json");
+    let deadline = Instant::now() + std::time::Duration::from_secs(20);
+    while !info.exists() && Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(20)); // the poll interval
+    }
+    assert!(info.exists(), "the server never wrote server.json");
+    let sent = std::process::Command::new("kill")
+        .args(["-TERM", &serve.id().to_string()])
+        .status()
+        .unwrap();
+    assert!(sent.success());
+    let deadline = Instant::now() + std::time::Duration::from_secs(20);
+    let status = loop {
+        if let Some(status) = serve.try_wait().unwrap() {
+            break Some(status);
+        }
+        if Instant::now() > deadline {
+            let _ = serve.kill();
+            break None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20)); // the poll interval
+    };
+    assert_eq!(
+        status.and_then(|s| s.code()),
+        Some(0),
+        "serve ended by the signal"
+    );
+    assert!(!info.exists(), "server.json is left behind");
+}
+
 #[test]
 fn the_hook_writes_no_pointer_outside_its_folder() {
     // review SYS-16: the pointer file was named by the session id as given; "../x"

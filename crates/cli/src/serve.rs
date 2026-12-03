@@ -50,7 +50,7 @@ pub fn run(a: &Args) -> anyhow::Result<u8> {
     };
     let running = start(cfg).context("could not start the server")?;
     println!("{}", running.url());
-    let _proxy = if a.tailscale {
+    let proxy = if a.tailscale {
         let cli = cli().context("tailscale is not installed (https://tailscale.com/download)")?;
         let name = dns_name(&cli).context("tailscale has no tailnet name: is it logged in?")?;
         let proxy = Proxy::start(&cli, running.addr.port())?;
@@ -59,7 +59,11 @@ pub fn run(a: &Args) -> anyhow::Result<u8> {
     } else {
         None
     };
-    running.wait();
+    // on Ctrl+C or SIGTERM: the proxy first (its route goes), then the server (its
+    // server.json goes); before, a signal ended the process with neither (review SYS-21)
+    ccboard_serve::until_stopped().context("could not wait for a stop signal")?;
+    drop(proxy);
+    drop(running);
     Ok(0)
 }
 

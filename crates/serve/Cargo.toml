@@ -14,7 +14,7 @@ getrandom = "0.3"
 rust-embed = { version = "8", features = ["interpolate-folder-path"] }
 serde_json = "1"
 tracing = "0.1"
-tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "macros", "signal"] }
 # the webhook (step 6.2): blocking HTTPS posts from one background thread
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 

@@ -103,6 +103,29 @@ impl Drop for Running {
     }
 }
 
+/// Block until Ctrl+C or SIGTERM (`ccboard ps --kill`): the caller then drops what it
+/// runs, so its destructors stop `tailscale serve` and remove server.json (review SYS-21).
+pub fn until_stopped() -> std::io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        #[cfg(unix)]
+        {
+            use tokio::signal::unix::{SignalKind, signal};
+            let mut term = signal(SignalKind::terminate())?;
+            tokio::select! {
+                stopped = tokio::signal::ctrl_c() => stopped,
+                _ = term.recv() => Ok(()),
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            tokio::signal::ctrl_c().await
+        }
+    })
+}
+
 /// A random token: 32 bytes as hex.
 pub fn new_token() -> String {
     let mut bytes = [0u8; 32];

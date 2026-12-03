@@ -2265,6 +2265,10 @@ One line per decision the plan did not make: date, step, decision, why.
   day and its list (`sessions` with `day`, PRO-8) always agree; an offset per timestamp
   would have to change both together. The day view takes the sessions that started in
   its window (not the ones updated in it).
+- 2026-12-03 · review SYS-21 · `ccboard-serve` turns on tokio's `signal` feature (tokio is
+  already in section 4; the feature adds `signal-hook-registry`), so `ccboard serve` stops
+  cleanly on Ctrl+C or SIGTERM: `tailscale serve` is stopped and server.json removed. The
+  core is unchanged and still has no network or signal code.
 
 ## Appendix A — events
 
