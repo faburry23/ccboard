@@ -1004,6 +1004,7 @@ struct Notes(
     Mutex<Vec<ccboard_core::shell::Alert>>,
     Mutex<Vec<ccboard_core::shell::TrayInfo>>,
     Mutex<Vec<String>>,
+    Mutex<Vec<bool>>,
 );
 
 impl Shell for Notes {
@@ -1028,6 +1029,40 @@ impl Shell for Notes {
     fn alert(&self, alert: &ccboard_core::shell::Alert) {
         self.2.lock().unwrap().push(alert.clone());
     }
+    fn launch_at_login(&self, on: bool) {
+        self.5.lock().unwrap().push(on);
+    }
+}
+
+#[test]
+fn the_launch_at_login_setting_reaches_the_shell() {
+    // review BRD-2: the settings screen stored `launch_at_login` and nothing acted on it
+    let s = setup();
+    let notes = Arc::new(Notes::default());
+    let hub = Hub::new(HubConfig {
+        dirs: s.dirs.clone(),
+        project: s.project.clone(),
+        record: false,
+        forced_off: false,
+        shell: notes.clone(),
+    });
+    let (id, rx) = hub.connect();
+    drain(&rx);
+    for values in [
+        json!({"launch_at_login": true}),
+        json!({"theme": "dark"}),
+        json!({"launch_at_login": null}),
+    ] {
+        hub.receive(
+            id,
+            &json!({"type": "settings_put", "values": values}).to_string(),
+        );
+    }
+    assert_eq!(
+        *notes.5.lock().unwrap(),
+        [true, false],
+        "on, then back to its default (off); another setting says nothing"
+    );
 }
 
 #[test]

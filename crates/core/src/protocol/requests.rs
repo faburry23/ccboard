@@ -137,6 +137,10 @@ impl Inner {
                     // what it is now: `--no-record` keeps it off
                     self.cfg.shell.recording(self.cfg.record);
                 }
+                // and Launch at login, in the desktop app (review BRD-2)
+                if let Some(on) = settings::launch_at_login_change(&values) {
+                    self.cfg.shell.launch_at_login(on);
+                }
                 ServerFrame::Settings {
                     values: settings::get_all(self.db.as_ref()?).logged()?,
                 }

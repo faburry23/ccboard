@@ -74,6 +74,10 @@ pub trait Shell: Send + Sync {
     /// Recording was turned on or off from the board's settings (3.6): a host that shows
     /// it elsewhere (the tray's Recording item) follows. Others do nothing.
     fn recording(&self, _on: bool) {}
+    /// The `launch_at_login` setting changed in the board's settings (PLAN 12, off by
+    /// default): the desktop app turns its login item on or off and its tray's item
+    /// follows. Others do nothing (review BRD-2).
+    fn launch_at_login(&self, _on: bool) {}
 }
 
 /// What the tray shows of the newest live session (phase 9.2c): its state, since when,

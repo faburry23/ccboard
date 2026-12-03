@@ -82,4 +82,7 @@ impl Shell for WebhookShell {
         // the tray's Recording item follows the settings screen (review SYS-1)
         self.inner.recording(on);
     }
+    fn launch_at_login(&self, on: bool) {
+        self.inner.launch_at_login(on);
+    }
 }

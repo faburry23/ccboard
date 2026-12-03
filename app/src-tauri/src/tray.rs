@@ -80,6 +80,39 @@ pub struct Glance<R: tauri::Runtime>(pub MenuItem<R>, pub MenuItem<R>);
 /// (3.6, `AppShell::recording`).
 pub struct RecordingItem(pub CheckMenuItem<tauri::Wry>);
 
+/// The tray's Launch at login item, kept so it follows the board's settings (review
+/// BRD-2, `AppShell::launch_at_login`).
+pub struct LoginItem(pub CheckMenuItem<tauri::Wry>);
+
+/// Turn the login item on or off; what it is afterwards (the system's word).
+pub fn set_launch_at_login(app: &AppHandle, on: bool) -> bool {
+    let auto = app.autolaunch();
+    let done = if on { auto.enable() } else { auto.disable() };
+    if let Err(e) = done {
+        tracing::warn!(error = %e, "launch at login not changed");
+    }
+    auto.is_enabled().unwrap_or(false)
+}
+
+/// Keep the launch-at-login setting as the system has it, where the board's settings
+/// screen reads it (review BRD-2). Off the main thread: it opens the database.
+pub fn save_launch_at_login(dirs: &Dirs, on: bool) {
+    let dirs = dirs.clone();
+    let spawned = std::thread::Builder::new()
+        .name("ccboard-login-setting".into())
+        .spawn(move || {
+            if let Ok(conn) = db::open(&db_path(&dirs.app)) {
+                // off is the default, which the settings table does not store
+                let value = if on { Value::Bool(true) } else { Value::Null };
+                let value = [("launch_at_login".to_string(), value)].into();
+                let _ = settings::put(&conn, &value);
+            }
+        });
+    if let Err(e) = spawned {
+        tracing::warn!(error = %e, "tray: cannot save the launch at login setting");
+    }
+}
+
 /// The words a state shows as the icon's tooltip.
 pub fn tooltip(state: LiveState) -> &'static str {
     match state {
@@ -141,7 +174,9 @@ pub fn create(app: &AppHandle, hub: Arc<Hub>, dirs: Dirs) -> tauri::Result<()> {
         hub.recording(),
         None::<&str>,
     )?;
+    // off unless the user turned it on; the settings screen shows what the system has
     let login = app.autolaunch().is_enabled().unwrap_or(false);
+    save_launch_at_login(&dirs, login);
     let at_login =
         CheckMenuItem::with_id(app, "login", "Launch at login", true, login, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit ccboard", true, None::<&str>)?;
@@ -158,6 +193,7 @@ pub fn create(app: &AppHandle, hub: Arc<Hub>, dirs: Dirs) -> tauri::Result<()> {
     )?;
     app.manage(Glance(state, waiting));
     app.manage(RecordingItem(recording.clone()));
+    app.manage(LoginItem(at_login.clone()));
     TrayIconBuilder::with_id(TRAY)
         .icon(icon(LiveState::NotRunning))
         .tooltip(tooltip(LiveState::NotRunning))
@@ -176,10 +212,10 @@ pub fn create(app: &AppHandle, hub: Arc<Hub>, dirs: Dirs) -> tauri::Result<()> {
                 });
             }
             "login" => {
-                let auto = app.autolaunch();
-                let on = !auto.is_enabled().unwrap_or(false);
-                let _ = if on { auto.enable() } else { auto.disable() };
-                let _ = at_login.set_checked(auto.is_enabled().unwrap_or(false));
+                let on = !app.autolaunch().is_enabled().unwrap_or(false);
+                let now = set_launch_at_login(app, on);
+                let _ = at_login.set_checked(now);
+                save_launch_at_login(&dirs, now);
             }
             "quit" => app.exit(0),
             _ => {}

@@ -125,6 +125,9 @@ impl Shell for Recording {
     fn recording(&self, _: bool) {
         self.got("recording");
     }
+    fn launch_at_login(&self, _: bool) {
+        self.got("launch_at_login");
+    }
 }
 
 #[test]
@@ -142,6 +145,7 @@ fn every_shell_method_reaches_the_host() {
     shell.page("p1", ccboard_core::shell::PageOp::Hide);
     shell.alert(&alert(String::new()));
     shell.recording(false);
+    shell.launch_at_login(true);
     assert_eq!(
         *host.0.lock().unwrap(),
         [
@@ -151,7 +155,8 @@ fn every_shell_method_reaches_the_host() {
             "save_file",
             "page",
             "alert",
-            "recording"
+            "recording",
+            "launch_at_login"
         ]
     );
 }

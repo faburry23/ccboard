@@ -45,6 +45,16 @@ pub fn recording_change(values: &BTreeMap<String, Value>) -> Option<bool> {
     }
 }
 
+/// What a settings change says about launch at login: on or off, back to off (its
+/// default) when the setting is removed, nothing when it is not in the change.
+pub fn launch_at_login_change(values: &BTreeMap<String, Value>) -> Option<bool> {
+    match values.get("launch_at_login")? {
+        Value::Bool(on) => Some(*on),
+        Value::Null => Some(false),
+        _ => None,
+    }
+}
+
 /// Store settings; a `null` value removes the setting (back to its default).
 pub fn put(conn: &Connection, values: &BTreeMap<String, Value>) -> rusqlite::Result<()> {
     let tx = conn.unchecked_transaction()?;

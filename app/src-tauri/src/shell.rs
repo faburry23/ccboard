@@ -16,7 +16,7 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::tray::{Glance, RecordingItem, TRAY, glance, icon};
+use crate::tray::{Glance, LoginItem, RecordingItem, TRAY, glance, icon, set_launch_at_login};
 
 /// The Shell the server calls from its own threads.
 pub struct AppShell {
@@ -111,6 +111,18 @@ impl Shell for AppShell {
         let _ = self.app.run_on_main_thread(move || {
             if let Some(item) = app.try_state::<RecordingItem>() {
                 let _ = item.0.set_checked(on);
+            }
+        });
+    }
+
+    /// Launch at login was switched in the board's settings (review BRD-2): the login item
+    /// changes and the tray's item follows, on the main thread, without waiting for it.
+    fn launch_at_login(&self, on: bool) {
+        let app = self.app.clone();
+        let _ = self.app.run_on_main_thread(move || {
+            let now = set_launch_at_login(&app, on);
+            if let Some(item) = app.try_state::<LoginItem>() {
+                let _ = item.0.set_checked(now);
             }
         });
     }
