@@ -13,14 +13,20 @@ pub fn claude_dir() -> PathBuf {
 }
 
 /// This app's data folder: `$CCBOARD_DIR`, or the platform's data directory
-/// (macOS: `~/Library/Application Support/ccboard`).
+/// (macOS: `~/Library/Application Support/ccboard`), or the temp folder without a home.
 pub fn app_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("CCBOARD_DIR").filter(|d| !d.is_empty()) {
         return PathBuf::from(dir);
     }
     let dirs = directories::ProjectDirs::from("", "", "ccboard");
-    dirs.map(|d| d.data_dir().to_path_buf())
-        .unwrap_or_else(|| claude_dir().join("ccboard"))
+    app_dir_or_fallback(dirs.map(|d| d.data_dir().to_path_buf()))
+}
+
+/// The platform's data folder for the app, or, without one (no home folder), the
+/// system's temp folder: never Claude Code's folder, which ccboard does not write
+/// (review FOL-10).
+fn app_dir_or_fallback(platform: Option<PathBuf>) -> PathBuf {
+    platform.unwrap_or_else(|| std::env::temp_dir().join("ccboard"))
 }
 
 /// The two folders the core reads and writes, so tests can point them anywhere.
@@ -121,6 +127,24 @@ pub fn birth(path: &std::path::Path) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn without_a_home_the_app_folder_is_never_in_claude_codes() {
+        // review FOL-10: with no platform data folder the app wrote its database, archive
+        // and logs under Claude Code's folder ($CLAUDE_CONFIG_DIR/ccboard, or a relative
+        // .claude/ccboard)
+        let fallback = app_dir_or_fallback(None);
+        assert!(
+            !fallback.starts_with(claude_dir()),
+            "{} is inside Claude Code's folder",
+            fallback.display()
+        );
+        assert!(fallback.is_absolute(), "{}", fallback.display());
+        let platform = PathBuf::from("/data/ccboard");
+        assert_eq!(app_dir_or_fallback(Some(platform.clone())), platform);
+    }
+
     #[test]
     fn the_flag_file_turns_the_debug_log_on() {
         // 9.13: the app's Help → Debug log writes the flag; the next start reads it
