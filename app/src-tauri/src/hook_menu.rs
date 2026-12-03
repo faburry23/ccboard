@@ -49,9 +49,12 @@ pub fn label(state: State) -> &'static str {
     }
 }
 
-/// The registered program is gone (the app was moved or deleted).
+/// The registered program is gone (the app was moved or deleted). Only a full path can
+/// be checked: a bare name (`ccboard hook`, PLAN 7.8) is looked up on PATH by Claude Code,
+/// not in the app's working folder (review SYS-9).
 pub fn moved(registered: &Hook) -> bool {
-    !Path::new(&registered.command).exists()
+    let program = Path::new(&registered.command);
+    program.is_absolute() && !program.exists()
 }
 
 fn settings_path() -> PathBuf {
@@ -402,6 +405,9 @@ mod tests {
         assert!(moved(&hook(
             &dir.join("gone").join("ccboard").to_string_lossy()
         )));
+        // review SYS-9: a bare `ccboard hook` (PLAN 7.8's snippet) is found on PATH by
+        // Claude Code; tested relative to the app's working folder it was always "moved"
+        assert!(!moved(&hook("ccboard")));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
