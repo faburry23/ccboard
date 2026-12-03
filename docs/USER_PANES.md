@@ -148,15 +148,19 @@ letter-count/
 }
 ```
 
-- `id`: lowercase letters, digits and `-`. A built-in pane's id is refused on the board.
+- `id`: lowercase letters, digits and `-`, at most 40. A built-in pane's id is refused on
+  the board.
+- `entry`: the page the board loads, a path inside the folder with no `..` and no part
+  that starts with `.`; `index.html` when left out.
 - `kind`: `passive`, or `active` (an active pane is unloaded while it is hidden).
 - `slices`: what it receives. Any slice name of `docs/PROTOCOL.md` (`turns`, `calls`,
   `diffs`, `cost`...), plus `events` (the event stream) and `status` (Claude's state).
 - `tileThreshold`: below this size the pane is told `mode: "tile"`. The same page stays
   loaded; only `mode` changes.
 - `permissions.query`: it may run read-only SQL on the database (`docs/SCHEMA.md`).
-- `permissions.network`: origins it may fetch from (`https://api.example.com`). Without
-  any, every request leaves nothing: the CSP says `connect-src 'none'`.
+- `permissions.network`: origins it may fetch from: `https://host`, or `http://host:port`
+  for a server on your own network (`https://api.example.com`, `http://localhost:8080`);
+  no path. Without any, every request leaves nothing: the CSP says `connect-src 'none'`.
 
 ## Install
 
@@ -166,6 +170,11 @@ ccboard panes install ./letter-count --yes
 ccboard panes list
 ccboard panes remove letter-count
 ```
+
+Install copies the folder into `<app dir>/panes/<id>/`. The copy leaves out hidden files
+and folders (a name that starts with `.`), `node_modules` and every symbolic link, and
+refuses a folder of more than 20 MB. A link is never followed: if `entry` is a link, the
+pane installs without its page and does not show on the board, so make it a real file.
 
 Only what you accept is allowed; it is kept next to the copy, where the pane's own files
 cannot change it. Then on the board: `Ctrl+p` (or a right-click on a pane's title) →

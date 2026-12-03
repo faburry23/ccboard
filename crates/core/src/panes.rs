@@ -123,7 +123,8 @@ impl From<std::io::Error> for PaneError {
     }
 }
 
-/// A pane id: letters, digits and `-`, 1 to 40 characters, not a built-in pane's.
+/// A pane id: lowercase letters, digits and `-`, 1 to 40 characters. A built-in
+/// pane's id is refused by the board, not here.
 pub fn good_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 40
