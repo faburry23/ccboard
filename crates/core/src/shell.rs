@@ -35,11 +35,12 @@ pub enum PageOp {
     CloseAll,
 }
 
-/// One of the four notification events, for a webhook (step 6.2): the state only, never
-/// anything from the session. The server posts it; the core has no network code.
+/// A notification event, for a webhook (step 6.2): the state only, never anything from
+/// the session. The server posts it; the core has no network code.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Alert {
-    /// `approval`, `question`, `finished` or `finding`.
+    /// `approval`, `question`, `finished`, `finding`, `idle` or `task` (the quiet hours'
+    /// `away` summary is a system notification only, never posted; review SYS-27).
     pub event: &'static str,
     /// The session's id.
     pub session: String,

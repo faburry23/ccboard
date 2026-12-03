@@ -643,27 +643,18 @@ What `app/src-tauri` does, and nothing more:
 
 ## 11. Files the app reads and writes
 
-| Path | Read / write | What |
-|---|---|---|
-| `~/.claude/projects/<p>/<id>.jsonl` and `<id>/tool-results/*.txt` | read | session logs (`CLAUDE_CONFIG_DIR` honoured) |
-| `~/.claude/sessions/<pid>.json` | read | live status |
-| the session's project folder | read, while a files pane asks | file list (git `ls-files` or a walk) and one file's text, 512 KB at most, inside the folder only (owner, 2026-11-28) |
-| `~/.claude/settings.json` | write once, with permission, by `ccboard init` | hook registration |
-| `<app dir>/ccboard.sqlite` | write | the database |
-| `<app dir>/archive/<id>.jsonl`, `<app dir>/archive/<id>/tool-results/` | write | copies of the logs |
-| `<app dir>/sessions/<id>.json` | write (hook) | pointer files |
-| `<app dir>/wake` | write (hook) | wake file |
-| `<app dir>/debug.log` | write when `CCBOARD_DEBUG=1` | |
-| a background task's output file (named in the log), or its archive copy | read, while the task is expanded in the tasks pane | the last 40 lines from its last 256 KB, once a second (owner, 2026-11-29) |
-| app config folder `.window-state.json`; a login item | write (desktop app) | window position and size (10.5); the login item only while "Launch at login" is on |
-| `127.0.0.1:<random port>` | listen | the server; `--tailscale` adds `tailscale serve` on top (phase 7) |
+One table lists everything ccboard reads, writes, deletes, listens on and sends:
+`crates/core/src/footprint.rs`. `docs/SECURITY.md`'s tables are generated from it (a test
+fails when they are stale), and `ccboard audit` prints the same rows with the real paths
+and the port in use (review SYS-24 = DOC-4, FOL-13 = DOC-5: three lists had drifted). A
+step that reads or writes something new adds its row there, never only here.
 
 `<app dir>` is `directories::ProjectDirs::from("", "", "ccboard").data_dir()`
-(macOS: `~/Library/Application Support/ccboard`), or `$CCBOARD_DIR` when set. Nothing
-else is read or written. `ccboard audit` prints this table with the real paths and the
-port in use. The core never reads `~/.claude/.credentials*`, any keychain, or any
-environment variable ending in `_API_KEY`, and never runs `claude`. Git commands are
-read-only: `status`, `log`, `diff`, `rev-parse`, `branch`, `show`, `ls-files`.
+(macOS: `~/Library/Application Support/ccboard`), `$CCBOARD_DIR` when set, or the
+system's temp folder when there is no home folder (never Claude Code's; review FOL-10).
+The core never reads `~/.claude/.credentials*`, any keychain, or any environment variable
+ending in `_API_KEY`, and never runs `claude`. Git commands are read-only: `status`,
+`log`, `diff`, `rev-parse`, `branch`, `show`, `ls-files`.
 
 ---
 

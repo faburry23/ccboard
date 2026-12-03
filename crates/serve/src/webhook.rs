@@ -1,5 +1,6 @@
 //! The webhook (step 6.2): while the `webhook_url` setting is set, each notification event
-//! (approval, question, finished, finding) is posted there as JSON with the state only:
+//! (approval, question, finished, finding, idle, task) is posted there as JSON with the
+//! state only:
 //! `{"event","session","turn","state","kind"}`, never anything from the session. Posts go
 //! out from one background thread, so the hub never waits for the network; a slow or
 //! failing endpoint loses its posts (5 s each, at most 64 waiting), nothing else.

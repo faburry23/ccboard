@@ -684,6 +684,24 @@ fn audit_lists_the_real_paths() {
         out.contains(&format!("{}/settings.json", env.claude().display()))
             && out.contains("127.0.0.1")
     );
+    // review SYS-24 = DOC-4: the rows audit left out, and the app's hook menu
+    let app = env.app().display().to_string();
+    for path in ["server.json", "panes/<id>/", "rules.toml", "debug-log.on"] {
+        assert!(out.contains(&format!("{app}/{path}")), "{path}: {out}");
+    }
+    assert!(out.contains("Help → Install hook"), "{out}");
+    assert!(
+        out.contains("tailscale serve") && out.contains("webhook"),
+        "{out}"
+    );
+    assert_eq!(
+        out.lines()
+            .filter(|l| !l.starts_with(' ') && !l.is_empty())
+            .count()
+            - 2,
+        ccboard_core::footprint::ROWS.len(),
+        "a line per row, then the two closing lines"
+    );
 }
 
 #[test]
