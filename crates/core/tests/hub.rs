@@ -2300,3 +2300,58 @@ fn a_history_answer_names_its_turn_even_when_empty() {
         }
     }
 }
+
+#[test]
+fn two_targets_on_one_session_share_selections_and_notify_once() {
+    // review PRO-10: the app follows `any`, a tab `project: null`, the strip a session id:
+    // one session, three entries; select went to one entry's clients, and each entry's
+    // notifier posted the same event
+    let s = setup();
+    let log = s.log("mixed.jsonl", "s1");
+    let notes = Arc::new(Notes::default());
+    let hub = Hub::new(HubConfig {
+        dirs: s.dirs.clone(),
+        project: s.project.clone(),
+        record: false,
+        shell: notes.clone(),
+    });
+    std::fs::write(
+        s.dirs.claude.join("sessions/1.json"),
+        json!({"pid": std::process::id(), "sessionId": "s1", "status": "busy"}).to_string(),
+    )
+    .unwrap();
+    let (a, rxa) = hub.connect();
+    subscribe(&hub, a, "main");
+    let (b, rxb) = hub.connect();
+    let by_path = json!({"type": "subscribe", "sub": "pinned", "session": log, "history": "tail"});
+    hub.receive(b, &by_path.to_string());
+    hub.tick();
+    hub.tick();
+    drain(&rxa);
+    drain(&rxb);
+    hub.receive(
+        a,
+        &json!({"type": "select", "sub": "main", "turn": 2, "seq": 31, "src": "messages"})
+            .to_string(),
+    );
+    let got = drain(&rxb);
+    let select = got
+        .iter()
+        .find(|f| f["type"] == "select")
+        .expect("b sees a's selection");
+    assert_eq!(
+        (select["sub"].clone(), select["turn"].clone()),
+        (json!("pinned"), json!(2))
+    );
+    assert!(
+        drain(&rxa).iter().all(|f| f["type"] != "select"),
+        "not back to a"
+    );
+    let call = json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "twice", "name": "Bash", "input": {"command": "rm -rf ~/secret-project"}}]}});
+    let result = json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "twice", "content": ""}]}});
+    append(&log, format!("{call}\n{result}\n").as_bytes());
+    hub.tick();
+    hub.tick();
+    let posted = notes.0.lock().unwrap().clone();
+    assert_eq!(posted.len(), 1, "{posted:?}");
+}

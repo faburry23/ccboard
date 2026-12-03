@@ -95,8 +95,6 @@ struct Entry {
     recorder_job: Option<(PathBuf, Receiver<Recorder>)>,
     /// Git being read on a worker for this log, off the hub's lock (review PRO-6 = STA-2).
     git_job: Option<(PathBuf, Receiver<GitRead>)>,
-    /// The system notifications of the session followed (session id, its notifier).
-    notifier: (String, Notifier),
     /// The call a permission prompt asked about, until its result (phase 9.3b).
     asked: Option<String>,
 }
@@ -135,6 +133,9 @@ pub(super) struct Inner {
     wake_tx: Sender<()>,
     /// When the archive is swept next (set on the first tick).
     next_clean: Option<Instant>,
+    /// Each session's notifier, by session id: one however many entries follow it, so an
+    /// event is posted once (review PRO-10).
+    notifiers: BTreeMap<String, Notifier>,
     /// The Claude Code sessions running, as last sent (3.2).
     live: Vec<crate::follow::LiveSession>,
     /// When they are looked at next.
@@ -166,6 +167,7 @@ impl Hub {
             next_system: None,
             wake_tx: wake_tx.clone(),
             next_clean: None,
+            notifiers: BTreeMap::new(),
             live: Vec::new(),
             next_live: None,
             built_tx,
@@ -562,15 +564,26 @@ impl Inner {
                     return;
                 };
                 let origin = format!("c{id}");
-                self.broadcast(&key, Some(id), |s| ServerFrame::Select {
-                    sub: s.to_string(),
-                    turn,
-                    call: call.clone(),
-                    file: file.clone(),
-                    seq,
-                    src: src.clone(),
-                    origin: origin.clone(),
-                });
+                // every entry on the same log: the app's `any`, a tab's project and a
+                // pinned session id are one session (review PRO-10)
+                let path = self
+                    .follower_for(id, &sub)
+                    .map(|f| f.session().path.clone());
+                let keys: Vec<String> = match path {
+                    Some(path) => self.entries_on(&path),
+                    None => vec![key],
+                };
+                for key in keys {
+                    self.broadcast(&key, Some(id), |s| ServerFrame::Select {
+                        sub: s.to_string(),
+                        turn,
+                        call: call.clone(),
+                        file: file.clone(),
+                        seq,
+                        src: src.clone(),
+                        origin: origin.clone(),
+                    });
+                }
             }
             ClientFrame::Replay {
                 sub,
@@ -718,6 +731,19 @@ impl Inner {
             }
             other => self.request(id, other),
         }
+    }
+
+    /// The entries following the log at `path`, live or replayed.
+    fn entries_on(&self, path: &Path) -> Vec<String> {
+        self.entries
+            .iter()
+            .filter(|(_, e)| {
+                e.follower
+                    .as_ref()
+                    .is_some_and(|f| f.session().path == path)
+            })
+            .map(|(k, _)| k.clone())
+            .collect()
     }
 
     pub(super) fn key_for(&self, id: u64, sub: &str) -> Option<String> {
@@ -881,7 +907,6 @@ impl Inner {
             recorder_job: None,
             pace: None,
             replay_sent: None,
-            notifier: Default::default(),
             asked: None,
         }
     }
@@ -1147,6 +1172,7 @@ impl Inner {
             self.spawn_build(build);
         }
         self.recorder_takeover(key);
+        let first = self.first_on_session(key);
         let db = self.db.take();
         let entry = self.entries.get_mut(key).expect("key from the map");
         let Some(f) = entry.follower.as_mut() else {
@@ -1169,8 +1195,10 @@ impl Inner {
         {
             entry.git_due = true;
         }
-        let approved = Self::approved(entry, &batch.events);
-        let notices = Self::notifier(entry).map_or_else(Vec::new, |n| n.events(&batch.events));
+        // one entry per session counts approvals and notifies (review PRO-10)
+        let approved = Self::approved(entry, &batch.events).filter(|_| first);
+        let notices = notifier(&mut self.notifiers, entry, first)
+            .map_or_else(Vec::new, |n| n.events(&batch.events));
         self.send_batch(key, batch.events, batch.replay, batch.deltas);
         self.notify(key, notices);
         if let (Some((project, command)), true, Some(db)) =
@@ -1390,6 +1418,7 @@ impl Inner {
         } else {
             0
         };
+        let first = self.first_on_session(key);
         let Some(entry) = self.entries.get_mut(key) else {
             return;
         };
@@ -1424,12 +1453,12 @@ impl Inner {
         if live.state == crate::follow::LiveState::NeedsApproval && call.is_some() {
             entry.asked = call.clone();
         }
-        if changed && let Some(n) = Self::notifier(entry) {
+        if changed && let Some(n) = notifier(&mut self.notifiers, entry, first) {
             notices.extend(n.status(live.state, call.as_deref(), live.since, turn));
         }
         if idle_minutes > 0 {
             let now_ms = (crate::paths::now_secs() * 1000.0) as i64;
-            if let Some(n) = Self::notifier(entry) {
+            if let Some(n) = notifier(&mut self.notifiers, entry, first) {
                 notices.extend(n.idle(live.state, live.since, now_ms, idle_minutes, turn));
             }
         }
@@ -1481,18 +1510,26 @@ impl Inner {
             .map(|(k, _)| k.clone())
     }
 
-    /// The notifier of a live entry that has caught up with its log; none for a replay
-    /// or while the log's earlier lines are read (no notifications for the past).
-    fn notifier(entry: &mut Entry) -> Option<&mut Notifier> {
-        let f = entry.follower.as_ref()?;
-        if entry.pace.is_some() || f.replaying() {
-            return None;
-        }
-        let id = &f.session().session_id;
-        if entry.notifier.0 != *id {
-            entry.notifier = (id.clone(), Notifier::default());
-        }
-        Some(&mut entry.notifier.1)
+    /// The entry is the first live one following its log: the one that notifies and
+    /// counts approvals for that session (review PRO-10).
+    fn first_on_session(&self, key: &str) -> bool {
+        let Some(path) = self
+            .entries
+            .get(key)
+            .and_then(|e| e.follower.as_ref())
+            .map(|f| &f.session().path)
+        else {
+            return false;
+        };
+        self.entries
+            .iter()
+            .filter(|(_, e)| e.pace.is_none())
+            .find(|(_, e)| {
+                e.follower
+                    .as_ref()
+                    .is_some_and(|f| f.session().path == *path)
+            })
+            .is_some_and(|(k, _)| k == key)
     }
 
     /// System notifications through the shell, unless their setting is off (PLAN 12),
@@ -1502,7 +1539,15 @@ impl Inner {
         let Some(entry) = self.entries.get(key) else {
             return;
         };
-        if notices.is_empty() && !entry.notifier.1.holding() {
+        let Some(session) = entry
+            .follower
+            .as_ref()
+            .map(|f| f.session().session_id.clone())
+        else {
+            return;
+        };
+        let holding = self.notifiers.get(&session).is_some_and(Notifier::holding);
+        if notices.is_empty() && !holding {
             return;
         }
         let settings = self
@@ -1526,7 +1571,7 @@ impl Inner {
             if let Some(url) = webhook {
                 self.cfg.shell.alert(&crate::shell::Alert {
                     event: n.kind.event(),
-                    session: entry.notifier.0.clone(),
+                    session: session.clone(),
                     turn: n.turn,
                     state: match n.kind {
                         super::notify::Kind::Approval => "needs_approval".into(),
@@ -1553,11 +1598,10 @@ impl Inner {
             text(super::notify::QUIET_FROM),
             text(super::notify::QUIET_TO),
         );
-        let Some(entry) = self.entries.get_mut(key) else {
+        let Some(n) = self.notifiers.get_mut(&session) else {
             return;
         };
-        let session = entry.notifier.0.clone();
-        for n in entry.notifier.1.quiet(shown, quiet, local_minute()) {
+        for n in n.quiet(shown, quiet, local_minute()) {
             self.cfg.shell.notify(&n.title, &n.body, &session, n.turn);
         }
     }
@@ -1701,6 +1745,21 @@ fn greeting(f: &Follower, sub: &str, history: &HistorySpec, switched: bool) -> V
         });
     }
     out
+}
+
+/// The notifier of a live entry's session, when the entry is the first on it and has
+/// caught up with its log; none for a replay or while the log's earlier lines are read
+/// (no notifications for the past).
+fn notifier<'a>(
+    notifiers: &'a mut BTreeMap<String, Notifier>,
+    entry: &Entry,
+    first: bool,
+) -> Option<&'a mut Notifier> {
+    let f = entry.follower.as_ref()?;
+    if !first || entry.pace.is_some() || f.replaying() {
+        return None;
+    }
+    Some(notifiers.entry(f.session().session_id.clone()).or_default())
 }
 
 /// The drift counters and the recorder's state as they are now, for a board greeted on an
