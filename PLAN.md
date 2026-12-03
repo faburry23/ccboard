@@ -2252,6 +2252,11 @@ One line per decision the plan did not make: date, step, decision, why.
   lines. In ccview the first comment hid every later line and a URL's `#v2` cut a pipe.
   The newline is handled in the tokenizer, not by splitting the text first, so a quoted
   multi-line string stays one word.
+- 2026-12-03 · review STA-4 · Beyond ccview (risk.py:211-215): `sudo`/`doas`, `env`,
+  `nice`, `timeout <n>`, `xargs`, `command`, `exec`, `nohup` and `time` are prefixes whose
+  options with a value are skipped with it (`sudo -u root rm` is `rm`); a shell's `-c`
+  command and `eval`'s words are classified again, two levels deep at most; `$HOME` and
+  `${HOME}` count as `~` for `rm` and writes outside the project.
 
 ## Appendix A — events
 

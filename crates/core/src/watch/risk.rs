@@ -23,6 +23,33 @@ const TEMP_DIRS: [&str; 4] = [
     "/var/folders",
     "/private/var/folders",
 ];
+/// Words that run the command after them, with their options that take a value and
+/// how many plain words they take first (`timeout 10 rm`): (name, options, words).
+/// `sudo` and `doas` run it as root (review STA-4).
+const PREFIXES: [(&str, &[&str], usize); 10] = [
+    (
+        "sudo",
+        &["-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U"],
+        0,
+    ),
+    ("doas", &["-u", "-C"], 0),
+    (
+        "env",
+        &["-u", "-C", "-S", "--unset", "--chdir", "--split-string"],
+        0,
+    ),
+    ("nice", &["-n", "--adjustment"], 0),
+    ("timeout", &["-s", "-k", "--signal", "--kill-after"], 1),
+    (
+        "xargs",
+        &["-n", "-I", "-L", "-P", "-s", "-d", "-E", "-a"],
+        0,
+    ),
+    ("command", &[], 0),
+    ("exec", &["-a"], 0),
+    ("nohup", &[], 0),
+    ("time", &[], 0),
+];
 static ASSIGN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z_][A-Za-z0-9_]*=").unwrap());
 
 /// What a risky command risks.
@@ -90,6 +117,18 @@ fn flags(args: &[String]) -> BTreeSet<String> {
     out
 }
 
+/// `$HOME` and `${HOME}` written as `~` (review STA-4).
+fn tilde(path: &str) -> std::borrow::Cow<'_, str> {
+    for home in ["$HOME", "${HOME}"] {
+        if let Some(rest) = path.strip_prefix(home)
+            && (rest.is_empty() || rest.starts_with('/'))
+        {
+            return format!("~{rest}").into();
+        }
+    }
+    path.into()
+}
+
 fn expand_home(path: &str) -> String {
     match (path.strip_prefix('~'), std::env::var("HOME")) {
         (Some(rest), Ok(home)) if rest.is_empty() || rest.starts_with('/') => {
@@ -102,6 +141,7 @@ fn expand_home(path: &str) -> String {
 /// True when an absolute (or ~) path is outside the project; None for relative or
 /// temporary paths (they say nothing about the user's files).
 fn outside(path: &str, project: Option<&str>) -> Option<bool> {
+    let path = &*tilde(path);
     if !(path.starts_with('/') || path.starts_with('~')) {
         return None;
     }
@@ -131,7 +171,12 @@ fn rm(c: &Simple, project: Option<&str>) -> Option<FindingLevel> {
     if !["r", "R", "--recursive"].iter().any(|x| f.contains(*x)) {
         return None;
     }
-    let targets: Vec<&String> = c.args().iter().filter(|a| !a.starts_with('-')).collect();
+    let targets: Vec<std::borrow::Cow<str>> = c
+        .args()
+        .iter()
+        .filter(|a| !a.starts_with('-'))
+        .map(|a| tilde(a))
+        .collect();
     for t in &targets {
         let bare = t.trim_end_matches('/');
         if ["", "~", "*", ".", "..", "/*", "~/*"].contains(&bare)
@@ -389,15 +434,35 @@ fn close(
     let redirects = std::mem::take(&mut current.redirects);
     let mut sudo = false;
     while let Some(first) = words.first() {
-        let prefix =
-            ASSIGN.is_match(first) || ["sudo", "env", "nohup", "time"].contains(&first.as_str());
-        if !prefix {
-            break;
+        if ASSIGN.is_match(first) {
+            words.remove(0);
+            continue;
         }
-        sudo |= first == "sudo";
+        let Some((name, with_value, plain)) = PREFIXES.iter().find(|p| p.0 == first) else {
+            break;
+        };
+        sudo |= *name == "sudo" || *name == "doas";
         words.remove(0);
-        while sudo && words.first().is_some_and(|w| w.starts_with('-')) {
-            words.remove(0); // sudo -u x
+        // its options (`sudo -u root`, `env -i`, `nice -n 10`), and `env`'s assignments
+        while let Some(w) = words.first() {
+            if w == "--" {
+                words.remove(0);
+                break;
+            }
+            let option = w.starts_with('-') && w.len() > 1;
+            if !option && !(*name == "env" && ASSIGN.is_match(w)) {
+                break;
+            }
+            let takes = with_value.contains(&w.as_str());
+            words.remove(0);
+            if takes && !words.is_empty() {
+                words.remove(0);
+            }
+        }
+        for _ in 0..*plain {
+            if !words.is_empty() {
+                words.remove(0); // `timeout 10`
+            }
         }
     }
     if words.is_empty() && redirects.is_empty() {
@@ -434,6 +499,32 @@ pub fn classify_with(
     project: Option<&str>,
     user: &[super::rules::UserRule],
 ) -> Option<Risk> {
+    classify_depth(command, project, user, 0)
+}
+
+/// The command a shell's `-c` or `eval` runs (review STA-4); classified again, two levels
+/// deep at most (`sh -c "eval ..."`).
+fn inner(c: &Simple) -> Option<String> {
+    if c.cmd() == "eval" {
+        return Some(c.args().join(" ")).filter(|s| !s.is_empty());
+    }
+    if !SHELLS.contains(&c.cmd()) {
+        return None;
+    }
+    // `-c`, or short flags that include it (`-lc`, `-ec`): the next word is the command
+    let at = c
+        .args()
+        .iter()
+        .position(|a| a.starts_with('-') && !a.starts_with("--") && a.contains('c'))?;
+    c.args().get(at + 1).cloned()
+}
+
+fn classify_depth(
+    command: &str,
+    project: Option<&str>,
+    user: &[super::rules::UserRule],
+    depth: u8,
+) -> Option<Risk> {
     let mut best: Option<Risk> = None;
     let mut offer = |level: Option<FindingLevel>, reason: &str, rule: &str| {
         if let Some(level) = level
@@ -455,6 +546,11 @@ pub fn classify_with(
     for c in &simple {
         for (name, reason, check) in RULES {
             offer(check(c, project), reason, name);
+        }
+        if let Some(inner) = inner(c).filter(|_| depth < 2)
+            && let Some(r) = classify_depth(&inner, project, user, depth + 1)
+        {
+            offer(Some(r.level), &r.reason, &r.rule);
         }
     }
     for r in user {

