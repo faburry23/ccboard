@@ -374,3 +374,41 @@ fn user_pane_files_are_served_under_their_csp() {
         assert_eq!(get(s.port(), missing, &[]).0, 404, "{missing}");
     }
 }
+
+#[test]
+fn a_server_that_stops_leaves_the_running_ones_file() {
+    // review SYS-20: each server writes <app dir>/server.json and whichever stopped first
+    // removed it: with the app and `ccboard serve` both up, `ccboard audit` said no
+    // server ran while one listened
+    let root = std::env::temp_dir().join(format!("ccboard-serve-two-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dirs = Dirs {
+        claude: root.join("claude"),
+        app: root.join("app"),
+    };
+    std::fs::create_dir_all(dirs.app.join("archive")).unwrap();
+    std::fs::create_dir_all(root.join("proj")).unwrap();
+    let config = || ServeConfig {
+        dirs: dirs.clone(),
+        project: root.join("proj"),
+        record: false,
+        forced_off: false,
+        port: 0,
+        allow: Vec::new(),
+        shell: Arc::new(NoopShell),
+        hello_timeout: HELLO,
+    };
+    let first = start(config()).unwrap();
+    let second = start(config()).unwrap();
+    let port = second.addr.port();
+    drop(first);
+    let info: serde_json::Value = std::fs::read(dirs.app.join("server.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
+    assert_eq!(info["port"], port, "the running server's file stays");
+    drop(second);
+    let gone = !dirs.app.join("server.json").exists();
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(gone, "and goes with it");
+}

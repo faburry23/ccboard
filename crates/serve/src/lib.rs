@@ -78,7 +78,15 @@ impl Running {
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
-        let _ = std::fs::remove_file(&self.info);
+        // only while it still names this server: another (the app and `ccboard serve`
+        // side by side) may have written it since (review SYS-20)
+        let mine = std::fs::read(&self.info)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .is_some_and(|v| v["pid"] == std::process::id() && v["port"] == self.addr.port());
+        if mine {
+            let _ = std::fs::remove_file(&self.info);
+        }
     }
 
     /// Block until the server stops (Ctrl+C ends the process).
