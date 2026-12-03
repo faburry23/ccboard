@@ -36,7 +36,7 @@ Claude was doing.
 
 ## Results
 
-### 2026-11-28 · step 1.5 · on top of 7fcbf03 · Apple M1, macOS 27.0.1
+### 2026-11-28 · step 1.5 · on top of ebc33a3 · Apple M1, macOS 27.0.1
 
 | What | Measured | Budget |
 |---|---|---|
@@ -54,16 +54,16 @@ not involved.
 
 | What | Measured | Budget |
 |---|---|---|
-| Same replay with the derived state (step 1.6, on top of 86f8c56) | first batch 0.15 s, complete 0.53 s | complete under 2 s |
+| Same replay with the derived state (step 1.6, on top of 8540ba7) | first batch 0.15 s, complete 0.53 s | complete under 2 s |
 | Search over 100 archived fixture sessions (step 1.8, `store::search`, debug build) | 2.9 ms (0.6 ms release) | under 100 ms |
 | `ccboard hook` (release), 30 runs each, SessionStart and Stop | median 5.8 ms and 5.5 ms; the very first run of a new binary 242 ms (macOS checks it once) | under 50 ms |
 
-### 2026-11-28 · audit after 3.4 · on top of 28ad5cb · Apple M1, macOS 27.0.1
+### 2026-11-28 · audit after 3.4 · on top of 897da4e · Apple M1, macOS 27.0.1
 
 | What | Measured | Budget |
 |---|---|---|
 | Replay of the 228 MB / 30,000-line log (release), before the fix | first batch 0.80 s, complete 2.57–2.66 s (3 runs) | complete under 2 s (step 1.5) |
-| Same at 515ea62 (1.6) and 5d0861e (1.7) | 0.84 s and 2.66 s: the watchers of 1.7 made it slower | |
+| Same at 57b56fd (1.6) and 575abf1 (1.7) | 0.84 s and 2.66 s: the watchers of 1.7 made it slower | |
 | Same after the fix (secret rules: literal prefilters, byte token scan) | first batch 0.50 s, complete 1.66–1.72 s (3 runs) | complete under 2 s |
 
 How: `cargo test --release -p ccboard-core --test replay_speed -- --ignored --nocapture`. The
@@ -84,7 +84,7 @@ A second `ccboard serve` (an old one left running, 0.0 % and 1.9 MB) and the mea
 `make measure` does not sample (section 15: note the browser's numbers by hand). Idle, the tab
 used 0 % CPU and 59 MB (step 3.2).
 
-### 2026-11-30 · review B.14 (after B.6, B.7) · on top of b0327f3 · Apple M1, macOS 27.0
+### 2026-11-30 · review B.14 (after B.6, B.7) · on top of 13549b4 · Apple M1, macOS 27.0
 
 A made-up 228 MB / 30,000-line log (the replay test's shapes, 11 KB outputs) in a scratch
 `CLAUDE_CONFIG_DIR`; `ccboard serve --no-record` (release) on its project; one WebSocket

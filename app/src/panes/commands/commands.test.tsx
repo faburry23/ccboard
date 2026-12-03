@@ -110,7 +110,7 @@ test("the full view: every call, failures only, filter, expand, copy", () => {
   // the progress note before the edit is in messages only (review B.18)
   expect(screen.queryByText(/Let me fix the greeting/)).toBeNull();
   // the button opens every block; Enter still closes one; the button closes all.
-  // toolu_big's output is one line, shown whole when folded too (73b6102), so these
+  // toolu_big's output is one line, shown whole when folded too (b0a0427), so these
   // checks use a twenty-line output: folded, its first lines are hidden
   fireEvent.doubleClick(big); // closed again
   act(() => transport.push(longCall()));

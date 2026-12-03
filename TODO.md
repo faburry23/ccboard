@@ -2,15 +2,13 @@
 
 `PLAN.md` is the roadmap. This file is the short status. Priorities: 1 = next.
 
-- [ ] **Before the first push to https://github.com/faburry23/ccboard (public, remote
-  `origin` added 2026-12-03, nothing pushed yet): take the owner's email out of the history.**
-  Every commit's author is the owner's personal address; new commits use the GitHub
-  private address (`git config user.email`, this repository). Rewrite every commit's
-  author and committer email to 144298115+faburry23@users.noreply.github.com, then map
-  each old hash to its new one and fix the references in commit messages, TODO.md and the
-  other documents (they cite commits by hash). Then `git push -u origin main` (the owner
-  runs it; a personal access token as the password). Expect the first CI run to be red on
-  Linux and Windows; decide then whether those jobs are informational.
+- [ ] **First push to https://github.com/faburry23/ccboard** (public; remote `origin`).
+  The history was rewritten on 2026-12-03 so no commit carries the owner's personal
+  address (all 341 now use 144298115+faburry23@users.noreply.github.com); hashes cited in
+  commit messages and in these documents were translated to the new commits. The old
+  history is kept locally in the branch `backup-before-email-rewrite`: push `main` only,
+  and delete that branch once the push is fine. Then look at the first CI run (Actions
+  tab); expect red on Linux and Windows and decide whether those jobs are informational.
 - [ ] **First, before phase 8a: the tray's switches do not reach an open Settings screen**
   (owner's check, 2026-12-03). Unticking Recording in Settings unticks the tray, but
   ticking it in the tray leaves Settings showing the old value until the board reconnects.
@@ -94,16 +92,16 @@
 - [x] Verified 2026-12-02 (review phase 0): `make fmt`, `make lint && make test` green
   after fixes (BRD-1, PAN-2, DOC-3, rustfmt, clippy, export test, commands fold test);
   `make build` and the bundled `ccboard --version` run. `make bench` fails 9.7 (below).
-- [x] 9.9 Find in a pane: 9.9a marks (e4b106c), 9.9b counter and stepping (63b920b).
+- [x] 9.9 Find in a pane: 9.9a marks (d286d8c), 9.9b counter and stepping (3920ffe).
   Owner: the 9.9 Done-when on the Mac (zoomed messages and commands).
-- [x] 9.6 The hook from the app: 9.6a core (25d7ae6), 9.6b sidecar (10c9fc8), 9.6c Help
-  menu item (56952a3). Owner: the 9.6 Done-when from `/Applications`.
+- [x] 9.6 The hook from the app: 9.6a core (ac85fe4), 9.6b sidecar (531779a), 9.6c Help
+  menu item (82fb937). Owner: the 9.6 Done-when from `/Applications`.
 - [ ] 9.7 A lighter first page: OPEN, `make bench` fails (2026-12-02): the first
   subscription to the 228 MB log grows the process by 675 MB, budget 150 MB
-  (docs/MEASURE.md 9.7). 9.7a byte bound (4341029), 9.7b first page and `before` (0a98e63), 9.7c budget row and bench test (4f9a367). Owner: open the longest archived
+  (docs/MEASURE.md 9.7). 9.7a byte bound (c4a0138), 9.7b first page and `before` (93277ca), 9.7c budget row and bench test (8be897d). Owner: open the longest archived
   session; Activity Monitor's peak for `ccboard-app` under 150 MB above idle.
-- [x] 9.8 Panes that fit their size: 9.8a size and fit (ea58e8c), 9.8b gauges and
-  sparklines fill (8bb124e), 9.8c priorities and "…" (9749bd8). Owner: cost smallest and
+- [x] 9.8 Panes that fit their size: 9.8a size and fit (4b29cec), 9.8b gauges and
+  sparklines fill (5e9a87e), 9.8c priorities and "…" (b01620a). Owner: cost smallest and
   zoomed, system zoomed, no pane spills on the iPad screen.
 - [ ] 9.13 Tester kit (built 2026-12-02 evening, not run): after the verification pass,
   `make tester`; Help → Debug log ticks, a restart writes debug.log; unzip the kit on a Mac
@@ -124,42 +122,42 @@ unattended run").
 
 | Item | Commit | Status |
 |---|---|---|
-| B.6 paced replay keeps offsets | 61f699d | done |
-| B.7 history from the turn's offset | 2a8078a | done |
-| B.8 carry-over parses only to-do lines | 38d646a | done |
-| B.9 hello timeout | 829d11e | done |
-| B.10 shell notify removed | 03679b7 | done |
-| B.11 newest live session owns the tray | 797ca4f | done |
-| B.12 make bench, CI job ready | f1c207b | done (the CI job runs once 0.2 has an origin) |
-| B.13 canvas stub in tests | 5599282 | done |
-| B.14 pane policy in USER_PANES.md | 966dd31 | done |
-| B.14 tokenless /panes/ in SECURITY.md | 9a11f9c | done |
-| B.14 keys skip editable elements | b0327f3 | done |
-| B.14 measure a 228 MB first subscription | e78e44e | done (701 MB peak RSS during catch-up, docs/MEASURE.md) |
-| B.14 questions risks capped at 50 | 7237b76 | done |
-| B.14 taskOutput cleared on a switch | 3dcf490 | done |
-| B.15a page pane zoom button | ab3c10d | owner |
-| B.15b page pane ✕ | 8d8fb23 | owner |
-| B.15c page webview kept across zoom, show per frame, op log | 5c00963 | owner (the freeze needs your Mac) |
-| B.15d YouTube embed → watch page | 495bc20 | done |
-| B.16 pane menu by title | 4d0945c | done |
-| B.18 notes out of commands | c9e8a0a | done |
-| 9.1 menu bar and help screen | 274b8ce | owner |
-| 9.2a idle reminder | 097606e | owner |
-| 9.2b background task finished | fed0f3e | done |
-| 9.2c tray quick glance | d4bc33c | owner |
-| 9.2d do-not-disturb | 2b2c105 | owner |
-| 9.2e loop detector | e2132a2 | owner |
-| 9.3a search screen | 65d909c | owner |
-| 9.3b approvals pane | e655d2a | owner |
-| 9.3c day view | 34aaf92 | owner |
-| 9.3d export one turn | eb1bbdb | owner |
-| 9.4a agents pane | 92ef363 | owner |
-| 9.4b open in editor | f5c37cf | owner |
-| 9.4c side-by-side diffs | d223c08 | owner |
-| 9.4d copy board as text | 46ed1f8 | owner |
-| 9.5a drift report | 10d430f | owner |
-| 9.5b settings and layouts as a file | 8ce774a | owner |
+| B.6 paced replay keeps offsets | 611a173 | done |
+| B.7 history from the turn's offset | 0504e33 | done |
+| B.8 carry-over parses only to-do lines | 1b42e99 | done |
+| B.9 hello timeout | c560835 | done |
+| B.10 shell notify removed | cf0c8a2 | done |
+| B.11 newest live session owns the tray | 4e6cf40 | done |
+| B.12 make bench, CI job ready | b938ed2 | done (the CI job runs once 0.2 has an origin) |
+| B.13 canvas stub in tests | ffb6b3e | done |
+| B.14 pane policy in USER_PANES.md | 316b032 | done |
+| B.14 tokenless /panes/ in SECURITY.md | 6483c2b | done |
+| B.14 keys skip editable elements | 13549b4 | done |
+| B.14 measure a 228 MB first subscription | bd12271 | done (701 MB peak RSS during catch-up, docs/MEASURE.md) |
+| B.14 questions risks capped at 50 | 5584704 | done |
+| B.14 taskOutput cleared on a switch | 505e60d | done |
+| B.15a page pane zoom button | 24fe6b7 | owner |
+| B.15b page pane ✕ | 31e5c3f | owner |
+| B.15c page webview kept across zoom, show per frame, op log | 7029f88 | owner (the freeze needs your Mac) |
+| B.15d YouTube embed → watch page | 8d9c89f | done |
+| B.16 pane menu by title | ac2786d | done |
+| B.18 notes out of commands | 1046948 | done |
+| 9.1 menu bar and help screen | baad088 | owner |
+| 9.2a idle reminder | 4f04bb1 | owner |
+| 9.2b background task finished | 27e4722 | done |
+| 9.2c tray quick glance | 21d6627 | owner |
+| 9.2d do-not-disturb | d15a031 | owner |
+| 9.2e loop detector | 51e41c3 | owner |
+| 9.3a search screen | 4e6f185 | owner |
+| 9.3b approvals pane | c21c915 | owner |
+| 9.3c day view | 2af9600 | owner |
+| 9.3d export one turn | 75df815 | owner |
+| 9.4a agents pane | 53feb80 | owner |
+| 9.4b open in editor | 7e754fa | owner |
+| 9.4c side-by-side diffs | fe8b350 | owner |
+| 9.4d copy board as text | 9988017 | owner |
+| 9.5a drift report | fc874e6 | owner |
+| 9.5b settings and layouts as a file | 7239e8d | owner |
 
 Decided where the plan did not say (each has its Decisions-log line in PLAN 18 unless noted):
 - B.8: the carry-over reads every line that can make a to-do list (two regex scans), not the
@@ -280,7 +278,7 @@ Decided where the plan did not say (each has its Decisions-log line in PLAN 18 u
   login (off by default). Test: a Rust unit test for the token and URL building; manual checks
   in the commit body. Done when: the app opens the board from its own server; closing the
   window keeps the tray; the tray icon changes within 1 s of Claude's state changing (owner).
-  Built and committed (19cf607); left for the owner: `make dev` (or `pnpm -C app tauri dev`),
+  Built and committed (e68b7b7); left for the owner: `make dev` (or `pnpm -C app tauri dev`),
   then: the window shows the board; closing it leaves the tray icon; a click on the icon brings
   it back; the icon turns blue while Claude works and green on your turn within about a second;
   Sessions… opens the sessions screen; Recording and Launch at login tick and untick.
@@ -315,7 +313,7 @@ Decided where the plan did not say (each has its Decisions-log line in PLAN 18 u
 - [ ] 4.5 All-day measurement (S). Do: eight hours on the owner's side monitor on a working day,
   `make measure` every 30 s. Done when: numbers in docs/MEASURE.md meet section 15 and memory
   grew less than 20 % (owner).
-  Run started by the owner 2026-12-02 on top of 7ee0fac (`--find --seconds 28800 --interval 30
+  Run started by the owner 2026-12-02 on top of 599bc0a (`--find --seconds 28800 --interval 30
   --log ~/Desktop/measure.csv`). The WebKit helper (Activity Monitor, 127.0.0.1:49553) used
   64 MB at the start; the sampler does not see it, so note its end value by hand.
 

@@ -2234,7 +2234,7 @@ One line per decision the plan did not make: date, step, decision, why.
 - 2026-12-02 · review FOL-1 · `any` is sticky like a project: the first look takes the
   newest pointer unless a log was born after it and written after its session (else,
   with no pointer, the newest log); after that only a pointer written or a log born
-  after the pick takes over. Reworks 37d62eb, whose stale-pointer case still holds.
+  after the pick takes over. Reworks 6fcd455, whose stale-pointer case still holds.
   The locator takes a test-only `with_birth`: a file's birth cannot be set everywhere.
 - 2026-12-02 · review FOL-4 · Pointers whose log is gone and that are a day old are swept by
   the locator, at most hourly, not by the hub's retention clean (that one runs only while

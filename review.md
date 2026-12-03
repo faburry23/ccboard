@@ -1,6 +1,6 @@
 # Review of 2026-11-30 (the lead)
 
-Scope: everything committed up to `738d322` (phases 0–8 as built), read against `PLAN.md`
+Scope: everything committed up to `a33d3af` (phases 0–8 as built), read against `PLAN.md`
 and `additions.md`. The owner's manual checks (4.1, 4.2, 4.3, 5.1, 8.2) are not repeated
 here. This file is for the engineer: section A says what the review changed in the code so
 you can read the diff with its reason; section B is the work left; section C is the order
