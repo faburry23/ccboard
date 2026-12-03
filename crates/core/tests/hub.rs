@@ -2156,3 +2156,50 @@ fn turning_recording_off_tells_the_boards_and_the_archive_stops_growing() {
     hub.tick();
     assert_eq!(std::fs::metadata(&archived).unwrap().len(), size);
 }
+
+#[test]
+fn the_first_page_starts_on_a_turns_first_event() {
+    // review PRO-4: the page began inside a turn, and nothing brought the turn's start back
+    use ccboard_core::protocol::hub::FIRST_PAGE;
+    let s = setup();
+    let mut data = String::new();
+    for g in 0..(FIRST_PAGE / 3 + 200) {
+        let id = format!("t{g}");
+        let lines = [
+            json!({"type": "user", "message": {"role": "user", "content": format!("p{g}")}}),
+            json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": id, "name": "Bash", "input": {"command": "ls"}}]}}),
+            json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": id, "content": "ok"}]}}),
+        ];
+        for l in lines {
+            data += &format!("{l}\n");
+        }
+    }
+    std::fs::write(s.logs().join("turns.jsonl"), data).unwrap();
+    let hub = s.hub(false);
+    let page = |history: Value| {
+        let (id, rx) = hub.connect();
+        let sub = json!({"type": "subscribe", "sub": "main", "project": null, "history": history});
+        hub.receive(id, &sub.to_string());
+        let chunks: Vec<Value> = drain(&rx)
+            .into_iter()
+            .filter(|f| f["type"] == "snapshot")
+            .collect();
+        let events: Vec<Value> = chunks
+            .iter()
+            .flat_map(|f| f["events"].as_array().unwrap().clone())
+            .collect();
+        (events, chunks.last().unwrap()["before"].as_u64().unwrap())
+    };
+    let (all, none_before) = page(json!(1_000_000));
+    assert_eq!(none_before, 0);
+    assert_ne!(
+        (all.len() - FIRST_PAGE) % 3,
+        0,
+        "the plain cut falls inside a turn"
+    );
+    let (events, before) = page(json!("all"));
+    assert_eq!(events[0]["kind"], "UserPrompt", "{}", events[0]);
+    let turn = events[0]["turn"].clone();
+    assert!(all.iter().filter(|e| e["turn"] == turn).count() <= events.len());
+    assert_eq!(before as usize + events.len(), all.len());
+}

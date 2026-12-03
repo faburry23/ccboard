@@ -1658,12 +1658,22 @@ fn greeting(f: &Follower, sub: &str, history: &HistorySpec, switched: bool) -> V
         switched,
     }];
     let kept = f.kept();
-    let wanted = match history {
-        HistorySpec::Named(n) if n == "tail" => 0,
-        HistorySpec::Count(n) => usize::try_from(*n).unwrap_or(usize::MAX),
-        _ => FIRST_PAGE,
+    // (events, whether the page may grow to its oldest turn's start)
+    let (wanted, whole_turn) = match history {
+        HistorySpec::Named(n) if n == "tail" => (0, false),
+        HistorySpec::Count(n) => (usize::try_from(*n).unwrap_or(usize::MAX), false),
+        _ => (FIRST_PAGE, true),
     };
-    let skip = kept.saturating_sub(wanted);
+    let mut skip = kept.saturating_sub(wanted);
+    // the first page starts on its oldest turn's first event, so that turn is whole on the
+    // board (review PRO-4): at most one turn more; an exact count stays exact
+    if whole_turn
+        && skip > 0
+        && let Some(turn) = f.history().nth(skip).map(|e| e.turn)
+        && let Some(start) = f.history().position(|e| e.turn >= turn)
+    {
+        skip = skip.min(start);
+    }
     // only the page is cloned, never the whole ring
     let events: Vec<Event> = f.history().skip(skip).cloned().collect();
     let tail_seq = f.history().last().map_or(0, |e| e.seq);
