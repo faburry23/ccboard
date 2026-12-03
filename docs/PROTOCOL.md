@@ -127,4 +127,5 @@ in [the event model](../PLAN.md#appendix-a--events).
 
 - `GET /` and static files, with `Cache-Control: no-store`.
 - `GET /api/health`, without a token.
-- `GET /api/export/<id>?format=&redact=&full=`, with the token in `Authorization: Bearer`.
+- `GET /api/export/<id>?format=&redact=&full=&turn=` (`turn`: that turn only), with the
+  token in `Authorization: Bearer`.

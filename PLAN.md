@@ -481,11 +481,15 @@ before each change, then the commands that mattered and the open to-dos
 pub trait Shell: Send + Sync {
     fn notify(&self, title: &str, body: &str, session: &str, turn: u32);
     fn open_url(&self, url: &str);
-    fn set_tray_state(&self, state: LiveState);
-    fn save_file(&self, suggested_name: &str, content: &[u8]) -> Result<Option<PathBuf>>;
+    fn set_tray(&self, info: &TrayInfo); // state, since, folder, turn, what it waits for (9.2c)
+    fn save_file(&self, suggested_name: &str, content: &[u8]) -> io::Result<Option<PathBuf>>;
+    fn page(&self, id: &str, op: PageOp) {}  // a web page pane's webview (4.3)
+    fn alert(&self, alert: &Alert) {}        // the webhook (6.2)
+    fn recording(&self, on: bool) {}         // recording switched from the board (3.6)
 }
 ```
-`NoopShell` for `ccboard serve` and tests. `TauriShell` in the app.
+`NoopShell` for `ccboard serve` and tests. `TauriShell` in the app. The trait as built is
+in crates/core/src/shell.rs (review DOC-14).
 
 ### 7.8 Hook
 `ccboard hook` reads JSON from stdin (`ref:NOTES.md` §9). On `SessionStart`: write
@@ -2273,54 +2277,11 @@ from `ref:src/ccview/model.py`; the minimum is:
 
 ## Appendix B — frames
 
-Client → server
-
-| type | fields | meaning |
-|---|---|---|
-| `hello` | `v: 1`, `token`, `client: "board"\|"cli"\|"test"` | first frame; wrong token closes with 4403 |
-| `subscribe` | `sub`, `project: string\|null`, `session?: string`, `any?: bool`, `history: "all"\|"tail"\|number` | follow a session |
-| `unsubscribe` | `sub` | |
-| `select` | `sub`, `turn`, `call?`, `file?`, `seq?`, `src?` | the user selected something |
-| `history` | `sub`, `turn` | events of one turn no longer in the client's window |
-| `state_get` | `sub`, `slice` | full snapshot of one slice |
-| `notes_get` / `notes_set` | `sub`, `text?` | |
-| `marks_get` / `marks_set` | `sub`, `turns: number[]`, `marks?` | bookmarks (additions.md 5) |
-| `layouts_list` / `layout_get` / `layout_put` / `layout_delete` | `name?`, `tree?` | |
-| `settings_get` / `settings_put` | `values?` | includes changed keys |
-| `sessions` | `query?` | archived sessions |
-| `search` | `query`, `limit`, `kind?` (phase 9; an empty query lists the newest of a kind) | full-text search |
-| `stats` | `since?`, `project?` | |
-| `export` | `session`, `format`, `redact: bool`, `full: bool`, `turn?` (phase 9) | |
-| `replay` | `session`, `speed: number` | open an archived session as a subscription |
-| `system_on` / `system_off` | `sub` | system samples |
-| `shell` | `action: "open_url"\|"save"\|"page"`, `args` | native actions through the Shell trait |
-| `ping` | | every 20 s |
-| `days` | `since?` | phase 9: one row per local day for the heatmap |
-| `approvals` | `sub`, `days?` | phase 9: commands approved by hand and the rules to paste |
-
-Server → client
-
-| type | fields | meaning |
-|---|---|---|
-| `welcome` | `v: 1`, `server{version, pid, started}` | |
-| `session` | `sub`, `session{id, path, cwd, project, title, started}`, `meta`, `switched: bool` | after `switched: true` the board resets its panes |
-| `none` | `sub`, `project`, `recent: string[]` | no session yet |
-| `snapshot` | `sub`, `events[]`, `more: bool`, `tail_seq`, `before?` (last chunk: older events left out, 9.7b) | history in chunks: the newest 2,000 events |
-| `live` | `sessions[{id, cwd, state, since?, started?}]` | every running Claude Code session, newest first (3.2): the strip's rows |
-| `events` | `sub`, `events[]`, `replay: bool`, `history: bool`, `more?: bool` (a history answer's chunk with more to come) | |
-| `state` | `sub`, `slice`, `snapshot?`, `delta?` | derived state |
-| `status` | `sub`, `state`, `detail`, `since`, `doing` | on change and every 5 s |
-| `select` | `sub`, `turn`, `call?`, `file?`, `seq?`, `src?`, `origin` | from another client |
-| `recorder` | `sub`, `on: bool`, `stopped?: string` | |
-| `system` | `sub`, `sample{cpu_per_core[], mem, swap, load, claude{cpu, rss}}` | |
-| `skipped` | `sub`, `counts`, `shapes?` (phase 9: keys and types, never values) | drift counters, on change |
-| `notes`, `marks`, `layouts`, `layout`, `settings`, `sessions`, `search`, `stats`, `export` | replies | |
-| `error` | `code`, `message`, `sub?` | non-fatal |
-| `days`, `approvals` | replies (phase 9) | |
-| `pong` | | |
-
-HTTP: `GET /` and static files (`no-store`); `GET /api/health` (no token);
-`GET /api/export/<id>?format=&redact=&full=` (token in `Authorization: Bearer`).
+The frames, their fields and the HTTP routes are in [docs/PROTOCOL.md](docs/PROTOCOL.md),
+the one list kept current: a test (`the_protocol_document_names_every_field`,
+crates/core/tests/frames.rs) checks that it names every frame type and every field
+`crates/core/src/protocol/frames.rs` has. This appendix held a copy, which fell behind
+the code (review DOC-14); it is not repeated here.
 
 ---
 
