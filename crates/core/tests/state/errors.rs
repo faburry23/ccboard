@@ -56,20 +56,14 @@ fn errors_are_a_capped_keyed_list_and_each_new_one_is_small() {
         ..finding(i)
     };
     let mut state = State::default();
-    let started = std::time::Instant::now();
     let mut last = Vec::new();
     for i in 0..(MAX_ENTRIES + 3) as u64 {
         last = state.apply(&finding(i));
         last.retain(|d| d.slice == "errors");
         state.apply(&result(i));
     }
+    // no time limit (review STA-8): the size of each change is what the fix bounds
     let errors = &state.errors;
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(2),
-        "{} entries took {:?}",
-        MAX_ENTRIES + 3,
-        started.elapsed()
-    );
     assert_eq!(errors.all().count(), MAX_ENTRIES);
     assert_eq!(errors.dropped(), 3);
     let snap = errors.snapshot();

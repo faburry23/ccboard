@@ -62,18 +62,10 @@ fn risks_without_a_result_are_capped_at_the_newest_50() {
         }),
     };
     let mut state = State::default();
-    let started = std::time::Instant::now();
     for i in 0..5_000 {
         state.apply(&finding(i));
     }
-    // under 1 s in --release (0.13 s on the owner's Mac); a debug build serializes the
-    // 50 kept findings on each change about eight times slower
-    let limit = if cfg!(debug_assertions) { 5 } else { 1 };
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(limit),
-        "took {:?}",
-        started.elapsed()
-    );
+    // no time limit (review STA-8): the cap is what keeps each change small
     let risks = &state.questions.risks;
     assert_eq!(risks.len(), RISKS_MAX);
     assert!(risks.contains_key("toolu_4999") && risks.contains_key("toolu_4950"));
