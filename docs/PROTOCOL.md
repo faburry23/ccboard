@@ -38,7 +38,7 @@ in [the event model](../PLAN.md#appendix-a--events).
   `{"op": "upsert", "key": "<entry key>", "value": {...}}`, `{"op": "remove", "key": "..."}`
   or `{"op": "set", "value": {...}}` (the whole slice replaced). The key is a call id
   (`calls`, `diffs`, `tests`, `web`), a path (`files`), a turn number (`turns`,
-  `timing`), a background task's `task_id` (`background`), or (`findings`, `errors`) the
+  `timing`), a background task's `task_id` (`background`; a background agent's is its call id), or (`findings`, `errors`) the
   entry's number in the session, depending on the slice.
 - `git` lists at most 1,000 uncommitted files in `dirty` (past that, those Claude changed
   first) and counts them all in `dirty_count`.

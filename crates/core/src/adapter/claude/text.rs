@@ -74,6 +74,17 @@ pub fn truthy(value: &Value, key: &str) -> bool {
     }
 }
 
+/// True when the field is JSON `true` or the string `"true"` (any case): a flag in a
+/// tool's input, which real logs write either way (`run_in_background: "true"`, review
+/// LEAD-1). Unlike [`truthy`], `"false"` is false.
+pub fn flag(value: &Value, key: &str) -> bool {
+    match value.get(key) {
+        Some(Value::Bool(b)) => *b,
+        Some(Value::String(s)) => s.trim().eq_ignore_ascii_case("true"),
+        _ => false,
+    }
+}
+
 /// A number field as u64 (floats truncated, negatives and junk as 0).
 pub fn u64_of(value: &Value, key: &str) -> u64 {
     match value.get(key) {

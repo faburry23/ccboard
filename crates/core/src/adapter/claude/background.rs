@@ -1,14 +1,14 @@
-//! Background tasks: Bash commands run or moved to the background, monitors, and the
-//! notifications about them.
+//! Background tasks: Bash commands run or moved to the background, monitors, subagents
+//! launched in the background, and the notifications about them.
 
 use serde_json::{Map, Value};
 
 use super::result::PendingCall;
-use super::text::{str_of, tag, truthy, value_str};
+use super::text::{flag, str_of, tag, truthy, value_str};
 use crate::model::{BackgroundEvent, BackgroundKind, BackgroundStart, EventBody};
 
-/// A background task starting (Bash in the background, a Monitor) or being stopped,
-/// implied by a successful result.
+/// A background task starting (Bash in the background, a Monitor, a background Agent) or
+/// being stopped, implied by a successful result.
 pub fn from_result(
     call: Option<&PendingCall>,
     output: &str,
@@ -37,6 +37,21 @@ pub fn from_result(
                 kind: BackgroundKind::Monitor,
                 label: label.to_string(),
                 command: str_of(input, "command").to_string(),
+                output_path: None,
+                moved: false,
+                started: call.ts.clone(),
+            }))
+        }
+        // a launched background agent: its task is known by the call's id, which its
+        // <task-notification> names as <tool-use-id> (review LEAD-1)
+        "Agent" | "Task" if flag(input, "run_in_background") => {
+            let label = first_set(str_of(input, "description"), str_of(input, "subagent_type"));
+            Some(EventBody::BackgroundStart(BackgroundStart {
+                task_id: call.call.id.clone(),
+                tool_use_id: call.call.id.clone(),
+                kind: BackgroundKind::Agent,
+                label: label.to_string(),
+                command: String::new(),
                 output_path: None,
                 moved: false,
                 started: call.ts.clone(),
@@ -92,11 +107,16 @@ fn output_file(output: &str) -> Option<String> {
     Some(word[..end].to_string())
 }
 
-/// The background event in a `<task-notification>`, when it names a task.
+/// The background event in a `<task-notification>`, when it names a task (by
+/// `<task-id>`, or by `<tool-use-id>` alone).
 pub fn from_notification(text: &str, summary: &str) -> Option<BackgroundEvent> {
-    let task_id = tag(text, "task-id").filter(|s| !s.is_empty())?;
+    let tool_use_id = tag(text, "tool-use-id").filter(|s| !s.is_empty());
+    let task_id = tag(text, "task-id")
+        .filter(|s| !s.is_empty())
+        .or_else(|| tool_use_id.clone())?;
     Some(BackgroundEvent {
         task_id,
+        tool_use_id,
         status: tag(text, "status").filter(|s| !s.is_empty()),
         text: summary.to_string(),
         event: tag(text, "event").unwrap_or_default(),

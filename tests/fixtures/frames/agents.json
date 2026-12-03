@@ -26,7 +26,7 @@
       "title": null,
       "claude_version": "2.1.281",
       "started": "2026-11-24T12:00:01.000Z",
-      "last": "2026-11-24T12:00:04.000Z",
+      "last": "2026-11-24T12:02:30.000Z",
       "turns": 1,
       "git_branch": "main"
     },
@@ -100,10 +100,168 @@
         "exit_code": null,
         "interrupted": false,
         "images": 0
+      },
+      {
+        "turn": 1,
+        "seq": 5,
+        "ts": "2026-11-24T12:00:05.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000004",
+        "kind": "ToolCall",
+        "id": "toolu_agent3",
+        "name": "Agent",
+        "input": {
+          "description": "Survey the docs",
+          "subagent_type": "general-purpose",
+          "prompt": "List the docs that name a removed flag.",
+          "run_in_background": "true"
+        },
+        "summary": "Agent Survey the docs",
+        "caller": "direct"
+      },
+      {
+        "turn": 1,
+        "seq": 6,
+        "ts": "2026-11-24T12:00:05.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000005",
+        "kind": "ToolResult",
+        "tool_use_id": "toolu_agent3",
+        "content": "Async agent launched successfully.\nagentId: a3f0c2d1 (internal ID - do not mention to user. Use to resume later.)\nYou will be notified when it completes.",
+        "is_error": false,
+        "error_kind": "None",
+        "benign_nonzero": null,
+        "data": {},
+        "duration_ms": 0,
+        "spilled_path": null,
+        "tool": "Agent",
+        "exit_code": null,
+        "interrupted": false,
+        "images": 0
+      },
+      {
+        "turn": 1,
+        "seq": 6,
+        "ts": "2026-11-24T12:00:05.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000005",
+        "kind": "BackgroundStart",
+        "task_id": "toolu_agent3",
+        "tool_use_id": "toolu_agent3",
+        "background_kind": "Agent",
+        "label": "Survey the docs",
+        "command": "",
+        "output_path": null,
+        "moved": false,
+        "started": "2026-11-24T12:00:05.000Z"
+      },
+      {
+        "turn": 1,
+        "seq": 7,
+        "ts": "2026-11-24T12:00:06.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000006",
+        "kind": "ToolCall",
+        "id": "toolu_agent4",
+        "name": "Agent",
+        "input": {
+          "description": "Benchmark the build",
+          "subagent_type": "general-purpose",
+          "prompt": "Time a clean build three times.",
+          "run_in_background": "true"
+        },
+        "summary": "Agent Benchmark the build",
+        "caller": "direct"
+      },
+      {
+        "turn": 1,
+        "seq": 8,
+        "ts": "2026-11-24T12:00:06.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000007",
+        "kind": "ToolResult",
+        "tool_use_id": "toolu_agent4",
+        "content": "Async agent launched successfully.\nagentId: b7e1d4a9 (internal ID - do not mention to user. Use to resume later.)\nYou will be notified when it completes.",
+        "is_error": false,
+        "error_kind": "None",
+        "benign_nonzero": null,
+        "data": {},
+        "duration_ms": 0,
+        "spilled_path": null,
+        "tool": "Agent",
+        "exit_code": null,
+        "interrupted": false,
+        "images": 0
+      },
+      {
+        "turn": 1,
+        "seq": 8,
+        "ts": "2026-11-24T12:00:06.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000007",
+        "kind": "BackgroundStart",
+        "task_id": "toolu_agent4",
+        "tool_use_id": "toolu_agent4",
+        "background_kind": "Agent",
+        "label": "Benchmark the build",
+        "command": "",
+        "output_path": null,
+        "moved": false,
+        "started": "2026-11-24T12:00:06.000Z"
+      },
+      {
+        "turn": 1,
+        "seq": 9,
+        "ts": "2026-11-24T12:01:10.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000008",
+        "kind": "Notice",
+        "notice_kind": "task_notification",
+        "text": "Agent \"Survey the docs\" completed"
+      },
+      {
+        "turn": 1,
+        "seq": 9,
+        "ts": "2026-11-24T12:01:10.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000008",
+        "kind": "BackgroundEvent",
+        "task_id": "a3f0c2d1",
+        "tool_use_id": "toolu_agent3",
+        "status": "completed",
+        "text": "Agent \"Survey the docs\" completed",
+        "event": "",
+        "exit_code": null,
+        "output_path": null
+      },
+      {
+        "turn": 1,
+        "seq": 10,
+        "ts": "2026-11-24T12:02:30.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000009",
+        "kind": "Notice",
+        "notice_kind": "task_notification",
+        "text": "Agent \"Benchmark the build\" failed"
+      },
+      {
+        "turn": 1,
+        "seq": 10,
+        "ts": "2026-11-24T12:02:30.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000009",
+        "kind": "BackgroundEvent",
+        "task_id": "b7e1d4a9",
+        "tool_use_id": "toolu_agent4",
+        "status": "failed",
+        "text": "Agent \"Benchmark the build\" failed",
+        "event": "",
+        "exit_code": null,
+        "output_path": null
       }
     ],
     "more": false,
-    "tail_seq": 4,
+    "tail_seq": 10,
     "before": 0
   },
   {
@@ -117,12 +275,12 @@
           "prompt": "Review the parser and the tests in parallel",
           "preview": "Review the parser and the tests in parallel",
           "start": "2026-11-24T12:00:01.000Z",
-          "end": "2026-11-24T12:00:04.000Z",
-          "duration_ms": 3000,
+          "end": "2026-11-24T12:00:06.000Z",
+          "duration_ms": 5000,
           "commands": 0,
           "failed": 0,
           "edits": 0,
-          "tools": 2,
+          "tools": 4,
           "errors": 0,
           "running": 1,
           "files": {},
@@ -190,6 +348,56 @@
           "sidechain": false,
           "risk": null,
           "result_seq": null
+        },
+        {
+          "id": "toolu_agent3",
+          "turn": 1,
+          "seq": 5,
+          "ts": "2026-11-24T12:00:05.000Z",
+          "name": "Agent",
+          "summary": "Agent Survey the docs",
+          "command": null,
+          "status": "ok",
+          "duration_ms": 0,
+          "exit_code": null,
+          "note": null,
+          "output_head": [
+            "Async agent launched successfully.",
+            "agentId: a3f0c2d1 (internal ID - do not mention to user. Use to resume later.)",
+            "You will be notified when it completes."
+          ],
+          "output_tail": [],
+          "output_lines": 3,
+          "output_bytes": 153,
+          "spilled_path": null,
+          "sidechain": false,
+          "risk": null,
+          "result_seq": 6
+        },
+        {
+          "id": "toolu_agent4",
+          "turn": 1,
+          "seq": 7,
+          "ts": "2026-11-24T12:00:06.000Z",
+          "name": "Agent",
+          "summary": "Agent Benchmark the build",
+          "command": null,
+          "status": "ok",
+          "duration_ms": 0,
+          "exit_code": null,
+          "note": null,
+          "output_head": [
+            "Async agent launched successfully.",
+            "agentId: b7e1d4a9 (internal ID - do not mention to user. Use to resume later.)",
+            "You will be notified when it completes."
+          ],
+          "output_tail": [],
+          "output_lines": 3,
+          "output_bytes": 153,
+          "spilled_path": null,
+          "sidechain": false,
+          "risk": null,
+          "result_seq": 8
         }
       ],
       "dropped": 0
@@ -280,7 +488,46 @@
     "sub": "main",
     "slice": "background",
     "snapshot": {
-      "tasks": []
+      "tasks": [
+        {
+          "task_id": "toolu_agent3",
+          "kind": "Agent",
+          "label": "Survey the docs",
+          "command": "",
+          "output_path": null,
+          "moved": false,
+          "started": "2026-11-24T12:00:05.000Z",
+          "turn": 1,
+          "seq": 6,
+          "end_seq": 9,
+          "end_turn": 1,
+          "status": "completed",
+          "ended": "2026-11-24T12:01:10.000Z",
+          "summary": "Agent \"Survey the docs\" completed",
+          "exit_code": null,
+          "events": 0,
+          "last_event": ""
+        },
+        {
+          "task_id": "toolu_agent4",
+          "kind": "Agent",
+          "label": "Benchmark the build",
+          "command": "",
+          "output_path": null,
+          "moved": false,
+          "started": "2026-11-24T12:00:06.000Z",
+          "turn": 1,
+          "seq": 8,
+          "end_seq": 10,
+          "end_turn": 1,
+          "status": "failed",
+          "ended": "2026-11-24T12:02:30.000Z",
+          "summary": "Agent \"Benchmark the build\" failed",
+          "exit_code": null,
+          "events": 0,
+          "last_event": ""
+        }
+      ]
     }
   },
   {
@@ -326,9 +573,9 @@
         "1": {
           "turn": 1,
           "start_ms": 1795521601000,
-          "end_ms": 1795521604000,
+          "end_ms": 1795521750000,
           "by_kind": {
-            "model": 1000,
+            "model": 147000,
             "other": 2000
           },
           "waiting_ms": 0
@@ -356,7 +603,7 @@
     "sub": "main",
     "state": "working",
     "detail": null,
-    "since": 1796065257333,
+    "since": 1796317463620,
     "doing": "Agent Check the tests"
   },
   {

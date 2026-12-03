@@ -106,7 +106,14 @@ and so on, not a `user` line. To find session metadata, scan forward.
 3. **Injected or meta text:** skip it, or show it dimmed:
    - `isMeta: true` (skill bodies, caveats, auto-continuation)
    - content starting with `<task-notification>` (`origin.kind ==
-     "task-notification"`): background task completions
+     "task-notification"`): background task completions and monitor events. Tags
+     inside (owner's survey, 2026-12-03, 59 notifications): `<task-id>` and
+     `<summary>` always; `<tool-use-id>` and `<status>` on a task's end (24: 15 Bash,
+     9 Agent); `<event>` on a monitor's events (35); `<output-file>` (23); `<note>` (10)
+     and `<result>` (5), which the adapter does not read. The line also carries
+     `promptId`, `promptSource`, `queueSkipAttachments`, sometimes `turnOrigin`,
+     `queueTranscriptOnly` and `slug`. A background agent's `<task-id>` is not its call's
+     id; its `<tool-use-id>` is, so the adapter matches a notification by either (§6).
    - `<command-name>…`, `<local-command-stdout>…`, `<local-command-caveat>…`:
      slash commands. These are worth one dim line each ("/model").
 4. **Compaction summary:** `isCompactSummary: true, isVisibleInTranscriptOnly:
@@ -188,6 +195,7 @@ Other flags seen: `toolDenialKind`, `interruptedMessageId`, `promptId`,
 | Edit | `file_path, old_string, new_string, replace_all` (96) |
 | Write | `file_path, content` (266) |
 | Read | `file_path`, `offset`, `limit`, `pages` |
+| Agent | `description`, `subagent_type`, `prompt`, `run_in_background` (9 background launches, owner's survey 2026-12-03) |
 | others seen | `WebSearch, WebFetch, ToolSearch, Skill, AskUserQuestion, CronCreate/Delete/List, TaskStop, Monitor, Artifact, mcp__*` |
 
 **AskUserQuestion** (surveyed 2026-11-25, 13 calls in local logs): input
@@ -195,6 +203,18 @@ Other flags seen: `toolDenialKind`, `interruptedMessageId`, `promptId`,
 The result's `content` is a string; `toolUseResult` has `questions` (same shape),
 `answers: {question text: answer text}` and `annotations: {question: {preview}}`.
 The parser keeps `answers` in `ToolResult.data` (the `questions` pane shows them).
+
+**Background agents** (owner's survey, 2026-12-03): an `Agent` call whose
+`run_in_background` is the **string** `"true"` in every real launch (9 of 9; the
+adapter also takes JSON `true`, and `"false"` is false). Its block has a `caller:
+{type}` key like every call. The launch answers at once: a `tool_result` whose content
+is a list of `text` blocks ("Async agent launched successfully…"), or a string with
+`is_error: true` when the launch failed. The agent's end comes later as a
+`<task-notification>` (§4) whose `<tool-use-id>` is the call's id and whose `<status>`
+says `completed` or `failed`. The adapter emits a `BackgroundStart` with
+`background_kind: Agent` and `task_id` = the call's id on a successful launch, and the
+notification's `BackgroundEvent` carries `tool_use_id`, so the background slice ends
+the right task (review LEAD-1).
 
 `MultiEdit` and `NotebookEdit` don't appear. I'll handle `MultiEdit` (`edits:
 [{old_string,new_string}]`) defensively, since it's cheap.

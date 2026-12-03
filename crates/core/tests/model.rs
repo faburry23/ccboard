@@ -74,6 +74,7 @@ fn every_variant() -> Vec<EventBody> {
         }),
         EventBody::BackgroundEvent(BackgroundEvent {
             task_id: "b1".into(),
+            tool_use_id: Some("toolu_b1".into()),
             status: Some("failed".into()),
             text: "exited".into(),
             event: "line".into(),

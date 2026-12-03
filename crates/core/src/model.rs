@@ -219,6 +219,9 @@ pub enum BackgroundKind {
     Bash,
     /// A monitor that streams events.
     Monitor,
+    /// A subagent launched with `run_in_background`; its task id is the call's id
+    /// (review LEAD-1).
+    Agent,
 }
 
 /// A command or monitor that keeps running in the background.
@@ -250,6 +253,10 @@ pub struct BackgroundStart {
 pub struct BackgroundEvent {
     /// The background task's id.
     pub task_id: String,
+    /// The call that started the task, when the notification names it
+    /// (`<tool-use-id>`); a background agent's task is known by it (review LEAD-1).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tool_use_id: Option<String>,
     /// `completed`, `failed`, `stopped`, `killed`, or none for a monitor event.
     pub status: Option<String>,
     /// The summary Claude Code wrote.

@@ -2276,8 +2276,8 @@ kind field is written `<variant>_kind` on the wire (`notice_kind`, `context_kind
 | `ToolCall` | `id`, `name`, `input: Value`, `summary: String`, `caller: Option<String>` |
 | `ToolResult` | `tool_use_id`, `content: String`, `is_error: bool`, `error_kind: ExitCode\|Denied\|BadCall\|Other\|None`, `benign_nonzero: Option<String>`, `data: Map` (the `DATA_KEYS` subset), `duration_ms: Option<u64>`, `spilled_path: Option<PathBuf>` |
 | `TodoUpdate` | `items: Vec<TodoItem{id, subject, status, priority, active_form}>`, `source: TodoWrite\|Tasks` |
-| `BackgroundStart` | `task_id`, `background_kind: Bash\|Monitor`, `command`, `output_path: Option<PathBuf>` |
-| `BackgroundEvent` | `task_id`, `status`, `text` |
+| `BackgroundStart` | `task_id`, `background_kind: Bash\|Monitor\|Agent`, `command`, `output_path: Option<PathBuf>` |
+| `BackgroundEvent` | `task_id`, `tool_use_id?`, `status`, `text` |
 | `Usage` | `input`, `output`, `cache_read`, `cache_create`, `model` |
 | `CostState` | `total_usd: f64`, `lines_added`, `lines_removed`, `model_usage: Map` |
 | `ContextInfo` | `context_kind: Model\|Mode\|Permission\|Skills\|SkillUsed\|Mcp\|Instructions\|Agents\|Environment`, `text` |

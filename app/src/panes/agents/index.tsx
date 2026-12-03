@@ -3,14 +3,18 @@
 // under it the first and last lines of what it reported (Enter shows the rest). A click
 // selects the call. The parent log has no per-agent cost or calls (docs/LOG_FORMAT.md:
 // subagent lines are not seen in real logs); when subagent lines do arrive, each agent
-// says how many calls ran inside it. A list pane: no tile.
+// says how many calls ran inside it. A background agent (run_in_background) gets its
+// call's result at once; it runs until the background slice says its notification came
+// (review LEAD-1). A list pane: no tile.
 import { useMemo, useState } from "react";
 
-import { duration } from "../../lib/format";
+import { duration, parseTs } from "../../lib/format";
 import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
+import { useEntries } from "../../lib/slice";
 import { useCalls, type Call } from "../commands/data";
 import { definePane } from "../definePane";
+import type { Task } from "../tasks";
 import type { PaneManifest, PaneProps } from "../types";
 
 const manifest: PaneManifest = {
@@ -18,7 +22,7 @@ const manifest: PaneManifest = {
   id: "agents",
   title: "Agents",
   kind: "passive",
-  slices: ["calls"],
+  slices: ["calls", "background"],
   tile: false,
   keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
 };
@@ -38,22 +42,38 @@ const GLYPHS: Record<AgentState, string> = {
   failed: "✗",
 };
 
+/** A background agent's state: its task's, not its call's (the launch answers at once). */
+export function stateOfTask(t: Task): AgentState {
+  if (t.status === "running") return "running";
+  return t.status === "completed" ? "done" : "failed";
+}
+
 export interface Agent {
   call: Call;
   state: AgentState;
+  /** The background task, when the agent was launched in the background. */
+  task?: Task;
   /** Subagent calls seen while it ran (sidechain lines, when the log has them). */
   inside: number;
 }
 
-/** The agent calls, with the subagent calls that fall inside each one's run. */
-export function agentsOf(calls: Call[]): Agent[] {
+/** The agent calls, with the subagent calls that fall inside each one's run; a
+ * background agent's state comes from its task, known by the call's id. */
+export function agentsOf(calls: Call[], tasks: Task[] = []): Agent[] {
   const agents = calls.filter((c) => AGENTS.includes(c.name) && !c.sidechain);
   const side = calls.filter((c) => c.sidechain);
+  const background = new Map(
+    tasks.filter((t) => t.kind === "Agent").map((t) => [t.task_id, t]),
+  );
   return agents.map((call) => {
-    const end = call.result_seq ?? Infinity;
+    const task = background.get(call.id);
+    const end = task
+      ? (task.end_seq ?? Infinity)
+      : (call.result_seq ?? Infinity);
     return {
       call,
-      state: stateOf(call),
+      task,
+      state: task ? stateOfTask(task) : stateOf(call),
       inside: side.filter((s) => s.seq > call.seq && s.seq < end).length,
     };
   });
@@ -64,7 +84,16 @@ const asked = (c: Call) => c.summary.replace(/^(Agent|Task)\s+/, "");
 
 function useAgents(): Agent[] {
   const calls = useCalls();
-  return useMemo(() => agentsOf(calls), [calls]);
+  const tasks = useEntries<Task>("background");
+  return useMemo(() => agentsOf(calls, tasks), [calls, tasks]);
+}
+
+/** How long it ran: a background agent's from its task, others from the call. */
+function ranFor(a: Agent): number | null {
+  if (!a.task) return a.call.duration_ms ?? null;
+  const start = parseTs(a.task.started);
+  const stop = parseTs(a.task.ended);
+  return start != null && stop != null ? Math.max(0, stop - start) : null;
 }
 
 function Counters() {
@@ -109,6 +138,9 @@ function Full(props: PaneProps) {
           : [c.output_head[0], c.output_tail[c.output_tail.length - 1]].filter(
               (l, i, all) => l != null && all.indexOf(l) === i,
             );
+        // a background agent's end: the summary its notification wrote
+        if (a.task?.summary) lines.push(a.task.summary);
+        const ran = ranFor(a);
         return (
           <div
             key={c.id}
@@ -124,7 +156,8 @@ function Full(props: PaneProps) {
               <span className="dim">
                 {" "}
                 · turn {c.turn}
-                {c.duration_ms != null ? ` · ${duration(c.duration_ms)}` : ""}
+                {a.task ? " · background" : ""}
+                {ran != null ? ` · ${duration(ran)}` : ""}
                 {a.inside > 0
                   ? ` · ${a.inside} call${a.inside === 1 ? "" : "s"} inside`
                   : ""}
@@ -135,7 +168,8 @@ function Full(props: PaneProps) {
                 {l}
               </div>
             ))}
-            {!open.has(c.id) && c.output_lines > lines.length ? (
+            {!open.has(c.id) &&
+            c.output_lines > lines.length - (a.task?.summary ? 1 : 0) ? (
               <div className="dim">… Enter for the rest</div>
             ) : null}
           </div>

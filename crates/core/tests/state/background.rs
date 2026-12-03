@@ -66,3 +66,26 @@ fn a_restarted_task_keeps_its_place() {
         .collect();
     assert_eq!(order, [("a", 3), ("b", 2)]);
 }
+
+#[test]
+fn a_background_agent_runs_until_its_notification() {
+    // review LEAD-1: the agents fixture's two background agents (lines 5 to 8) run until
+    // their notifications (lines 9 and 10): one completed, one failed
+    let text = std::fs::read_to_string(crate::common::fixtures().join("agents.jsonl")).unwrap();
+    let lines: Vec<Value> = text
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    let status = |n: usize, id: &str| {
+        let (state, _, _) = state_of_events(events_of(lines[..n].to_vec()));
+        let task = state.background.all().iter().find(|t| t.task_id == id);
+        task.map(|t| t.status.clone())
+    };
+    assert_eq!(status(8, "toolu_agent3").as_deref(), Some("running"));
+    assert_eq!(status(8, "toolu_agent4").as_deref(), Some("running"));
+    assert_eq!(status(9, "toolu_agent3").as_deref(), Some("completed"));
+    assert_eq!(status(9, "toolu_agent4").as_deref(), Some("running"));
+    assert_eq!(status(10, "toolu_agent4").as_deref(), Some("failed"));
+    // the foreground agents are no background tasks
+    assert_eq!(status(10, "toolu_agent1"), None);
+}

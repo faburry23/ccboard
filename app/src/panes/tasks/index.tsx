@@ -18,7 +18,7 @@ import type { PaneManifest, PaneProps } from "../types";
 
 export interface Task {
   task_id: string;
-  kind: "Bash" | "Monitor" | string;
+  kind: "Bash" | "Monitor" | "Agent" | string;
   label: string;
   command: string;
   output_path: string | null;
@@ -103,6 +103,7 @@ function Head({ t, now }: { t: Task; now: number }) {
         <Marked text={t.label || t.command.split("\n")[0]} />
       </strong>
       {t.kind === "Monitor" ? <span className="prio"> monitor</span> : null}
+      {t.kind === "Agent" ? <span className="prio"> agent</span> : null}
       {t.moved ? (
         <span className="dim">
           {" "}

@@ -490,6 +490,7 @@
         "uuid": "00000000-0000-4000-8000-000000000027",
         "kind": "BackgroundEvent",
         "task_id": "b1",
+        "tool_use_id": "toolu_x",
         "status": "completed",
         "text": "Background command \"sleep 1\" completed (exit code 0)",
         "event": "",

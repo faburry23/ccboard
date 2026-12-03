@@ -10,6 +10,10 @@ use crate::model::{BackgroundKind, Event, EventBody};
 pub struct Task {
     /// The task id.
     pub task_id: String,
+    /// The call that started it: a notification may name the task by it (a background
+    /// agent's, review LEAD-1). Not sent; for a background agent it is the task id.
+    #[serde(skip)]
+    pub tool_use_id: String,
     /// Bash command or monitor.
     pub kind: BackgroundKind,
     /// Its description or first command line.
@@ -70,6 +74,7 @@ impl Slice for Background {
             EventBody::BackgroundStart(s) => {
                 let task = Task {
                     task_id: s.task_id.clone(),
+                    tool_use_id: s.tool_use_id.clone(),
                     kind: s.kind,
                     label: s.label.clone(),
                     command: s.command.clone(),
@@ -99,7 +104,17 @@ impl Slice for Background {
                 vec![upsert(Self::NAME, &task.task_id, &task)]
             }
             EventBody::BackgroundEvent(b) => {
-                let Some(t) = self.tasks.iter_mut().find(|t| t.task_id == b.task_id) else {
+                // by its task id, or by the call that started it (review LEAD-1)
+                let by_call = |t: &Task| {
+                    b.tool_use_id
+                        .as_deref()
+                        .is_some_and(|id| !id.is_empty() && t.tool_use_id == id)
+                };
+                let found = self.tasks.iter().position(|t| t.task_id == b.task_id);
+                let Some(t) = found
+                    .or_else(|| self.tasks.iter().position(by_call))
+                    .map(|i| &mut self.tasks[i])
+                else {
                     return Vec::new();
                 };
                 if let Some(status) = &b.status {

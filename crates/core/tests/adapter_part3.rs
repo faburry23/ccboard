@@ -370,3 +370,79 @@ fn background_events() {
         Some(std::path::Path::new("/nowhere/bg2.output"))
     );
 }
+
+#[test]
+fn a_background_agent_is_a_background_task_keyed_by_its_call() {
+    // review LEAD-1: a background Agent got its launch result at once, so it showed as done
+    // while it ran, and its <task-notification> (with a <tool-use-id>) matched no task.
+    // Real logs write run_in_background as the string "true" (owner's survey, 2026-12-03).
+    let agent = |id: &str, flag: Value, t: u32| {
+        call(
+            id,
+            "Agent",
+            json!({"description": format!("agent {id}"), "subagent_type": "general-purpose",
+                   "prompt": "do it", "run_in_background": flag}),
+            t,
+        )
+    };
+    let launched = |id: &str, is_error: bool, t: u32| {
+        json!({"type": "user", "timestamp": ts(t), "message": {"content": [{"type": "tool_result",
+               "tool_use_id": id, "is_error": is_error,
+               "content": [{"type": "text", "text": "Async agent launched successfully."}]}]}})
+    };
+    let note = |agent: &str, id: &str, status: &str, t: u32| {
+        json!({"type": "user", "timestamp": ts(t), "origin": {"kind": "task-notification"},
+               "message": {"content": format!(
+                   "<task-notification>\n<task-id>{agent}</task-id>\n<tool-use-id>{id}</tool-use-id>\n\
+                    <status>{status}</status>\n<summary>Agent done</summary>\n</task-notification>")}})
+    };
+    let (_, events) = feed_all(vec![
+        json!({"type": "user", "timestamp": ts(0), "message": {"content": "go"}}),
+        agent("a_str", json!("true"), 1),
+        launched("a_str", false, 1),
+        agent("a_bool", json!(true), 2),
+        launched("a_bool", false, 2),
+        agent("a_false", json!("false"), 3),
+        launched("a_false", false, 3),
+        agent("a_err", json!("true"), 4),
+        launched("a_err", true, 4),
+        note("x1", "a_str", "completed", 9),
+        note("x2", "a_bool", "failed", 10),
+    ]);
+    let wire: Vec<Value> = events
+        .iter()
+        .map(|e| serde_json::to_value(&e.body).unwrap())
+        .collect();
+    let starts: Vec<(String, String, String)> = wire
+        .iter()
+        .filter(|b| b["kind"] == "BackgroundStart")
+        .map(|b| {
+            let s = |k: &str| b[k].as_str().unwrap_or_default().to_string();
+            (s("task_id"), s("background_kind"), s("label"))
+        })
+        .collect();
+    assert_eq!(
+        starts,
+        [
+            ("a_str".into(), "Agent".into(), "agent a_str".into()),
+            ("a_bool".into(), "Agent".into(), "agent a_bool".into()),
+        ],
+        "only launched background agents start a task"
+    );
+    let ends: Vec<(String, String)> = wire
+        .iter()
+        .filter(|b| b["kind"] == "BackgroundEvent")
+        .map(|b| {
+            let s = |k: &str| b[k].as_str().unwrap_or_default().to_string();
+            (s("tool_use_id"), s("status"))
+        })
+        .collect();
+    assert_eq!(
+        ends,
+        [
+            ("a_str".into(), "completed".into()),
+            ("a_bool".into(), "failed".into())
+        ],
+        "each notification names the call it ends"
+    );
+}

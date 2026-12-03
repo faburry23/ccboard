@@ -77,7 +77,7 @@ Every web fetch and search Claude made, with its address.
 
 ## Tasks (`tasks`)
 
-Background commands and monitors, with their status. Open one to see its last lines of
+Background commands, monitors and agents, with their status. Open one to see its last lines of
 output while it runs. {key:toggle_done} shows finished ones, {key:failures_only} failed
 ones only. {key:ack} clears the finished and failed tasks on screen (running ones stay);
 the title counts the running tasks and the failures you have not cleared.
@@ -150,7 +150,9 @@ One series per turn, as a chart: tokens, cost, duration or context use.
 The subagents Claude started (its Agent and Task tools): what each was asked, whether it is
 running, done or failed, how long it took, and the first and last lines of what it
 reported; {key:expand} shows the rest. A click selects the call in every pane. The counter
-says how many are running and done. Claude Code's log has no per-agent cost or commands;
+says how many are running and done. An agent Claude started in the background stays
+running until Claude Code says it finished or failed, and also shows in the Tasks pane.
+Claude Code's log has no per-agent cost or commands;
 when its subagent lines do appear, each agent says how many calls ran inside it.
 
 ## Approvals (`approvals`)
