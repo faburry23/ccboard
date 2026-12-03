@@ -1,6 +1,7 @@
 //! `ccboard dump-frames <log>`: the frames a board gets when it subscribes to a log, as
 //! one JSON array. The board's tests replay this (`tests/fixtures/frames/`); what
-//! differs from run to run (the server's pid and start, the log's folder) is fixed.
+//! differs from run to run (the server's pid and start, the log's folder, the status's
+//! `since`, which comes from the log file's time) is fixed.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -45,6 +46,9 @@ pub fn frames_of(log: &Path) -> anyhow::Result<Vec<Value>> {
     Ok(out)
 }
 
+/// 2026-11-28T00:00:00Z, the fixed start written into every fixture.
+const SINCE_MS: i64 = 1_795_824_000_000;
+
 fn normalize(mut frame: Value, log: &Path) -> Value {
     if frame["type"] == "welcome" {
         frame["server"] = json!({"version": ccboard_core::VERSION, "pid": 0, "started": "2026-11-28T00:00:00.000Z"});
@@ -55,6 +59,11 @@ fn normalize(mut frame: Value, log: &Path) -> Value {
         .unwrap_or_default();
     if frame["type"] == "session" {
         frame["session"]["path"] = json!(name);
+    }
+    // inferred from the log file's modification time, which a fresh checkout (CI) sets to
+    // the checkout's: the same fixed time as the server's start
+    if frame["type"] == "status" && frame["since"].is_number() {
+        frame["since"] = json!(SINCE_MS);
     }
     frame
 }
