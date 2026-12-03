@@ -107,9 +107,25 @@ pub fn version(conn: &Connection) -> rusqlite::Result<i64> {
 }
 
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
-    let mut current = version(conn)?;
+    migrate_from(conn, version(conn)?)
+}
+
+/// Run the migrations after `current`, the version this process read. Each step takes
+/// the write lock first (BEGIN IMMEDIATE) and reads the version again inside it: another
+/// process (the app and `ccboard serve` on a fresh database) may have run it since
+/// (review STO-12).
+fn migrate_from(conn: &Connection, mut current: i64) -> rusqlite::Result<()> {
     while (current as usize) < MIGRATIONS.len() {
-        let tx = conn.unchecked_transaction()?;
+        let tx =
+            rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
+        current = tx
+            .query_row("SELECT max(version) FROM schema_version", [], |r| {
+                r.get::<_, Option<i64>>(0)
+            })?
+            .unwrap_or(0);
+        if (current as usize) >= MIGRATIONS.len() {
+            break;
+        }
         tx.execute_batch(MIGRATIONS[current as usize])?;
         current += 1;
         tx.execute("INSERT INTO schema_version(version) VALUES (?1)", [current])?;
@@ -395,4 +411,32 @@ pub fn schema_markdown(conn: &Connection) -> rusqlite::Result<String> {
         }
     }
     Ok(out.join("\n") + "\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_step_another_process_ran_after_this_one_read_the_version_is_skipped() {
+        // review STO-12: the app and `ccboard serve` starting on a fresh database both
+        // read version 0; the second ran migration 0 again ("table sessions already
+        // exists") and its hub went on with no database. Here the first process is a
+        // whole migration between this one's read of the version and its first step.
+        let path = std::env::temp_dir().join(format!(
+            "ccboard-migrate-race-{}-{}.sqlite",
+            std::process::id(),
+            line!()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let late = Connection::open(&path).unwrap();
+        let stale = version(&late).unwrap();
+        assert_eq!(stale, 0);
+        let first = Connection::open(&path).unwrap();
+        migrate(&first).unwrap();
+        let result = migrate_from(&late, stale);
+        let _ = std::fs::remove_file(&path);
+        assert!(result.is_ok(), "{result:?}");
+        assert_eq!(version(&late).unwrap(), MIGRATIONS.len() as i64);
+    }
 }
