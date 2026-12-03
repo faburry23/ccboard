@@ -239,5 +239,17 @@ mod tests {
             Some(0),
             "past the threshold"
         );
+        // the 1M window (review STA-17): threshold 920,000
+        let big = CONTEXT_WINDOWS[1];
+        assert_eq!(
+            turns_to_compact(&[600_000, 700_000], big),
+            Some(2),
+            "(920,000 - 700,000) / 100,000"
+        );
+        assert_eq!(
+            turns_to_compact(&[1_000_000, 1_100_000], big),
+            Some(0),
+            "past the largest window: now"
+        );
     }
 }

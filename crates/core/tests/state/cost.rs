@@ -50,3 +50,38 @@ fn snapshot() {
     let (state, _, _) = state_of_events(events_of(lines()));
     insta::assert_json_snapshot!("cost", state.cost.snapshot());
 }
+
+#[test]
+fn a_context_past_the_largest_window_is_measured_against_it() {
+    // review STA-17: past 1M tokens the window stays the largest one, the share goes
+    // above 1, and the forecast says compaction is due now
+    use ccboard_core::model::{Event, EventBody, Usage, UserPrompt};
+    use ccboard_core::state::Slice;
+    use ccboard_core::state::cost::{CONTEXT_WINDOWS, Cost};
+    let mut cost = Cost::default();
+    for (turn, context) in [(1u32, 900_000u64), (2, 1_050_000)] {
+        let at = |seq: u64, body: EventBody| Event {
+            turn,
+            seq,
+            ts: None,
+            sidechain: false,
+            uuid: None,
+            body,
+        };
+        cost.apply(&at(
+            u64::from(turn) * 2,
+            EventBody::UserPrompt(UserPrompt::default()),
+        ));
+        cost.apply(&at(
+            u64::from(turn) * 2 + 1,
+            EventBody::Usage(Usage {
+                input: context,
+                model: "m".into(),
+                ..Default::default()
+            }),
+        ));
+    }
+    assert_eq!(cost.window, CONTEXT_WINDOWS[1]);
+    assert!(cost.context_share > 1.0, "{}", cost.context_share);
+    assert_eq!(cost.turns_to_compact, Some(0));
+}
