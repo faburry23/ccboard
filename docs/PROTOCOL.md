@@ -20,7 +20,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 5. The client sends `select` when the user clicks; the server broadcasts it to every other
    client on that session.
 6. The client sends `ping` every 20 s; the server closes a connection that is silent for
-   60 s. The client reconnects with backoff (1, 2, 4, 8, 15 s) and shows "last update N s
+   60 s, after an `error` with code `silent`. The client reconnects with backoff (1, 2, 4, 8, 15 s) and shows "last update N s
    ago".
 
 ## Rules

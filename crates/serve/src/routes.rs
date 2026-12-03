@@ -302,7 +302,7 @@ async fn session(s: AppState, mut socket: WebSocket) {
             frame = out.recv() => match frame {
                 Some(text) => if socket.send(Message::Text(text.into())).await.is_err() { break },
                 None => {
-                    let close = CloseFrame { code: 1013, reason: "too far behind; reconnect".into() };
+                    let close = CloseFrame { code: 1013, reason: "dropped by the server (too far behind, or silent); reconnect".into() };
                     let _ = socket.send(Message::Close(Some(close))).await;
                     break;
                 }

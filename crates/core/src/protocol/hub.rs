@@ -1074,6 +1074,14 @@ impl Inner {
             .map(|(id, _)| *id)
             .collect();
         for id in silent {
+            // the reason goes first; the socket then closes as for any dropped client
+            // (review PRO-15)
+            let why = error(
+                "silent",
+                "nothing heard from this client for a minute",
+                None,
+            );
+            self.send(id, &why);
             self.drop_client(id);
         }
         let idle: Vec<String> = self

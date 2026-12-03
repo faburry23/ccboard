@@ -461,6 +461,13 @@ fn a_silent_client_is_dropped_after_a_minute() {
     drain(&rx);
     hub.tick_at(Instant::now() + Duration::from_secs(61));
     assert_eq!(hub.clients(), 0);
+    // told why first, not left to the socket's "too far behind" (review PRO-15)
+    let told = drain(&rx);
+    assert_eq!(
+        (told.len(), told.first().map(|f| f["code"].clone())),
+        (1, Some(json!("silent"))),
+        "{told:?}"
+    );
     assert_eq!(rx.try_recv(), Err(TryRecvError::Disconnected));
 }
 
