@@ -285,6 +285,33 @@ fn serve_stops_cleanly_on_sigterm() {
 }
 
 #[test]
+fn measure_refuses_durations_it_cannot_use() {
+    // review SYS-13: a negative or NaN duration panicked in Duration::from_secs_f64, and
+    // --interval 0 refreshed in a tight loop at full CPU
+    let env = Env::new();
+    let me = std::process::id().to_string();
+    for args in [
+        ["--seconds", "-1", "--interval", "0.1"],
+        ["--seconds", "NaN", "--interval", "0.1"],
+        ["--seconds", "0.3", "--interval", "0"],
+    ] {
+        let out = env
+            .cmd()
+            .arg("measure")
+            .arg(&me)
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}
+
+#[test]
 fn the_hook_writes_no_pointer_outside_its_folder() {
     // review SYS-16: the pointer file was named by the session id as given; "../x"
     // wrote outside <app dir>/sessions

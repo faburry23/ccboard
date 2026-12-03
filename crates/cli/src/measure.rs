@@ -16,16 +16,33 @@ pub struct Args {
     /// Also sample every ccboard process and every running Claude Code session.
     #[arg(long)]
     find: bool,
-    /// How long to sample.
-    #[arg(long, default_value_t = 60.0)]
+    /// How long to sample, in seconds (more than 0).
+    #[arg(long, default_value_t = 60.0, value_parser = positive)]
     seconds: f64,
-    /// Seconds between samples.
-    #[arg(long, default_value_t = 1.0)]
+    /// Seconds between samples (at least 0.1).
+    #[arg(long, default_value_t = 1.0, value_parser = interval)]
     interval: f64,
     /// Also append every sample to this CSV file (seconds, pid, program, cpu %, rss bytes),
     /// for a long run (PLAN 4.5: eight hours, one sample every 30 s).
     #[arg(long, value_name = "FILE")]
     log: Option<std::path::PathBuf>,
+}
+
+/// A number of seconds above 0 that a Duration can hold (a negative one or NaN
+/// panicked; review SYS-13).
+fn positive(text: &str) -> Result<f64, String> {
+    match text.parse::<f64>() {
+        Ok(s) if s > 0.0 && s.is_finite() && s < 1e9 => Ok(s),
+        _ => Err("a number of seconds above 0".into()),
+    }
+}
+
+/// An interval of at least 0.1 s: 0 refreshed in a tight loop at full CPU (review SYS-13).
+fn interval(text: &str) -> Result<f64, String> {
+    match positive(text) {
+        Ok(s) if s >= 0.1 => Ok(s),
+        _ => Err("at least 0.1 seconds".into()),
+    }
 }
 
 struct Track {
