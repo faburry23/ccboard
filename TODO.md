@@ -2,6 +2,15 @@
 
 `PLAN.md` is the roadmap. This file is the short status. Priorities: 1 = next.
 
+- [ ] **Before the first push to https://github.com/faburry23/ccboard (public, remote
+  `origin` added 2026-12-03, nothing pushed yet): take the owner's email out of the history.**
+  Every commit's author is the owner's personal address; new commits use the GitHub
+  private address (`git config user.email`, this repository). Rewrite every commit's
+  author and committer email to 144298115+faburry23@users.noreply.github.com, then map
+  each old hash to its new one and fix the references in commit messages, TODO.md and the
+  other documents (they cite commits by hash). Then `git push -u origin main` (the owner
+  runs it; a personal access token as the password). Expect the first CI run to be red on
+  Linux and Windows; decide then whether those jobs are informational.
 - [ ] **First, before phase 8a: the tray's switches do not reach an open Settings screen**
   (owner's check, 2026-12-03). Unticking Recording in Settings unticks the tray, but
   ticking it in the tray leaves Settings showing the old value until the board reconnects.
