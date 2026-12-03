@@ -1984,6 +1984,39 @@ fn pongs_until(hub: &Hub, id: u64, rx: &Receiver<String>, done: impl Fn() -> boo
 /// fewer than fit while a 20 MB log is read.
 const MANY_PONGS: usize = 2_000;
 
+/// Pings from a client until `done`; when each pong came. The other work's whole run is
+/// then checked for the longest silence, not for a count, which depends on the machine.
+fn pong_times(hub: &Hub, id: u64, rx: &Receiver<String>, done: impl Fn() -> bool) -> Vec<Instant> {
+    let deadline = Instant::now() + Duration::from_secs(120);
+    let mut times = Vec::new();
+    while !done() {
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for the other work"
+        );
+        hub.receive(id, r#"{"type": "ping"}"#);
+        let now = Instant::now();
+        times.extend(
+            drain(rx)
+                .iter()
+                .filter(|f| f["type"] == "pong")
+                .map(|_| now),
+        );
+    }
+    times
+}
+
+/// The longest gap between one pong and the next, `start` and `end` included.
+fn longest_silence(start: Instant, times: &[Instant], end: Instant) -> Duration {
+    let mut last = start;
+    let mut longest = Duration::ZERO;
+    for t in times.iter().chain(std::iter::once(&end)) {
+        longest = longest.max(t.saturating_duration_since(last));
+        last = *t;
+    }
+    longest
+}
+
 #[test]
 fn catching_up_on_a_big_log_never_holds_the_other_clients() {
     // review PRO-6: a new subscription's first catch-up ran under the hub's lock
@@ -2079,19 +2112,37 @@ fn a_heavy_pane_query_never_holds_the_other_clients() {
     subscribe(&hub, a, "main");
     drain(&rxa);
     let (b, rxb) = hub.connect();
+    // a pane query answers through the hub with its rows
+    hub.receive(
+        b,
+        &json!({"type": "query", "pane": "heavy", "req": 1, "sql": "SELECT 1 + 1"}).to_string(),
+    );
+    let small = drain(&rxb);
+    let small = small.iter().find(|f| f["type"] == "query").unwrap();
+    assert_eq!(small["result"]["rows"], json!([[2]]), "{small}");
+    // a count with no end: it always runs into the pane query's 5 s limit, on any
+    // machine, so the other client is tested over the same 5 s everywhere
+    let started = Instant::now();
     let querying = {
         let hub = hub.clone();
-        let sql = "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 3000000) SELECT count(*) FROM c";
-        let frame = json!({"type": "query", "pane": "heavy", "req": 1, "sql": sql});
+        let sql = "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT count(*) FROM c";
+        let frame = json!({"type": "query", "pane": "heavy", "req": 2, "sql": sql});
         std::thread::spawn(move || hub.receive(b, &frame.to_string()))
     };
-    let pongs = pongs_until(&hub, a, &rxa, || querying.is_finished());
+    let pongs = pong_times(&hub, a, &rxa, || querying.is_finished());
+    let ended = Instant::now();
     let answer = drain(&rxb);
     let answer = answer.iter().find(|f| f["type"] == "query").unwrap();
-    assert_eq!(answer["result"]["rows"], json!([[3_000_000]]));
+    assert_eq!(
+        answer["error"], "the query was stopped after 5 seconds",
+        "{answer}"
+    );
+    // answered throughout: under the hub's lock the query would have been a 5 s silence
+    let silence = longest_silence(started, &pongs, ended);
     assert!(
-        pongs >= MANY_PONGS,
-        "a got {pongs} answers while b's query ran"
+        silence < Duration::from_secs(1),
+        "a waited {silence:?} for an answer while b's query ran ({} answers)",
+        pongs.len()
     );
 }
 
