@@ -2259,6 +2259,12 @@ One line per decision the plan did not make: date, step, decision, why.
   options with a value are skipped with it (`sudo -u root rm` is `rm`); a shell's `-c`
   command and `eval`'s words are classified again, two levels deep at most; `$HOME` and
   `${HOME}` count as `~` for `rm` and writes outside the project.
+- 2026-12-03 · review STO-13 · The day view and a day's sessions list use one UTC offset,
+  the machine's now, for every day of the year: a session at 23:30 local in the other
+  half of a daylight-saving year can land on the day before or after. Kept so a clicked
+  day and its list (`sessions` with `day`, PRO-8) always agree; an offset per timestamp
+  would have to change both together. The day view takes the sessions that started in
+  its window (not the ones updated in it).
 
 ## Appendix A — events
 

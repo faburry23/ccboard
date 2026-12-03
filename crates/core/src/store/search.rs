@@ -527,15 +527,12 @@ pub fn days(
     now: f64,
     offset: chrono::FixedOffset,
 ) -> rusqlite::Result<Vec<DayRow>> {
-    let mut where_ = Vec::new();
-    let mut args: Vec<Sql> = Vec::new();
-    session_filters(None, Some(since), now, &mut where_, &mut args);
-    let mut stmt = conn.prepare(&format!(
-        "SELECT s.id, s.started, s.cost FROM sessions s WHERE {}",
-        where_.join(" AND ")
-    ))?;
+    // the sessions that started in the window: a day is a session's start day, so one
+    // that only went on inside the window is no row of it (review STO-13)
+    let mut stmt =
+        conn.prepare("SELECT s.id, s.started, s.cost FROM sessions s WHERE s.started >= ?1")?;
     let sessions: Vec<(String, Option<String>, Option<f64>)> = stmt
-        .query_map(params_from_iter(args), |r| {
+        .query_map([iso(now - since * 86_400.0)], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?))
         })?
         .collect::<Result<_, _>>()?;

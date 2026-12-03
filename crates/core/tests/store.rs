@@ -233,7 +233,7 @@ fn the_day_view_groups_by_the_local_day_it_is_given() {
     s.add("tasks.jsonl", TASKS);
     index::ensure(&s.conn, &s.archive).unwrap();
     // "now" is given too: the day after the fixtures
-    let now = 1_764_115_200.0; // 2026-11-26T00:00:00Z
+    let now = 1_795_651_200.0; // 2026-11-26T00:00:00Z
     let utc = days(&s.conn, 366.0, now, FixedOffset::east_opt(0).unwrap()).unwrap();
     let east = days(
         &s.conn,
@@ -824,4 +824,32 @@ fn a_change_is_found_by_its_normalized_path() {
     );
     let diffs = ccboard_core::store::change::change(&log, "w1", "/p/a.py").unwrap();
     assert_eq!(diffs.len(), 1, "{diffs:?}");
+}
+
+#[test]
+fn the_day_view_takes_the_sessions_that_started_in_its_window() {
+    // review STO-13: the window was on last_update, so a session that started before it
+    // and went on inside it showed on its old start day, outside the window
+    use ccboard_core::store::search::days;
+    let s = store();
+    let line = |ts: &str, text: &str| {
+        format!(
+            "{{\"type\": \"user\", \"timestamp\": \"{ts}\", \"message\": {{\"content\": \"{text}\"}}}}\n"
+        )
+    };
+    s.add_text(
+        "long-running",
+        &(line("2026-11-14T10:00:00.000Z", "start")
+            + &line("2026-11-25T10:00:00.000Z", "still here")),
+    );
+    s.add_text("recent", &line("2026-11-25T09:00:00.000Z", "new work"));
+    index::ensure(&s.conn, &s.archive).unwrap();
+    let now = 1_795_651_200.0; // 2026-11-26T00:00:00Z
+    let utc = chrono::FixedOffset::east_opt(0).unwrap();
+    let rows = days(&s.conn, 2.0, now, utc).unwrap();
+    let got: Vec<(&str, i64)> = rows
+        .iter()
+        .map(|r| (r.day.as_str(), r.sessions as i64))
+        .collect();
+    assert_eq!(got, [("2026-11-25", 1)]);
 }
