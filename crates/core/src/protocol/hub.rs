@@ -229,9 +229,13 @@ impl Hub {
             return;
         };
         let mut inner = self.lock();
-        if let Some(c) = inner.clients.get_mut(&id) {
-            c.last_seen = Instant::now();
-        }
+        // a client the hub dropped (silent, too far behind) may still have frames on
+        // their way: nothing is made for them, an entry nobody would release least of all
+        // (review PRO-11)
+        let Some(c) = inner.clients.get_mut(&id) else {
+            return;
+        };
+        c.last_seen = Instant::now();
         // a user pane's SQL may run for seconds: only its permission is checked under the
         // lock (review PRO-6 = STO-6)
         if let ClientFrame::Query {

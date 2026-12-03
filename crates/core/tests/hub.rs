@@ -1623,6 +1623,8 @@ fn the_archive_is_swept_with_the_retention_settings() {
         "keep me",
         "notes stay"
     );
+    // that long a tick dropped the silent client: a board connects again (review PRO-11)
+    let (id, _rx) = hub.connect();
     // 0 means no limit; the size limit then decides (the default 2,000 MB keeps it)
     hub.receive(
         id,
@@ -2354,4 +2356,29 @@ fn two_targets_on_one_session_share_selections_and_notify_once() {
     hub.tick();
     let posted = notes.0.lock().unwrap().clone();
     assert_eq!(posted.len(), 1, "{posted:?}");
+}
+
+#[test]
+fn a_subscription_from_a_client_already_gone_leaves_nothing_open() {
+    // review PRO-11: the entry was made before the client was looked up, with nobody to
+    // release it, so it was followed (and recorded) for good
+    use ccboard_core::protocol::hub::IDLE_CLOSE;
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    std::fs::create_dir_all(s.dirs.app.join("archive")).unwrap();
+    std::fs::copy(
+        fixtures().join("mixed.jsonl"),
+        s.dirs.app.join("archive/old.jsonl"),
+    )
+    .unwrap();
+    let hub = s.hub(false);
+    let (id, _rx) = hub.connect();
+    hub.disconnect(id);
+    subscribe(&hub, id, "main");
+    hub.receive(
+        id,
+        &json!({"type": "replay", "sub": "r", "session": "old", "speed": 0}).to_string(),
+    );
+    hub.tick_at(Instant::now() + IDLE_CLOSE + Duration::from_secs(1));
+    assert_eq!(hub.followers(), 0);
 }
