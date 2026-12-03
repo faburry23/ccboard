@@ -24,7 +24,9 @@ it running there; the icon brings the window back. Quit from its menu.
 
 ## 2. Install the hook (optional, recommended)
 
-**Help → Install hook…** in the app's menu. It shows the one change it wants to make to
+**Help → Install hook…** in the app's menu. Do this from the copy in `/Applications`
+(step 1): a copy opened from this folder runs from a temporary place macOS removes later,
+so the app refuses and asks you to move it first. It shows the one change it wants to make to
 Claude Code's `~/.claude/settings.json` and asks first. With the hook, ccboard knows at
 once which session is live when you start `claude`. Without it, it follows the most
 recently written log, which also works, a second or two later. **Help → Remove hook…**

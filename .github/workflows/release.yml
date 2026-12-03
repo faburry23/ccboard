@@ -41,6 +41,23 @@ jobs:
       - name: Board dependencies
         run: pnpm -C app install --frozen-lockfile
 
+      # The `ccboard` command rides inside the app for Help → Install hook… (9.6b), as
+      # `make build` does: the board first (the command's server embeds app/dist), then
+      # the command, copied where Tauri wants it with the target triple in its name,
+      # then tauri.sidecar.json merged into the bundle (review SYS-2, SYS-23).
+      - name: Board build
+        run: pnpm -C app build
+
+      - name: The ccboard command for the bundle
+        shell: bash
+        run: |
+          cargo build --release -p ccboard
+          triple=$(rustc -vV | sed -n 's/host: //p')
+          ext=""
+          if [ "$RUNNER_OS" = "Windows" ]; then ext=".exe"; fi
+          mkdir -p app/src-tauri/binaries
+          cp "target/release/ccboard$ext" "app/src-tauri/binaries/ccboard-$triple$ext"
+
       # Signing runs only when the secrets exist (PLAN 4.4). Without them the
       # macOS build is ad-hoc signed.
       - name: Signing secrets present?
@@ -63,7 +80,7 @@ jobs:
         with:
           projectPath: app
           tauriScript: pnpm tauri
-          args: --bundles ${{ matrix.bundles }}
+          args: --bundles ${{ matrix.bundles }} --config src-tauri/tauri.sidecar.json
           tagName: ${{ github.ref_name }}
           releaseName: ccboard ${{ github.ref_name }}
           releaseDraft: true

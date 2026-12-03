@@ -88,6 +88,23 @@ fn program() -> PathBuf {
     hook_program(&exe)
 }
 
+/// Why Install or Update hook… must not write `program` for the app running at `exe`, if
+/// it must not: macOS runs a downloaded app that was not moved from a temporary copy
+/// (App Translocation) whose path is gone after it quits (review SYS-6), or the build has
+/// no bundled `ccboard` (a release built without the sidecar, `make dev` before the
+/// command was built; review SYS-2). Nothing is written then.
+pub fn refusal(program: &Path, exe: &Path) -> Option<&'static str> {
+    if exe.to_string_lossy().contains("/AppTranslocation/") {
+        return Some(
+            "Move ccboard to Applications first, open it from there, then install the hook",
+        );
+    }
+    if !program.exists() {
+        return Some("This build has no ccboard command; use `ccboard init` from a terminal");
+    }
+    None
+}
+
 fn current() -> State {
     let registered = read().ok().and_then(|v| hook_setup::registered(&v));
     state(registered.as_ref(), &program())
@@ -178,6 +195,11 @@ pub fn act<R: Runtime>(app: &AppHandle<R>) {
                 });
         }
         found => {
+            let exe = std::env::current_exe().unwrap_or_default();
+            if let Some(why) = refusal(&program(), &exe) {
+                notify(&app, why);
+                return;
+            }
             let updating = found == State::Elsewhere;
             let command = hook_command();
             let first = app.clone();
@@ -255,6 +277,29 @@ mod tests {
         let old = hook("/Users/me/old/ccboard");
         assert_eq!(label(state(Some(&old), here)), "Update hook…");
         assert_eq!(label(state(Some(&hook(HERE)), here)), "Remove hook…");
+    }
+
+    #[test]
+    fn install_is_refused_without_the_command_or_from_a_translocated_app() {
+        // review SYS-2 = DOC-2: a release build had no bundled `ccboard`, and Install
+        // hook… registered the missing program; SYS-6: an app macOS runs from
+        // AppTranslocation registered a path that is gone after it quits
+        let dir = std::env::temp_dir().join(format!("ccboard-hook-refuse-{}", std::process::id()));
+        let app = dir.join("ccboard.app/Contents/MacOS");
+        std::fs::create_dir_all(&app).unwrap();
+        let exe = app.join("ccboard-app");
+        let program = app.join("ccboard");
+        assert!(refusal(&program, &exe).is_some(), "no bundled ccboard");
+        std::fs::write(&program, b"").unwrap();
+        assert_eq!(refusal(&program, &exe), None, "a normal app installs");
+        let moved = Path::new(
+            "/private/var/folders/x/T/AppTranslocation/0A1B/d/ccboard.app/Contents/MacOS",
+        );
+        assert!(
+            refusal(&program, &moved.join("ccboard-app")).is_some(),
+            "a translocated app"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
