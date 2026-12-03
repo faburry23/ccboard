@@ -46,6 +46,32 @@ fn place(where_: &str) -> &str {
     }
 }
 
+/// Tools that write text into a file: their call is scanned, their result (an echo of
+/// the call) is not.
+const EDITS: [&str; 4] = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
+
+/// The text an edit tool writes: Write's `content`, Edit's `new_string`, every
+/// MultiEdit `edits[].new_string`, NotebookEdit's `new_source` (review STA-5).
+fn written(c: &ToolCall) -> String {
+    let s = |v: &serde_json::Value, k: &str| v.get(k).and_then(|v| v.as_str()).map(str::to_string);
+    match c.name.as_str() {
+        "MultiEdit" => c
+            .input
+            .get("edits")
+            .and_then(|e| e.as_array())
+            .map(|edits| {
+                let parts: Vec<String> = edits.iter().filter_map(|e| s(e, "new_string")).collect();
+                parts.join("\n")
+            })
+            .unwrap_or_default(),
+        "NotebookEdit" => s(&c.input, "new_source").unwrap_or_default(),
+        _ => s(&c.input, "content")
+            .filter(|t| !t.is_empty())
+            .or_else(|| s(&c.input, "new_string"))
+            .unwrap_or_default(),
+    }
+}
+
 /// Finds secrets, one finding per rule, turn and place.
 #[derive(Debug, Default)]
 pub struct SecretsWatch {
@@ -107,8 +133,8 @@ impl SecretsWatch {
                     if c.name == "Bash" {
                         let command = s("command").unwrap_or("").to_string();
                         out.extend(self.scan(e, &command, "command", Some(c.id.clone()), true));
-                    } else if ["Write", "Edit", "MultiEdit"].contains(&c.name.as_str()) {
-                        let body = s("content").or(s("new_string")).unwrap_or("").to_string();
+                    } else if EDITS.contains(&c.name.as_str()) {
+                        let body = written(c);
                         out.extend(self.scan(e, &body, "file", Some(c.id.clone()), true));
                     }
                 }
@@ -127,7 +153,7 @@ impl SecretsWatch {
                     // Read output is the file; Write and Edit echo what the call already had
                     let where_ = match call.as_ref().map(|c| c.name.as_str()) {
                         Some("Read") => "file",
-                        Some("Write" | "Edit" | "MultiEdit") => continue,
+                        Some(name) if EDITS.contains(&name) => continue,
                         _ => "output",
                     };
                     let tokens = !HASH_LINE.is_match(text);

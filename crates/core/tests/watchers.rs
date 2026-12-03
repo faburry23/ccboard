@@ -263,6 +263,45 @@ fn one_finding_per_rule_turn_and_place() {
     assert_eq!(SecretsWatch::default().feed(&adapter_events).len(), 1);
 }
 
+#[test]
+fn a_secret_written_with_multiedit_or_notebookedit_is_found() {
+    // review STA-5: their text is in `edits[].new_string` and `new_source`, which were
+    // never scanned (the result is skipped: it echoes the call)
+    let mut adapter = ccboard_core::adapter::claude::ClaudeAdapter::new();
+    let mut events = common::feed_json(
+        &mut adapter,
+        json!({"type": "user", "message": {"content": "go"}}),
+    );
+    let calls = [
+        json!({"type": "tool_use", "id": "m1", "name": "MultiEdit", "input": {"file_path": "/p/a.py", "edits": [
+            {"old_string": "x = 1", "new_string": "x = 2"},
+            {"old_string": "KEY = None", "new_string": format!("KEY = \"{}\"", gh())}
+        ]}}),
+        json!({"type": "tool_use", "id": "n1", "name": "NotebookEdit", "input": {"notebook_path": "/p/a.ipynb", "new_source": format!("aws = '{}'", aws())}}),
+    ];
+    for call in calls {
+        events.extend(common::feed_json(
+            &mut adapter,
+            json!({"type": "assistant", "message": {"content": [call]}}),
+        ));
+    }
+    let found = SecretsWatch::default().feed(&events);
+    let texts: Vec<String> = found
+        .iter()
+        .filter_map(|e| match &e.body {
+            EventBody::Finding(f) => Some(f.text.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        texts,
+        [
+            "GitHub token in a file Claude wrote (turn 1)",
+            "AWS access key in a file Claude wrote (turn 1)"
+        ]
+    );
+}
+
 // ---- claims ---------------------------------------------------------------------------
 
 #[test]
