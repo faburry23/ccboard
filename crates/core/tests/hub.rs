@@ -92,6 +92,22 @@ fn types(frames: &[Value]) -> Vec<String> {
         .collect()
 }
 
+/// Ticks at `at` until a frame of `kind` came: a new session is read on a worker and
+/// followed on a later tick (review PRO-6). Every frame drained meanwhile.
+fn tick_until(hub: &Hub, rx: &Receiver<String>, at: Instant, kind: &str) -> Vec<Value> {
+    let mut frames = Vec::new();
+    wait_until(
+        || {
+            hub.tick_at(at);
+            frames.extend(drain(rx));
+            frames.iter().any(|f| f["type"] == kind)
+        },
+        Duration::from_secs(10),
+        kind,
+    );
+    frames
+}
+
 fn subscribe(hub: &Hub, id: u64, sub: &str) {
     hub.receive(
         id,
@@ -164,8 +180,12 @@ fn a_new_session_in_the_project_is_sent_as_a_switch() {
     subscribe(&hub, id, "main");
     drain(&rx);
     s.log("tasks.jsonl", "second");
-    hub.tick_at(Instant::now() + Duration::from_secs(2));
-    let frames = drain(&rx);
+    let frames = tick_until(
+        &hub,
+        &rx,
+        Instant::now() + Duration::from_secs(2),
+        "session",
+    );
     let session = frames
         .iter()
         .find(|f| f["type"] == "session")
@@ -192,8 +212,12 @@ fn a_project_without_a_session_gets_none_then_the_session_when_it_appears() {
         json!(s.project.canonicalize().unwrap())
     );
     s.log("tasks.jsonl", "late");
-    hub.tick_at(Instant::now() + Duration::from_secs(2));
-    let frames = drain(&rx);
+    let frames = tick_until(
+        &hub,
+        &rx,
+        Instant::now() + Duration::from_secs(2),
+        "session",
+    );
     let session = frames
         .iter()
         .find(|f| f["type"] == "session")
@@ -792,10 +816,14 @@ fn recording_can_be_switched_while_running() {
     assert!(!archived.exists());
     hub.set_recording(true);
     assert!(hub.recording());
-    hub.tick();
-    assert!(
-        archived.exists(),
-        "the followed session is archived once recording is on"
+    // the recorder takes the archive over on a worker (review STO-6), then copies
+    wait_until(
+        || {
+            hub.tick();
+            archived.exists()
+        },
+        Duration::from_secs(10),
+        "the followed session archived once recording is on",
     );
     hub.set_recording(false);
     assert!(!hub.recording());
@@ -1828,4 +1856,121 @@ fn a_history_answer_larger_than_one_chunk_says_more_until_the_last() {
     let frames = drain(&rx);
     assert_eq!(frames.len(), 1);
     assert!(frames[0].get("more").is_none());
+}
+
+/// A log of `groups` (prompt, Bash call, result of `output` bytes), shaped like the fixtures.
+fn big_log(path: &std::path::Path, groups: usize, output: usize) {
+    use std::io::Write;
+    let fixture = std::fs::read_to_string(fixtures().join("mixed.jsonl")).unwrap();
+    let envelope: Value = serde_json::from_str(fixture.lines().next().unwrap()).unwrap();
+    let mut file = std::io::BufWriter::new(std::fs::File::create(path).unwrap());
+    let out = "x".repeat(output);
+    for g in 0..groups {
+        let id = format!("toolu_{g}");
+        let lines = [
+            json!({"type": "user", "message": {"role": "user", "content": format!("prompt {g}")}}),
+            json!({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": id, "name": "Bash", "input": {"command": "make test"}}]}}),
+            json!({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": id, "content": out}]}}),
+        ];
+        for extra in lines {
+            let mut line = envelope.clone();
+            line.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            serde_json::to_writer(&mut file, &line).unwrap();
+            file.write_all(b"\n").unwrap();
+        }
+    }
+    file.flush().unwrap();
+}
+
+/// Pings from a client until `done`; the pongs it got meanwhile.
+fn pongs_until(hub: &Hub, id: u64, rx: &Receiver<String>, done: impl Fn() -> bool) -> usize {
+    let deadline = Instant::now() + Duration::from_secs(120);
+    let mut pongs = 0;
+    while !done() {
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for the other work"
+        );
+        hub.receive(id, r#"{"type": "ping"}"#);
+        pongs += drain(rx).iter().filter(|f| f["type"] == "pong").count();
+    }
+    pongs
+}
+
+/// Far more pongs than fit around the setup work (about 200 in a debug build), and far
+/// fewer than fit while a 20 MB log is read.
+const MANY_PONGS: usize = 2_000;
+
+#[test]
+fn catching_up_on_a_big_log_never_holds_the_other_clients() {
+    // review PRO-6: a new subscription's first catch-up ran under the hub's lock
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let big = s._tmp.join("big.jsonl");
+    big_log(&big, 2_000, 10_000);
+    let hub = s.hub(false);
+    let (a, rxa) = hub.connect();
+    subscribe(&hub, a, "main");
+    drain(&rxa);
+    let (b, rxb) = hub.connect();
+    let catching_up = {
+        let hub = hub.clone();
+        let sub = json!({"type": "subscribe", "sub": "main", "session": big, "history": "tail"});
+        std::thread::spawn(move || hub.receive(b, &sub.to_string()))
+    };
+    let pongs = pongs_until(&hub, a, &rxa, || catching_up.is_finished());
+    assert!(
+        types(&drain(&rxb)).contains(&"session".to_string()),
+        "b is greeted"
+    );
+    assert!(
+        pongs >= MANY_PONGS,
+        "a got {pongs} answers while b's session was read"
+    );
+}
+
+#[test]
+fn re_reading_a_big_archive_never_holds_the_other_clients() {
+    // review STO-6: the recorder's takeover re-read and re-indexed the whole archive
+    // under the hub's lock
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    // a small log whose archive is big: only the re-read is slow
+    let log = s._tmp.join("rec.jsonl");
+    std::fs::copy(fixtures().join("tasks.jsonl"), &log).unwrap();
+    let archive = s.dirs.app.join("archive");
+    std::fs::create_dir_all(&archive).unwrap();
+    big_log(&archive.join("rec.jsonl"), 2_000, 10_000);
+    let hub = s.hub(true);
+    let (a, rxa) = hub.connect();
+    subscribe(&hub, a, "main");
+    hub.tick();
+    drain(&rxa);
+    let (b, rxb) = hub.connect();
+    let following = {
+        let hub = hub.clone();
+        let sub = json!({"type": "subscribe", "sub": "main", "session": log, "history": "tail"});
+        std::thread::spawn(move || {
+            hub.receive(b, &sub.to_string());
+            // until the recorder holds the archive's lock (it re-read the archive then)
+            let mut frames = Vec::new();
+            let deadline = Instant::now() + Duration::from_secs(120);
+            while !frames
+                .iter()
+                .any(|f: &Value| f["type"] == "recorder" && f["on"] == true)
+            {
+                assert!(Instant::now() < deadline, "the recorder never started");
+                hub.tick();
+                frames.extend(drain(&rxb));
+            }
+        })
+    };
+    let pongs = pongs_until(&hub, a, &rxa, || following.is_finished());
+    following.join().unwrap();
+    assert!(
+        pongs >= MANY_PONGS,
+        "a got {pongs} answers while the archive was re-read"
+    );
 }

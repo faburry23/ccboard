@@ -13,7 +13,7 @@
 
 use std::collections::BTreeSet;
 use std::fs::{File, OpenOptions};
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::{BufRead, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -117,6 +117,18 @@ impl Recorder {
         n
     }
 
+    /// The lock is not held, recording has not stopped, and it is time to try for it: the
+    /// hub then calls [`Recorder::take_over`] on a worker (review STO-6).
+    pub fn may_take_over(&self) -> bool {
+        !self.owner && self.stopped.is_none() && self.next_try.is_none_or(|t| Instant::now() >= t)
+    }
+
+    /// Take the archive's lock when free, and re-read what is archived (slow for a big
+    /// archive: never under the hub's lock). True when this recorder holds it.
+    pub fn take_over(&mut self, conn: Option<&Connection>) -> bool {
+        self.take_lock(conn)
+    }
+
     fn take_lock(&mut self, conn: Option<&Connection>) -> bool {
         if self.owner {
             return true;
@@ -149,7 +161,8 @@ impl Recorder {
         true
     }
 
-    /// Re-read what is already archived, so the meta and the index start right.
+    /// Re-read what is already archived, so the meta and the index start right: a chunk
+    /// of whole lines at a time, never the whole archive in memory (review STO-6).
     fn resume(&mut self, conn: Option<&Connection>) {
         self.adapter = ClaudeAdapter::new();
         self.watchers = Watchers::default();
@@ -160,8 +173,23 @@ impl Recorder {
         {
             tracing::warn!(session = %self.session_id, error = %e, "index: clearing the session before re-indexing failed");
         }
-        let bytes = std::fs::read(&self.archive).unwrap_or_default();
-        self.note(&bytes, conn);
+        let Ok(file) = File::open(&self.archive) else {
+            return;
+        };
+        let mut reader = std::io::BufReader::new(file);
+        let mut chunk = Vec::new();
+        loop {
+            let n = reader.read_until(b'\n', &mut chunk).unwrap_or(0);
+            if n == 0 || chunk.len() >= CHUNK {
+                if !chunk.is_empty() {
+                    self.note(&chunk, conn);
+                    chunk.clear();
+                }
+                if n == 0 {
+                    return;
+                }
+            }
+        }
     }
 
     fn note(&mut self, bytes: &[u8], conn: Option<&Connection>) {

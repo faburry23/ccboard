@@ -89,6 +89,10 @@ struct Entry {
     /// The replay state last sent: (paused, done).
     replay_sent: Option<(bool, bool)>,
     git_at: Option<Instant>,
+    /// A follower is being built for it on a worker (review PRO-6).
+    building: bool,
+    /// The recorder, out on a worker taking the archive's lock over, for this log.
+    recorder_job: Option<(PathBuf, Receiver<Recorder>)>,
     /// Git being read on a worker for this log, off the hub's lock (review PRO-6 = STA-2).
     git_job: Option<(PathBuf, Receiver<GitRead>)>,
     /// The system notifications of the session followed (session id, its notifier).
@@ -132,12 +136,16 @@ pub(super) struct Inner {
     live: Vec<crate::follow::LiveSession>,
     /// When they are looked at next.
     next_live: Option<Instant>,
+    /// Followers built on workers for a tick's switch, to install (review PRO-6).
+    built_tx: Sender<Built>,
+    built_rx: Receiver<Built>,
 }
 
 impl Hub {
     /// A hub with no clients yet.
     pub fn new(cfg: HubConfig) -> Arc<Self> {
         let (wake_tx, wake_rx) = channel();
+        let (built_tx, built_rx) = channel();
         // always open: settings, layouts, notes and bookmarks live there whether or not
         // sessions are recorded; `record` gates the archive and the index only (review B.2)
         let db = crate::store::db::open(&crate::store::db_path(&cfg.dirs.app))
@@ -156,6 +164,8 @@ impl Hub {
             next_clean: None,
             live: Vec::new(),
             next_live: None,
+            built_tx,
+            built_rx,
         };
         Arc::new(Self {
             inner: Mutex::new(inner),
@@ -215,6 +225,15 @@ impl Hub {
         let mut inner = self.lock();
         if let Some(c) = inner.clients.get_mut(&id) {
             c.last_seen = Instant::now();
+        }
+        // a new subscription's session is read to its end off the lock: the other clients
+        // and the ticks go on meanwhile (review PRO-6)
+        if let Some(build) = inner.prepare(id, &frame) {
+            let wake = inner.wake_tx.clone();
+            drop(inner);
+            let built = build.run(wake);
+            inner = self.lock();
+            inner.install(built);
         }
         inner.handle(id, frame);
     }
@@ -321,6 +340,11 @@ fn key_of(target: &Target) -> String {
     }
 }
 
+/// An archived session's id that names a file inside the archive folder.
+fn safe_id(session: &str) -> bool {
+    !session.is_empty() && !session.contains(['/', '\\']) && !session.contains("..")
+}
+
 /// Events in groups whose JSON stays under [`CHUNK_BYTES`].
 pub fn chunks(events: &[Event]) -> Vec<Vec<Event>> {
     let mut out: Vec<Vec<Event>> = vec![Vec::new()];
@@ -337,6 +361,74 @@ pub fn chunks(events: &[Event]) -> Vec<Vec<Event>> {
     out
 }
 
+/// A session to follow, read to its end off the hub's lock (review PRO-6).
+struct Build {
+    key: String,
+    session: crate::follow::Session,
+    dirs: Dirs,
+    pace: Option<f64>,
+    record: bool,
+}
+
+/// A follower caught up with its log, its watcher, and its recorder holding the archive.
+struct Built {
+    key: String,
+    follower: Follower,
+    recorder: Option<Recorder>,
+    watcher: Option<notify::RecommendedWatcher>,
+}
+
+impl Build {
+    /// Watch the folders, take the archive over and catch up with the log (slow for a big
+    /// log or archive: never under the hub's lock).
+    fn run(self, wake: Sender<()>) -> Built {
+        let Self {
+            key,
+            session,
+            dirs,
+            pace,
+            record,
+        } = self;
+        let log_dir = session.path.parent().map(PathBuf::from).unwrap_or_default();
+        let sessions_dir = dirs.claude.join("sessions");
+        let (watcher, all) = watch_into(
+            &[
+                log_dir.as_path(),
+                sessions_dir.as_path(),
+                dirs.app.as_path(),
+            ],
+            wake,
+        );
+        if !all {
+            // a folder that does not exist yet (Claude's sessions folder) is normal
+            tracing::debug!(dir = %log_dir.display(), watcher = watcher.is_some(), "not every folder is watched; the run loop still ticks every second");
+        }
+        let recorder = record.then(|| {
+            let archive = crate::store::archive_dir(&dirs.app);
+            let mut r = Recorder::new(&session.path, &session.session_id, &archive);
+            // its own connection: the hub's stays behind the lock
+            let conn = crate::store::db::open(&crate::store::db_path(&dirs.app)).ok();
+            r.take_over(conn.as_ref());
+            r
+        });
+        let mut follower = match pace {
+            Some(speed) => Follower::with_tailer(session, &dirs, Options::default(), |p, _| {
+                Tailer::paced(p, speed)
+            }),
+            None => Follower::new(session, &dirs, Options::default()),
+        };
+        while follower.replaying() {
+            follower.poll(); // catch up before anyone is greeted
+        }
+        Built {
+            key,
+            follower,
+            recorder,
+            watcher,
+        }
+    }
+}
+
 impl Inner {
     /// Recording on or off for every session followed now and later (the tray, and the
     /// board's settings since 3.6). Replays are never recorded.
@@ -346,9 +438,10 @@ impl Inner {
         for entry in self.entries.values_mut() {
             if !on {
                 entry.recorder = None;
+                entry.recorder_job = None;
                 continue;
             }
-            if entry.recorder.is_some() || entry.pace.is_some() {
+            if entry.recorder.is_some() || entry.recorder_job.is_some() || entry.pace.is_some() {
                 continue;
             }
             if let Some(f) = entry.follower.as_ref() {
@@ -626,12 +719,7 @@ impl Inner {
         any: Option<bool>,
         history: HistorySpec,
     ) {
-        let target = match (session, any, project) {
-            (Some(s), _, _) => Target::Explicit(s),
-            (None, Some(true), _) => Target::Any,
-            (None, _, Some(p)) => Target::Project(PathBuf::from(p)),
-            (None, _, None) => Target::Project(self.cfg.project.clone()),
-        };
+        let target = self.target(project, session, any);
         let key = key_of(&target);
         if !self.entries.contains_key(&key) {
             let entry = self.new_entry(target);
@@ -657,16 +745,17 @@ impl Inner {
     /// (0 = at once). Its own entry: another client's replay keeps its own pace.
     fn replay(&mut self, id: u64, sub: String, session: &str, speed: f64) {
         let path = crate::store::archive_dir(&self.cfg.dirs.app).join(format!("{session}.jsonl"));
-        let safe = !session.is_empty() && !session.contains(['/', '\\']) && !session.contains("..");
-        if !safe || !path.is_file() {
+        if !safe_id(session) || !path.is_file() {
             let e = error("no_archive", "no archived session with that id", Some(&sub));
             self.send(id, &e);
             return;
         }
         let key = format!("replay:{id}:{session}");
-        let mut entry = self.new_entry(Target::Explicit(path.to_string_lossy().into_owned()));
-        entry.pace = Some(speed.max(0.0));
-        self.entries.insert(key.clone(), entry);
+        // `prepare` made it fresh and read it (off the lock); this is the fallback
+        if !self.entries.contains_key(&key) {
+            let entry = self.replay_entry(&path, speed);
+            self.entries.insert(key.clone(), entry);
+        }
         let Some(client) = self.clients.get_mut(&id) else {
             return;
         };
@@ -675,9 +764,71 @@ impl Inner {
         {
             self.release(&old);
         }
-        self.locate(&key, Instant::now());
+        if self.entries.get(&key).is_some_and(|e| e.follower.is_none()) {
+            self.locate(&key, Instant::now());
+        }
         self.greet(id, &sub, &key, &HistorySpec::default());
         self.send_replay_state(&key);
+    }
+
+    fn replay_entry(&self, path: &Path, speed: f64) -> Entry {
+        let mut entry = self.new_entry(Target::Explicit(path.to_string_lossy().into_owned()));
+        entry.pace = Some(speed.max(0.0));
+        entry
+    }
+
+    /// What a subscription names: a session, any, a project, or the hub's project.
+    fn target(
+        &self,
+        project: Option<String>,
+        session: Option<String>,
+        any: Option<bool>,
+    ) -> Target {
+        match (session, any, project) {
+            (Some(s), _, _) => Target::Explicit(s),
+            (None, Some(true), _) => Target::Any,
+            (None, _, Some(p)) => Target::Project(PathBuf::from(p)),
+            (None, _, None) => Target::Project(self.cfg.project.clone()),
+        }
+    }
+
+    /// Before a `subscribe` or `replay` is handled: the entry it needs, and, when that
+    /// entry has no follower yet, the session to read for it, off the lock.
+    fn prepare(&mut self, id: u64, frame: &ClientFrame) -> Option<Build> {
+        let key = match frame {
+            ClientFrame::Subscribe {
+                project,
+                session,
+                any,
+                ..
+            } => {
+                let target = self.target(project.clone(), session.clone(), *any);
+                let key = key_of(&target);
+                if !self.entries.contains_key(&key) {
+                    let entry = self.new_entry(target);
+                    self.entries.insert(key.clone(), entry);
+                }
+                key
+            }
+            ClientFrame::Replay { session, speed, .. } => {
+                let path =
+                    crate::store::archive_dir(&self.cfg.dirs.app).join(format!("{session}.jsonl"));
+                if !safe_id(session) || !path.is_file() {
+                    return None; // `replay` answers with the error
+                }
+                // a replay starts over each time it is asked for
+                let key = format!("replay:{id}:{session}");
+                let entry = self.replay_entry(&path, *speed);
+                self.entries.insert(key.clone(), entry);
+                key
+            }
+            _ => return None,
+        };
+        let entry = self.entries.get(&key)?;
+        if entry.follower.is_some() || entry.building {
+            return None;
+        }
+        self.find(&key, Instant::now())
     }
 
     /// The project folder of a client's subscription (the session's working folder).
@@ -706,6 +857,8 @@ impl Inner {
             git_due: true,
             git_at: None,
             git_job: None,
+            building: false,
+            recorder_job: None,
             pace: None,
             replay_sent: None,
             notifier: Default::default(),
@@ -713,67 +866,87 @@ impl Inner {
         }
     }
 
-    /// Look for the entry's session; start a new follower when it changed. True on a switch.
+    /// Look for the entry's session and, when it changed, read the new one to its end and
+    /// follow it, all under the lock. True on a switch. Only a fallback: subscriptions and
+    /// ticks read a new session off the lock (`prepare`, `spawn_build`).
     fn locate(&mut self, key: &str, now: Instant) -> bool {
-        let (cfg_dirs, record, wake) =
-            (self.cfg.dirs.clone(), self.cfg.record, self.wake_tx.clone());
-        let Some(entry) = self.entries.get_mut(key) else {
+        let Some(build) = self.find(key, now) else {
             return false;
         };
+        let had = self.entries.get(key).is_some_and(|e| e.follower.is_some());
+        let built = build.run(self.wake_tx.clone());
+        self.install(built) && had
+    }
+
+    /// Ask the entry's locator for its session: what to build when it is a new one. The
+    /// entry counts as building until [`Inner::install`].
+    fn find(&mut self, key: &str, now: Instant) -> Option<Build> {
+        let (dirs, record) = (self.cfg.dirs.clone(), self.cfg.record);
+        let entry = self.entries.get_mut(key)?;
         entry.next_locate = Some(now + LOCATE_EVERY);
-        let Some(session) = entry.locator.poll() else {
-            return false;
-        };
+        if entry.building {
+            return None;
+        }
+        let session = entry.locator.poll()?;
         if entry
             .follower
             .as_ref()
             .is_some_and(|f| f.session().path == session.path)
         {
+            return None;
+        }
+        entry.building = true;
+        Some(Build {
+            key: key.to_string(),
+            session,
+            dirs,
+            pace: entry.pace,
+            record: record && entry.pace.is_none(),
+        })
+    }
+
+    /// A tick found a new session: read it on a worker, installed on a later tick.
+    fn spawn_build(&self, build: Build) {
+        let (tx, wake) = (self.built_tx.clone(), self.wake_tx.clone());
+        let spawned = std::thread::Builder::new()
+            .name("ccboard-follow".into())
+            .spawn(move || {
+                let _ = tx.send(build.run(wake.clone()));
+                let _ = wake.send(());
+            });
+        if let Err(e) = spawned {
+            tracing::warn!(error = %e, "cannot start a worker to read a session");
+        }
+    }
+
+    /// Follow what a worker read. False when the entry is gone or already follows it.
+    fn install(&mut self, built: Built) -> bool {
+        let Some(entry) = self.entries.get_mut(&built.key) else {
+            return false;
+        };
+        entry.building = false;
+        let path = &built.follower.session().path;
+        if entry
+            .follower
+            .as_ref()
+            .is_some_and(|f| f.session().path == *path)
+        {
             return false;
         }
-        let had = entry.follower.is_some();
-        let log_dir = session.path.parent().map(PathBuf::from).unwrap_or_default();
-        let sessions_dir = cfg_dirs.claude.join("sessions");
-        let (watcher, all) = watch_into(
-            &[
-                log_dir.as_path(),
-                sessions_dir.as_path(),
-                cfg_dirs.app.as_path(),
-            ],
-            wake,
-        );
-        if !all {
-            // a folder that does not exist yet (Claude's sessions folder) is normal
-            tracing::debug!(dir = %log_dir.display(), watcher = watcher.is_some(), "not every folder is watched; the run loop still ticks every second");
-        }
         tracing::info!(
-            session = %session.session_id,
+            session = %built.follower.session().session_id,
             switched = entry.follower.is_some(),
             "following a session"
         );
-        entry._watcher = watcher;
-        let pace = entry.pace;
-        entry.recorder = (record && pace.is_none()).then(|| {
-            Recorder::new(
-                &session.path,
-                &session.session_id,
-                &crate::store::archive_dir(&cfg_dirs.app),
-            )
-        });
-        let mut follower = match pace {
-            Some(speed) => Follower::with_tailer(session, &cfg_dirs, Options::default(), |p, _| {
-                Tailer::paced(p, speed)
-            }),
-            None => Follower::new(session, &cfg_dirs, Options::default()),
-        };
-        while follower.replaying() {
-            follower.poll(); // catch up before anyone is greeted
-        }
-        entry.follower = Some(follower);
+        entry._watcher = built.watcher;
+        // recording may have been turned off while the worker read
+        entry.recorder = built.recorder.filter(|_| self.cfg.record);
+        entry.recorder_job = None;
+        entry.follower = Some(built.follower);
         entry.git_job = None;
         entry.last_status = None;
         entry.skipped_sent = 0;
-        had
+        true
     }
 
     /// Everything a new subscription needs, in order: the session, its history in
@@ -863,6 +1036,13 @@ impl Inner {
         for key in idle {
             self.entries.remove(&key);
         }
+        let built: Vec<Built> = self.built_rx.try_iter().collect();
+        for b in built {
+            let key = b.key.clone();
+            if self.install(b) {
+                self.switched(&key);
+            }
+        }
         let keys: Vec<String> = self.entries.keys().cloned().collect();
         for key in keys {
             self.tick_entry(&key, now);
@@ -939,13 +1119,11 @@ impl Inner {
             .entries
             .get(key)
             .is_some_and(|e| e.next_locate.is_none_or(|t| now >= t));
-        let had = self.entries.get(key).is_some_and(|e| e.follower.is_some());
-        if due && self.locate(key, now)
-            || (!had && self.entries.get(key).is_some_and(|e| e.follower.is_some()))
-        {
-            self.switched(key);
-            return;
+        // a new session is read on a worker; this one is followed until it is ready
+        if due && let Some(build) = self.find(key, now) {
+            self.spawn_build(build);
         }
+        self.recorder_takeover(key);
         let db = self.db.take();
         let entry = self.entries.get_mut(key).expect("key from the map");
         let Some(f) = entry.follower.as_mut() else {
@@ -953,7 +1131,7 @@ impl Inner {
             return;
         };
         let batch = f.poll();
-        if let Some(r) = entry.recorder.as_mut() {
+        if let Some(r) = entry.recorder.as_mut().filter(|r| r.owner) {
             r.poll(db.as_ref());
         }
         self.db = db;
@@ -986,6 +1164,52 @@ impl Inner {
         self.refresh_git(key, now);
         self.send_status(key, now);
         self.send_extras(key);
+    }
+
+    /// A recorder without the archive's lock tries for it on a worker: taking it re-reads
+    /// and re-indexes the whole archive (review STO-6). Back on a later tick.
+    fn recorder_takeover(&mut self, key: &str) {
+        let (app, record) = (self.cfg.dirs.app.clone(), self.cfg.record);
+        let wake = self.wake_tx.clone();
+        let Some(entry) = self.entries.get_mut(key) else {
+            return;
+        };
+        let Some(path) = entry.follower.as_ref().map(|f| f.session().path.clone()) else {
+            return;
+        };
+        if let Some((for_path, job)) = &entry.recorder_job {
+            match job.try_recv() {
+                Err(std::sync::mpsc::TryRecvError::Empty) => return,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => entry.recorder_job = None,
+                Ok(r) => {
+                    let current = *for_path == path;
+                    entry.recorder_job = None;
+                    if current && record && entry.recorder.is_none() {
+                        entry.recorder = Some(r);
+                    }
+                }
+            }
+            return;
+        }
+        if !entry.recorder.as_ref().is_some_and(Recorder::may_take_over) {
+            return;
+        }
+        let Some(mut r) = entry.recorder.take() else {
+            return;
+        };
+        let (tx, rx) = sync_channel(1);
+        entry.recorder_job = Some((path, rx));
+        let spawned = std::thread::Builder::new()
+            .name("ccboard-record".into())
+            .spawn(move || {
+                let conn = crate::store::db::open(&crate::store::db_path(&app)).ok();
+                r.take_over(conn.as_ref());
+                let _ = tx.send(r);
+                let _ = wake.send(());
+            });
+        if let Err(e) = spawned {
+            tracing::warn!(error = %e, "cannot start a worker to take the archive over");
+        }
     }
 
     /// A replay's state to its subscribers, when it changed (never for a live entry).
