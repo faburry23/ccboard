@@ -207,6 +207,35 @@ fn payload(env: &Env, id: &str, source: &str) -> String {
 }
 
 #[test]
+fn the_hook_writes_no_pointer_outside_its_folder() {
+    // review SYS-16: the pointer file was named by the session id as given; "../x"
+    // wrote outside <app dir>/sessions
+    let env = Env::new();
+    for id in ["../escaped", "a/b", "..\\c"] {
+        let out = env
+            .cmd()
+            .arg("hook")
+            .write_stdin(payload(&env, id, "startup"))
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0));
+    }
+    assert!(
+        !env.app().join("escaped.json").exists(),
+        "written outside sessions/"
+    );
+    assert!(!env.app().join("sessions/a").exists());
+    let names: Vec<String> = std::fs::read_dir(env.app().join("sessions"))
+        .map(|d| {
+            d.flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    assert!(names.is_empty(), "no pointer for a bad id: {names:?}");
+}
+
+#[test]
 fn the_hook_is_silent_fast_and_always_exits_zero() {
     let env = Env::new();
     let inputs = [

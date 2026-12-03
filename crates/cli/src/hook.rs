@@ -72,6 +72,11 @@ pub fn record(dirs: &Dirs, payload: &Value) -> bool {
     let id = s("session_id")
         .map(str::to_string)
         .unwrap_or_else(|| stem(Path::new(transcript)));
+    // the id names the pointer file: never a path out of the sessions folder (review
+    // SYS-16)
+    if id.is_empty() || id.contains(['/', '\\']) || id.contains("..") {
+        return false;
+    }
     let pointer = json!({"transcript_path": transcript, "session_id": id, "cwd": cwd, "source": s("source"), "time": now_secs()});
     let dir = dirs.app.join("sessions");
     std::fs::create_dir_all(&dir).is_ok()
