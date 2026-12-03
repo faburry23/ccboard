@@ -2389,3 +2389,30 @@ fn a_subscription_from_a_client_already_gone_leaves_nothing_open() {
     hub.tick_at(Instant::now() + IDLE_CLOSE + Duration::from_secs(1));
     assert_eq!(hub.followers(), 0);
 }
+
+#[test]
+fn without_a_database_unknown_and_repeated_hello_frames_are_still_ignored() {
+    // review PRO-16: they fell through to the store's requests, answered `no_store`
+    let s = setup();
+    let not_a_folder = s._tmp.join("app-file");
+    std::fs::write(&not_a_folder, "").unwrap();
+    let hub = Hub::new(HubConfig {
+        dirs: Dirs {
+            claude: s.dirs.claude.clone(),
+            app: not_a_folder,
+        },
+        project: s.project.clone(),
+        record: false,
+        shell: Arc::new(NoopShell),
+    });
+    let (id, rx) = hub.connect();
+    drain(&rx);
+    hub.receive(id, r#"{"type": "settings_get"}"#);
+    assert_eq!(drain(&rx)[0]["code"], "no_store", "there is no database");
+    hub.receive(
+        id,
+        r#"{"type": "hello", "v": 1, "token": "t", "client": "x"}"#,
+    );
+    hub.receive(id, r#"{"type": "from_the_future", "x": 1}"#);
+    assert_eq!(drain(&rx), Vec::<Value>::new());
+}

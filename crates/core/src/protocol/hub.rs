@@ -733,6 +733,9 @@ impl Inner {
                 let frame = self.pane_query(pane, req, &sql, &params, limit);
                 self.send(id, &frame);
             }
+            // `hello` is the socket's own (checked before the hub sees the client), and
+            // unknown types are ignored, with or without a database (review PRO-16)
+            ClientFrame::Hello { .. } | ClientFrame::Unknown => {}
             other => self.request(id, other),
         }
     }
