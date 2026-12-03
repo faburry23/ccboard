@@ -386,6 +386,10 @@ pub enum FindingLevel {
     Info,
 }
 
+/// The text of the follower's finding when a risky call's permission prompt opens: a
+/// reminder of a finding already made, never a new one (review STA-15).
+pub const AWAITING_APPROVAL: &str = "awaiting your approval";
+
 /// Something a watcher noticed. Made by the follower, never by the adapter.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

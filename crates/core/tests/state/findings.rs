@@ -49,3 +49,50 @@ fn findings_are_capped_and_keyed_by_their_number() {
     assert!(matches!(ops[0], Op::Remove { key, dropped: Some(2) } if key == "1"));
     assert!(matches!(ops[1], Op::Upsert { key, .. } if key == "5001"));
 }
+
+#[test]
+fn awaiting_approval_is_not_a_second_finding() {
+    // review STA-15: the follower's "awaiting your approval" for a risky call counted as
+    // a second danger in errors and findings, and a second flag on the turn
+    use ccboard_core::model::{Event, EventBody, Finding, FindingKind, FindingLevel, UserPrompt};
+    use ccboard_core::state::State;
+    let at = |seq: u64, body: EventBody| Event {
+        turn: 1,
+        seq,
+        ts: None,
+        sidechain: false,
+        uuid: None,
+        body,
+    };
+    let danger = |text: &str| {
+        EventBody::Finding(Finding {
+            kind: FindingKind::Danger,
+            level: FindingLevel::Danger,
+            text: text.into(),
+            detail: "rm-recursive · $ rm -rf ~".into(),
+            call_id: Some("c1".into()),
+        })
+    };
+    let mut state = State::default();
+    state.apply(&at(
+        1,
+        EventBody::UserPrompt(UserPrompt {
+            text: "clean".into(),
+            ..Default::default()
+        }),
+    ));
+    state.apply(&at(
+        2,
+        danger("recursive delete outside the project or of everything"),
+    ));
+    state.apply(&at(2, danger("awaiting your approval")));
+    let errors: Vec<&str> = state.errors.all().map(|e| e.kind.as_str()).collect();
+    assert_eq!(
+        (
+            errors,
+            state.findings.all().count(),
+            state.turns.get(1).unwrap().flags
+        ),
+        (vec!["danger"], 1, 1)
+    );
+}

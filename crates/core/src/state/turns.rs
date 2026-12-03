@@ -270,6 +270,7 @@ impl Slice for Turns {
                 return self.reprice();
             }
             EventBody::ToolResult(r) => self.result(event, r),
+            EventBody::Finding(f) if f.text == crate::model::AWAITING_APPROVAL => None,
             EventBody::Finding(_) => {
                 let turn = Some(event.turn)
                     .filter(|t| self.turns.contains_key(t))

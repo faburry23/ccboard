@@ -56,6 +56,10 @@ impl Slice for Findings {
         let EventBody::Finding(f) = &event.body else {
             return Vec::new();
         };
+        // the prompt's reminder of a finding already listed (review STA-15)
+        if f.text == crate::model::AWAITING_APPROVAL {
+            return Vec::new();
+        }
         let entry = FindingEntry {
             id: self.next,
             turn: event.turn,

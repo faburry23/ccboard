@@ -224,6 +224,8 @@ impl Slice for Errors {
             EventBody::Notice(n) if n.kind == "interrupt" || n.kind == "interrupted" => {
                 self.add(event, "interrupted", n.text.clone(), String::new(), None)
             }
+            // the prompt's reminder of a finding already listed (review STA-15)
+            EventBody::Finding(f) if f.text == crate::model::AWAITING_APPROVAL => Vec::new(),
             EventBody::Finding(f) => {
                 let kind = match (f.kind, f.level) {
                     (FindingKind::Danger, FindingLevel::Caution) => "caution",

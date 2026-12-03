@@ -306,7 +306,7 @@ impl Follower {
             return None;
         }
         let finding = crate::model::Finding {
-            text: "awaiting your approval".into(),
+            text: crate::model::AWAITING_APPROVAL.into(),
             detail: risky.text.clone(),
             ..risky.clone()
         };

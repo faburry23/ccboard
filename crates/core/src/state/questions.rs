@@ -86,7 +86,7 @@ impl Slice for Questions {
             }
             EventBody::Finding(f) if f.kind == FindingKind::Danger && f.call_id.is_some() => {
                 let id = f.call_id.clone().unwrap_or_default();
-                if self.risks.contains_key(&id) && f.text != "awaiting your approval" {
+                if self.risks.contains_key(&id) && f.text != crate::model::AWAITING_APPROVAL {
                     return Vec::new();
                 }
                 if self.risks.insert(id.clone(), f.clone()).is_none() {

@@ -322,7 +322,7 @@ impl Notifier {
                         out.push(notice(Kind::Task, title, "tasks pane", e.turn));
                     }
                 }
-                EventBody::Finding(f) if f.text != "awaiting your approval" => {
+                EventBody::Finding(f) if f.text != crate::model::AWAITING_APPROVAL => {
                     let call = f.call_id.clone().unwrap_or_default();
                     match (f.kind, f.level) {
                         (FindingKind::Danger, FindingLevel::Danger) => {
