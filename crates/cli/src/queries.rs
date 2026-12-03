@@ -3,8 +3,10 @@
 
 use std::path::PathBuf;
 
-use ccboard_core::export::redact::{Identity, Report, redact};
-use ccboard_core::export::{FORMATS, Options, Transcript, best_copy, default_name, render};
+use ccboard_core::export::redact::{Identity, Report};
+use ccboard_core::export::{
+    FORMATS, Options, Transcript, best_copy, default_name, render, render_redacted,
+};
 use ccboard_core::follow::Locator;
 use ccboard_core::paths::{Dirs, now_secs};
 use ccboard_core::store::archive::{archived, clean_archive};
@@ -354,11 +356,14 @@ pub fn export(a: &ExportArgs) -> anyhow::Result<u8> {
         thinking: a.include_thinking,
         turn: None,
     };
-    let mut text = render(&t, &a.format, &options).unwrap_or_default();
     let mut report = Report::default();
-    if a.redact {
-        text = redact(&text, &Identity::of_this_machine(), &mut report);
+    let text = if a.redact {
+        let who = Identity::of_this_machine();
+        render_redacted(&t, &a.format, &options, &who, &mut report)
+    } else {
+        render(&t, &a.format, &options)
     }
+    .unwrap_or_default();
     let out = a
         .output
         .clone()

@@ -9,7 +9,7 @@ mod common;
 use std::path::PathBuf;
 
 use ccboard_core::export::redact::{Identity, Report, redact};
-use ccboard_core::export::{FORMATS, Options, Transcript, render};
+use ccboard_core::export::{FORMATS, Options, Transcript, render, render_redacted};
 use common::fixtures;
 
 const FIXTURES: [&str; 5] = ["mixed", "tasks", "todowrite", "claims", "usermod"];
@@ -277,4 +277,56 @@ fn one_turn_only() {
         export_name("11111111-2222", "review", Some(3)),
         "11111111-turn-3.review.md"
     );
+}
+
+/// An export as the board, the HTTP API and `ccboard export --redact` make it.
+fn exported(t: &Transcript, format: &str, who: &Identity) -> String {
+    let mut report = Report::default();
+    let out = render_redacted(t, format, &Options::default(), who, &mut report).unwrap();
+    assert!(
+        !report.summary().contains("hunter22"),
+        "the report never repeats a secret"
+    );
+    out
+}
+
+#[test]
+fn a_planted_env_secret_is_redacted_in_every_format() {
+    // review STO-4: the assignment rule needs the name at a line's start, which the
+    // rendered formats rarely keep (`+` in a diff, `> ` in a quote, a tag in HTML, `\n`
+    // escaped in JSON); a short password is no random-looking token either
+    let dir = common::TempDir::new();
+    let mut log = std::fs::read_to_string(fixtures().join("mixed.jsonl")).unwrap();
+    let line = |v: serde_json::Value| format!("{v}\n");
+    log += &line(
+        serde_json::json!({"type": "user", "timestamp": "2026-11-24T10:01:00.000Z",
+        "message": {"role": "user", "content": "API_KEY=k3yvalue9\nput that in the env too"}}),
+    );
+    log += &line(
+        serde_json::json!({"type": "assistant", "timestamp": "2026-11-24T10:01:01.000Z",
+        "message": {"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "toolu_env",
+            "name": "Edit", "input": {"file_path": "/Users/dev/demo/.env",
+            "old_string": "SMTP_HOST=mail.example.org",
+            "new_string": "SMTP_HOST=mail.example.org\nSMTP_PASSWORD=hunter22"}}]}}),
+    );
+    log += &line(
+        serde_json::json!({"type": "user", "timestamp": "2026-11-24T10:01:02.000Z",
+        "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_env",
+            "content": "The file /Users/dev/demo/.env has been updated."}]},
+        "toolUseResult": {"filePath": "/Users/dev/demo/.env",
+            "oldString": "SMTP_HOST=mail.example.org",
+            "newString": "SMTP_HOST=mail.example.org\nSMTP_PASSWORD=hunter22"}}),
+    );
+    let path = dir.join("mixed.jsonl");
+    std::fs::write(&path, log).unwrap();
+    let t = Transcript::load(&path).unwrap();
+    let who = Identity::default();
+    for format in FORMATS {
+        let plain = render(&t, format, &Options::default()).unwrap();
+        assert!(plain.contains("hunter22"), "{format}: the edit is exported");
+        let out = exported(&t, format, &who);
+        for secret in ["hunter22", "k3yvalue9"] {
+            assert!(!out.contains(secret), "{format} keeps {secret}");
+        }
+    }
 }

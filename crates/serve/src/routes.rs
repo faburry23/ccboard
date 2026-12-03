@@ -11,8 +11,8 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use ccboard_core::export::redact::{Identity, Report, redact};
-use ccboard_core::export::{Options, Transcript, render};
+use ccboard_core::export::redact::{Identity, Report};
+use ccboard_core::export::{Options, Transcript, render, render_redacted};
 use ccboard_core::paths::Dirs;
 use ccboard_core::protocol::frames::{ClientFrame, parse_client};
 use ccboard_core::protocol::hub::Hub;
@@ -235,13 +235,13 @@ fn export_body(
         turn: q.get("turn").and_then(|v| v.parse().ok()),
         ..Options::default()
     };
-    let Some(mut text) = render(&t, format, &options) else {
-        return Err((StatusCode::BAD_REQUEST, "ccboard: unknown format\n"));
+    let text = if q.get("redact").is_none_or(|v| v != "0" && v != "false") {
+        let who = Identity::of_this_machine();
+        render_redacted(&t, format, &options, &who, &mut Report::default())
+    } else {
+        render(&t, format, &options)
     };
-    if q.get("redact").is_none_or(|v| v != "0" && v != "false") {
-        text = redact(&text, &Identity::of_this_machine(), &mut Report::default());
-    }
-    Ok(text)
+    text.ok_or((StatusCode::BAD_REQUEST, "ccboard: unknown format\n"))
 }
 
 async fn ws(State(s): State<AppState>, headers: HeaderMap, upgrade: WebSocketUpgrade) -> Response {

@@ -64,6 +64,50 @@ pub fn render(t: &Transcript, format: &str, o: &Options) -> Option<String> {
     })
 }
 
+/// An export with secrets redacted, as everything that leaves the machine is made: the
+/// transcript's strings (prompts, commands, inputs, outputs, notes) first, so a secret
+/// is caught where its rule can see it, then the rendered text, which also anonymizes
+/// (review STO-4: a rendered diff, quote, HTML tag or JSON string hid
+/// `NAME=value` from the line-start rule).
+pub fn render_redacted(
+    t: &Transcript,
+    format: &str,
+    o: &Options,
+    who: &redact::Identity,
+    report: &mut redact::Report,
+) -> Option<String> {
+    let clean = secrets_out(t, report);
+    let text = render(&clean, format, o)?;
+    Some(redact::redact(&text, who, report))
+}
+
+/// The transcript with every event's strings, the notes and the bookmark labels
+/// redacted.
+fn secrets_out(t: &Transcript, report: &mut redact::Report) -> Transcript {
+    let events = t
+        .events
+        .iter()
+        .map(|e| {
+            let Ok(mut v) = serde_json::to_value(e) else {
+                return e.clone();
+            };
+            redact::redact_value(&mut v, report);
+            serde_json::from_value(v).unwrap_or_else(|_| e.clone())
+        })
+        .collect();
+    let mut clean = Transcript::build(&t.path, t.meta.clone(), events);
+    clean.notes = redact::redact_secrets(&t.notes, report);
+    clean.marks = t
+        .marks
+        .iter()
+        .map(|m| crate::store::notes::Mark {
+            label: redact::redact_secrets(&m.label, report),
+            ..m.clone()
+        })
+        .collect();
+    clean
+}
+
 /// The copy of a session to export: the archive, unless the original has more (the
 /// archive is a prefix of it).
 pub fn best_copy(archive: &Path, original: Option<&Path>) -> Option<PathBuf> {

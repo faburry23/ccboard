@@ -299,11 +299,15 @@ impl Report {
             String::new(),
             "line   rule                 starts with".to_string(),
         ]);
-        out.extend(
-            self.hits
-                .iter()
-                .map(|(rule, line, preview)| format!("{line:<6} {rule:<20} {preview}")),
-        );
+        // line 0: replaced in the log's text before rendering (review STO-4)
+        out.extend(self.hits.iter().map(|(rule, line, preview)| {
+            let line = if *line == 0 {
+                "log".to_string()
+            } else {
+                line.to_string()
+            };
+            format!("{line:<6} {rule:<20} {preview}")
+        }));
         out.join("\n") + "\n"
     }
 }
@@ -374,6 +378,34 @@ fn replace_checked(
 /// `[REDACTED:token?]`, and the home path, user, host and e-mail addresses anonymized.
 /// It cannot promise to catch everything: review the export and the report.
 pub fn redact(text: &str, who: &Identity, report: &mut Report) -> String {
+    anonymize(redact_secrets(text, report), who)
+}
+
+/// Every string in a JSON value with its secrets replaced, as [`redact_secrets`] does;
+/// keys stay. Each replacement is reported with line 0: found in the log, before
+/// rendering (review STO-4).
+pub fn redact_value(value: &mut serde_json::Value, report: &mut Report) {
+    use serde_json::Value;
+    match value {
+        Value::String(s) => {
+            let mut found = Report::default();
+            let clean = redact_secrets(s, &mut found);
+            if !found.hits.is_empty() {
+                report
+                    .hits
+                    .extend(found.hits.into_iter().map(|(rule, _, p)| (rule, 0, p)));
+                *s = clean;
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(|v| redact_value(v, report)),
+        Value::Object(map) => map.values_mut().for_each(|v| redact_value(v, report)),
+        _ => {}
+    }
+}
+
+/// Secrets replaced by `[REDACTED:<rule>]` and random-looking tokens by
+/// `[REDACTED:token?]`; nothing anonymized.
+pub fn redact_secrets(text: &str, report: &mut Report) -> String {
     let mut text = text.to_string();
     for (name, pattern, group) in SECRET_RULES.iter() {
         if !may_match(name, &text) {
@@ -409,7 +441,7 @@ pub fn redact(text: &str, who: &Identity, report: &mut Report) -> String {
         last = b;
     }
     out.push_str(&source[last..]);
-    anonymize(out, who)
+    out
 }
 
 fn anonymize(mut text: String, who: &Identity) -> String {

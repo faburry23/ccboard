@@ -3,8 +3,8 @@
 
 use super::frames::{ClientFrame, MarkWire, ServerFrame};
 use super::hub::{Inner, error, safe_id, value};
-use crate::export::redact::{Identity, Report, redact};
-use crate::export::{Options, Transcript, export_name, render};
+use crate::export::redact::{Identity, Report};
+use crate::export::{Options, Transcript, export_name, render, render_redacted};
 use crate::paths::now_secs;
 use crate::store::search::{SearchOptions, days, history, search, sessions, stats};
 use crate::store::{archive_dir, layouts, notes, settings};
@@ -268,16 +268,15 @@ impl Inner {
             turn,
             ..Options::default()
         };
-        let Some(mut content) = render(&t, format, &options) else {
+        let content = if redacted {
+            let who = Identity::of_this_machine();
+            render_redacted(&t, format, &options, &who, &mut Report::default())
+        } else {
+            render(&t, format, &options)
+        };
+        let Some(content) = content else {
             return error("bad_format", &format!("unknown format {format:?}"), None);
         };
-        if redacted {
-            content = redact(
-                &content,
-                &Identity::of_this_machine(),
-                &mut Report::default(),
-            );
-        }
         ServerFrame::Export {
             session: session.into(),
             format: format.into(),
