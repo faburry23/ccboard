@@ -585,3 +585,41 @@ fn the_newest_live_file_wins_by_updated_at_too() {
         assert_eq!(st.state, LiveState::Working, "newest in {newer}");
     }
 }
+
+#[test]
+fn catching_up_leaves_the_follower_as_polling_does() {
+    // 9.7: the hub catches up with a new session through catch_up(), which keeps no
+    // batch; the follower must end exactly where a loop of poll() ends it
+    use ccboard_core::state::SLICES;
+    for fixture in ["mixed.jsonl", "tasks.jsonl", "loops.jsonl", "agents.jsonl"] {
+        let s = setup();
+        let session = s.session(fixture);
+        let small = |path: &Path, offset| Tailer::with_chunk(path, offset, 512);
+        let mut polled = Follower::with_tailer(session.clone(), &s.dirs, Options::default(), small);
+        while polled.replaying() {
+            polled.poll();
+        }
+        let mut caught = Follower::with_tailer(session, &s.dirs, Options::default(), small);
+        caught.catch_up();
+        assert!(!caught.replaying());
+        let kept = |f: &Follower| f.history().cloned().collect::<Vec<_>>();
+        assert_eq!(kept(&caught), kept(&polled), "{fixture}: the ring");
+        assert_eq!(
+            (caught.dropped(), caught.kept_bytes()),
+            (polled.dropped(), polled.kept_bytes())
+        );
+        for slice in SLICES {
+            assert_eq!(
+                caught.state().snapshot(slice),
+                polled.state().snapshot(slice),
+                "{fixture}: the {slice} slice"
+            );
+        }
+        assert_eq!(
+            caught.adapter().pending_ids(),
+            polled.adapter().pending_ids(),
+            "{fixture}"
+        );
+        assert_eq!(caught.turn_start(2), polled.turn_start(2), "{fixture}");
+    }
+}

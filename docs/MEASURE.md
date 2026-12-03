@@ -167,3 +167,24 @@ So, three causes, in order of size:
    for the same live peak). "580 MB drained" above was never live data.
 3. **The `calls` slice keeps whole lines.** Head and tail lines are counted (3 + 5) but
    not bounded in length: 5,000 calls × an 11 KB line is 57 MB kept and 57 MB sent.
+
+After the fixes of 2026-12-03 (the `calls` slice cuts each kept line at 1,000 characters;
+the catch-up streams the log one chunk at a time and keeps no batch; the greeting
+serializes each frame as it is made), the same measurement:
+
+| Stage | Live heap | Peak live since the last stage | RSS |
+|---|---|---|---|
+| caught up, the follower alone | 57 MB | | |
+| hub: subscribed and greeted, frames queued | 95 MB | **112 MB** (was 346) | |
+| hub: drained | 58 MB | | |
+
+What the follower owns fell from 106 to 57 MB (`calls` 57 → 6.8 MB) and the greeting's
+frames from 76 to 26 MB. `make bench` (`a_first_subscription_to_a_220_mb_log_stays_small`,
+release): greeted in 1.93 s; RSS 8 MB before, **330 MB peak** (was 716), 183 MB queued,
+238 MB drained: **+322 MB, still over the 150 MB budget**. The live heap peaks at 112 MB;
+the other 220 MB of RSS is the allocator's: freed memory it keeps, and the fragmentation
+of about 30,000 lines parsed into JSON values and freed between long-lived allocations.
+What is left to try needs the owner: another allocator (mimalloc returns freed memory to
+the system and fragments less; a new dependency, PLAN section 4), or asking macOS's
+malloc to give its free pages back after a catch-up (`malloc_zone_pressure_relief`, an
+FFI call), or lowering the ring's 24 MB. The test stays failing until one is chosen.

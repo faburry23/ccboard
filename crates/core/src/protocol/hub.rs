@@ -20,6 +20,7 @@ use super::frames::{
 };
 use super::notify::{Notice, Notifier};
 use crate::adapter::Adapter;
+use crate::follow::follower::json_size;
 use crate::follow::locator::recent_projects;
 use crate::follow::tailer::Tailer;
 use crate::follow::watch::watch_into;
@@ -429,7 +430,7 @@ pub fn chunks(events: &[Event]) -> Vec<Vec<Event>> {
     let mut out: Vec<Vec<Event>> = vec![Vec::new()];
     let mut size = 0;
     for e in events {
-        let n = serde_json::to_string(e).map_or(0, |s| s.len());
+        let n = json_size(e);
         if size + n > CHUNK_BYTES && !out.last().is_some_and(Vec::is_empty) {
             out.push(Vec::new());
             size = 0;
@@ -496,9 +497,7 @@ impl Build {
             }),
             None => Follower::new(session, &dirs, Options::default()),
         };
-        while follower.replaying() {
-            follower.poll(); // catch up before anyone is greeted
-        }
+        follower.catch_up(); // before anyone is greeted, keeping no batch (9.7)
         Built {
             key,
             follower,
@@ -537,6 +536,12 @@ impl Inner {
         let Ok(text) = serde_json::to_string(frame) else {
             return;
         };
+        self.send_text(id, text);
+    }
+
+    /// A frame already serialized (the greeting makes its frames one at a time and keeps
+    /// only their text, 9.7).
+    fn send_text(&mut self, id: u64, text: String) {
         let full = match self.clients.get(&id) {
             Some(c) => matches!(
                 c.tx.try_send(text),
@@ -1058,11 +1063,23 @@ impl Inner {
             self.send(id, &frame);
             return;
         };
-        let mut frames = greeting(f, sub, history, false);
-        frames.extend(extras(entry, sub));
-        let status = entry.last_status.clone().map(|s| with_sub(s, sub));
-        for frame in frames.iter().chain(status.iter()) {
-            self.send(id, frame);
+        // each frame is serialized as it is made, so the page's events live only until
+        // their chunk's text exists (9.7: the whole page and every frame were held at once)
+        let mut texts: Vec<String> = Vec::new();
+        let mut push = |frame: ServerFrame| {
+            if let Ok(text) = serde_json::to_string(&frame) {
+                texts.push(text);
+            }
+        };
+        greeting(f, sub, history, false, &mut push);
+        for frame in extras(entry, sub) {
+            push(frame);
+        }
+        if let Some(status) = entry.last_status.clone() {
+            push(with_sub(status, sub));
+        }
+        for text in texts {
+            self.send_text(id, text);
         }
     }
 
@@ -1421,12 +1438,20 @@ impl Inner {
             return;
         };
         let subs = self.subscribers(key);
-        let frames: Vec<(u64, Vec<ServerFrame>)> = subs
+        let frames: Vec<(u64, Vec<String>)> = subs
             .iter()
             .map(|(id, sub)| {
-                let mut frames = greeting(f, sub, &HistorySpec::default(), true);
-                frames.extend(extras(entry, sub));
-                (*id, frames)
+                let mut texts: Vec<String> = Vec::new();
+                let mut push = |frame: ServerFrame| {
+                    if let Ok(text) = serde_json::to_string(&frame) {
+                        texts.push(text);
+                    }
+                };
+                greeting(f, sub, &HistorySpec::default(), true, &mut push);
+                for frame in extras(entry, sub) {
+                    push(frame);
+                }
+                (*id, texts)
             })
             .collect();
         // what they were told; `send_extras` sends only what changes after this
@@ -1437,9 +1462,9 @@ impl Inner {
                 .map_or(0, |f| f.adapter().skipped().total());
             entry.owner = entry.recorder.as_ref().is_some_and(|r| r.owner);
         }
-        for (id, frames) in frames {
-            for frame in &frames {
-                self.send(id, frame);
+        for (id, texts) in frames {
+            for text in texts {
+                self.send_text(id, text);
             }
         }
     }
@@ -1761,7 +1786,16 @@ impl Inner {
 }
 
 /// The frames that greet a subscription: session, history chunks, slices.
-fn greeting(f: &Follower, sub: &str, history: &HistorySpec, switched: bool) -> Vec<ServerFrame> {
+/// The greeting's frames, handed to `emit` one at a time: the session, the first page in
+/// chunks, every slice. The page is cloned from the ring one chunk at a time, never whole
+/// (9.7: two copies of the page and every frame were held until all were sent).
+fn greeting(
+    f: &Follower,
+    sub: &str,
+    history: &HistorySpec,
+    switched: bool,
+    emit: &mut dyn FnMut(ServerFrame),
+) {
     let s = f.session();
     let meta = f.adapter().meta().clone();
     let info = SessionInfo {
@@ -1772,12 +1806,12 @@ fn greeting(f: &Follower, sub: &str, history: &HistorySpec, switched: bool) -> V
         title: meta.title.clone(),
         started: meta.started.clone(),
     };
-    let mut out = vec![ServerFrame::Session {
+    emit(ServerFrame::Session {
         sub: sub.into(),
         session: info,
         meta,
         switched,
-    }];
+    });
     let kept = f.kept();
     // (events, whether the page may grow to its oldest turn's start)
     let (wanted, whole_turn) = match history {
@@ -1795,25 +1829,38 @@ fn greeting(f: &Follower, sub: &str, history: &HistorySpec, switched: bool) -> V
     {
         skip = skip.min(start);
     }
-    // only the page is cloned, never the whole ring
-    let events: Vec<Event> = f.history().skip(skip).cloned().collect();
     let tail_seq = f.history().last().map_or(0, |e| e.seq);
     // what was left out: the ring's older events and those it already dropped
     let before = skip as u64 + f.dropped();
-    let parts = chunks(&events);
-    let last = parts.len() - 1;
-    for (i, events) in parts.into_iter().enumerate() {
-        out.push(ServerFrame::Snapshot {
-            sub: sub.into(),
-            events,
-            more: i < last,
-            tail_seq,
-            before: (i == last).then_some(before),
-        });
+    // the page in chunks whose JSON stays under CHUNK_BYTES (as `chunks` cuts them): each
+    // chunk is cloned from the ring, emitted, and gone before the next is made
+    let mut chunk: Vec<Event> = Vec::new();
+    let mut size = 0;
+    for e in f.history().skip(skip) {
+        let n = json_size(e);
+        if size + n > CHUNK_BYTES && !chunk.is_empty() {
+            emit(ServerFrame::Snapshot {
+                sub: sub.into(),
+                events: std::mem::take(&mut chunk),
+                more: true,
+                tail_seq,
+                before: None,
+            });
+            size = 0;
+        }
+        size += n;
+        chunk.push(e.clone());
     }
+    emit(ServerFrame::Snapshot {
+        sub: sub.into(),
+        events: chunk,
+        more: false,
+        tail_seq,
+        before: Some(before),
+    });
     for slice in SLICES {
         let snapshot = f.state().snapshot(slice);
-        out.push(ServerFrame::State {
+        emit(ServerFrame::State {
             sub: sub.into(),
             slice: slice.into(),
             snapshot,
@@ -1821,7 +1868,6 @@ fn greeting(f: &Follower, sub: &str, history: &HistorySpec, switched: bool) -> V
             deltas: None,
         });
     }
-    out
 }
 
 /// The notifier of a live entry's session, when the entry is the first on it and has

@@ -9,12 +9,22 @@
   history is kept locally in the branch `backup-before-email-rewrite`: push `main` only,
   and delete that branch once the push is fine. Then look at the first CI run (Actions
   tab); expect red on Linux and Windows and decide whether those jobs are informational.
-- [ ] **9.7 memory, a step of its own after the review phases (owner, 2026-12-03):** opening
-  a 228 MB session costs about 700 MB of RSS at the peak and about 580 MB stays after the
-  first page's frames are gone (docs/MEASURE.md 9.7); the budget is 150 MB. The first
-  page's size was not the cause (halving it changed nothing). Measure first: what owns
-  the 580 MB after the read (drop each thing the follower holds in turn, or a heap
-  profiler), report, then fix. Not covered by any review phase.
+- [ ] **9.7 memory: measured and two thirds fixed (2026-12-03); the last third needs the
+  owner.** docs/MEASURE.md 9.7 has the numbers: opening a 228 MB session peaked at 716 MB
+  of RSS; the `calls` slice now cuts its kept lines, the catch-up streams the log and the
+  greeting serializes frames as it makes them, so the live heap peaks at 112 MB (was 346)
+  and RSS at 330 MB (+322 MB; the budget is 150). The rest is the allocator's: freed memory
+  it keeps, and fragmentation. Options, each the owner's call: another allocator (mimalloc;
+  a new dependency, PLAN section 4 and a Decisions-log line), asking macOS's malloc for
+  its free pages back after a catch-up (`malloc_zone_pressure_relief`, FFI), or a smaller
+  ring (24 MB today). `make bench` fails 9.7 until one is chosen.
+- [ ] **Phase 8b, a BRD item (owner, 2026-12-03): the board renders the default layout, then
+  swaps to the saved one.** Shell.tsx renders panes as soon as the page loads and asks for
+  the saved layout only when the connection opens (seconds at startup); every default pane
+  subscribes and renders for nothing. Render panes only once `layoutRead` is set (or the
+  server says there is no saved layout), the strip and an empty board meanwhile; after a
+  second or two with no answer, the default. Tests: no pane before the answer; the saved
+  layout renders first; the default on no answer.
 - [ ] **First, before phase 8a: the tray's switches do not reach an open Settings screen**
   (owner's check, 2026-12-03). Unticking Recording in Settings unticks the tray, but
   ticking it in the tray leaves Settings showing the old value until the board reconnects.

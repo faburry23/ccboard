@@ -225,42 +225,87 @@ impl Follower {
 
     /// Read what is new.
     pub fn poll(&mut self) -> Batch {
-        let mut batch = Batch::default();
-        let lines = self.read_lines(&mut batch);
-        batch.replay = self.replaying;
-        let title = self.adapter.meta().title.clone();
-        let size: u64 = lines.iter().map(|l| l.len() as u64).sum();
-        let mut at = self.tailer.offset.saturating_sub(size);
-        let mut events: Vec<Event> = Vec::new();
-        for line in &lines {
-            events.extend(self.feed(line, at));
-            at += line.len() as u64;
+        self.poll_keeping(true)
+    }
+
+    /// Read the log to its end before anyone is greeted (the hub's `Build::run`): the
+    /// events and deltas are made and applied one chunk at a time and kept by nothing
+    /// but the ring and the state. Polling kept every event of up to 64 MB of lines, and
+    /// every delta, in a batch the caller dropped unread: about 340 MB of live heap at the
+    /// peak for a 228 MB log, 235 MB above what is kept (docs/MEASURE.md 9.7).
+    pub fn catch_up(&mut self) {
+        while self.replaying {
+            self.poll_keeping(false);
         }
-        let cwd = self.adapter.meta().cwd.clone();
-        events.extend(self.watchers.feed(&events, cwd.as_deref()));
+    }
+
+    /// One poll: the tailer's chunks (a few MB each) until the log's end or
+    /// [`MAX_READ_PER_POLL`]; each chunk's events are made, watched, remembered and
+    /// applied before the next is read, so the live heap holds one chunk's worth above
+    /// the ring and the state. With `keep`, the batch carries the events and deltas.
+    fn poll_keeping(&mut self, keep: bool) -> Batch {
+        let mut batch = Batch::default();
+        let title = self.adapter.meta().title.clone();
+        let mut events: Vec<Event> = Vec::new();
+        let mut deltas = Vec::new();
+        let mut any = false;
+        loop {
+            let chunk = self.tailer.poll();
+            if self.tailer.reset {
+                self.restart();
+                events.clear();
+                deltas.clear();
+                batch.reset = true;
+            }
+            let size: u64 = chunk.iter().map(|l| l.len() as u64).sum();
+            batch.read += size;
+            let mut at = self.tailer.offset.saturating_sub(size);
+            let mut new: Vec<Event> = Vec::new();
+            for line in &chunk {
+                new.extend(self.feed(line, at));
+                at += line.len() as u64;
+            }
+            drop(chunk);
+            let cwd = self.adapter.meta().cwd.clone();
+            new.extend(self.watchers.feed(&new, cwd.as_deref()));
+            if !new.is_empty() {
+                any = true;
+                self.remember(&new);
+                let changed = self.state.apply_all(&new);
+                if keep {
+                    events.extend(new);
+                    deltas.extend(changed);
+                }
+            }
+            if !self.tailer.more || batch.read > MAX_READ_PER_POLL {
+                break;
+            }
+        }
+        // a truncation inside the loop started over: the batch says so (replay again)
+        batch.replay = self.replaying;
         if !self.tailer.more {
             self.replaying = false;
         }
-        self.remember(&events);
         batch.status = self.read_status();
         if let Some(finding) = self.awaiting() {
+            any = true;
             self.remember(std::slice::from_ref(&finding));
-            events.push(finding);
+            let changed = self.state.apply_all(std::slice::from_ref(&finding));
+            if keep {
+                events.push(finding);
+                deltas.extend(changed);
+            }
         }
-        if !events.is_empty() {
-            batch.deltas = self.state.apply_all(&events);
-            batch
-                .deltas
-                .extend(self.state.set_skipped(self.adapter.skipped()));
+        if any {
+            deltas.extend(self.state.set_skipped(self.adapter.skipped()));
             if let Some(path) = &self.watchers.risk.rules {
                 let rules = crate::watch::rules::current(path);
-                batch
-                    .deltas
-                    .extend(self.state.set_rules_problem(rules.error.as_deref()));
+                deltas.extend(self.state.set_rules_problem(rules.error.as_deref()));
             }
             batch.meta_changed = self.adapter.meta().title != title;
         }
         batch.events = events;
+        batch.deltas = if keep { deltas } else { Vec::new() };
         batch
     }
 
@@ -350,23 +395,6 @@ impl Follower {
         })
     }
 
-    fn read_lines(&mut self, batch: &mut Batch) -> Vec<Vec<u8>> {
-        let mut lines = Vec::new();
-        loop {
-            let chunk = self.tailer.poll();
-            if self.tailer.reset {
-                self.restart();
-                lines.clear();
-                batch.reset = true;
-            }
-            batch.read += chunk.iter().map(|l| l.len() as u64).sum::<u64>();
-            lines.extend(chunk);
-            if !self.tailer.more || batch.read > MAX_READ_PER_POLL {
-                return lines;
-            }
-        }
-    }
-
     fn restart(&mut self) {
         self.adapter = ClaudeAdapter::new();
         self.turn_starts.clear();
@@ -399,14 +427,15 @@ impl Follower {
             self.history.push_back(event.clone());
             self.sizes.push_back(size);
             self.bytes += size;
-        }
-        // the oldest go while either limit is passed (one event, however big, stays)
-        while self.history.len() > HISTORY_MAX
-            || (self.bytes > HISTORY_MAX_BYTES && self.history.len() > 1)
-        {
-            self.history.pop_front();
-            self.bytes -= self.sizes.pop_front().unwrap_or(0);
-            self.dropped += 1;
+            // the oldest go while either limit is passed (one event, however big, stays);
+            // after each push, so a big batch never holds the ring and itself at once
+            while self.history.len() > HISTORY_MAX
+                || (self.bytes > HISTORY_MAX_BYTES && self.history.len() > 1)
+            {
+                self.history.pop_front();
+                self.bytes -= self.sizes.pop_front().unwrap_or(0);
+                self.dropped += 1;
+            }
         }
     }
 
@@ -541,7 +570,7 @@ impl Follower {
 }
 
 /// An event's size as JSON, counted without building the string.
-fn json_size(event: &Event) -> usize {
+pub fn json_size(event: &Event) -> usize {
     struct Count(usize);
     impl std::io::Write for Count {
         fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
