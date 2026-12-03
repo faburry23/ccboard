@@ -143,7 +143,8 @@ pub enum ClientFrame {
     LayoutPut {
         /// Its name.
         name: String,
-        /// The tree (PLAN 9.3).
+        /// The tree (PLAN 9.3); none is `null` (review PRO-19).
+        #[serde(default)]
         tree: Value,
     },
     /// Delete a layout.
@@ -309,7 +310,8 @@ pub enum ClientFrame {
     },
     /// A native action through the Shell trait.
     Shell {
-        /// `notify`, `open_url`, `save` or `page` (a web page pane's webview).
+        /// `open_url`, `save` or `page` (a web page pane's webview); `pong` when done. The
+        /// hub posts notifications itself: a client cannot (review.md B.10).
         action: String,
         /// The action's arguments.
         #[serde(default)]
@@ -346,7 +348,7 @@ pub struct SessionInfo {
     pub path: String,
     /// The folder Claude Code runs in.
     pub cwd: Option<String>,
-    /// The project folder the session was found for.
+    /// The session's working folder (the same as `cwd`).
     pub project: Option<String>,
     /// The title.
     pub title: Option<String>,

@@ -534,3 +534,110 @@ fn a_ticks_changes_to_a_slice_travel_in_one_state_frame() {
     assert!(wire.get("delta").is_none());
     assert_eq!(parse_server(&text), Some(frame));
 }
+
+/// Each frame type's fields, read from the source of an enum in frames.rs: a variant's
+/// wire type is its name in snake_case (or its `rename`), its fields the lines
+/// `name: Type,` of its body.
+fn fields_in_source(src: &str, enum_name: &str) -> Vec<(String, Vec<String>)> {
+    let start = src.find(&format!("pub enum {enum_name}")).unwrap();
+    let body = &src[start..];
+    let body = &body[..body.find("\n}\n").unwrap()];
+    let mut out: Vec<(String, Vec<String>)> = Vec::new();
+    let mut rename: Option<String> = None;
+    for line in body.lines() {
+        let t = line.trim();
+        if let Some(r) = t.strip_prefix("#[serde(rename = \"") {
+            rename = r.split('"').next().map(str::to_string);
+        }
+        let variant = line.strip_prefix("    ").filter(|l| {
+            l.starts_with(|c: char| c.is_ascii_uppercase())
+                && (l.ends_with(" {") || l.ends_with(','))
+        });
+        if let Some(v) = variant {
+            let name = v.trim_end_matches(" {").trim_end_matches(',');
+            let snake: String = name
+                .chars()
+                .enumerate()
+                .flat_map(|(i, c)| {
+                    let lower = c.to_ascii_lowercase();
+                    if c.is_ascii_uppercase() && i > 0 {
+                        vec!['_', lower]
+                    } else {
+                        vec![lower]
+                    }
+                })
+                .collect();
+            out.push((rename.take().unwrap_or(snake), Vec::new()));
+        } else if let (Some(field), Some(last)) = (
+            line.strip_prefix("        ")
+                .filter(|l| !l.starts_with(' ') && !l.starts_with("//") && !l.starts_with('#'))
+                .and_then(|l| l.split_once(": ").map(|(f, _)| f.trim_start_matches("r#"))),
+            out.last_mut(),
+        ) {
+            last.1.push(field.to_string());
+        }
+    }
+    out.retain(|(t, _)| t != "unknown");
+    out
+}
+
+#[test]
+fn the_protocol_document_names_every_field() {
+    // the 3c "done when": PROTOCOL.md names every frame and every field the code has
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+    let doc = std::fs::read_to_string(format!("{root}/docs/PROTOCOL.md")).unwrap();
+    let src =
+        std::fs::read_to_string(format!("{root}/crates/core/src/protocol/frames.rs")).unwrap();
+    let row = |section: &str, t: &str| -> Option<String> {
+        let start = doc.find(section)?;
+        let rest = &doc[start..];
+        let rest = &rest[..rest[3..].find("\n## ").map_or(rest.len(), |e| e + 3)];
+        rest.lines()
+            .filter(|l| l.starts_with("| `"))
+            .find(|l| {
+                l.split('|')
+                    .nth(1)
+                    .unwrap()
+                    .split('/')
+                    .any(|x| x.trim().trim_matches('`') == t)
+            })
+            // the rest of the row: a cell may hold an escaped `\|`
+            .map(|l| l.splitn(3, '|').nth(2).unwrap_or("").to_string())
+    };
+    let mut missing = Vec::new();
+    for (section, enum_name) in [
+        ("## Client to server", "ClientFrame"),
+        ("## Server to client", "ServerFrame"),
+    ] {
+        let found = fields_in_source(&src, enum_name);
+        assert!(found.len() > 30, "{enum_name}: {found:?}");
+        for (t, fields) in found {
+            let Some(cells) = row(section, &t) else {
+                missing.push(format!("{t}: no row"));
+                continue;
+            };
+            for f in fields {
+                let named = cells.match_indices(&format!("`{f}")).any(|(i, m)| {
+                    !cells[i + m.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '_')
+                });
+                if !named {
+                    missing.push(format!("{t}.{f}"));
+                }
+            }
+        }
+    }
+    assert!(missing.is_empty(), "not in docs/PROTOCOL.md: {missing:?}");
+}
+
+#[test]
+fn a_layout_put_without_a_tree_is_read() {
+    // review PRO-19: PROTOCOL.md says `tree?`; without it the frame failed to parse and was
+    // dropped
+    assert_eq!(
+        parse_client(r#"{"type": "layout_put", "name": "empty"}"#),
+        Some(ClientFrame::LayoutPut {
+            name: "empty".into(),
+            tree: Value::Null,
+        })
+    );
+}

@@ -8,20 +8,22 @@ in [the event model](../PLAN.md#appendix-a--events).
 
 1. The client connects to `ws://127.0.0.1:<port>/ws` and sends
    `{"type":"hello","v":1,"token":"<token>","client":"board"}`.
-2. The server answers `{"type":"welcome","v":1,"server":{"version":"0.1.0"}}`, or closes
+2. The server answers
+   `{"type":"welcome","v":1,"server":{"version":"0.1.0","pid":4242,"started":"2026-12-03T10:00:00.000Z"}}`, or closes
    the connection with code 4403 when the token is wrong, or 4408 when no `hello` came
    within 10 s (the board then reconnects as after any other drop).
 3. The client sends `{"type":"subscribe","sub":"main","project":null,"history":"all"}`.
    `project: null` means the session the locator picks for the server's folder; a path
    means that project; `"any": true` means the newest live session anywhere.
 4. The server sends `session` (which session), then `snapshot` frames (history in chunks
-   under 1 MB, `more: true` until the last), then live `events`, `state` and `status`
-   frames as things happen.
+   of about 1 MB of events, `more: true` until the last; an event larger than that goes
+   alone in a larger chunk), then every slice, the drift counts (`skipped`) and the
+   recorder's state, then live `events`, `state` and `status` frames as things happen.
 5. The client sends `select` when the user clicks; the server broadcasts it to every other
    client on that session.
 6. The client sends `ping` every 20 s; the server closes a connection that is silent for
-   60 s, after an `error` with code `silent`. The client reconnects with backoff (1, 2, 4, 8, 15 s) and shows "last update N s
-   ago".
+   60 s, after an `error` with code `silent`. The client reconnects with backoff (1, 2, 4,
+   8, 15 s) and shows "last update N s ago".
 
 ## Rules
 
@@ -61,7 +63,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `notes_get` | `sub` | |
 | `notes_set` | `sub`, `session`, `text?` | `session` is the one the notes were typed for: unless `sub` follows it, the reply is `error` `wrong_session` and nothing is saved |
 | `marks_get` / `marks_set` | `sub`, `turns: number[]`, `marks?: [{turn, line?, label?}]` (replaces every bookmark when given) | bookmarks |
-| `layouts_list` / `layout_get` / `layout_put` / `layout_delete` | `name?`, `tree?` | |
+| `layouts_list` / `layout_get` / `layout_put` / `layout_delete` | `name?`, `tree?` | `layout_put` without `tree` saves none (`null`) |
 | `settings_get` / `settings_put` | `values?` | includes changed keys |
 | `sessions` | `query?`, `day?` | archived sessions |
 | `search` | `query`, `kind?`, `limit` | full-text search; `kind`: `prompts`, `commands`, `files`, `answers` or `notes`; an empty `query` with a `kind` lists that kind's newest entries |
@@ -78,8 +80,8 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `replay` | `sub?` ("main"), `session`, `speed: number` (0 = at once) | point the subscription at an archived session, played back at that speed |
 | `replay_pause` | `sub`, `paused: bool` | pause or resume a replay (the space key) |
 | `task_output` | `sub`, `task_id` | the last 40 lines of a background task's output (from the last 256 KB of the file its log line named, or the archive's copy) |
-| `system_on` / `system_off` | `sub` | system samples |
-| `shell` | `action: "open_url"\|"save"\|"page"`, `args` | native actions through the Shell trait (`page`: a web page pane's webview, step 4.3) |
+| `system_on` / `system_off` | `sub` | system samples, once a second; they go to every subscription of that client, whichever `sub` asked |
+| `shell` | `action: "open_url"\|"save"\|"page"`, `args` | native actions through the Shell trait (`page`: a web page pane's webview, step 4.3); `pong` when done, `error` `bad_shell` when refused |
 | `ping` | | every 20 s |
 
 ## Server to client
@@ -87,10 +89,10 @@ in [the event model](../PLAN.md#appendix-a--events).
 | type | fields | meaning |
 |---|---|---|
 | `welcome` | `v: 1`, `server{version, pid, started}` | |
-| `session` | `sub`, `session{id, path, cwd, project, title, started}`, `meta`, `switched: bool` | after `switched: true` the board resets its panes |
+| `session` | `sub`, `session{id, path, cwd, project, title, started}`, `meta`, `switched: bool` | after `switched: true` the board resets its panes; `project` is the session's working folder, as `cwd` |
 | `none` | `sub`, `project`, `recent: string[]` | no session yet |
 | `snapshot` | `sub`, `events[]`, `more: bool`, `tail_seq`, `before?` | history in chunks: with `history: "all"` the newest 2,000 events (`FIRST_PAGE`, 9.7b); the last chunk's `before` counts the older events left out (0 when none), which `history` brings back turn by turn |
-| `events` | `sub`, `events[]`, `replay: bool`, `history: bool`, `more?: bool`, `turn?` | a `history` answer comes in chunks under 1 MB; every chunk but the last says `more: true`; every chunk, an empty answer included, names the `turn` it answers |
+| `events` | `sub`, `events[]`, `replay: bool`, `history: bool`, `more?: bool`, `turn?` | a `history` answer comes in chunks of about 1 MB of events (an event larger than that alone); every chunk but the last says `more: true`; every chunk, an empty answer included, names the `turn` it answers |
 | `state` | `sub`, `slice`, `snapshot?`, `delta?`, `deltas?` | derived state |
 | `status` | `sub`, `state`, `detail`, `since`, `doing` | on change and every 5 s |
 | `select` | `sub`, `turn`, `call?`, `file?`, `seq?`, `src?`, `origin` | from another client |
