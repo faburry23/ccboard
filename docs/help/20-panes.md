@@ -44,10 +44,17 @@ One card per turn: time, commands, files changed, tests, cost and anything flagg
 
 ## Errors (`errors`)
 
-Everything that needed you: failed commands, denied ones, interruptions, findings (a
-dangerous command, a secret in the output, a claim of success with nothing to show for
-it, a loop) and, when the log has lines ccboard does not understand, one "log format"
-entry. Grouped by kind, the worst first (danger, secrets, failures, denials…), each line
+Everything that needed you: failed commands, denied ones, tool errors, API errors
+(Claude's request failed: a login that expired, an overloaded server), interruptions,
+compactions (the conversation was summarized to make room), findings (a dangerous
+command, a secret in the output, a claim of success with nothing to show for it, a loop)
+and, when the log has lines ccboard does not understand, one "log format" entry. Your
+own risk rules live in `rules.toml` in the data folder (Help → Open data folder), one
+`[[rule]]` each: a `name`, a `level` (`danger`, the default, or `caution`), an optional
+`reason`, and either a `pattern` (a regular expression on the command) or a `command`
+with `flags` (every one present, as in `command = "npm"`, `flags = ["publish"]`). They
+are read again when the file changes. When it has a mistake, a "⚠ your rules" line at
+the top says what: your rules are off until it is fixed, the built-in ones still run. Grouped by kind, the worst first (danger, secrets, failures, denials…), each line
 with its turn. {key:ack} clears what is on screen: the pane empties, and from then on
 anything it shows is new, so a glance at a second monitor means something. {key:toggle_done}
 shows the cleared entries again; the title counts only the new ones. A **loop** (↻, amber) is Claude going round in circles within a turn: the same

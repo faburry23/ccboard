@@ -1804,7 +1804,9 @@ One line per decision the plan did not make: date, step, decision, why.
   `clap`, `anyhow`.
 - 2026-11-28 · 1.6 · Deltas are generic: `{slice, op: upsert|remove|set, key?, value}` (an
   entry by key, or the whole slice for small ones), so the board applies every slice the same
-  way. List slices keep the newest 5,000 entries. The calls slice keeps the first 3 and last 5
+  way. The capped list slices (calls, diffs, findings, errors) keep the newest 5,000
+  entries; tests, web, background, files, turns and timing are not capped (one entry per
+  test run, fetch, task, file or turn; review STA-18). The calls slice keeps the first 3 and last 5
   output lines (the full output stays in the events). Versions are counts in the files slice;
   their content is rebuilt on demand by `state::versions` (the reference's way). The git slice
   runs only `rev-parse`, `status` (also for ahead/behind, instead of `rev-list`) and `log`, when

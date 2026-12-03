@@ -55,7 +55,7 @@ pub struct ErrorEntry {
     /// log line: a finding and a failed result, two secrets in one output).
     pub id: u64,
     /// `denied`, `failed`, `tool-error`, `api-error`, `interrupted`, `compacted`,
-    /// `danger`, `caution`, `secret`, `claim`.
+    /// `danger`, `caution`, `secret`, `claim`, `loop`.
     pub kind: String,
     /// The turn.
     pub turn: u32,

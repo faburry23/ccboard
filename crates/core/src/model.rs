@@ -403,7 +403,9 @@ pub struct Finding {
     pub text: String,
     /// More detail.
     pub detail: String,
-    /// The tool call it is about, when there is one.
+    /// What it is about: the tool call's id for a risky command, a secret in a command,
+    /// a file or an output, and a loop; the log line's `uuid` for a secret in a prompt
+    /// and for a claim (review STA-18).
     pub call_id: Option<String>,
 }
 
