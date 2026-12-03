@@ -1000,3 +1000,44 @@ fn the_recorder_copies_only_task_output_files() {
         "another file is not copied"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn an_atomic_write_keeps_a_link_and_the_files_mode_and_leaves_no_temp_file() {
+    // review SYS-3: settings.json kept as a link into a dotfiles folder, mode 0600: the
+    // rename replaced the link with a plain file of the umask's mode (0644), and a failed
+    // rename left the temp file next to it
+    use ccboard_core::store::archive::write_atomic;
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = TempDir::new();
+    let dotfiles = tmp.join("dotfiles");
+    std::fs::create_dir_all(&dotfiles).unwrap();
+    let real = dotfiles.join("settings.json");
+    std::fs::write(&real, "{}").unwrap();
+    std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let claude = tmp.join("claude");
+    std::fs::create_dir_all(&claude).unwrap();
+    let link = claude.join("settings.json");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    write_atomic(&link, b"{\"hooks\": {}}\n").unwrap();
+    assert!(
+        std::fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink(),
+        "the link stays a link"
+    );
+    assert_eq!(std::fs::read_to_string(&real).unwrap(), "{\"hooks\": {}}\n");
+    let mode = std::fs::metadata(&real).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "the file keeps its mode");
+    // a rename that fails (a folder is in the way) leaves nothing behind
+    let blocked = claude.join("taken");
+    std::fs::create_dir_all(blocked.join("inside")).unwrap();
+    assert!(write_atomic(&blocked, b"x").is_err());
+    let left: Vec<String> = std::fs::read_dir(&claude)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".tmp"))
+        .collect();
+    assert!(left.is_empty(), "temp files left: {left:?}");
+}
