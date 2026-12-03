@@ -18,10 +18,18 @@ pub struct Hook {
     pub carry_over: bool,
 }
 
+/// Characters a shell reads in a word (`$`, quotes, a backtick, `\`…): a path with any
+/// of them is single-quoted (review FOL-8, as ccview's `shlex.quote`).
+const SHELL_CHARS: &str = "$`\"'\\!*?[]{}()<>|&;#~\t\n";
+
 /// The command a hook runs for `program` (an absolute path: hooks may not have the
-/// user's PATH): `<program> hook`, the path quoted when it has a space.
+/// user's PATH): `<program> hook`; on Unix the path in single quotes when it has a
+/// character a shell reads (a `'` written `'\''`); in double quotes when it has spaces
+/// (and always so on Windows, whose paths hold `\` and whose shell has no single quotes).
 pub fn command_for(program: &str) -> String {
-    if program.contains(' ') {
+    if cfg!(unix) && program.chars().any(|c| SHELL_CHARS.contains(c)) {
+        format!("'{}' hook", program.replace('\'', r"'\''"))
+    } else if program.contains(' ') {
         format!("\"{program}\" hook")
     } else {
         format!("{program} hook")
@@ -55,13 +63,21 @@ pub fn parse(command: &str) -> Option<Hook> {
         (cmd.strip_suffix(" hook")?, false)
     };
     let program = program.trim();
-    let program = program
-        .strip_prefix('"')
-        .and_then(|p| p.strip_suffix('"'))
-        .unwrap_or(program);
-    let name = Path::new(program).file_name()?.to_str()?;
+    let program = if let Some(quoted) = program
+        .strip_prefix('\'')
+        .and_then(|p| p.strip_suffix('\''))
+    {
+        quoted.replace(r"'\''", "'")
+    } else {
+        program
+            .strip_prefix('"')
+            .and_then(|p| p.strip_suffix('"'))
+            .unwrap_or(program)
+            .to_string()
+    };
+    let name = Path::new(&program).file_name()?.to_str()?;
     (name == "ccboard" || name == "ccboard.exe").then(|| Hook {
-        command: program.to_string(),
+        command: program.clone(),
         carry_over,
     })
 }

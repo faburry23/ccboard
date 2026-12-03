@@ -141,3 +141,31 @@ fn a_settings_file_that_is_not_an_object_becomes_one() {
     assert!(changed);
     assert_eq!(merged["hooks"]["Stop"].as_array().unwrap().len(), 1);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_path_with_shell_characters_is_single_quoted_and_read_back() {
+    // review FOL-8: only a space was quoted, in double quotes, so `$`, a backtick, `"`
+    // or `\` in the path were expanded by the shell that runs hooks
+    for path in [
+        "/Users/x/Apps $old/ccboard.app/Contents/MacOS/ccboard",
+        "/Users/x/it's here/ccboard",
+        "/opt/a`b`/ccboard",
+        "/opt/say \"hi\"/ccboard",
+        "/opt/back\\slash/ccboard",
+    ] {
+        let command = command_for(path);
+        assert!(command.starts_with('\''), "{command}");
+        assert_eq!(
+            parse(&command).map(|h| h.command),
+            Some(path.to_string()),
+            "{command}"
+        );
+        let carried = format!("{command} --carry-over");
+        assert_eq!(parse(&carried).map(|h| h.carry_over), Some(true));
+    }
+    assert_eq!(
+        command_for("/Users/x/it's here/ccboard"),
+        r"'/Users/x/it'\''s here/ccboard' hook"
+    );
+}
