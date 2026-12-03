@@ -998,7 +998,6 @@ impl Inner {
             return;
         };
         let kept = f.events_of_turn(turn, None);
-        let kept = kept.map(|events| events.into_iter().filter(|e| e.turn == turn).collect());
         let events = kept.unwrap_or_else(|| f.reread_turn(turn).events);
         let parts = chunks(&events);
         let n = parts.len();

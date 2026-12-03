@@ -193,6 +193,16 @@ fn events_of_turn() {
     drain(&mut f);
     let two = f.events_of_turn(2, None).unwrap();
     assert_eq!(two[0].turn, 2);
+    // only that turn: not a copy of every later event (review PRO-12)
+    assert!(
+        f.history().any(|e| e.turn > 2),
+        "the fixture has a later turn"
+    );
+    assert!(
+        two.iter().all(|e| e.turn == 2),
+        "{:?}",
+        two.iter().map(|e| e.turn).collect::<Vec<_>>()
+    );
     assert_eq!(f.events_of_turn(2, Some(1)).unwrap().len(), 1);
     assert!(f.events_of_turn(999, None).is_none());
 }
