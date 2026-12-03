@@ -90,8 +90,12 @@ impl Slice for Background {
                     events: 0,
                     last_event: String::new(),
                 };
-                self.tasks.retain(|t| t.task_id != task.task_id);
-                self.tasks.push(task.clone());
+                // a restarted task keeps its place, as the board keeps a known key's
+                // (review STA-13)
+                match self.tasks.iter_mut().find(|t| t.task_id == task.task_id) {
+                    Some(old) => *old = task.clone(),
+                    None => self.tasks.push(task.clone()),
+                }
                 vec![upsert(Self::NAME, &task.task_id, &task)]
             }
             EventBody::BackgroundEvent(b) => {

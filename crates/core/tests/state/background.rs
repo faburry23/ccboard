@@ -35,3 +35,34 @@ fn a_notification_for_an_unknown_task_changes_nothing() {
     let (state, _, _) = state_of("mixed.jsonl");
     assert!(state.background.all().is_empty());
 }
+
+#[test]
+fn a_restarted_task_keeps_its_place() {
+    // review STA-13: Rust moved it to the end, the board keeps a known key where it was,
+    // so the tasks pane's order changed on a reconnect
+    use ccboard_core::model::{BackgroundStart, Event, EventBody};
+    use ccboard_core::state::Slice;
+    use ccboard_core::state::background::Background;
+    let start = |seq: u64, id: &str| Event {
+        turn: 1,
+        seq,
+        ts: None,
+        sidechain: false,
+        uuid: None,
+        body: EventBody::BackgroundStart(BackgroundStart {
+            task_id: id.into(),
+            command: format!("run {id} at {seq}"),
+            ..Default::default()
+        }),
+    };
+    let mut bg = Background::default();
+    for (seq, id) in [(1, "a"), (2, "b"), (3, "a")] {
+        bg.apply(&start(seq, id));
+    }
+    let order: Vec<(&str, u64)> = bg
+        .all()
+        .iter()
+        .map(|t| (t.task_id.as_str(), t.seq))
+        .collect();
+    assert_eq!(order, [("a", 3), ("b", 2)]);
+}
