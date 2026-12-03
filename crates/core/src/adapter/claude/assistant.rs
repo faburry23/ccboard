@@ -14,19 +14,24 @@ const ASSISTANT_BLOCKS: [&str; 4] = ["text", "thinking", "redacted_thinking", "t
 impl ClaudeAdapter {
     pub(super) fn assistant(&mut self, d: &Value) -> Vec<Event> {
         let env = self.envelope(d);
-        let message = d.get("message").cloned().unwrap_or(Value::Null);
+        // read by reference: a Write's input can be megabytes (review ADP-8)
+        let message = d.get("message").unwrap_or(&Value::Null);
         // Text followed by tool calls has stop_reason "tool_use"; an answer has
         // end_turn or stop_sequence.
         let is_final = message.get("stop_reason").and_then(Value::as_str) != Some("tool_use");
-        let model = str_of(&message, "model").to_string();
+        let model = str_of(message, "model").to_string();
         let is_error = truthy(d, "isApiErrorMessage");
-        let blocks = match message.get("content") {
-            Some(Value::String(s)) => vec![serde_json::json!({"type": "text", "text": s})],
-            Some(Value::Array(a)) => a.clone(),
-            _ => Vec::new(),
+        let one_text;
+        let blocks: &[Value] = match message.get("content") {
+            Some(Value::String(s)) => {
+                one_text = [serde_json::json!({"type": "text", "text": s})];
+                &one_text
+            }
+            Some(Value::Array(a)) => a,
+            _ => &[],
         };
         let mut out = Vec::new();
-        if let Some(usage) = usage(d, &message) {
+        if let Some(usage) = usage(d, message) {
             out.push(env.event(EventBody::Usage(usage)));
         }
         for block in blocks.iter().filter(|b| b.is_object()) {

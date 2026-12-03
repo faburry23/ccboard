@@ -682,3 +682,26 @@ fn a_shape_keeps_no_key_of_a_map_keyed_by_data() {
         r#"{"type": string, "answers": object{…: string}, "modelUsage": object{…: object{"inputTokens": number}}, "snapshot": object{"trackedFileBackups": object{…: object}}, "env": object{…: string}}"#
     );
 }
+
+#[test]
+fn assistant_content_as_text_or_blocks_and_the_pending_call_keep_their_input() {
+    // review ADP-8 (performance: the line is read by reference now, not copied); the
+    // behaviour it must keep: string content is one text, block content gives its
+    // blocks, and a pending call keeps its whole input
+    let mut a = ClaudeAdapter::new();
+    let text = feed_json(
+        &mut a,
+        json!({"type": "assistant", "message": {"content": "plain answer", "stop_reason": "end_turn"}}),
+    );
+    assert_eq!(of!(text, AssistantText)[0].text, "plain answer");
+    let big = "x".repeat(100_000);
+    let blocks = feed_json(
+        &mut a,
+        json!({"type": "assistant", "message": {"stop_reason": "tool_use", "content": [
+            {"type": "text", "text": "writing"},
+            {"type": "tool_use", "id": "w1", "name": "Write", "input": {"file_path": "/p/a", "content": big}}]}}),
+    );
+    assert_eq!(of!(blocks, AssistantText)[0].text, "writing");
+    assert_eq!(of!(blocks, ToolCall)[0].input["content"], big.as_str());
+    assert_eq!(a.pending_calls()[0].input["content"], big.as_str());
+}
