@@ -184,6 +184,9 @@ pub fn remove(mut settings: Value) -> (Value, bool) {
                 continue;
             };
             let before = list.len();
+            // only an entry that held ours is taken out when it is left empty: a user's
+            // own `{"hooks": []}` stays (review FOL-9)
+            let held: Vec<bool> = list.iter().map(has_ours).collect();
             for entry in list.iter_mut() {
                 if !has_ours(entry) {
                     continue;
@@ -198,11 +201,15 @@ pub fn remove(mut settings: Value) -> (Value, bool) {
                     changed = true;
                 }
             }
+            let mut i = 0;
             list.retain(|entry| {
-                entry
-                    .get("hooks")
-                    .and_then(Value::as_array)
-                    .is_none_or(|inner| !inner.is_empty())
+                let was_ours = held[i];
+                i += 1;
+                !was_ours
+                    || entry
+                        .get("hooks")
+                        .and_then(Value::as_array)
+                        .is_none_or(|inner| !inner.is_empty())
             });
             if list.len() != before {
                 changed = true;
@@ -211,8 +218,10 @@ pub fn remove(mut settings: Value) -> (Value, bool) {
                 emptied.push(event.clone());
             }
         }
+        // shift_remove keeps the order of what stays (remove is swap_remove with the
+        // preserve_order feature; review FOL-9)
         for event in emptied {
-            hooks.remove(&event);
+            hooks.shift_remove(&event);
         }
         now_empty = hooks.is_empty();
     }
@@ -220,7 +229,7 @@ pub fn remove(mut settings: Value) -> (Value, bool) {
         && now_empty
         && let Some(root) = settings.as_object_mut()
     {
-        root.remove("hooks");
+        root.shift_remove("hooks");
     }
     (settings, changed)
 }

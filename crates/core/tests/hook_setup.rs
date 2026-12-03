@@ -133,7 +133,7 @@ fn a_settings_file_that_is_not_an_object_becomes_one() {
         assert!(!changed);
         assert_eq!(same, bad);
     }
-    // `hooks` that is not an object, an event that is not a list
+    // an event that is not a list (a `hooks` that is not an object: the test below)
     let (merged, changed) = merge(
         json!({"hooks": {"Stop": "oops"}}),
         &snippet(&command_for(APP), false),
@@ -168,4 +168,55 @@ fn a_path_with_shell_characters_is_single_quoted_and_read_back() {
         command_for("/Users/x/it's here/ccboard"),
         r"'/Users/x/it'\''s here/ccboard' hook"
     );
+}
+
+#[test]
+fn remove_keeps_the_order_of_the_settings_and_the_users_own_empty_entry() {
+    // review FOL-9: Map::remove is swap_remove with preserve_order, so taking `hooks`
+    // or an event out moved the user's last key into its place; and every entry with an
+    // empty `hooks` list went, a `{"hooks": []}` of the user's own too
+    let ours = snippet(&command_for(APP), false)["hooks"]["Stop"][0].clone();
+    let settings = json!({
+        "hooks": {"Stop": [ours.clone()]},
+        "permissions": {"allow": []},
+        "env": {"X": "1"},
+    });
+    let (cleaned, changed) = remove(settings);
+    assert!(changed);
+    let keys: Vec<&String> = cleaned.as_object().unwrap().keys().collect();
+    assert_eq!(
+        keys,
+        ["permissions", "env"],
+        "the user's keys keep their order"
+    );
+    let settings = json!({"hooks": {
+        "Stop": [{"hooks": []}, ours.clone()],
+        "PreToolUse": [{"hooks": [{"type": "command", "command": "a"}]}],
+        "PostToolUse": [{"hooks": [{"type": "command", "command": "b"}]}],
+        "Notification": [ours],
+    }});
+    let (cleaned, _) = remove(settings);
+    let events: Vec<&String> = cleaned["hooks"].as_object().unwrap().keys().collect();
+    assert_eq!(
+        events,
+        ["Stop", "PreToolUse", "PostToolUse"],
+        "events keep their order"
+    );
+    assert_eq!(
+        cleaned["hooks"]["Stop"],
+        json!([{"hooks": []}]),
+        "the user's empty entry stays"
+    );
+}
+
+#[test]
+fn hooks_that_is_not_an_object() {
+    // review FOL-12: the test above named this case but gave an object `hooks`
+    let (merged, changed) = merge(json!({"hooks": 3}), &snippet(&command_for(APP), false));
+    assert!(changed);
+    assert!(registered(&merged).is_some());
+    assert_eq!(registered(&json!({"hooks": 3})), None);
+    let (same, changed) = remove(json!({"hooks": 3, "model": "opus"}));
+    assert!(!changed);
+    assert_eq!(same, json!({"hooks": 3, "model": "opus"}));
 }
