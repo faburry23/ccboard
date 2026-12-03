@@ -218,7 +218,9 @@ impl Recorder {
                 EventBody::BackgroundEvent(b) => b.output_path.clone(),
                 _ => None,
             };
-            self.task_files.extend(path);
+            // only task output files: a log line can name any path (review STO-D1)
+            self.task_files
+                .extend(path.filter(|p| p.extension().is_some_and(|x| x == "output")));
         }
         // with no database the rows would wait forever: the next takeover re-indexes
         // the archive anyway (review STO-10)

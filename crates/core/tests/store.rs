@@ -971,3 +971,32 @@ fn retention_by_size_removes_the_oldest_until_under_the_limit() {
     );
     assert!(paths[2].exists() && !paths[0].exists() && !paths[1].exists());
 }
+
+#[test]
+fn the_recorder_copies_only_task_output_files() {
+    // review STO-D1: the recorder copied every file a <task-notification>'s
+    // <output-file> named, every 5 s; a log line could name any file. Task outputs are
+    // `*.output` files.
+    let s = store();
+    let out = s._tmp.join("b1.output");
+    let other = s._tmp.join("notes.txt");
+    std::fs::write(&out, "built\n").unwrap();
+    std::fs::write(&other, "private\n").unwrap();
+    let note = |task: &str, file: &std::path::Path| {
+        json!({"type": "user", "timestamp": "2026-11-24T10:00:01.000Z", "message": {"content": format!(
+            "<task-notification><task-id>{task}</task-id><output-file>{}</output-file><status>completed</status><summary>done</summary></task-notification>",
+            file.display())}})
+        .to_string()
+            + "\n"
+    };
+    let log = s._tmp.join("tasks-log.jsonl");
+    std::fs::write(&log, note("b1", &out) + &note("b2", &other)).unwrap();
+    let mut r = Recorder::new(&log, "copies", &s.archive);
+    r.poll(None);
+    let tasks = s.archive.join("copies").join("tasks");
+    assert!(tasks.join("b1.output").exists(), "a task's output is kept");
+    assert!(
+        !tasks.join("notes.txt").exists(),
+        "another file is not copied"
+    );
+}
