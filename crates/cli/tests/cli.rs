@@ -352,6 +352,27 @@ fn init_asks_then_adds_the_hooks_once() {
     assert!(out.contains("already registered"));
 }
 
+#[cfg(unix)]
+#[test]
+fn init_changes_nothing_when_the_settings_cannot_be_read() {
+    // review SYS-4 = FOL-5: every read error was taken for "no file", and the user's
+    // settings were replaced by the hook alone
+    use std::os::unix::fs::PermissionsExt;
+    let env = Env::new();
+    let settings = env.claude().join("settings.json");
+    let mine = json!({"model": "opus", "env": {"X": "1"}}).to_string();
+    std::fs::write(&settings, &mine).unwrap();
+    std::fs::set_permissions(&settings, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let (out, code) = stdout(env.cmd().arg("init").write_stdin("y\n"));
+    std::fs::set_permissions(&settings, std::fs::Permissions::from_mode(0o600)).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&settings).unwrap(),
+        mine,
+        "the user's settings are as they were: {out}"
+    );
+    assert_ne!(code, 0, "{out}");
+}
+
 // ---- the store ------------------------------------------------------------------------
 
 const MIXED: &str = "11111111-2222-4333-8444-555555555555";

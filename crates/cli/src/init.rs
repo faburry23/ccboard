@@ -52,7 +52,13 @@ pub fn run(args: &Args) -> anyhow::Result<u8> {
                 path.display()
             )
         })?,
-        Err(_) => json!({}),
+        // only a missing file is an empty one: any other error leaves the file alone
+        // (review SYS-4 = FOL-5)
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
+        Err(e) => anyhow::bail!(
+            "{} could not be read ({e}); nothing changed",
+            path.display()
+        ),
     };
     let (merged, changed) = hook_setup::merge(current, &snippet);
     if !changed {
