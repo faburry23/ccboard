@@ -327,6 +327,37 @@ fn carry_over_prints_the_previous_sessions_open_todos_only_when_asked() {
     assert_eq!(out, "", "only on a fresh start or /clear");
 }
 
+#[cfg(unix)]
+#[test]
+fn without_carry_over_the_hook_copies_the_notes_and_reads_no_log() {
+    // review SYS-17: the hook read the whole previous log on every start or /clear, even
+    // without --carry-over (only the notes are copied then). The previous log here is a
+    // named pipe: reading it waits for ever, so a hook that reads it is stopped by the
+    // timeout.
+    let env = Env::new();
+    let dir = env.claude().join("projects").join(encode(&env.work()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let made = std::process::Command::new("mkfifo")
+        .arg(dir.join("previous.jsonl"))
+        .status();
+    assert!(made.unwrap().success());
+    {
+        let conn = ccboard_core::store::db::open(&env.app().join("ccboard.sqlite")).unwrap();
+        ccboard_core::store::notes::notes_set(&conn, "previous", "keep these").unwrap();
+    }
+    let out = env
+        .cmd()
+        .arg("hook")
+        .timeout(std::time::Duration::from_secs(10))
+        .write_stdin(payload(&env, "next", "clear"))
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "the hook read the previous log");
+    let conn = ccboard_core::store::db::open(&env.app().join("ccboard.sqlite")).unwrap();
+    let notes = ccboard_core::store::notes::notes_get(&conn, "next").unwrap();
+    assert!(notes.contains("keep these"), "{notes:?}");
+}
+
 #[test]
 fn carry_over_of_a_20_mb_log_is_fast() {
     // review.md B.8: only the lines that can make a to-do list are parsed. Under 50 ms

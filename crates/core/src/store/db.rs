@@ -77,11 +77,17 @@ pub const SESSION_TABLES: [(&str, &str); 13] = [
 
 /// Open (or create) the database and bring its schema up to date.
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
+    open_waiting(path, Duration::from_secs(5))
+}
+
+/// [`open`], waiting at most `busy` for another process's write: the hook must stay
+/// within Claude Code's hook timeout (review SYS-17).
+pub fn open_waiting(path: &Path, busy: Duration) -> rusqlite::Result<Connection> {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
     let conn = Connection::open(path)?;
-    conn.busy_timeout(Duration::from_secs(5))?;
+    conn.busy_timeout(busy)?;
     conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.pragma_update(None, "synchronous", "NORMAL")?;
     migrate(&conn)?;

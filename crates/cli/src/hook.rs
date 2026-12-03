@@ -47,7 +47,7 @@ pub fn run(args: &Args) -> u8 {
         return 0;
     }
     if record(&dirs, &payload) {
-        let text = carry_over(&dirs, &payload);
+        let text = carry_over(&dirs, &payload, args.carry_over);
         if args.carry_over && !text.is_empty() {
             println!("{text}");
         }
@@ -112,9 +112,10 @@ fn previous_session(dirs: &Dirs, cwd: &str, exclude: &str) -> Option<PathBuf> {
     })
 }
 
-/// On a fresh start or /clear: copy the previous session's notes to the new session and
-/// return its open to-dos as text (printed only with `--carry-over`).
-pub fn carry_over(dirs: &Dirs, payload: &Value) -> String {
+/// On a fresh start or /clear: copy the previous session's notes to the new session and,
+/// with `todos` (`--carry-over`), return its open to-dos as text. The log is read only
+/// then (review SYS-17).
+pub fn carry_over(dirs: &Dirs, payload: &Value, todos: bool) -> String {
     let s = |k: &str| payload.get(k).and_then(Value::as_str);
     if !matches!(s("source"), Some("clear" | "startup")) || s("agent_id").is_some() {
         return String::new();
@@ -125,13 +126,16 @@ pub fn carry_over(dirs: &Dirs, payload: &Value) -> String {
     let Some(prev) = previous_session(dirs, cwd, new_id) else {
         return String::new();
     };
+    let prev_id = stem(&prev);
+    copy_notes(dirs, &prev_id, new_id);
+    if !todos {
+        return String::new();
+    }
     let Ok(bytes) = std::fs::read(&prev) else {
         return String::new();
     };
     // only the lines that can make a to-do list are parsed (review.md B.8)
     let (last, last_time) = ccboard_core::adapter::claude::last_todos_in_log(&bytes);
-    let prev_id = stem(&prev);
-    copy_notes(dirs, &prev_id, new_id);
     let open: Vec<_> = last
         .map(|u| u.items)
         .unwrap_or_default()
@@ -161,7 +165,10 @@ fn copy_notes(dirs: &Dirs, from: &str, to: &str) {
     if !path.exists() {
         return;
     }
-    let Ok(conn) = db::open(&path) else { return };
+    // the app may be writing: wait a little, never Claude Code's whole hook timeout
+    let Ok(conn) = db::open_waiting(&path, std::time::Duration::from_millis(200)) else {
+        return;
+    };
     let text = notes::notes_get(&conn, from).unwrap_or_default();
     if text.trim().is_empty() || !notes::notes_get(&conn, to).unwrap_or_default().is_empty() {
         return;
