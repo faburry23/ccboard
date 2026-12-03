@@ -2013,3 +2013,29 @@ fn a_heavy_pane_query_never_holds_the_other_clients() {
         "a got {pongs} answers while b's query ran"
     );
 }
+
+#[test]
+fn deltas_of_one_poll_keep_the_order_new_entries_arrived_in() {
+    // review PRO-2: [upsert k1, upsert k2, upsert k1] went out as [k2, k1], so the board
+    // listed k2 above k1
+    let s = setup();
+    let log = s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick();
+    drain(&rx);
+    let call = |id: &str| json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": id, "name": "Bash", "input": {"command": "ls"}}]}});
+    let result = json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "k1", "content": "ok"}]}});
+    append(
+        &log,
+        format!("{}\n{}\n{result}\n", call("k1"), call("k2")).as_bytes(),
+    );
+    hub.tick();
+    let keys: Vec<Value> = drain(&rx)
+        .iter()
+        .filter(|f| f["type"] == "state" && f["slice"] == "calls")
+        .map(|f| f["delta"]["key"].clone())
+        .collect();
+    assert_eq!(keys, [json!("k1"), json!("k2")]);
+}

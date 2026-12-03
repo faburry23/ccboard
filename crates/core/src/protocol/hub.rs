@@ -1696,16 +1696,43 @@ fn tray_info(f: &Follower, live: &crate::follow::LiveStatus) -> crate::shell::Tr
 }
 
 /// Keep only the last change per (slice, key): during a burst the board needs the
-/// newest value, not every step.
+/// newest value, not every step. A key keeps the place of its first change, so new list
+/// entries reach the board in the order they came (review PRO-2); a `Set` replaces every
+/// earlier change of its slice. Linear in the number of deltas.
 fn coalesce(deltas: Vec<Delta>) -> Vec<Delta> {
-    let mut out: Vec<Delta> = Vec::new();
+    let mut out: Vec<Option<Delta>> = Vec::with_capacity(deltas.len());
+    let mut at: std::collections::HashMap<(&'static str, String), usize> =
+        std::collections::HashMap::new();
+    // each slice's places in `out` and their keys: a `Set` clears them, each at most once
+    let mut of_slice: std::collections::HashMap<&'static str, Vec<(usize, Option<String>)>> =
+        std::collections::HashMap::new();
     for d in deltas {
-        let id = |x: &Delta| (x.slice, op_key(&x.op));
-        let me = id(&d);
-        out.retain(|x| id(x) != me);
-        out.push(d);
+        let slice = d.slice;
+        match op_key(&d.op) {
+            Some(key) => match at.get(&(slice, key.clone())) {
+                Some(&i) => out[i] = Some(d),
+                None => {
+                    at.insert((slice, key.clone()), out.len());
+                    of_slice
+                        .entry(slice)
+                        .or_default()
+                        .push((out.len(), Some(key)));
+                    out.push(Some(d));
+                }
+            },
+            None => {
+                for (i, key) in of_slice.remove(slice).unwrap_or_default() {
+                    out[i] = None;
+                    if let Some(key) = key {
+                        at.remove(&(slice, key));
+                    }
+                }
+                of_slice.entry(slice).or_default().push((out.len(), None));
+                out.push(Some(d));
+            }
+        }
     }
-    out
+    out.into_iter().flatten().collect()
 }
 
 fn op_key(op: &crate::state::Op) -> Option<String> {
