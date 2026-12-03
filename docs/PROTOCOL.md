@@ -36,9 +36,10 @@ in [the event model](../PLAN.md#appendix-a--events).
   `deltas` (a slice's changes of one tick, in order: one frame per slice per tick, so a
   burst never floods a client's queue). A change is
   `{"op": "upsert", "key": "<entry key>", "value": {...}}`, `{"op": "remove", "key": "..."}`
-  or `{"op": "set", "value": {...}}` (the whole slice replaced). The key is a call id, a
-  path, a turn number, or (`findings`, `errors`) the entry's number in the session,
-  depending on the slice.
+  or `{"op": "set", "value": {...}}` (the whole slice replaced). The key is a call id
+  (`calls`, `diffs`, `tests`, `web`), a path (`files`), a turn number (`turns`,
+  `timing`), a background task's `task_id` (`background`), or (`findings`, `errors`) the
+  entry's number in the session, depending on the slice.
 - `git` lists at most 1,000 uncommitted files in `dirty` (past that, those Claude changed
   first) and counts them all in `dirty_count`.
 - The capped list slices (`calls`, `diffs`, `findings`, `errors`) keep the newest 5,000
