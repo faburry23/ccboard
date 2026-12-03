@@ -352,6 +352,33 @@ fn init_asks_then_adds_the_hooks_once() {
     assert!(out.contains("already registered"));
 }
 
+#[test]
+fn init_updates_a_stale_path_and_adds_carry_over() {
+    // review SYS-10: merge skipped every event that had one of ours, so a hook left by a
+    // moved binary, or a plain init followed by `--carry-over`, stayed as it was
+    let env = Env::new();
+    let settings = env.claude().join("settings.json");
+    let old = ccboard_core::hook_setup::snippet("/old/place/ccboard hook", false);
+    let mut mine = json!({"model": "opus"});
+    mine["hooks"] = old["hooks"].clone();
+    std::fs::write(&settings, mine.to_string()).unwrap();
+    let read = || -> Value { serde_json::from_slice(&std::fs::read(&settings).unwrap()).unwrap() };
+    let (out, code) = stdout(env.cmd().arg("init").write_stdin("y\n"));
+    assert_eq!(code, 0, "{out}");
+    let hook = ccboard_core::hook_setup::registered(&read()).unwrap();
+    assert!(
+        !hook.command.starts_with("/old/place"),
+        "still the old path: {out}"
+    );
+    assert!(out.contains("updated"), "{out}");
+    assert_eq!(read()["model"], "opus");
+    let (out, _) = stdout(env.cmd().args(["init", "--carry-over"]).write_stdin("y\n"));
+    let hook = ccboard_core::hook_setup::registered(&read()).unwrap();
+    assert!(hook.carry_over, "carry-over added: {out}");
+    let (out, _) = stdout(env.cmd().args(["init", "--carry-over"]).write_stdin("y\n"));
+    assert!(out.contains("already registered"), "{out}");
+}
+
 #[cfg(unix)]
 #[test]
 fn init_changes_nothing_when_the_settings_cannot_be_read() {

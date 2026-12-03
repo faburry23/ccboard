@@ -60,19 +60,30 @@ pub fn run(args: &Args) -> anyhow::Result<u8> {
             path.display()
         ),
     };
-    let (merged, changed) = hook_setup::merge(current, &snippet);
-    if !changed {
+    // ours under another path (a moved binary) or without the carry-over asked for is
+    // replaced, as the app's Update hook… does (review SYS-10)
+    let wanted = hook_setup::parse(&hook_command()).map(|h| hook_setup::Hook {
+        carry_over: args.carry_over,
+        ..h
+    });
+    let before = hook_setup::registered(&current);
+    if before.is_some() && before == wanted {
         println!("The hook is already registered in {}.", path.display());
         return Ok(0);
     }
+    let updating = before.is_some();
+    let (without, _) = hook_setup::remove(current);
+    let (merged, _) = hook_setup::merge(without, &snippet);
     std::fs::create_dir_all(claude_dir())?;
     write_atomic(
         &path,
         (serde_json::to_string_pretty(&merged)? + "\n").as_bytes(),
     )?;
-    println!(
-        "Added to {}. Start (or restart) Claude Code.",
-        path.display()
-    );
+    let done = if updating {
+        "The hook is updated in"
+    } else {
+        "Added to"
+    };
+    println!("{done} {}. Start (or restart) Claude Code.", path.display());
     Ok(0)
 }
