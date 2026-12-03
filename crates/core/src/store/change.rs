@@ -29,5 +29,12 @@ pub fn change(archive_log: &Path, call_id: &str, path: &str) -> Option<Vec<FileD
     }
     let call = call?;
     let diffs = diffs_for(&call, result.as_ref());
-    Some(diffs.into_iter().filter(|d| d.path == path).collect())
+    // `path` is normalized (file_versions), the tool's file_path may not be (review STO-11)
+    let path = crate::state::turns::normalize(path);
+    Some(
+        diffs
+            .into_iter()
+            .filter(|d| crate::state::turns::normalize(&d.path) == path)
+            .collect(),
+    )
 }

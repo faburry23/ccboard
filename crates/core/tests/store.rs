@@ -808,3 +808,20 @@ fn without_a_database_the_recorder_keeps_no_index_rows() {
     assert!(r.poll(None) > 0, "it still archives");
     assert_eq!(r.pending_rows(), 0, "nothing waits for a database");
 }
+
+#[test]
+fn a_change_is_found_by_its_normalized_path() {
+    // review STO-11: file_versions keeps the normalized path, diffs_for the tool's raw
+    // file_path; "/p/src/../a.py" never equalled "/p/a.py", so the history pane said
+    // the change was not in the log any more
+    let s = store();
+    let log = s.add_text(
+        "raw-path",
+        concat!(
+            "{\"type\": \"assistant\", \"timestamp\": \"2026-11-24T10:00:00.000Z\", \"message\": {\"stop_reason\": \"tool_use\", \"content\": [{\"type\": \"tool_use\", \"id\": \"w1\", \"name\": \"Write\", \"input\": {\"file_path\": \"/p/src/../a.py\", \"content\": \"print(1)\\n\"}}]}}\n",
+            "{\"type\": \"user\", \"timestamp\": \"2026-11-24T10:00:01.000Z\", \"message\": {\"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"w1\", \"content\": \"File created\"}]}}\n",
+        ),
+    );
+    let diffs = ccboard_core::store::change::change(&log, "w1", "/p/a.py").unwrap();
+    assert_eq!(diffs.len(), 1, "{diffs:?}");
+}
