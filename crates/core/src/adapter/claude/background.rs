@@ -127,12 +127,16 @@ pub fn from_notification(text: &str, summary: &str) -> Option<BackgroundEvent> {
     })
 }
 
-/// N in "... (exit code N)".
+/// N in "... (exit code N)": the first "exit code " followed by a number, as the
+/// reference's `exit code (-?\d+)` search (review ADP-4).
 fn exit_code_in(summary: &str) -> Option<i32> {
-    let rest = &summary[summary.find("exit code ")? + "exit code ".len()..];
-    let sign = usize::from(rest.starts_with('-'));
-    let digits = rest[sign..].bytes().take_while(u8::is_ascii_digit).count();
-    rest[..sign + digits].parse().ok()
+    const MARK: &str = "exit code ";
+    summary.match_indices(MARK).find_map(|(at, _)| {
+        let rest = &summary[at + MARK.len()..];
+        let sign = usize::from(rest.starts_with('-'));
+        let digits = rest[sign..].bytes().take_while(u8::is_ascii_digit).count();
+        rest[..sign + digits].parse().ok()
+    })
 }
 
 fn first_set<'a>(first: &'a str, second: &'a str) -> &'a str {
@@ -149,5 +153,12 @@ mod tests {
         assert_eq!(output_file(text).as_deref(), Some("/tmp/bg1.output"));
         assert_eq!(exit_code_in("failed (exit code 1)"), Some(1));
         assert_eq!(exit_code_in("completed"), None);
+        // review ADP-4: the command's own text may say "exit code " first (the finding's
+        // example, `grep 'exit code' x.log`, has a quote after "code" and never matched)
+        assert_eq!(
+            exit_code_in("Background command \"grep 'exit code ' x.log\" failed (exit code 1)"),
+            Some(1)
+        );
+        assert_eq!(exit_code_in("echo exit code -x (exit code -2)"), Some(-2));
     }
 }
