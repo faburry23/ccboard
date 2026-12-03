@@ -155,14 +155,16 @@ pub fn search(
             (rx, fts_query(pattern))
         }
     };
-    let mut hits = Vec::new();
-    let mut rows = Vec::new();
-    for (kind, table) in KINDS
-        .iter()
-        .filter(|(k, _)| opts.kinds.iter().any(|x| x == k))
-    {
+    // one query over the kinds asked for, ordered in SQL, read only until `limit` hits:
+    // a regex has no FTS words, and loading every indexed text to sort it froze the
+    // hub (review STO-5)
+    let mut parts = Vec::new();
+    let mut args: Vec<Sql> = Vec::new();
+    for (order, (kind, table)) in KINDS.iter().enumerate() {
+        if !opts.kinds.iter().any(|x| x == kind) {
+            continue;
+        }
         let mut where_ = Vec::new();
-        let mut args: Vec<Sql> = Vec::new();
         if !words.is_empty() {
             where_.push("e.text MATCH ?".to_string());
             args.push(Sql::Text(words.clone()));
@@ -179,37 +181,34 @@ pub fn search(
         } else {
             format!("WHERE {}", where_.join(" AND "))
         };
-        let sql = format!(
-            "SELECT s.started, e.session_id, s.project, e.turn, e.seq, e.text FROM {table} e
-             LEFT JOIN sessions s ON s.id = e.session_id {filter}"
-        );
-        let mut stmt = conn.prepare(&sql)?;
-        let found = stmt.query_map(params_from_iter(args), |r| {
-            Ok((
-                r.get::<_, Option<String>>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, Option<String>>(2)?,
-                r.get::<_, i64>(3)?,
-                r.get::<_, i64>(4)?,
-                r.get::<_, String>(5)?,
-                kind.to_string(),
-            ))
-        })?;
-        rows.extend(found.collect::<Result<Vec<_>, _>>()?);
+        parts.push(format!(
+            "SELECT s.started AS started, e.session_id, s.project, e.turn, e.seq AS seq,
+                    e.text, '{kind}', {order} AS k
+             FROM {table} e LEFT JOIN sessions s ON s.id = e.session_id {filter}"
+        ));
     }
-    rows.sort_by(|a, b| b.0.cmp(&a.0).then(b.4.cmp(&a.4)));
-    for (started, session_id, project, turn, _, text, kind) in rows {
+    let mut hits = Vec::new();
+    if parts.is_empty() {
+        return Ok(hits);
+    }
+    let sql = format!(
+        "{} ORDER BY started DESC, seq DESC, k",
+        parts.join(" UNION ALL ")
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let mut rows = stmt.query(params_from_iter(args))?;
+    while let Some(r) = rows.next()? {
+        let text: String = r.get(5)?;
         let Some(line) = text.lines().find(|l| rx.is_match(l)) else {
             continue;
         };
-        let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
         hits.push(Hit {
-            started,
-            session_id,
-            project,
-            turn,
-            kind,
-            line,
+            started: r.get(0)?,
+            session_id: r.get(1)?,
+            project: r.get(2)?,
+            turn: r.get(3)?,
+            kind: r.get(6)?,
+            line: line.split_whitespace().collect::<Vec<_>>().join(" "),
         });
         if hits.len() >= opts.limit {
             break;

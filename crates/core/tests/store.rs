@@ -724,3 +724,44 @@ fn search_over_a_hundred_sessions_is_fast() {
     println!("search over 100 sessions: {took:?}");
     assert!(took.as_millis() < 100, "search took {took:?}");
 }
+
+#[test]
+fn a_regex_search_gives_the_newest_hits_across_kinds_up_to_the_limit() {
+    // review STO-5 (performance: the rows are ordered in SQL and read only until the
+    // limit is reached, not all loaded and sorted); the behaviour it must keep: newest
+    // session first, then the latest line, across kinds, at most `limit`
+    let s = store();
+    let line = |ts: &str, v: serde_json::Value| {
+        let mut v = v;
+        v["timestamp"] = serde_json::Value::String(ts.into());
+        format!("{v}\n")
+    };
+    for (id, day) in [("old", "21"), ("mid", "22"), ("new", "23")] {
+        let ts = format!("2026-11-{day}T10:00:00.000Z");
+        let mut text = line(
+            &ts,
+            serde_json::json!({"type": "user", "message": {"role": "user", "content": format!("read main.rs of {id}")}}),
+        );
+        text += &line(
+            &ts,
+            serde_json::json!({"type": "assistant", "message": {"stop_reason": "tool_use", "content": [
+                {"type": "tool_use", "id": format!("c_{id}"), "name": "Bash", "input": {"command": format!("cat main.rs # {id}")}}]}}),
+        );
+        s.add_text(id, &text);
+    }
+    index::ensure(&s.conn, &s.archive).unwrap();
+    let three = SearchOptions {
+        limit: 3,
+        ..kinds(&["commands", "prompts"])
+    };
+    let hits = search(&s.conn, "main.rs", &three).unwrap();
+    let got: Vec<(&str, &str)> = hits
+        .iter()
+        .map(|h| (h.session_id.as_str(), h.kind.as_str()))
+        .collect();
+    assert_eq!(
+        got,
+        [("new", "commands"), ("new", "prompts"), ("mid", "commands")],
+        "{hits:?}"
+    );
+}
