@@ -2,6 +2,15 @@
 
 `PLAN.md` is the roadmap. This file is the short status. Priorities: 1 = next.
 
+- [ ] **First, before phase 8a: the tray's switches do not reach an open Settings screen**
+  (owner's check, 2026-12-03). Unticking Recording in Settings unticks the tray, but
+  ticking it in the tray leaves Settings showing the old value until the board reconnects.
+  Cause: the board asks for the settings once per connection (`settings_get` in
+  Shell.tsx), and the tray writes the database itself (`save_recording`,
+  `save_launch_at_login` in tray.rs) without the hub sending a `settings` frame. Launch at
+  login has the same gap from the tray. Fix: after a tray change, the hub sends the fresh
+  settings to every client; test: a tray-style toggle sends each client a `settings`
+  frame with the new value.
 - [ ] **Next: the review's fix plan, docs/review/2026-12-02-phases.md.** Phase 0 is done
   (2026-12-02), phases 1 (git parser, panic profile, notes) and 2 (following a session)
   too, phase 3 (the hub and the protocol: 3a, 3b and 3c, 2026-12-03) and phase 4
