@@ -67,6 +67,7 @@ impl Setup {
             dirs: self.dirs.clone(),
             project: self.project.clone(),
             record,
+            forced_off: false,
             shell: Arc::new(NoopShell),
         })
     }
@@ -1022,6 +1023,7 @@ fn page_actions_reach_the_shell_and_bad_ones_are_refused() {
         dirs: s.dirs.clone(),
         project: s.project.clone(),
         record: false,
+        forced_off: false,
         shell: notes.clone(),
     });
     let (id, rx) = hub.connect();
@@ -1084,6 +1086,7 @@ fn a_fast_dangerous_command_without_a_prompt_notifies() {
         dirs: s.dirs.clone(),
         project: s.project.clone(),
         record: false,
+        forced_off: false,
         shell: notes.clone(),
     });
     std::fs::write(
@@ -1123,6 +1126,7 @@ fn notifications_once_per_event_with_no_session_content() {
         dirs: s.dirs.clone(),
         project: s.project.clone(),
         record: true,
+        forced_off: false,
         shell: notes.clone(),
     });
     let live = |status: &str, waiting: Option<&str>| {
@@ -1296,6 +1300,7 @@ fn a_replay_never_moves_the_tray() {
         dirs: s.dirs.clone(),
         project: s.project.clone(),
         record: true,
+        forced_off: false,
         shell: notes.clone(),
     });
     let (live, live_rx) = hub.connect();
@@ -1352,6 +1357,7 @@ fn only_the_newest_live_session_moves_the_tray() {
         dirs: s.dirs.clone(),
         project: s.project.clone(),
         record: false,
+        forced_off: false,
         shell: notes.clone(),
     });
     let (a, arx) = hub.connect();
@@ -1423,6 +1429,7 @@ fn the_tray_gets_a_glance_without_content() {
         dirs: s.dirs.clone(),
         project: s.project.clone(),
         record: false,
+        forced_off: false,
         shell: notes.clone(),
     });
     let (id, rx) = hub.connect();
@@ -1521,6 +1528,7 @@ fn open_url_takes_the_web_and_the_editors_only() {
         dirs: s.dirs.clone(),
         project: s.project.clone(),
         record: false,
+        forced_off: false,
         shell: notes.clone(),
     });
     let (id, rx) = hub.connect();
@@ -2322,6 +2330,7 @@ fn two_targets_on_one_session_share_selections_and_notify_once() {
         dirs: s.dirs.clone(),
         project: s.project.clone(),
         record: false,
+        forced_off: false,
         shell: notes.clone(),
     });
     std::fs::write(
@@ -2403,6 +2412,7 @@ fn without_a_database_unknown_and_repeated_hello_frames_are_still_ignored() {
         },
         project: s.project.clone(),
         record: false,
+        forced_off: false,
         shell: Arc::new(NoopShell),
     });
     let (id, rx) = hub.connect();
@@ -2415,4 +2425,31 @@ fn without_a_database_unknown_and_repeated_hello_frames_are_still_ignored() {
     );
     hub.receive(id, r#"{"type": "from_the_future", "x": 1}"#);
     assert_eq!(drain(&rx), Vec::<Value>::new());
+}
+
+#[test]
+fn recording_forced_off_stays_off_whatever_the_settings_say() {
+    // review PRO-17 = SYS-18: `ccboard serve --no-record` set only the starting value; a
+    // board's Recording toggle turned it on
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = Hub::new(HubConfig {
+        dirs: s.dirs.clone(),
+        project: s.project.clone(),
+        record: false,
+        forced_off: true,
+        shell: Arc::new(NoopShell),
+    });
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.receive(
+        id,
+        &json!({"type": "settings_put", "values": {"recording": true}}).to_string(),
+    );
+    hub.set_recording(true);
+    hub.tick();
+    hub.tick();
+    assert!(!hub.recording());
+    assert!(!s.dirs.app.join("archive/s1.jsonl").exists());
+    drain(&rx);
 }

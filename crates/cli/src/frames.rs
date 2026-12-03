@@ -21,6 +21,7 @@ pub fn frames_of(log: &Path) -> anyhow::Result<Vec<Value>> {
         dirs,
         project: scratch.clone(),
         record: false,
+        forced_off: false,
         shell: Arc::new(NoopShell),
     });
     let (id, rx) = hub.connect();

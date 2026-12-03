@@ -42,6 +42,7 @@ pub fn run(a: &Args) -> anyhow::Result<u8> {
         dirs,
         project,
         record,
+        forced_off: a.no_record,
         port: a.port,
         allow: a.allow.clone(),
         shell: Arc::new(NoopShell),

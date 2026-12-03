@@ -36,6 +36,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         dirs: dirs.clone(),
         project: home,
         record: settings::recording(&dirs.app),
+        forced_off: false,
         port: 0,
         allow: Vec::new(),
         shell: Arc::new(shell::AppShell::new(app.handle().clone())),

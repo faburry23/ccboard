@@ -99,6 +99,7 @@ fn a_hub_held_by_a_hung_git_leaves_the_server_answering() {
         dirs,
         project,
         record: false,
+        forced_off: false,
         port: 0,
         allow: Vec::new(),
         shell: Arc::new(NoopShell),

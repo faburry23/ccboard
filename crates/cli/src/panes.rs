@@ -65,10 +65,14 @@ fn dev(folder: &std::path::Path, port: u16, no_open: bool) -> anyhow::Result<u8>
     use ccboard_serve::{ServeConfig, start};
     let folder = folder.canonicalize()?;
     let m = panes::read_manifest(&folder)?;
+    let dirs = Dirs::from_env();
+    // the saved Recording setting, as `ccboard serve` reads it (review SYS-18)
+    let record = ccboard_core::store::settings::recording(&dirs.app);
     let running = start(ServeConfig {
-        dirs: Dirs::from_env(),
+        dirs,
         project: std::env::current_dir()?,
-        record: true,
+        record,
+        forced_off: false,
         port,
         allow: Vec::new(),
         shell: std::sync::Arc::new(ccboard_core::shell::NoopShell),

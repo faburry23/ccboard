@@ -213,6 +213,7 @@ fn a_first_subscription_to_a_220_mb_log_stays_small() {
         dirs,
         project: tmp.join("project"),
         record: false,
+        forced_off: false,
         shell: Arc::new(NoopShell),
     });
     let (id, rx) = hub.connect();

@@ -82,6 +82,7 @@ fn a_hung_git_for_one_session_does_not_delay_another_sessions_frames() {
         dirs,
         project: a.clone(),
         record: false,
+        forced_off: false,
         shell: Arc::new(NoopShell),
     });
     let (ida, rxa) = hub.connect();

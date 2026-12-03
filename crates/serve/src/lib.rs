@@ -28,6 +28,8 @@ pub struct ServeConfig {
     pub project: PathBuf,
     /// Archive and index the followed sessions.
     pub record: bool,
+    /// Recording stays off whatever the settings say (`--no-record`).
+    pub forced_off: bool,
     /// The port, 0 for a free one.
     pub port: u16,
     /// Tailscale logins allowed through `tailscale serve` (empty: any login).
@@ -107,6 +109,7 @@ pub fn start(cfg: ServeConfig) -> anyhow::Result<Running> {
         dirs: cfg.dirs.clone(),
         project: cfg.project.clone(),
         record: cfg.record,
+        forced_off: cfg.forced_off,
         // the webhook lives here: the core has no network code
         shell: Arc::new(webhook::WebhookShell::new(cfg.shell.clone())),
     });

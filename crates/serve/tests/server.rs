@@ -60,6 +60,7 @@ fn server(allow: &[&str]) -> Server {
         dirs,
         project: root.join("proj"),
         record: false,
+        forced_off: false,
         port: 0,
         allow: allow.iter().map(|a| a.to_string()).collect(),
         shell: Arc::new(NoopShell),

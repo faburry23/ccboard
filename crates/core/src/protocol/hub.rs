@@ -57,6 +57,8 @@ pub struct HubConfig {
     pub project: PathBuf,
     /// Archive and index the followed sessions.
     pub record: bool,
+    /// Recording stays off whatever the settings say (`ccboard serve --no-record`).
+    pub forced_off: bool,
     /// Native actions.
     pub shell: Arc<dyn Shell>,
 }
@@ -461,6 +463,8 @@ impl Inner {
     /// Recording on or off for every session followed now and later (the tray, and the
     /// board's settings since 3.6). Replays are never recorded.
     pub(super) fn set_record(&mut self, on: bool) {
+        // `--no-record` holds whatever the settings or the tray say (review PRO-17)
+        let on = on && !self.cfg.forced_off;
         self.cfg.record = on;
         let archive = crate::store::archive_dir(&self.cfg.dirs.app);
         for entry in self.entries.values_mut() {

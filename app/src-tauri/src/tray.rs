@@ -258,6 +258,7 @@ mod tests {
             dirs: dirs.clone(),
             project,
             record: false,
+            forced_off: false,
             shell: Arc::new(NoopShell),
         });
         let (id, _rx) = hub.connect();

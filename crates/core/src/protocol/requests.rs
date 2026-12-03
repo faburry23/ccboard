@@ -134,7 +134,8 @@ impl Inner {
                     && on != self.cfg.record
                 {
                     self.set_record(on);
-                    self.cfg.shell.recording(on);
+                    // what it is now: `--no-record` keeps it off
+                    self.cfg.shell.recording(self.cfg.record);
                 }
                 ServerFrame::Settings {
                     values: settings::get_all(self.db.as_ref()?).logged()?,
