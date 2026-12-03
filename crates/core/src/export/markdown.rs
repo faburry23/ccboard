@@ -58,9 +58,12 @@ pub fn fence(body: &str, lang: &str) -> String {
     format!("{ticks}{lang}\n{}\n{ticks}", body.trim_end_matches('\n'))
 }
 
-/// At most `limit` lines: the head and the tail, with the count of what was left out.
+/// At most `limit` lines (at least one): the head and the tail, with the count of what
+/// was left out.
 pub fn cut(text: &str, limit: Option<usize>) -> String {
     let lines: Vec<&str> = text.trim_end_matches('\n').lines().collect();
+    // 0 would underflow `limit - head` (review STO-3)
+    let limit = limit.map(|l| l.max(1));
     let Some(limit) = limit.filter(|l| lines.len() > *l) else {
         return lines.join("\n");
     };

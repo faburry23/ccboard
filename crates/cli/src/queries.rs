@@ -259,6 +259,14 @@ pub fn approvals(a: &ApprovalsArgs) -> anyhow::Result<u8> {
     Ok(u8::from(sugs.is_empty()))
 }
 
+/// A count of at least 1 (`--lines 0` panicked the export, review STO-3).
+fn at_least_one(text: &str) -> Result<usize, String> {
+    match text.parse::<usize>() {
+        Ok(n) if n >= 1 => Ok(n),
+        _ => Err("a whole number of at least 1".into()),
+    }
+}
+
 #[derive(clap::Args)]
 pub struct ExportArgs {
     /// A session id, id prefix or log path (default: this folder's session).
@@ -275,8 +283,8 @@ pub struct ExportArgs {
     /// Do not cut long outputs and diffs.
     #[arg(long)]
     full: bool,
-    /// Lines kept of a long output.
-    #[arg(long, default_value_t = 40)]
+    /// Lines kept of a long output (at least 1).
+    #[arg(long, default_value_t = 40, value_parser = at_least_one)]
     lines: usize,
     /// Include thinking that has text.
     #[arg(long)]

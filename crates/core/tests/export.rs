@@ -330,3 +330,21 @@ fn a_planted_env_secret_is_redacted_in_every_format() {
         }
     }
 }
+
+#[test]
+fn zero_lines_kept_is_one_and_never_a_panic() {
+    // review STO-3: `--lines 0` made `limit - head` underflow in cut and html's diff
+    let t = transcript("mixed");
+    let zero = Options {
+        lines: 0,
+        ..Options::default()
+    };
+    for format in FORMATS {
+        let out = std::panic::catch_unwind(|| render(&t, format, &zero));
+        assert!(out.is_ok(), "{format} panicked with lines 0");
+    }
+    assert_eq!(
+        ccboard_core::export::markdown::cut("a\nb\nc", Some(0)),
+        "a\n… 2 lines omitted …"
+    );
+}

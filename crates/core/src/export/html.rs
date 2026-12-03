@@ -198,7 +198,8 @@ fn diff(d: &FileDiff, limit: Option<usize>, note: &str) -> String {
                 rows.push(format!(r#"<span class="{class}">{}</span>"#, e(line)));
             }
         }
-        if let Some(limit) = limit.filter(|l| rows.len() > *l) {
+        // at least one row: 0 would underflow `limit - head` (review STO-3)
+        if let Some(limit) = limit.map(|l| l.max(1)).filter(|l| rows.len() > *l) {
             let head = 1.max(limit / 4); // cut whole rows, never inside a tag
             let omitted = format!(
                 r#"<span class="n">… {} lines omitted …</span>"#,
