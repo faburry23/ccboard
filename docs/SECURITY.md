@@ -93,4 +93,4 @@ written.
   program it names.
 - Notifications and webhooks carry the state (for example "needs approval") and the pane
   name, never the content of the session.
-- Exports redact secrets by default.
+- Exports from the board and the HTTP API redact secrets by default; `ccboard export`, which writes a file on this machine, redacts with `--redact` (docs/EXPORT.md).

@@ -1,9 +1,36 @@
 # Exports
 
 `ccboard export` writes a session as Markdown (`md`), self-contained HTML (`html`),
-JSON (`json`) or a pull-request-style review (`review`). Redaction (`--redact`) replaces
-secrets and anonymizes the home folder, user, host and e-mail addresses, and writes a
-report that never repeats a secret.
+JSON (`json`) or a pull-request-style review (`review`). Redaction replaces secrets and
+anonymizes the home folder, user, host and e-mail addresses. It cannot promise to catch
+everything: read the export before you share it.
+
+## Options (`ccboard export [SESSION]`)
+
+| Option | What |
+|---|---|
+| `SESSION` | a session id, an id prefix or a log path; without it, the current folder's session (`--project DIR` for another folder's) |
+| `--format md\|html\|json\|review` | the format (default `md`) |
+| `-o FILE` | the output file, `-` for standard output; default `ccboard-<UTC time>-<id8>.<format>` (`.review.md` for a review) in the current folder |
+| `--only commands\|diffs\|conversation` | one stream only |
+| `--lines N` | lines kept of a long output or diff, its head and tail (default 40, at least 1) |
+| `--full` | whole outputs and diffs, not cut |
+| `--include-thinking` | Claude's thinking that has text |
+| `--redact` | redact; also writes `<FILE>.redact.txt`, the report of what was replaced (rule, line or "log", the first characters), never the secrets |
+
+One turn only (phase 9.3d) is an export from the board: its prompt, commands, diffs and
+answer, named `<id8>-turn-<N>.<format>`.
+
+## Where redaction is on
+
+| Entry point | Default |
+|---|---|
+| the board's export screen | on ("Redact secrets" is ticked; unticked, it warns) |
+| the HTTP API, `GET /api/export/<id>?format=&full=&turn=&redact=` (the token as a bearer token) | on; `redact=0` turns it off |
+| `ccboard export` | off: it writes a file on this machine; `--redact` turns it on |
+
+Every entry point redacts the same way: first the strings of the log (prompts,
+commands, inputs, outputs, notes), then the rendered text (review STO-4).
 
 ## Checked against the reference implementation
 

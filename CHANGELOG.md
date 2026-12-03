@@ -13,7 +13,7 @@
 - An archive of every session and a SQLite index: search, statistics, file history,
   approvals, notes, bookmarks, layouts, settings; retention by age and size, applied once an
   hour; `reindex` rebuilds the index from the archive.
-- Exports as Markdown, HTML, JSON and a review, with secrets redacted by default.
+- Exports as Markdown, HTML, JSON and a review, with secrets redacted by default from the board and the HTTP API (`ccboard export --redact` on the command line).
 - `ccboard`: `status`, `sessions`, `grep`, `stats`, `history`, `approvals`, `export`,
   `clean`, `reindex`, `query` (read-only SQL), `ps`, `hook`, `init`, `audit`,
   `import-ccview`, `panes`, `measure`, `serve`.
