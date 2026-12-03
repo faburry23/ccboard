@@ -256,6 +256,23 @@ impl Hub {
             self.lock().send(id, &answer);
             return;
         }
+        // the project's file list runs `git ls-files` or walks the folder, which can take
+        // long on a big tree: only the root is found under the lock (review PRO-6)
+        if let ClientFrame::ProjectFiles { sub } = &frame {
+            let Some(root) = inner.project_root(id, sub) else {
+                return;
+            };
+            drop(inner);
+            let (paths, truncated) = crate::project::files(&root);
+            let frame = ServerFrame::ProjectFiles {
+                sub: sub.clone(),
+                root: root.to_string_lossy().into_owned(),
+                paths,
+                truncated,
+            };
+            self.lock().send(id, &frame);
+            return;
+        }
         // a new subscription's session is read to its end off the lock: the other clients
         // and the ticks go on meanwhile (review PRO-6)
         if let Some(build) = inner.prepare(id, &frame) {
@@ -679,20 +696,8 @@ impl Inner {
             }
             ClientFrame::History { sub, turn } => self.history(id, &sub, turn),
             ClientFrame::StateGet { sub, slice } => self.state_get(id, &sub, &slice),
-            ClientFrame::ProjectFiles { sub } => {
-                let Some(root) = self.project_root(id, &sub) else {
-                    return;
-                };
-                let (paths, truncated) = crate::project::files(&root);
-                let root = root.to_string_lossy().into_owned();
-                let frame = ServerFrame::ProjectFiles {
-                    sub,
-                    root,
-                    paths,
-                    truncated,
-                };
-                self.send(id, &frame);
-            }
+            // answered in `Hub::receive`, off the lock
+            ClientFrame::ProjectFiles { .. } => {}
             ClientFrame::FileRead { sub, path } => {
                 let Some(root) = self.project_root(id, &sub) else {
                     return;
