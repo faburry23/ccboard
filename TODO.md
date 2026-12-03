@@ -7,7 +7,8 @@
   too, phase 3 (the hub and the protocol: 3a, 3b and 3c, 2026-12-03) and phase 4
   (watchers and state slices, 2026-12-03), phase 5 (the adapter and background agents,
   2026-12-03, from the owner's log survey), phase 6 (store, search and export,
-  2026-12-03), phase 7a (the shell path and the release, 2026-12-03); phase 7b is next.
+  2026-12-03), phase 7a (the shell path and the release, 2026-12-03), phase 7b (the hook, settings.json
+  and the command line, 2026-12-03); phase 8a is next.
   One session per phase.
   Phase 6 left open: the sessions screen's filter (`sessions()`, `LIKE '%query%'`)
   still takes `_` and `%` as wildcards (STO-15; the session was told not to touch
