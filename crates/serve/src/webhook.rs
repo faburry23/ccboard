@@ -78,4 +78,8 @@ impl Shell for WebhookShell {
         }
         self.inner.alert(alert);
     }
+    fn recording(&self, on: bool) {
+        // the tray's Recording item follows the settings screen (review SYS-1)
+        self.inner.recording(on);
+    }
 }

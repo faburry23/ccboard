@@ -91,3 +91,67 @@ fn the_payload_is_the_state_only() {
         Value::Null
     );
 }
+
+/// A host Shell that writes down each call it gets.
+#[derive(Default)]
+struct Recording(std::sync::Mutex<Vec<&'static str>>);
+
+impl Recording {
+    fn got(&self, what: &'static str) {
+        self.0.lock().unwrap().push(what);
+    }
+}
+
+impl Shell for Recording {
+    fn notify(&self, _: &str, _: &str, _: &str, _: u32) {
+        self.got("notify");
+    }
+    fn open_url(&self, _: &str) {
+        self.got("open_url");
+    }
+    fn set_tray(&self, _: &ccboard_core::shell::TrayInfo) {
+        self.got("set_tray");
+    }
+    fn save_file(&self, _: &str, _: &[u8]) -> std::io::Result<Option<std::path::PathBuf>> {
+        self.got("save_file");
+        Ok(None)
+    }
+    fn page(&self, _: &str, _: ccboard_core::shell::PageOp) {
+        self.got("page");
+    }
+    fn alert(&self, _: &Alert) {
+        self.got("alert");
+    }
+    fn recording(&self, _: bool) {
+        self.got("recording");
+    }
+}
+
+#[test]
+fn every_shell_method_reaches_the_host() {
+    // review SYS-1 = SYS-8: WebhookShell did not forward `recording`, so the trait's empty
+    // default ran and the tray's Recording item never followed the settings screen
+    let host = Arc::new(Recording::default());
+    let shell = WebhookShell::new(host.clone());
+    shell.notify("t", "b", "s1", 1);
+    shell.open_url("https://example.com");
+    shell.set_tray(&ccboard_core::shell::TrayInfo::of(
+        ccboard_core::follow::LiveState::Working,
+    ));
+    let _ = shell.save_file("x.md", b"x");
+    shell.page("p1", ccboard_core::shell::PageOp::Hide);
+    shell.alert(&alert(String::new()));
+    shell.recording(false);
+    assert_eq!(
+        *host.0.lock().unwrap(),
+        [
+            "notify",
+            "open_url",
+            "set_tray",
+            "save_file",
+            "page",
+            "alert",
+            "recording"
+        ]
+    );
+}
