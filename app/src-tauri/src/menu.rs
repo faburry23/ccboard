@@ -209,11 +209,14 @@ fn act<R: Runtime>(app: &AppHandle<R>, id: &str) {
             } else {
                 std::fs::remove_file(&flag)
             };
+            if let (Some(tick), Some(item)) = (
+                tick_after(on, written.is_ok()),
+                app.try_state::<FlagItem<R>>(),
+            ) {
+                let _ = item.0.set_checked(tick);
+            }
             match written {
                 Ok(()) => {
-                    if let Some(item) = app.try_state::<FlagItem<R>>() {
-                        let _ = item.0.set_checked(on);
-                    }
                     notify(
                         app,
                         if on {
@@ -236,6 +239,13 @@ fn act<R: Runtime>(app: &AppHandle<R>, id: &str) {
         hash if hash.starts_with('#') => tray::show(app, Some(hash)),
         _ => {} // the tray's own items and the system's
     }
+}
+
+/// The tick the Debug log item must show after a click that asked for `on`: `on` when
+/// the flag file was written, else what it was before (the menu has already flipped it;
+/// review SYS-11).
+pub fn tick_after(on: bool, written: bool) -> Option<bool> {
+    Some(if written { on } else { !on })
 }
 
 /// The `ccboard` command bundled next to the app's own executable (9.6b): Tauri puts an
@@ -277,6 +287,16 @@ fn open<R: Runtime>(app: &AppHandle<R>, path: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_debug_log_switch_shows_the_tick_as_it_was() {
+        // review SYS-11: the menu flips a check item itself on a click; after a failed
+        // write the item stayed flipped while the notice said it was not saved
+        assert_eq!(tick_after(true, true), Some(true));
+        assert_eq!(tick_after(false, true), Some(false));
+        assert_eq!(tick_after(true, false), Some(false), "not saved: still off");
+        assert_eq!(tick_after(false, false), Some(true), "not saved: still on");
+    }
 
     #[test]
     fn every_menu_item_sends_a_hash_the_board_accepts() {
