@@ -22,6 +22,12 @@ pub fn run() -> anyhow::Result<u8> {
         } else {
             resolve(r.path, &claude, &app)
         };
+        // the table writes `/`; Windows writes its paths with `\`
+        let path = if cfg!(windows) {
+            path.replace('/', "\\")
+        } else {
+            path
+        };
         let why = [r.when, r.what]
             .iter()
             .filter(|s| !s.is_empty())

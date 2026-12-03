@@ -679,13 +679,21 @@ fn clean_removes_stale_locks_and_old_sessions_only_when_asked() {
 fn audit_lists_the_real_paths() {
     let env = Env::new();
     let (out, code) = stdout(env.cmd().arg("audit"));
-    assert!(code == 0 && out.contains(&env.app().join("ccboard.sqlite").display().to_string()));
+    // paths compared with `/`, whatever the system writes (Windows: `\`)
+    let slash = |s: String| s.replace('\\', "/");
+    let out = slash(out);
     assert!(
-        out.contains(&format!("{}/settings.json", env.claude().display()))
+        code == 0
+            && out.contains(&slash(
+                env.app().join("ccboard.sqlite").display().to_string()
+            ))
+    );
+    assert!(
+        out.contains(&slash(format!("{}/settings.json", env.claude().display())))
             && out.contains("127.0.0.1")
     );
     // review SYS-24 = DOC-4: the rows audit left out, and the app's hook menu
-    let app = env.app().display().to_string();
+    let app = slash(env.app().display().to_string());
     for path in ["server.json", "panes/<id>/", "rules.toml", "debug-log.on"] {
         assert!(out.contains(&format!("{app}/{path}")), "{path}: {out}");
     }
