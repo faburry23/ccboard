@@ -628,7 +628,7 @@ What `app/src-tauri` does, and nothing more:
 2. Open the main window on `http://127.0.0.1:<port>/?token=<token>`. The page moves
    the token to `sessionStorage` and strips it from the URL.
 3. Create the tray icon and menu (section 3.7). Update the icon when the server reports
-   a state change (through `Shell::set_tray_state`).
+   a state change (through `Shell::set_tray`).
 4. Implement `Shell`: notifications with `tauri-plugin-notification`, open URL with
    `tauri-plugin-opener`, save file with `tauri-plugin-dialog`.
 5. Remember window position and size (`tauri-plugin-window-state`), one instance only
@@ -1859,7 +1859,7 @@ One line per decision the plan did not make: date, step, decision, why.
   again from the log, from the offset where it starts (the follower remembers each turn's
   offset and line count since review B.7; before that, from line 1). `replay` answers "not yet" until step 3.6. The
   hub runs the recorder for each followed session when recording is on, and calls
-  `Shell::set_tray_state` when a status changes. A client silent for 60 s is dropped by the
+  `Shell::set_tray` when a status changes. A client silent for 60 s is dropped by the
   hub. New dependency: `notify` is used directly for one shared wake channel (already in
   section 4).
 - 2026-11-28 · 2.3 · The embedded board lives in `crates/serve/board/` (a placeholder page until

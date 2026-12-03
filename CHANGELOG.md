@@ -16,7 +16,8 @@
 - Exports as Markdown, HTML, JSON and a review, with secrets redacted by default from the board and the HTTP API (`ccboard export --redact` on the command line).
 - `ccboard`: `status`, `sessions`, `grep`, `stats`, `history`, `approvals`, `export`,
   `clean`, `reindex`, `query` (read-only SQL), `ps`, `hook`, `init`, `audit`,
-  `import-ccview`, `panes`, `measure`, `serve`.
+  `import-ccview`, `panes`, `measure`, `serve`, `config` (settings and layouts to a
+  file and back).
 - `CCBOARD_DEBUG=1` writes a debug log in the data folder.
 
 ### Server and board
@@ -35,6 +36,9 @@
 - Menu bar icon in the state's colour; notifications for approval, a question, the end of
   a turn and a dangerous command or secret (state and pane name only, never the
   session's content); links and saving through the system; launch at login; a webhook.
+- Help → Install hook… (Update…, Remove…) registers the `ccboard` command bundled in the
+  app as Claude Code's hook, after asking; Help → Debug log turns the debug log on from
+  the next start, and Help → Open debug log shows it.
 
 ### Your own panes
 - Install a folder as a sandboxed pane (`ccboard panes install`), with the `@ccboard/pane-sdk`

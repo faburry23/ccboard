@@ -3,8 +3,9 @@
 ## No session found
 
 The board follows the newest Claude Code session in its folder (the desktop app: the
-newest anywhere). Start `claude` in a project, or run `ccboard init` so the hook tells
-ccboard at once which session is live.
+newest anywhere). Start `claude` in a project. To have ccboard know at once which
+session is live, install its hook: in the desktop app, Help → Install hook…; with the
+command line, `ccboard init`.
 
 ## A "log format" entry in errors
 

@@ -13,11 +13,13 @@ This is an unsigned build, so macOS will object once. Four steps.
 2. Right-click it, choose **Open**, then **Open** again in the dialog. If macOS only offers
    "Move to Trash": open **System Settings → Privacy & Security**, scroll down, and press
    **Open Anyway** next to the ccboard line, then open the app again.
-3. If a script in this folder later says the command "cannot be opened because the
-   developer cannot be verified", run this once in Terminal and try again:
+3. If the app later says a command inside it "cannot be opened because the developer
+   cannot be verified", run this once in Terminal and try again:
    ```
    xattr -dr com.apple.quarantine /Applications/ccboard.app
    ```
+4. The two `.command` scripts in this folder are downloaded files too: open each the
+   first time with right-click → **Open**, then **Open** in the dialog.
 
 ccboard lives in the menu bar (the small icon at the top right). Closing its window keeps
 it running there; the icon brings the window back. Quit from its menu.
