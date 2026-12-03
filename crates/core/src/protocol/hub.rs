@@ -363,7 +363,7 @@ fn key_of(target: &Target) -> String {
 }
 
 /// An archived session's id that names a file inside the archive folder.
-fn safe_id(session: &str) -> bool {
+pub(super) fn safe_id(session: &str) -> bool {
     !session.is_empty() && !session.contains(['/', '\\']) && !session.contains("..")
 }
 
@@ -583,9 +583,7 @@ impl Inner {
                 call_id,
                 path,
             } => {
-                let safe = !session.is_empty()
-                    && !session.contains(['/', '\\'])
-                    && !session.contains("..");
+                let safe = safe_id(&session);
                 let log =
                     crate::store::archive_dir(&self.cfg.dirs.app).join(format!("{session}.jsonl"));
                 let found = if safe {

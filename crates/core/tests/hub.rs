@@ -2203,3 +2203,41 @@ fn the_first_page_starts_on_a_turns_first_event() {
     assert!(all.iter().filter(|e| e["turn"] == turn).count() <= events.len());
     assert_eq!(before as usize + events.len(), all.len());
 }
+
+#[test]
+fn export_refuses_a_session_id_that_leaves_the_archive() {
+    // review PRO-7 = STO-9: `export` joined the id to the archive folder unchecked
+    let s = setup();
+    let outside = s.logs().join("secret.jsonl");
+    std::fs::copy(fixtures().join("mixed.jsonl"), &outside).unwrap();
+    let hub = s.hub(true);
+    let (id, rx) = hub.connect();
+    drain(&rx);
+    let archive = s.dirs.app.join("archive");
+    std::fs::create_dir_all(&archive).unwrap();
+    // from the archive folder up to the temp folder, then down to the log
+    let up = "../".repeat(
+        archive
+            .strip_prefix(&s._tmp.0)
+            .unwrap()
+            .components()
+            .count(),
+    );
+    let rel = outside.strip_prefix(&s._tmp.0).unwrap().with_extension("");
+    let session = format!("{up}{}", rel.display());
+    assert!(
+        archive.join(format!("{session}.jsonl")).is_file(),
+        "the path reaches the log"
+    );
+    for session in [session.as_str(), "", "a/b", "a\\b"] {
+        let frame = json!({"type": "export", "session": session, "format": "md", "redact": false, "full": true});
+        hub.receive(id, &frame.to_string());
+        let reply = drain(&rx);
+        assert_eq!(reply.len(), 1);
+        assert_eq!(
+            (reply[0]["type"].clone(), reply[0]["code"].clone()),
+            (json!("error"), json!("no_session")),
+            "{session:?}"
+        );
+    }
+}

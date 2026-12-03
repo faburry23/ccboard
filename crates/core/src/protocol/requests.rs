@@ -2,7 +2,7 @@
 //! layouts, settings, sessions, search, statistics, export, native actions.
 
 use super::frames::{ClientFrame, MarkWire, ServerFrame};
-use super::hub::{Inner, error, value};
+use super::hub::{Inner, error, safe_id, value};
 use crate::export::redact::{Identity, Report, redact};
 use crate::export::{Options, Transcript, export_name, render};
 use crate::paths::now_secs;
@@ -251,8 +251,12 @@ impl Inner {
         full: bool,
         turn: Option<u32>,
     ) -> ServerFrame {
+        // an id names a file inside the archive, as for `replay` (review PRO-7 = STO-9)
         let path = archive_dir(&self.cfg.dirs.app).join(format!("{session}.jsonl"));
-        let Ok(mut t) = Transcript::load(&path) else {
+        let loaded = safe_id(session)
+            .then(|| Transcript::load(&path).ok())
+            .flatten();
+        let Some(mut t) = loaded else {
             return error(
                 "no_session",
                 &format!("no archived session {session:?}"),
