@@ -253,7 +253,17 @@ pub fn last_in_log(bytes: &[u8]) -> (Option<TodoUpdate>, Option<String>) {
     while end > 0 {
         let at = line_at(bytes, end - 1).0;
         starts.push(at);
-        if time.is_match(line(bytes, at)) {
+        // a nested "timestamp" (a file-history-snapshot's `snapshot.timestamp`) is no
+        // line time: only a top-level one is (review ADP-3)
+        let candidate = line(bytes, at);
+        let top_level = || {
+            serde_json::from_slice::<Value>(candidate).is_ok_and(|v| {
+                v.get("timestamp")
+                    .and_then(Value::as_str)
+                    .is_some_and(|t| !t.is_empty())
+            })
+        };
+        if time.is_match(candidate) && top_level() {
             break;
         }
         end = at;

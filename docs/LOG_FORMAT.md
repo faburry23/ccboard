@@ -58,7 +58,7 @@ Every line is a JSON object with `type`. Counts across all logs:
 | `system` | 958 | some | `subtype`: `turn_duration`, `away_summary`, `scheduled_task_fire`, `local_command`, `stop_hook_summary`, `informational`, `compact_boundary` |
 | `mode`, `permission-mode`, `atis-latch` | ~1.7k each | no | session state |
 | `last-prompt`, `ai-title`, `custom-title`, `agent-name` | | header | `aiTitle` / `customTitle` work as a session title in `ccview sessions` |
-| `file-history-snapshot`, `file-history-delta` | | no | checkpoint bookkeeping (no `uuid`/`timestamp` on snapshots) |
+| `file-history-snapshot`, `file-history-delta` | | no | checkpoint bookkeeping: `{type, messageId, snapshot: {messageId, trackedFileBackups, timestamp}, isSnapshotUpdate}`, no `uuid` and no top-level `timestamp` (the only time is `snapshot.timestamp`); 13 of the owner's 67 logs end with one (survey 2026-12-03, review ADP-3) |
 | `queue-operation` | 279 | no | queued prompts while busy |
 | `cost-state` | 78 | maybe | `totalCostUSD`, `totalLinesAdded/Removed`, `modelUsage` |
 

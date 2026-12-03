@@ -514,7 +514,8 @@ fn answered_and_pending_ids_are_bounded() {
 fn the_last_todo_list_without_parsing_every_line() {
     // review.md B.8: the hook reads only the lines that can make a to-do list; it must
     // find the same list as a full reading, task tools (built from every create and
-    // update) included, with unrelated lines in between
+    // update) included, with unrelated lines in between; bashmode.jsonl ends with a
+    // file-history-snapshot line whose only time is snapshot.timestamp (review ADP-3)
     use ccboard_core::adapter::claude::last_todos_in_log;
     let full = |bytes: &[u8]| {
         let mut a = ClaudeAdapter::new();
