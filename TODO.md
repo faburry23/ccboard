@@ -4,8 +4,8 @@
 
 - [ ] **Next: the review's fix plan, docs/review/2026-12-02-phases.md.** Phase 0 is done
   (2026-12-02), phases 1 (git parser, panic profile, notes) and 2 (following a session)
-  too, and phase 3 (the hub and the protocol: 3a, 3b and 3c, 2026-12-03); phase 4 is
-  next. One session per phase.
+  too, phase 3 (the hub and the protocol: 3a, 3b and 3c, 2026-12-03) and phase 4
+  (watchers and state slices, 2026-12-03); phase 5 is next. One session per phase.
   Phase 3 left for later: the project listing (`project_files`, `git ls-files` or a walk)
   and `history`'s reread of an old turn still run under the hub's lock (PRO-6 names them;
   3a's list did not). `make bench` after phase 3: greet 1.28 s, paced 1.24 s, turn-1
