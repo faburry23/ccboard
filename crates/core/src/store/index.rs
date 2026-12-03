@@ -56,6 +56,11 @@ impl Indexer {
         }
     }
 
+    /// Texts and findings waiting for the next flush.
+    pub fn pending_rows(&self) -> usize {
+        self.pending.texts.len() + self.pending.findings.len()
+    }
+
     /// Where the session's archive is (for the sessions table).
     pub fn set_archive(&mut self, path: &Path) {
         self.archive = Some(path.to_string_lossy().into_owned());

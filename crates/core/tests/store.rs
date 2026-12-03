@@ -796,3 +796,15 @@ fn a_line_longer_than_a_chunk_is_archived() {
         3
     );
 }
+
+#[test]
+fn without_a_database_the_recorder_keeps_no_index_rows() {
+    // review STO-10: with no database every prompt, answer, command and finding was
+    // queued for a flush that never came, for as long as recording ran
+    let s = store();
+    let log = s._tmp.join("nodb.jsonl");
+    std::fs::copy(fixtures().join("mixed.jsonl"), &log).unwrap();
+    let mut r = Recorder::new(&log, "no-db", &s.archive);
+    assert!(r.poll(None) > 0, "it still archives");
+    assert_eq!(r.pending_rows(), 0, "nothing waits for a database");
+}

@@ -98,6 +98,11 @@ impl Recorder {
         }
     }
 
+    /// Index rows waiting for a database (texts and findings).
+    pub fn pending_rows(&self) -> usize {
+        self.indexer.pending_rows()
+    }
+
     /// The archive file.
     pub fn archive(&self) -> &Path {
         &self.archive
@@ -215,11 +220,14 @@ impl Recorder {
             };
             self.task_files.extend(path);
         }
+        // with no database the rows would wait forever: the next takeover re-indexes
+        // the archive anyway (review STO-10)
+        let Some(conn) = conn else {
+            return;
+        };
         let size = std::fs::metadata(&self.archive).map_or(0, |m| m.len());
         self.indexer.feed(&events, self.adapter.meta(), size);
-        if let Some(conn) = conn
-            && let Err(e) = self.indexer.flush(conn)
-        {
+        if let Err(e) = self.indexer.flush(conn) {
             tracing::warn!(session = %self.session_id, error = %e, "index: writing rows failed");
         }
     }
