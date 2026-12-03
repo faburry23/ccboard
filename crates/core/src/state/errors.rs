@@ -12,6 +12,42 @@ use super::{Delta, MAX_ENTRIES, Slice, removed, set, upsert};
 use crate::adapter::Skipped;
 use crate::model::{Event, EventBody, FindingKind, FindingLevel, ToolCall};
 
+/// Bytes of a failed call's output an entry keeps: the commands pane's Full view and the
+/// log have the rest (review STA-7).
+pub const DETAIL_MAX: usize = 16 * 1024;
+/// Lines kept from the start and from the end of a failed call's output.
+const HEAD_LINES: usize = 20;
+const TAIL_LINES: usize = 40;
+
+/// The first [`HEAD_LINES`] and last [`TAIL_LINES`] lines, within [`DETAIL_MAX`] bytes
+/// (half from each end), with a "…" line where some were left out.
+pub fn bounded(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut kept = if lines.len() > HEAD_LINES + TAIL_LINES {
+        let gone = lines.len() - HEAD_LINES - TAIL_LINES;
+        format!(
+            "{}\n… {gone} lines …\n{}",
+            lines[..HEAD_LINES].join("\n"),
+            lines[lines.len() - TAIL_LINES..].join("\n")
+        )
+    } else {
+        text.to_string()
+    };
+    if kept.len() > DETAIL_MAX {
+        let half = (DETAIL_MAX - 8) / 2;
+        let mut head = half;
+        while !kept.is_char_boundary(head) {
+            head -= 1;
+        }
+        let mut tail = kept.len() - half;
+        while !kept.is_char_boundary(tail) {
+            tail += 1;
+        }
+        kept = format!("{}\n…\n{}", &kept[..head], &kept[tail..]);
+    }
+    kept
+}
+
 /// One thing that needed the user.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ErrorEntry {
@@ -27,7 +63,7 @@ pub struct ErrorEntry {
     pub seq: u64,
     /// One line.
     pub title: String,
-    /// More detail (a command's output, the error text).
+    /// More detail (a command's output, the error text), bounded by [`bounded`].
     pub detail: String,
     /// The call it is about.
     pub call_id: Option<String>,
@@ -148,7 +184,7 @@ impl Errors {
             event,
             kind,
             title + &extra,
-            r.content.clone(),
+            bounded(&r.content),
             Some(r.tool_use_id.clone()),
         )
     }

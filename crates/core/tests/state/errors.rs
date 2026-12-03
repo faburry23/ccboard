@@ -108,3 +108,51 @@ fn log_format_drift_is_one_entry() {
         "unchanged: no delta"
     );
 }
+
+#[test]
+fn a_failed_call_keeps_a_bounded_detail() {
+    // review STA-7: each entry held the call's whole output; 50 failing runs of a 1 MB
+    // test log were 50 MB in the slice, and a `set` sent them all at once
+    use ccboard_core::model::{Event, EventBody, ToolCall, ToolResult};
+    use ccboard_core::state::State;
+    let at = |seq: u64, body: EventBody| Event {
+        turn: 1,
+        seq,
+        ts: None,
+        sidechain: false,
+        uuid: None,
+        body,
+    };
+    let output: String = (0..20_000)
+        .map(|i| format!("line {i} of the test log\n"))
+        .collect();
+    let mut state = State::default();
+    state.apply(&at(
+        1,
+        EventBody::ToolCall(ToolCall {
+            id: "t1".into(),
+            name: "Bash".into(),
+            summary: "$ cargo test".into(),
+            ..Default::default()
+        }),
+    ));
+    state.apply(&at(
+        2,
+        EventBody::ToolResult(ToolResult {
+            tool_use_id: "t1".into(),
+            content: output.clone(),
+            is_error: true,
+            exit_code: Some(101),
+            ..Default::default()
+        }),
+    ));
+    let entry = state.errors.all().find(|e| e.kind == "failed").unwrap();
+    assert!(
+        entry.detail.len() <= 16 * 1024,
+        "{} bytes kept of {}",
+        entry.detail.len(),
+        output.len()
+    );
+    assert!(entry.detail.starts_with("line 0 of"), "the start stays");
+    assert!(entry.detail.contains("line 19999 of"), "the end stays");
+}
