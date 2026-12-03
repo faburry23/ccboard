@@ -27,13 +27,14 @@ impl Drop for Gate {
     }
 }
 
-/// A `git` that says it started, then waits until the gate opens, then fails.
+/// A `git` that says it started, then waits until the gate opens (or its folder is gone),
+/// then fails.
 fn fake_git(dir: &Path) {
     use std::os::unix::fs::PermissionsExt;
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     let script = format!(
-        "#!/bin/sh\n: > '{d}/started'\nwhile [ ! -e '{d}/open' ]; do sleep 0.02; done\nexit 1\n",
+        "#!/bin/sh\n: > '{d}/started'\nwhile [ ! -e '{d}/open' ] && [ -d '{d}' ]; do sleep 0.02; done\nexit 1\n",
         d = dir.display()
     );
     let git = bin.join("git");

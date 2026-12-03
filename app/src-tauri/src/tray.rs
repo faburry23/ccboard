@@ -226,7 +226,7 @@ mod tests {
         let bin = root.join("bin");
         std::fs::create_dir_all(&bin).unwrap();
         let script = format!(
-            "#!/bin/sh\n: > '{d}/started'\nwhile [ ! -e '{d}/open' ]; do sleep 0.02; done\nexit 1\n",
+            "#!/bin/sh\n: > '{d}/started'\nwhile [ ! -e '{d}/open' ] && [ -d '{d}' ]; do sleep 0.02; done\nexit 1\n",
             d = root.display()
         );
         std::fs::write(bin.join("git"), script).unwrap();
