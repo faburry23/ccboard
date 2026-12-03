@@ -226,6 +226,24 @@ impl Hub {
         if let Some(c) = inner.clients.get_mut(&id) {
             c.last_seen = Instant::now();
         }
+        // a user pane's SQL may run for seconds: only its permission is checked under the
+        // lock (review PRO-6 = STO-6)
+        if let ClientFrame::Query {
+            pane,
+            req,
+            sql,
+            params,
+            limit,
+        } = &frame
+            && inner.pane_may_query(pane)
+        {
+            let path = crate::store::db_path(&inner.cfg.dirs.app);
+            drop(inner);
+            let answer =
+                super::requests::pane_answer(&path, pane.clone(), *req, sql, params, *limit);
+            self.lock().send(id, &answer);
+            return;
+        }
         // a new subscription's session is read to its end off the lock: the other clients
         // and the ticks go on meanwhile (review PRO-6)
         if let Some(build) = inner.prepare(id, &frame) {

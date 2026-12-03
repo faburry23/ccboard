@@ -1974,3 +1974,42 @@ fn re_reading_a_big_archive_never_holds_the_other_clients() {
         "a got {pongs} answers while the archive was re-read"
     );
 }
+
+#[test]
+fn a_heavy_pane_query_never_holds_the_other_clients() {
+    // review PRO-6 = STO-6: a user pane's SQL (up to 5 s) ran under the hub's lock
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(true);
+    let folder = s.project.join("pane");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("index.html"), "<p>x</p>").unwrap();
+    std::fs::write(
+        folder.join("manifest.json"),
+        json!({"id": "heavy", "title": "heavy", "permissions": {"query": true}}).to_string(),
+    )
+    .unwrap();
+    let accepted = ccboard_core::panes::Accepted {
+        query: true,
+        network: vec![],
+    };
+    ccboard_core::panes::install(&s.dirs.app, &folder, &accepted).unwrap();
+    let (a, rxa) = hub.connect();
+    subscribe(&hub, a, "main");
+    drain(&rxa);
+    let (b, rxb) = hub.connect();
+    let querying = {
+        let hub = hub.clone();
+        let sql = "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 3000000) SELECT count(*) FROM c";
+        let frame = json!({"type": "query", "pane": "heavy", "req": 1, "sql": sql});
+        std::thread::spawn(move || hub.receive(b, &frame.to_string()))
+    };
+    let pongs = pongs_until(&hub, a, &rxa, || querying.is_finished());
+    let answer = drain(&rxb);
+    let answer = answer.iter().find(|f| f["type"] == "query").unwrap();
+    assert_eq!(answer["result"]["rows"], json!([[3_000_000]]));
+    assert!(
+        pongs >= MANY_PONGS,
+        "a got {pongs} answers while b's query ran"
+    );
+}

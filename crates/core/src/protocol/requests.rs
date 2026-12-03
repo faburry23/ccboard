@@ -376,35 +376,63 @@ impl Inner {
             result,
             error,
         };
-        // the pane `ccboard pane dev` serves gets what its manifest asks for (step 8.2)
-        let dev_allows = self
-            .dev_pane
-            .as_deref()
-            .and_then(|f| crate::panes::dev(f).ok())
-            .is_some_and(|p| p.manifest.id == pane && p.accepted.query);
-        let allowed = dev_allows
-            || crate::panes::get(&self.cfg.dirs.app, &pane).is_some_and(|p| p.accepted.query);
-        if !allowed {
+        if !self.pane_may_query(&pane) {
             tracing::debug!(pane = %pane, "user pane query refused: no permission");
             return answer(
                 serde_json::Value::Null,
                 Some("this pane may not query the database (permissions.query)".into()),
             );
         }
-        let path = crate::store::db_path(&self.cfg.dirs.app);
-        let rows = crate::store::query::open_readonly(&path)
-            .map_err(|e| e.to_string())
-            .and_then(|conn| {
-                crate::store::query::query_readonly(&conn, sql, params, limit)
-                    .map_err(|e| e.to_string())
-            });
-        match rows {
-            Ok(rows) => answer(value(&rows), None),
-            Err(e) => {
-                tracing::debug!(pane = %pane, error = %e, "user pane query failed");
-                answer(serde_json::Value::Null, Some(e))
-            }
+        pane_answer(
+            &crate::store::db_path(&self.cfg.dirs.app),
+            pane,
+            req,
+            sql,
+            params,
+            limit,
+        )
+    }
+
+    /// The pane may read the database: installed with the permission accepted, or the
+    /// pane `ccboard pane dev` serves asking for it in its manifest (step 8.2).
+    pub(super) fn pane_may_query(&self, pane: &str) -> bool {
+        let dev_allows = self
+            .dev_pane
+            .as_deref()
+            .and_then(|f| crate::panes::dev(f).ok())
+            .is_some_and(|p| p.manifest.id == pane && p.accepted.query);
+        dev_allows || crate::panes::get(&self.cfg.dirs.app, pane).is_some_and(|p| p.accepted.query)
+    }
+}
+
+/// A permitted pane's SQL on a fresh read-only connection to the database at `path`: it
+/// may run for seconds, so the hub calls it without its lock (review PRO-6 = STO-6).
+pub(super) fn pane_answer(
+    path: &std::path::Path,
+    pane: String,
+    req: u64,
+    sql: &str,
+    params: &[String],
+    limit: Option<usize>,
+) -> ServerFrame {
+    let rows = crate::store::query::open_readonly(path)
+        .map_err(|e| e.to_string())
+        .and_then(|conn| {
+            crate::store::query::query_readonly(&conn, sql, params, limit)
+                .map_err(|e| e.to_string())
+        });
+    let (result, error) = match rows {
+        Ok(rows) => (value(&rows), None),
+        Err(e) => {
+            tracing::debug!(pane = %pane, error = %e, "user pane query failed");
+            (serde_json::Value::Null, Some(e))
         }
+    };
+    ServerFrame::Query {
+        pane,
+        req,
+        result,
+        error,
     }
 }
 
