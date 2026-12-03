@@ -15,7 +15,7 @@ use crate::model::{Event, EventBody};
 use crate::state::diff::{diffs_for, is_file_change};
 use crate::state::testruns::{detect, parse_output};
 use crate::state::turns::normalize;
-use crate::state::versions::{changes_of, originals_from_log, versions};
+use crate::state::versions::{changes_of, first_originals_from_log, versions};
 
 /// Characters of a "why" note kept.
 pub const WHY_CHARS: usize = 300;
@@ -138,7 +138,13 @@ pub fn unified(old: &str, new: &str, name: &str) -> Vec<String> {
     out
 }
 
-fn file_section(t: &Transcript, path: &str, limit: Option<usize>, out: &mut Vec<String>) {
+fn file_section(
+    t: &Transcript,
+    path: &str,
+    originals: &std::collections::HashMap<String, Option<String>>,
+    limit: Option<usize>,
+    out: &mut Vec<String>,
+) {
     let root = t.meta.cwd.as_deref();
     let pairs = changes_of(&t.events, path);
     out.extend([
@@ -154,7 +160,7 @@ fn file_section(t: &Transcript, path: &str, limit: Option<usize>, out: &mut Vec<
     if out.last().is_some_and(|l| l == ">") {
         *out.last_mut().unwrap() = String::new();
     }
-    let vs = versions(&t.events, path, &originals_from_log(&t.path, path));
+    let vs = versions(&t.events, path, originals);
     let start = vs.first().and_then(|v| v.before.clone());
     let end = vs.last().and_then(|v| v.after.clone());
     if let (Some(start), Some(end)) = (start, end) {
@@ -259,8 +265,10 @@ pub fn render(t: &Transcript, o: &Options) -> String {
             out.push(format!("{}. {first}", turn.number));
         }
     }
+    // one pass over the log for every file's first original (review STA-16)
+    let originals = first_originals_from_log(&t.path);
     for path in changed_files(&t.events) {
-        file_section(t, &path, limit, &mut out);
+        file_section(t, &path, &originals, limit, &mut out);
     }
     let cmds = commands(t);
     if !cmds.is_empty() {

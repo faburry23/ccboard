@@ -9,6 +9,9 @@ use serde_json::{Map, Value};
 
 use crate::model::{ToolCall, ToolResult};
 
+/// The most a line diff may take before it settles for a correct but larger diff.
+pub const DIFF_DEADLINE: std::time::Duration = std::time::Duration::from_millis(200);
+
 /// Tools whose calls change one file.
 pub const EDIT_TOOLS: [&str; 3] = ["Edit", "MultiEdit", "Write"];
 
@@ -200,7 +203,12 @@ pub fn snippet_diff(input: &Value) -> Vec<Hunk> {
 pub fn line_diff(old: &str, new: &str) -> Vec<Hunk> {
     let old: Vec<&str> = old.lines().collect();
     let new: Vec<&str> = new.lines().collect();
-    let diff = similar::TextDiff::from_slices(&old, &new);
+    // Myers takes O((N+M)·D): two 10k-line snippets that share nothing took seconds,
+    // in the follower; past the deadline the diff is correct but not minimal (review
+    // STA-16)
+    let diff = similar::TextDiff::configure()
+        .timeout(DIFF_DEADLINE)
+        .diff_slices(&old, &new);
     let mut out = Vec::new();
     for group in diff.grouped_ops(3) {
         let (Some(first), Some(last)) = (group.first(), group.last()) else {

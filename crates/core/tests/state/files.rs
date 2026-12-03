@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use ccboard_core::state::Slice;
 use ccboard_core::state::diff::DiffKind;
-use ccboard_core::state::versions::{originals_from_log, versions};
+use ccboard_core::state::versions::{first_originals_from_log, originals_from_log, versions};
 use serde_json::{Value, json};
 
 use super::{events_of, state_of, state_of_events};
@@ -211,4 +211,25 @@ fn a_version_is_at_its_calls_line() {
     ));
     let f = state.files.get("/p/a.py").unwrap();
     assert_eq!((f.versions[0].seq, f.last_seq), (5, 5));
+}
+
+#[test]
+fn one_pass_finds_each_files_first_original() {
+    // review STA-16: the review export read the whole log once per changed file; one
+    // pass now finds what `versions` uses (each file's first change's original)
+    let log = super::common::fixtures().join("mixed.jsonl");
+    let all = first_originals_from_log(&log);
+    let one = originals_from_log(&log, "/Users/dev/demo/hello.py");
+    assert_eq!(all.get("toolu_edit1"), one.get("toolu_edit1"));
+    assert!(all.contains_key("toolu_edit1"));
+}
+
+#[test]
+fn a_diff_of_two_unrelated_long_texts_keeps_its_counts() {
+    // review STA-16: the diff now has a deadline; past it the diff may be larger, never
+    // wrong: every old line removed and every new line added
+    use ccboard_core::state::diff::line_counts;
+    let old: String = (0..10_000).map(|i| format!("old {i}\n")).collect();
+    let new: String = (0..10_000).map(|i| format!("new {i}\n")).collect();
+    assert_eq!(line_counts(&old, &new), (10_000, 10_000));
 }

@@ -264,15 +264,51 @@ pub fn originals_from_log(log: &Path, path: &str) -> HashMap<String, Option<Stri
     let needle = serde_json::to_string(&base).unwrap_or_default();
     let needle = needle.trim_matches('"').as_bytes().to_vec();
     let mut out = HashMap::new();
+    scan_originals(
+        log,
+        &needle,
+        |p| p == path,
+        |id, original| {
+            out.insert(id, original);
+        },
+    );
+    out
+}
+
+/// For every file, the `originalFile` of its first change in the log, by `tool_use_id`:
+/// all [`versions`] needs, read in one pass for every file (the review export read the
+/// whole log once per changed file; review STA-16).
+pub fn first_originals_from_log(log: &Path) -> HashMap<String, Option<String>> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = HashMap::new();
+    scan_originals(
+        log,
+        b"",
+        |p| seen.insert(p.to_string()),
+        |id, original| {
+            out.insert(id, original);
+        },
+    );
+    out
+}
+
+/// Every log line with an `originalFile` (and `needle`) whose file `wanted` accepts:
+/// `found(tool_use_id, originalFile)`.
+fn scan_originals(
+    log: &Path,
+    needle: &[u8],
+    mut wanted: impl FnMut(&str) -> bool,
+    mut found: impl FnMut(String, Option<String>),
+) {
     let Ok(file) = std::fs::File::open(log) else {
-        return out;
+        return;
     };
     for raw in std::io::BufReader::new(file)
         .split(b'\n')
         .map_while(Result::ok)
     {
-        let has = |n: &[u8]| raw.windows(n.len()).any(|w| w == n);
-        if !has(b"originalFile") || !has(&needle) {
+        let has = |n: &[u8]| n.is_empty() || raw.windows(n.len()).any(|w| w == n);
+        if !has(b"originalFile") || !has(needle) {
             continue;
         }
         let Ok(d) = serde_json::from_slice::<Value>(&raw) else {
@@ -281,12 +317,10 @@ pub fn originals_from_log(log: &Path, path: &str) -> HashMap<String, Option<Stri
         let Some(r) = d.get("toolUseResult").filter(|r| r.is_object()) else {
             continue;
         };
-        if r.get("filePath")
-            .and_then(Value::as_str)
-            .map(normalize)
-            .as_deref()
-            != Some(path.as_str())
-        {
+        let Some(path) = r.get("filePath").and_then(Value::as_str).map(normalize) else {
+            continue;
+        };
+        if !wanted(&path) {
             continue;
         }
         let blocks = d
@@ -303,10 +337,9 @@ pub fn originals_from_log(log: &Path, path: &str) -> HashMap<String, Option<Stri
                 .get("originalFile")
                 .and_then(Value::as_str)
                 .map(str::to_string);
-            out.insert(str_in(b, "tool_use_id"), original);
+            found(str_in(b, "tool_use_id"), original);
         }
     }
-    out
 }
 
 #[cfg(test)]
