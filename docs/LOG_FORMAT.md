@@ -136,7 +136,9 @@ and so on, not a `user` line. To find session metadata, scan forward.
 **Prompts typed while the model is working** are not `user` lines. They're
 `attachment` lines with `attachment.type == "queued_command"`,
 `commandMode: "prompt"`, `humanTurn: true`, `origin.kind: "human"`, and the text
-in `attachment.prompt` (25 across the logs, all strings). Background-task
+in `attachment.prompt` (25 across the logs, all strings). A list of blocks there (text
+and a pasted image, not seen yet) is read like a list prompt; any other shape is counted
+as `attachment:queued_command` drift (review ADP-10). Background-task
 notices can also arrive as `queued_command` with
 `commandMode: "task-notification"`. The parser turns them into
 `UserPrompt(queued=True)` / `Notice`. This was found by parsing this very

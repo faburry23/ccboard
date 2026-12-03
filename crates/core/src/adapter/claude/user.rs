@@ -42,23 +42,34 @@ impl ClaudeAdapter {
         // A prompt typed while Claude works is a queued_command attachment, not a user
         // line (task notifications can arrive this way too).
         let a = d.get("attachment").cloned().unwrap_or(Value::Null);
-        let prompt = a.get("prompt").and_then(Value::as_str);
-        match (a.get("type").and_then(Value::as_str), prompt) {
-            (Some("queued_command"), Some(prompt)) => {
+        match a.get("type").and_then(Value::as_str) {
+            Some("queued_command") => {
                 let mut env = self.envelope(d);
                 if env.ts.is_none() {
                     env.ts = opt_str(&a, "timestamp");
                 }
-                self.classify(env, prompt, 0, true)
+                // a string, or a list of blocks when an image was pasted; anything else
+                // is drift (review ADP-10)
+                match a.get("prompt") {
+                    Some(Value::String(prompt)) => self.classify(env, prompt, 0, true),
+                    Some(blocks @ Value::Array(_)) => {
+                        let text = text_of(Some(blocks));
+                        self.classify(env, &text, count_images(Some(blocks)), true)
+                    }
+                    _ => {
+                        self.skipped.note("attachment:queued_command", &a);
+                        Vec::new()
+                    }
+                }
             }
-            (Some("hook_success"), _) => match a.get("content").and_then(Value::as_str) {
+            Some("hook_success") => match a.get("content").and_then(Value::as_str) {
                 Some(text) if todo::is_carried(text) => {
                     let update = todo::carried(text);
                     vec![self.envelope(d).event(EventBody::TodoUpdate(update))]
                 }
                 _ => Vec::new(),
             },
-            (Some(kind), _) => match context::from_attachment(kind, &a) {
+            Some(kind) => match context::from_attachment(kind, &a) {
                 Some(info) => vec![self.envelope(d).event(EventBody::ContextInfo(info))],
                 None => Vec::new(),
             },

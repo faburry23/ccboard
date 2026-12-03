@@ -705,3 +705,31 @@ fn assistant_content_as_text_or_blocks_and_the_pending_call_keep_their_input() {
     assert_eq!(of!(blocks, ToolCall)[0].input["content"], big.as_str());
     assert_eq!(a.pending_calls()[0].input["content"], big.as_str());
 }
+
+#[test]
+fn a_queued_prompt_as_blocks_is_a_prompt_and_any_other_shape_is_counted() {
+    // review ADP-10: a queued_command whose prompt is not a string (a pasted image makes
+    // it a list of blocks) gave no event and no drift count
+    let mut a = ClaudeAdapter::new();
+    let queued = |prompt: serde_json::Value| {
+        json!({"type": "attachment", "timestamp": "2026-11-24T10:00:05.000Z",
+               "attachment": {"type": "queued_command", "commandMode": "prompt", "prompt": prompt}})
+    };
+    let events = feed_json(
+        &mut a,
+        queued(json!([{"type": "text", "text": "and this screenshot"},
+                      {"type": "image", "source": {"type": "base64", "data": "AAAA"}}])),
+    );
+    let prompts = of!(events, UserPrompt);
+    assert_eq!(prompts.len(), 1, "{events:?}");
+    assert_eq!(
+        (
+            prompts[0].text.as_str(),
+            prompts[0].queued,
+            prompts[0].images
+        ),
+        ("and this screenshot", true, 1)
+    );
+    assert!(feed_json(&mut a, queued(json!(42))).is_empty());
+    assert_eq!(a.skipped().get("attachment:queued_command"), 1);
+}

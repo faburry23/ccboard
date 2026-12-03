@@ -16,7 +16,8 @@ pub trait Adapter {
 }
 
 /// Counters of log shapes the adapter did not understand, by kind (`line:<type>`,
-/// `block:<type>`, `orphan-result`, `second-result`, `bad-json`, `adapter-error`).
+/// `block:<type>`, `attachment:queued_command`, `orphan-result`, `second-result`,
+/// `bad-json`, `adapter-error`).
 /// A non-zero count is the first sign that a Claude Code update changed the log.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Skipped {
