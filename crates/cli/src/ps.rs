@@ -86,12 +86,24 @@ pub fn run(args: &Args) -> anyhow::Result<u8> {
     system.refresh_processes_specifics(ProcessesToUpdate::All, true, refresh);
     let procs = find(&system);
     if args.kill {
+        // only ccboard's own processes, never one a pid names by mistake (Claude Code's
+        // among them: ccboard never controls Claude; review SYS-7)
+        let ours: Vec<u32> = procs.iter().map(|p| p.pid).collect();
         let pids: Vec<u32> = if args.pids.is_empty() {
-            procs.iter().map(|p| p.pid).collect()
+            ours
         } else {
-            args.pids.clone()
+            let (mine, not): (Vec<u32>, Vec<u32>) =
+                args.pids.iter().partition(|p| ours.contains(p));
+            for pid in not {
+                println!("{pid}: not a ccboard process, left alone");
+            }
+            mine
         };
         let total = pids.len();
+        if total == 0 {
+            println!("stopped 0 of 0 process(es)");
+            return Ok(0);
+        }
         for pid in &pids {
             if let Some(p) = system.process(Pid::from_u32(*pid)) {
                 let _ = p.kill_with(Signal::Term);

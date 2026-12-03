@@ -498,6 +498,25 @@ fn ps_runs() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn ps_kill_stops_only_ccboard_processes() {
+    // review SYS-7: an explicit pid was signalled whatever it was, then hard-killed; a
+    // typo or Claude Code's own pid would be stopped
+    let env = Env::new();
+    let mut other = std::process::Command::new("sleep")
+        .arg("30")
+        .spawn()
+        .unwrap();
+    let pid = other.id().to_string();
+    let (out, _) = stdout(env.cmd().args(["ps", "--kill", &pid]));
+    let alive = other.try_wait().unwrap().is_none();
+    let _ = other.kill();
+    let _ = other.wait();
+    assert!(alive, "a process that is not ccboard was stopped: {out}");
+    assert!(out.contains("not a ccboard process"), "{out}");
+}
+
 #[test]
 fn import_ccview_copies_the_archive_notes_marks_layouts_and_keys() {
     let env = Env::new();
