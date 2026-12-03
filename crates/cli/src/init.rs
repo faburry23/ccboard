@@ -5,7 +5,7 @@ use std::io::{BufRead, Write};
 
 use ccboard_core::hook_setup;
 use ccboard_core::paths::claude_dir;
-use ccboard_core::store::archive::write_atomic;
+use ccboard_core::store::archive::write_atomic_synced;
 use serde_json::{Value, json};
 
 #[derive(clap::Args)]
@@ -75,7 +75,7 @@ pub fn run(args: &Args) -> anyhow::Result<u8> {
     let (without, _) = hook_setup::remove(current);
     let (merged, _) = hook_setup::merge(without, &snippet);
     std::fs::create_dir_all(claude_dir())?;
-    write_atomic(
+    write_atomic_synced(
         &path,
         (serde_json::to_string_pretty(&merged)? + "\n").as_bytes(),
     )?;

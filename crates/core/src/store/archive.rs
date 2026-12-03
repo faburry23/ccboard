@@ -357,6 +357,17 @@ impl Drop for Recorder {
 
 /// Write through a temporary file next to `path`, so readers never see half a file.
 pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    write_replacing(path, data, false)
+}
+
+/// [`write_atomic`], and the data on the disk before the rename: for a file the user
+/// cannot lose, Claude Code's settings.json (review SYS-3). Slower: on macOS a full
+/// flush takes a large part of a second, too slow for the hook's pointer files.
+pub fn write_atomic_synced(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    write_replacing(path, data, true)
+}
+
+fn write_replacing(path: &Path, data: &[u8], sync: bool) -> std::io::Result<()> {
     // a link is followed: the file it points to is replaced, the link stays (a
     // settings.json kept in a dotfiles folder); the file keeps its mode (review SYS-3)
     let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
@@ -369,7 +380,9 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
         if let Some(mode) = mode {
             file.set_permissions(mode)?;
         }
-        file.sync_all()?;
+        if sync {
+            file.sync_all()?;
+        }
         std::fs::rename(&tmp, &target)
     })();
     if written.is_err() {

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use ccboard_core::hook_setup::{self, Hook};
 use ccboard_core::paths::claude_dir;
-use ccboard_core::store::archive::write_atomic;
+use ccboard_core::store::archive::write_atomic_synced;
 use serde_json::{Value, json};
 use tauri::menu::MenuItem;
 use tauri::{AppHandle, Manager, Runtime};
@@ -85,7 +85,7 @@ fn write_at(path: &Path, settings: &Value) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    write_atomic(path, text.as_bytes())
+    write_atomic_synced(path, text.as_bytes())
         .map_err(|e| format!("{} could not be written ({e})", path.display()))
 }
 
