@@ -112,6 +112,23 @@ fn save_recording(dirs: &Dirs, on: bool) {
     }
 }
 
+/// The tray's Recording item: turn recording over, keep the setting, then `done` with
+/// the new value. On a thread of its own: the hub's lock may be held for a while, and the
+/// menu's handler runs on the app's main thread (review SYS-5).
+fn toggle_recording(hub: Arc<Hub>, dirs: Dirs, done: impl FnOnce(bool) + Send + 'static) {
+    let spawned = std::thread::Builder::new()
+        .name("ccboard-tray-recording".into())
+        .spawn(move || {
+            let on = !hub.recording();
+            hub.set_recording(on);
+            save_recording(&dirs, on);
+            done(on);
+        });
+    if let Err(e) = spawned {
+        tracing::warn!(error = %e, "tray: cannot start the recording toggle");
+    }
+}
+
 /// Create the tray icon and its menu: Open board, Sessions, Recording, Launch at login, Quit.
 pub fn create(app: &AppHandle, hub: Arc<Hub>, dirs: Dirs) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open board", true, None::<&str>)?;
@@ -150,10 +167,13 @@ pub fn create(app: &AppHandle, hub: Arc<Hub>, dirs: Dirs) -> tauri::Result<()> {
             "open" => show(app, None),
             "sessions" => show(app, Some("sessions")),
             "recording" => {
-                let on = !hub.recording();
-                hub.set_recording(on);
-                save_recording(&dirs, on);
-                let _ = recording.set_checked(on);
+                let (item, app) = (recording.clone(), app.clone());
+                toggle_recording(hub.clone(), dirs.clone(), move |on| {
+                    // the tick is set on the main thread, as the menu wants
+                    let _ = app.run_on_main_thread(move || {
+                        let _ = item.set_checked(on);
+                    });
+                });
             }
             "login" => {
                 let auto = app.autolaunch();
@@ -181,6 +201,101 @@ pub fn create(app: &AppHandle, hub: Arc<Hub>, dirs: Dirs) -> tauri::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn the_recording_item_never_waits_for_a_busy_hub() {
+        // review SYS-5: the handler took the hub's lock on the app's main thread. Here the
+        // hub is held by a project listing whose `git` hangs until the gate opens.
+        use ccboard_core::follow::locator::encode_project;
+        use ccboard_core::protocol::hub::HubConfig;
+        use ccboard_core::shell::NoopShell;
+        use std::os::unix::fs::PermissionsExt;
+        use std::time::{Duration, Instant};
+        let root = std::env::temp_dir().join(format!("ccboard-tray-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let root = std::fs::canonicalize(&root).unwrap();
+        struct Gate(std::path::PathBuf);
+        impl Drop for Gate {
+            fn drop(&mut self) {
+                let _ = std::fs::write(self.0.join("open"), "");
+            }
+        }
+        let gate = Gate(root.clone());
+        let bin = root.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let script = format!(
+            "#!/bin/sh\n: > '{d}/started'\nwhile [ ! -e '{d}/open' ]; do sleep 0.02; done\nexit 1\n",
+            d = root.display()
+        );
+        std::fs::write(bin.join("git"), script).unwrap();
+        std::fs::set_permissions(bin.join("git"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let path = format!(
+            "{}:{}",
+            bin.display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
+        // SAFETY: no other test in this binary runs git or reads PATH
+        unsafe { std::env::set_var("PATH", path) };
+        let dirs = Dirs {
+            claude: root.join("claude"),
+            app: root.join("app"),
+        };
+        let project = root.join("proj");
+        let logs = dirs.claude.join("projects").join(encode_project(&project));
+        std::fs::create_dir_all(&logs).unwrap();
+        std::fs::create_dir_all(&project).unwrap();
+        let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures/mixed.jsonl");
+        let text = std::fs::read_to_string(fixture).unwrap();
+        std::fs::write(
+            logs.join("s1.jsonl"),
+            text.replace("/Users/dev/demo", &project.to_string_lossy()),
+        )
+        .unwrap();
+        let hub = Hub::new(HubConfig {
+            dirs: dirs.clone(),
+            project,
+            record: false,
+            shell: Arc::new(NoopShell),
+        });
+        let (id, _rx) = hub.connect();
+        hub.receive(
+            id,
+            r#"{"type": "subscribe", "sub": "main", "project": null, "history": "tail"}"#,
+        );
+        let listing = {
+            let hub = hub.clone();
+            std::thread::spawn(move || {
+                hub.receive(id, r#"{"type": "project_files", "sub": "main"}"#)
+            })
+        };
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !root.join("started").exists() {
+            assert!(Instant::now() < deadline, "git never started");
+            std::thread::sleep(Duration::from_millis(5)); // the poll interval, not a wait
+        }
+        let (returned, handler_done) = std::sync::mpsc::channel();
+        let (toggled, toggled_rx) = std::sync::mpsc::channel();
+        {
+            let (hub, dirs) = (hub.clone(), dirs.clone());
+            std::thread::spawn(move || {
+                toggle_recording(hub, dirs, move |on| {
+                    let _ = toggled.send(on);
+                });
+                let _ = returned.send(());
+            });
+        }
+        let quick = handler_done.recv_timeout(Duration::from_secs(3));
+        drop(gate);
+        assert!(quick.is_ok(), "the tray's handler waited for the busy hub");
+        // once the hub is free, recording is on and the menu is told
+        assert_eq!(toggled_rx.recv_timeout(Duration::from_secs(15)), Ok(true));
+        assert!(hub.recording());
+        listing.join().unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn the_glance_says_the_state_and_where_only() {
