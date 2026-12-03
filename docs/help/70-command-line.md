@@ -3,7 +3,7 @@
 `ccboard` works without the board too. `ccboard <command> --help` says more about each.
 
 - `status`: Claude's state in one line; the exit code is the state (0 working, 1 your
-  turn, 2 needs approval, 3 needs input, 4 not running, 5 no session).
+  turn, 2 needs approval, 3 needs input, 4 not running, 5 no session, 6 an error).
 - `sessions`: the archived sessions.
 - `grep`: search every archived session (commands, files, prompts, answers, notes).
 - `stats`: per day and project: turns, cost, working and waiting time, failures, tests.

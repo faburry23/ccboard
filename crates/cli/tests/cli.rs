@@ -206,6 +206,36 @@ fn payload(env: &Env, id: &str, source: &str) -> String {
     p.to_string()
 }
 
+#[cfg(unix)]
+#[test]
+fn status_says_an_error_with_a_code_of_its_own() {
+    // review SYS-19: every error exited 1, which `status` documents as YOUR TURN: a
+    // status bar said "your turn" when the folder it ran in was gone
+    let env = Env::new();
+    let bin = assert_cmd::cargo::cargo_bin("ccboard");
+    let gone = env.work().join("gone");
+    std::fs::create_dir_all(&gone).unwrap();
+    let script = format!(
+        "cd '{}' && rmdir '{}' && exec '{}' status",
+        gone.display(),
+        gone.display(),
+        bin.display()
+    );
+    let out = std::process::Command::new("sh")
+        .args(["-c", &script])
+        .env("CLAUDE_CONFIG_DIR", env.claude())
+        .env("CCBOARD_DIR", env.app())
+        .env("HOME", &env.root)
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(6),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
 #[test]
 fn the_hook_writes_no_pointer_outside_its_folder() {
     // review SYS-16: the pointer file was named by the session id as given; "../x"

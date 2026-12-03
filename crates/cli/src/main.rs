@@ -44,7 +44,7 @@ pub struct Which {
 #[derive(Subcommand)]
 enum Command {
     /// Claude's state in one line; the exit code is the state (0 working, 1 your turn,
-    /// 2 needs approval, 3 needs input, 4 not running, 5 no session).
+    /// 2 needs approval, 3 needs input, 4 not running, 5 no session, 6 an error).
     Status(status::Args),
     /// Archived sessions.
     Sessions(queries::SessionsArgs),
@@ -140,12 +140,19 @@ fn main() -> ExitCode {
     if !matches!(cli.command, Command::Hook(_)) {
         ccboard_core::paths::debug_log(&ccboard_core::paths::app_dir());
     }
+    // `status` says Claude's state in its exit code, 1 being "your turn": its errors exit
+    // 6, every other command's 1 (review SYS-19)
+    let failed = if matches!(cli.command, Command::Status(_)) {
+        status::ERROR
+    } else {
+        1
+    };
     match run(cli.command) {
         Ok(code) => ExitCode::from(code),
         Err(err) => {
             tracing::warn!(error = format!("{err:#}"), "command failed");
             eprintln!("ccboard: {err:#}");
-            ExitCode::from(1)
+            ExitCode::from(failed)
         }
     }
 }

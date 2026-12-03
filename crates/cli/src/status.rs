@@ -131,6 +131,9 @@ pub fn line(live: &LiveStatus, doing: &str, short: bool) -> String {
     }
 }
 
+/// `status`'s exit code when it could not say (an error), apart from every state's.
+pub const ERROR: u8 = 6;
+
 /// The exit code for a state.
 pub fn code(state: LiveState) -> u8 {
     match state {
