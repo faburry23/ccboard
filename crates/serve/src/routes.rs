@@ -203,10 +203,31 @@ async fn export(
     if id.contains(['/', '\\']) || id.contains("..") {
         return (StatusCode::BAD_REQUEST, "ccboard: bad session id\n").into_response();
     }
-    let format = q.get("format").map_or("md", String::as_str).to_string();
-    let path = archive_dir(&s.dirs.app).join(format!("{id}.jsonl"));
+    // loading, rendering and redacting a whole log is blocking work: never on the
+    // server's two async workers (review SYS-5)
+    let app = s.dirs.app.clone();
+    let built = tokio::task::spawn_blocking(move || export_body(&app, &id, &q)).await;
+    match built {
+        Ok(Ok(text)) => no_store(Response::new(Body::from(text))),
+        Ok(Err(refused)) => refused.into_response(),
+        Err(_) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "ccboard: export failed\n",
+        )
+            .into_response(),
+    }
+}
+
+/// The export's text, or the response that refuses it.
+fn export_body(
+    app: &std::path::Path,
+    id: &str,
+    q: &std::collections::HashMap<String, String>,
+) -> Result<String, (StatusCode, &'static str)> {
+    let format = q.get("format").map_or("md", String::as_str);
+    let path = archive_dir(app).join(format!("{id}.jsonl"));
     let Ok(t) = Transcript::load(&path) else {
-        return (StatusCode::NOT_FOUND, "ccboard: no such archived session\n").into_response();
+        return Err((StatusCode::NOT_FOUND, "ccboard: no such archived session\n"));
     };
     let options = Options {
         full: q.get("full").is_some_and(|v| v == "1" || v == "true"),
@@ -214,13 +235,13 @@ async fn export(
         turn: q.get("turn").and_then(|v| v.parse().ok()),
         ..Options::default()
     };
-    let Some(mut text) = render(&t, &format, &options) else {
-        return (StatusCode::BAD_REQUEST, "ccboard: unknown format\n").into_response();
+    let Some(mut text) = render(&t, format, &options) else {
+        return Err((StatusCode::BAD_REQUEST, "ccboard: unknown format\n"));
     };
     if q.get("redact").is_none_or(|v| v != "0" && v != "false") {
         text = redact(&text, &Identity::of_this_machine(), &mut Report::default());
     }
-    no_store(Response::new(Body::from(text)))
+    Ok(text)
 }
 
 async fn ws(State(s): State<AppState>, headers: HeaderMap, upgrade: WebSocketUpgrade) -> Response {
@@ -257,6 +278,17 @@ async fn session(s: AppState, mut socket: WebSocket) {
     }
     let (id, rx) = s.hub.connect();
     let (tx, mut out) = tokio::sync::mpsc::channel::<String>(64);
+    // the hub's lock may be held for a while (a session caught up, git): frames reach it
+    // from a blocking thread, one at a time and in order, never from an async worker
+    // (review PRO-6 = SYS-5)
+    let (inbox, mut frames) = tokio::sync::mpsc::channel::<String>(64);
+    let hub = s.hub.clone();
+    let reader = tokio::task::spawn_blocking(move || {
+        while let Some(text) = frames.blocking_recv() {
+            hub.receive(id, &text);
+            hub.wake();
+        }
+    });
     // the hub's queue is a plain channel: a blocking thread moves it to the socket task
     tokio::task::spawn_blocking(move || {
         while let Ok(text) = rx.recv() {
@@ -277,13 +309,17 @@ async fn session(s: AppState, mut socket: WebSocket) {
             },
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Text(text))) => {
-                    s.hub.receive(id, text.as_str());
-                    s.hub.wake();
+                    if inbox.send(text.as_str().to_string()).await.is_err() {
+                        break;
+                    }
                 }
                 Some(Ok(Message::Ping(_) | Message::Pong(_) | Message::Binary(_))) => {}
                 _ => break,
             },
         }
     }
+    // what the client sent before it went is handled first, then it is gone
+    drop(inbox);
+    let _ = reader.await;
     s.hub.disconnect(id);
 }
