@@ -60,8 +60,9 @@ pub struct Diffs {
     diffs: Keyed<DiffEntry>,
     /// Diffs dropped to stay under [`MAX_ENTRIES`] since the session started.
     dropped: u64,
+    /// Calls waiting for their result, with their turn.
     #[serde(skip)]
-    calls: HashMap<String, ToolCall>,
+    calls: HashMap<String, (ToolCall, u32)>,
 }
 
 impl Default for Diffs {
@@ -85,6 +86,11 @@ impl Diffs {
         self.diffs.values()
     }
 
+    /// Calls kept while they wait for their result (tests).
+    pub fn pending(&self) -> usize {
+        self.calls.len()
+    }
+
     fn push(&mut self, entry: DiffEntry) -> Vec<Delta> {
         let id = entry.call_id.clone();
         let gone = self.diffs.push(&id, entry.clone());
@@ -101,11 +107,11 @@ impl Slice for Diffs {
     fn apply(&mut self, event: &Event) -> Vec<Delta> {
         match &event.body {
             EventBody::ToolCall(c) if EDIT_TOOLS.contains(&c.name.as_str()) => {
-                self.calls.insert(c.id.clone(), c.clone());
+                self.calls.insert(c.id.clone(), (c.clone(), event.turn));
                 self.push(entry(c, event, true, diffs_for(c, None)))
             }
             EventBody::ToolCall(c) if c.name == "Bash" => {
-                self.calls.insert(c.id.clone(), c.clone());
+                self.calls.insert(c.id.clone(), (c.clone(), event.turn));
                 Vec::new()
             }
             EventBody::ToolResult(r) => self.result(event, r),
@@ -120,6 +126,8 @@ impl Diffs {
     /// calls slice marks it stale (review STA-11). A late result still fills it in.
     fn stale(&mut self, turn: u32) -> Vec<Delta> {
         let mut out = Vec::new();
+        self.calls
+            .retain(|_, (_, t)| super::still_pending(*t, turn));
         for id in self.calls.keys() {
             if let Some(d) = self.diffs.get_mut(id)
                 && d.running
@@ -133,7 +141,7 @@ impl Diffs {
     }
 
     fn result(&mut self, event: &Event, r: &ToolResult) -> Vec<Delta> {
-        let Some(call) = self.calls.remove(&r.tool_use_id) else {
+        let Some((call, _)) = self.calls.remove(&r.tool_use_id) else {
             return Vec::new();
         };
         if call.name == "Bash" {

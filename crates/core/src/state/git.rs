@@ -66,8 +66,9 @@ pub struct Git {
     pub commits: Vec<Commit>,
     #[serde(skip)]
     changed: BTreeSet<String>,
+    /// Calls that may change files, waiting for their result, with their turn.
     #[serde(skip)]
-    pending: std::collections::HashMap<String, ToolCall>,
+    pending: std::collections::HashMap<String, (ToolCall, u32)>,
     /// Commits are listed from this time on (the session's first timestamp).
     #[serde(skip)]
     pub since: Option<String>,
@@ -228,6 +229,11 @@ fn read_commits(root: &Path, since: Option<&str>) -> Vec<Commit> {
 }
 
 impl Git {
+    /// Calls kept while they wait for their result (tests).
+    pub fn pending(&self) -> usize {
+        self.pending.len()
+    }
+
     /// Read git's view of `root` now (runs read-only git commands) and apply it.
     pub fn refresh(&mut self, root: &Path) -> Vec<Delta> {
         let read = GitRead::read(root, self.since.as_deref());
@@ -274,12 +280,20 @@ impl Slice for Git {
             self.since = event.ts.clone();
         }
         match &event.body {
-            EventBody::ToolCall(c) => {
-                self.pending.insert(c.id.clone(), c.clone());
+            // only a call that can change files matters here (review STA-12)
+            EventBody::ToolCall(c)
+                if c.name == "Bash" || super::diff::EDIT_TOOLS.contains(&c.name.as_str()) =>
+            {
+                self.pending.insert(c.id.clone(), (c.clone(), event.turn));
+                Vec::new()
+            }
+            EventBody::UserPrompt(_) => {
+                self.pending
+                    .retain(|_, (_, t)| super::still_pending(*t, event.turn));
                 Vec::new()
             }
             EventBody::ToolResult(r) => {
-                let Some(call) = self.pending.remove(&r.tool_use_id) else {
+                let Some((call, _)) = self.pending.remove(&r.tool_use_id) else {
                     return Vec::new();
                 };
                 if r.is_error || !is_file_change(&call, Some(r)) {

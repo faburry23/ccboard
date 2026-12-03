@@ -82,6 +82,11 @@ impl Files {
         self.files.values()
     }
 
+    /// Calls kept while they wait for their result (tests).
+    pub fn pending(&self) -> usize {
+        self.pending.len()
+    }
+
     fn touch(&mut self, path: &str) -> &mut Touch {
         let path = normalize(path);
         self.files.entry(path.clone()).or_insert_with(|| Touch {
@@ -190,6 +195,11 @@ impl Slice for Files {
     fn apply(&mut self, event: &Event) -> Vec<Delta> {
         match &event.body {
             EventBody::ToolCall(c) => self.call(event, c),
+            EventBody::UserPrompt(_) => {
+                self.pending
+                    .retain(|_, (_, _, t)| super::still_pending(*t, event.turn));
+                Vec::new()
+            }
             EventBody::ToolResult(r) => self.result(r),
             _ => Vec::new(),
         }

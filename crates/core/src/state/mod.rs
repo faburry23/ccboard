@@ -171,7 +171,37 @@ pub const SLICES: [&str; 15] = [
     "findings",
 ];
 
+/// A call of turn `call_turn` may still get its result when a prompt starts `turn`: a
+/// queued prompt starts a turn while calls are in flight. Two turns back, it never will
+/// (review STA-12).
+pub(crate) fn still_pending(call_turn: u32, turn: u32) -> bool {
+    call_turn + 1 >= turn
+}
+
+/// What a slice keeps of a call it needs only the name and title of: not its input
+/// (Write's whole content).
+pub(crate) fn slim(c: &crate::model::ToolCall) -> crate::model::ToolCall {
+    crate::model::ToolCall {
+        id: c.id.clone(),
+        name: c.name.clone(),
+        summary: c.summary.clone(),
+        ..Default::default()
+    }
+}
+
 impl State {
+    /// The calls each slice keeps while they wait for their result, by slice (tests;
+    /// review STA-12).
+    pub fn pending_calls(&self) -> [(&'static str, usize); 5] {
+        [
+            ("turns", self.turns.pending()),
+            ("files", self.files.pending()),
+            ("diffs", self.diffs.pending()),
+            ("errors", self.errors.pending()),
+            ("git", self.git.pending()),
+        ]
+    }
+
     /// Apply one event to every slice.
     pub fn apply(&mut self, event: &Event) -> Vec<Delta> {
         let mut out = self.turns.apply(event);

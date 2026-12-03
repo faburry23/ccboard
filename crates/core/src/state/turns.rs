@@ -102,6 +102,11 @@ impl Turns {
         self.turns.values()
     }
 
+    /// Calls kept while they wait for their result (tests).
+    pub fn pending(&self) -> usize {
+        self.calls.len()
+    }
+
     fn current(&self) -> Option<u32> {
         self.turns.keys().next_back().copied()
     }
@@ -181,7 +186,13 @@ impl Turns {
                 }
                 t.questions += u32::from(c.name == "AskUserQuestion");
                 t.running += 1;
-                self.calls.insert(c.id.clone(), (c.clone(), turn));
+                // the input only where a result needs it: file counts, test runs
+                let kept = if c.name == "Bash" || EDIT_TOOLS.contains(&c.name.as_str()) {
+                    c.clone()
+                } else {
+                    super::slim(c)
+                };
+                self.calls.insert(c.id.clone(), (kept, turn));
             }
             EventBody::Usage(u) => {
                 t.usage.add(u);
@@ -237,6 +248,8 @@ impl Slice for Turns {
                 // a call of an earlier turn with no result yet never will run on: the calls
                 // slice marks it stale (review STA-11)
                 let mut out = Vec::new();
+                self.calls
+                    .retain(|_, (_, t)| super::still_pending(*t, event.turn));
                 for t in self.turns.values_mut().filter(|t| t.running > 0) {
                     t.running = 0;
                     out.push(upsert(Self::NAME, t.turn, &*t));

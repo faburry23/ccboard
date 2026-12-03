@@ -155,3 +155,56 @@ fn a_call_without_a_result_stops_running_at_the_next_prompt() {
     let sent: Vec<&str> = deltas.iter().map(|d| d.slice).collect();
     assert!(sent.contains(&"diffs"), "the board hears it: {sent:?}");
 }
+
+#[test]
+fn calls_that_never_get_a_result_are_not_kept_for_good() {
+    // review STA-12: five slices each kept every pending call, Write's whole content
+    // included, and never let go of those that got no result
+    use ccboard_core::model::{Event, EventBody, ToolCall, UserPrompt};
+    use ccboard_core::state::State;
+    let at = |turn: u32, seq: u64, body: EventBody| Event {
+        turn,
+        seq,
+        ts: None,
+        sidechain: false,
+        uuid: None,
+        body,
+    };
+    let mut state = State::default();
+    let mut seq = 0;
+    for turn in 1..=50u32 {
+        seq += 1;
+        let prompt = EventBody::UserPrompt(UserPrompt {
+            text: format!("p{turn}"),
+            ..Default::default()
+        });
+        state.apply(&at(turn, seq, prompt));
+        for (name, input) in [
+            ("Read", serde_json::json!({"file_path": "/p/a.py"})),
+            (
+                "Write",
+                serde_json::json!({"file_path": "/p/b.py", "content": "x\n"}),
+            ),
+        ] {
+            seq += 1;
+            let call = EventBody::ToolCall(ToolCall {
+                id: format!("{name}{turn}"),
+                name: name.into(),
+                input,
+                ..Default::default()
+            });
+            state.apply(&at(turn, seq, call));
+        }
+    }
+    // the newest two turns' calls may still get their result (a queued prompt starts a
+    // turn while calls are in flight); older ones never will
+    for (slice, n) in state.pending_calls() {
+        assert!(n <= 4, "{slice} keeps {n} calls with no result");
+    }
+    // git and errors need only what can change a file / the call's title
+    assert!(
+        state.git.pending() <= 2,
+        "git keeps Reads: {}",
+        state.git.pending()
+    );
+}

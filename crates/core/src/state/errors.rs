@@ -81,8 +81,9 @@ pub struct Errors {
     pub drift: String,
     /// What is wrong with the user's rules file, empty when nothing is (step 6.1).
     pub rules: String,
+    /// Calls waiting for their result: their name and title only, and their turn.
     #[serde(skip)]
-    calls: HashMap<String, ToolCall>,
+    calls: HashMap<String, (ToolCall, u32)>,
     #[serde(skip)]
     next: u64,
 }
@@ -109,6 +110,11 @@ impl Errors {
     /// Entries dropped to stay under the cap, since the session started.
     pub fn dropped(&self) -> u64 {
         self.dropped
+    }
+
+    /// Calls kept while they wait for their result (tests).
+    pub fn pending(&self) -> usize {
+        self.calls.len()
     }
 
     /// The drift entry changed.
@@ -158,7 +164,7 @@ impl Errors {
     }
 
     fn result(&mut self, event: &Event, r: &crate::model::ToolResult) -> Vec<Delta> {
-        let call = self.calls.remove(&r.tool_use_id);
+        let call = self.calls.remove(&r.tool_use_id).map(|(c, _)| c);
         let status = result_status(Some(r));
         if !matches!(
             status,
@@ -196,7 +202,13 @@ impl Slice for Errors {
     fn apply(&mut self, event: &Event) -> Vec<Delta> {
         match &event.body {
             EventBody::ToolCall(c) => {
-                self.calls.insert(c.id.clone(), c.clone());
+                self.calls
+                    .insert(c.id.clone(), (super::slim(c), event.turn));
+                Vec::new()
+            }
+            EventBody::UserPrompt(_) => {
+                self.calls
+                    .retain(|_, (_, t)| super::still_pending(*t, event.turn));
                 Vec::new()
             }
             EventBody::ToolResult(r) => self.result(event, r),
