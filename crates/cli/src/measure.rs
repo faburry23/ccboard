@@ -31,6 +31,8 @@ pub struct Args {
 struct Track {
     pid: Pid,
     label: String,
+    /// The CSV's program column.
+    program: String,
     cpu: Vec<f32>,
     rss: Vec<u64>,
 }
@@ -49,7 +51,20 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
     if pids.is_empty() {
         anyhow::bail!("no processes (give pids or --find)");
     }
-    let mut tracks: Vec<Track> = pids.iter().map(|pid| track(&system, *pid)).collect();
+    // Claude Code's processes by its own session files: an npm install runs as `node`
+    let claude: BTreeSet<Pid> = if args.find {
+        claude_pids().into_iter().collect()
+    } else {
+        BTreeSet::new()
+    };
+    let mut tracks: Vec<Track> = pids
+        .iter()
+        .map(|pid| {
+            let mut t = track(&system, *pid);
+            t.program = program_column(&t.label, claude.contains(pid));
+            t
+        })
+        .collect();
     let started = Instant::now();
     let end = started + Duration::from_secs_f64(args.seconds);
     let watched: Vec<Pid> = pids.iter().copied().collect();
@@ -76,7 +91,7 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
                 t.cpu.push(p.cpu_usage());
                 t.rss.push(p.memory());
                 if let Some(f) = log.as_mut() {
-                    let program = t.label.split(' ').next().unwrap_or("");
+                    let program = &t.program;
                     writeln!(
                         f,
                         "{at:.0},{},{program},{:.1},{}",
@@ -148,10 +163,20 @@ fn track(system: &System, pid: Pid) -> Track {
     };
     Track {
         pid,
+        program: program_column(&label, false),
         label,
         cpu: Vec::new(),
         rss: Vec::new(),
     }
+}
+
+/// The CSV's program column for a row: `claude` for a Claude Code session's process
+/// (found through its session file), else its program's file name (review SYS-15).
+fn program_column(label: &str, claude: bool) -> String {
+    if claude {
+        return "claude".into();
+    }
+    label.split(' ').next().unwrap_or("").to_string()
 }
 
 fn avg_f(v: &[f32]) -> f64 {
@@ -226,4 +251,18 @@ fn print_table(tracks: &[Track], args: &Args) {
         args.seconds,
         args.interval
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_claude_code_process_is_named_claude_whatever_runs_it() {
+        // review SYS-15: Claude Code installed with npm runs as `node`; 9.13's CSV is
+        // read for its `claude` rows
+        assert_eq!(program_column("node /opt/claude/cli.js", true), "claude");
+        assert_eq!(program_column("ccboard-app", false), "ccboard-app");
+        assert_eq!(program_column("node server.js", false), "node");
+    }
 }
