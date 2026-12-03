@@ -67,6 +67,18 @@ fn writes_are_refused() {
         query_readonly(&conn, "SELECT 1; DELETE FROM calls", &[], None).is_err(),
         "one statement only"
     );
+    // review STO-17: statements that pass readonly() on their own
+    for sql in [
+        "ATTACH 'other.sqlite' AS other",
+        "PRAGMA table_info(calls)",
+        "PRAGMA journal_mode = DELETE",
+    ] {
+        assert!(query_readonly(&conn, sql, &[], None).is_err(), "{sql}");
+    }
+    // ...and read-only forms that must still work
+    for sql in ["VALUES (1), (2)", "WITH t(x) AS (SELECT 1) SELECT x FROM t"] {
+        assert!(query_readonly(&conn, sql, &[], None).is_ok(), "{sql}");
+    }
     let rw = db::open(&path).unwrap();
     assert!(matches!(
         query_readonly(&rw, "UPDATE sessions SET title = 'x'", &[], None),

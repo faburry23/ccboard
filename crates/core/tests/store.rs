@@ -722,7 +722,11 @@ fn search_over_a_hundred_sessions_is_fast() {
     let took = start.elapsed();
     assert_eq!(hits.len(), 50);
     println!("search over 100 sessions: {took:?}");
-    assert!(took.as_millis() < 100, "search took {took:?}");
+    // review STO-17: a wall-clock bound fails in a debug build on a loaded machine; it
+    // holds in a release build (`make bench`) or with CCBOARD_TIMING_TESTS=1
+    if !cfg!(debug_assertions) || std::env::var_os("CCBOARD_TIMING_TESTS").is_some() {
+        assert!(took.as_millis() < 100, "search took {took:?}");
+    }
 }
 
 #[test]
@@ -916,4 +920,54 @@ fn a_project_filter_is_a_folder_not_a_like_pattern() {
         .map(|c| c.session_id)
         .collect();
     assert_eq!(changed, ["mine"], "files under /work/my_app");
+}
+
+/// A fixed "now" for retention: 2027-01-15, long after every fixture.
+const LATER: f64 = 1_800_000_000.0;
+
+#[test]
+fn retention_never_removes_a_session_a_recorder_holds() {
+    // review STO-17: clean_archive's "never one a recorder holds" had no test
+    let s = store();
+    let log = s._tmp.join("held.jsonl");
+    std::fs::copy(fixtures().join("mixed.jsonl"), &log).unwrap();
+    let mut r = Recorder::new(&log, "held-one", &s.archive);
+    r.poll(Some(&s.conn));
+    assert!(r.owner);
+    let free = s.add("tasks.jsonl", "free-one");
+    set_mtime(&free, LATER - 60.0 * 86_400.0);
+    let gone = clean_archive(&s.archive, Some(&s.conn), Some(30.0), None, false, LATER);
+    let ids: Vec<&str> = gone.iter().map(|a| a.session_id.as_str()).collect();
+    assert_eq!(ids, ["free-one"]);
+    assert!(s.archive.join("held-one.jsonl").exists());
+    assert!(s.archive.join("held-one.lock").exists());
+}
+
+#[test]
+fn retention_by_size_removes_the_oldest_until_under_the_limit() {
+    // review STO-17: `max_mb` was tested only with every session recent
+    let s = store();
+    let mut paths = Vec::new();
+    for (i, (fixture, id)) in [
+        ("tasks.jsonl", "oldest"),
+        ("mixed.jsonl", "middle"),
+        ("todowrite.jsonl", "newest"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let p = s.add(fixture, id);
+        set_mtime(&p, LATER - (90.0 - 10.0 * i as f64) * 86_400.0);
+        paths.push(p);
+    }
+    let newest = std::fs::metadata(&paths[2]).unwrap().len() as f64;
+    let mb = newest / (1024.0 * 1024.0);
+    let gone = clean_archive(&s.archive, Some(&s.conn), None, Some(mb), false, LATER);
+    let ids: Vec<&str> = gone.iter().map(|a| a.session_id.as_str()).collect();
+    assert_eq!(
+        ids,
+        ["oldest", "middle"],
+        "the oldest first, until under the limit"
+    );
+    assert!(paths[2].exists() && !paths[0].exists() && !paths[1].exists());
 }
