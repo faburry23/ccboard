@@ -69,7 +69,7 @@ const NOTICE_LABELS: Record<string, (t: string) => string> = {
   compact_summary: () => "compaction summary written",
 };
 /** Notices that are not part of the conversation. */
-const NOT_SHOWN = new Set(["turn_duration", "meta"]);
+const NOT_SHOWN = new Set(["turn_duration"]);
 
 /** One row of the full view (the reference's messages pane). */
 export interface Row {

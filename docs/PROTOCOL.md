@@ -29,7 +29,9 @@ in [the event model](../PLAN.md#appendix-a--events).
 
 - Unknown frame types and unknown fields are ignored by both sides.
 - Every frame carries `sub` when it belongs to a subscription.
-- Events on the wire carry a `kind` field equal to the event's variant name.
+- Events on the wire carry a `kind` field equal to the event's variant name. A variant's
+  own kind is written `<variant>_kind`: `notice_kind`, `context_kind`, `background_kind`,
+  `finding_kind` (PLAN Appendix A lists their values).
 - A `state` frame carries `snapshot` (the whole slice), `delta` (one change) or
   `deltas` (a slice's changes of one tick, in order: one frame per slice per tick, so a
   burst never floods a client's queue). A change is

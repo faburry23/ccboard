@@ -2250,8 +2250,10 @@ One line per decision the plan did not make: date, step, decision, why.
 ## Appendix A — events
 
 Every event has `turn: u32` (from 1), `seq: u64` (log line number), `ts` (UTC),
-`sidechain: bool`, and on the wire a `kind` equal to the variant name. Port the fields
-from `ref:src/ccview/model.py`; the minimum is:
+`sidechain: bool`, and on the wire a `kind` equal to the variant name. A variant's own
+kind field is written `<variant>_kind` on the wire (`notice_kind`, `context_kind`,
+`background_kind`, `finding_kind`) so it cannot clash with that `kind` (Decisions 1.1,
+1.2; review ADP-12). Port the fields from `ref:src/ccview/model.py`; the minimum is:
 
 | kind | fields |
 |---|---|
@@ -2261,14 +2263,14 @@ from `ref:src/ccview/model.py`; the minimum is:
 | `ToolCall` | `id`, `name`, `input: Value`, `summary: String`, `caller: Option<String>` |
 | `ToolResult` | `tool_use_id`, `content: String`, `is_error: bool`, `error_kind: ExitCode\|Denied\|BadCall\|Other\|None`, `benign_nonzero: Option<String>`, `data: Map` (the `DATA_KEYS` subset), `duration_ms: Option<u64>`, `spilled_path: Option<PathBuf>` |
 | `TodoUpdate` | `items: Vec<TodoItem{id, subject, status, priority, active_form}>`, `source: TodoWrite\|Tasks` |
-| `BackgroundStart` | `task_id`, `kind: Bash\|Monitor`, `command`, `output_path: Option<PathBuf>` |
+| `BackgroundStart` | `task_id`, `background_kind: Bash\|Monitor`, `command`, `output_path: Option<PathBuf>` |
 | `BackgroundEvent` | `task_id`, `status`, `text` |
 | `Usage` | `input`, `output`, `cache_read`, `cache_create`, `model` |
 | `CostState` | `total_usd: f64`, `lines_added`, `lines_removed`, `model_usage: Map` |
-| `ContextInfo` | `kind: Model\|Mode\|Permission\|Skills\|SkillUsed\|Mcp\|Instructions\|Agents\|Environment`, `text` |
-| `Notice` | `kind: String` (`slash`, `interrupted`, `task_notification`, `meta`, ...), `text` |
+| `ContextInfo` | `context_kind: Model\|Mode\|Permission\|Skills\|SkillUsed\|Mcp\|Instructions\|Agents\|Environment`, `text` |
+| `Notice` | `notice_kind: String`, one of `command`, `command_output`, `task_notification`, `interrupt` (a user line), `interrupted` (a second result), `compact_summary`, `turn_duration`; `text` |
 | `Compaction` | `trigger`, `pre_tokens`, `post_tokens` |
-| `Finding` | `kind: Danger\|Secret\|Claim\|Loop` (`Loop` from phase 9), `level: Danger\|Caution`, `text`, `detail`, `call_id: Option<String>` |
+| `Finding` | `finding_kind: Danger\|Secret\|Claim\|Loop` (`Loop` from phase 9), `level: Danger\|Caution`, `text`, `detail`, `call_id: Option<String>` |
 
 `SessionMeta` (from `Adapter::meta()`, not an event): `session_id`, `project`, `cwd`,
 `title`, `claude_version`, `started`, `turns`, `git_branch`.

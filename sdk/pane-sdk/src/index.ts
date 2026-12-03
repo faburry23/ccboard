@@ -41,7 +41,11 @@ export interface Props {
   following: boolean;
 }
 
-/** One event (PLAN Appendix A): the common fields, `kind`, and the variant's fields. */
+/**
+ * One event (PLAN Appendix A): the common fields, `kind` (the variant's name, such as
+ * "Notice"), and the variant's fields. A variant's own kind is `<variant>_kind`:
+ * `notice_kind`, `context_kind`, `background_kind`, `finding_kind`.
+ */
 export interface BoardEvent {
   kind: string;
   turn: number;
