@@ -66,6 +66,7 @@ const MD = { a: Link };
 const NOTICE_LABELS: Record<string, (t: string) => string> = {
   command: (t) => `ran ${t}`,
   task_notification: (t) => `background task: ${t}`,
+  subagent_prompt: (t) => `subagent asked: ${t}`,
   compact_summary: () => "compaction summary written",
 };
 /** Notices that are not part of the conversation (a reminder is injected, not typed). */

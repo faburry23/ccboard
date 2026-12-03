@@ -644,3 +644,20 @@ fn bash_mode_failed_commands_and_reminders_start_no_turn() {
     // the reminders and the bash lines are all in turn 1; the last prompt opens turn 2
     assert!(events.iter().filter(|e| e.seq < 9).all(|e| e.turn == 1));
 }
+
+#[test]
+fn a_subagents_prompt_is_no_turn_of_the_session() {
+    // review ADP-6: a sidechain user line (the prompt a subagent was given, when its lines
+    // are inline) was a UserPrompt and turn + 1, so every later event had the wrong turn
+    let (adapter, events) = parse("agents.jsonl");
+    let prompts: Vec<String> = of!(events, UserPrompt)
+        .iter()
+        .map(|p| p.text.clone())
+        .collect();
+    assert_eq!(prompts, ["Review the parser and the tests in parallel"]);
+    assert_eq!(adapter.meta().turns, 1);
+    assert!(notices(&events).contains(&(
+        "subagent_prompt".into(),
+        "Time a clean build three times.".into()
+    )));
+}

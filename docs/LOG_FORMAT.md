@@ -33,6 +33,8 @@ copied. The format is not a stable API, so the parser must tolerate unknown
   is `false` on all 20,766 lines that carry it. I couldn't observe subagent
   events in this data. The parser will label `isSidechain: true` when it shows
   up (and keep `agent_id` if the line carries one), but that path is untested.
+  A sidechain `user` prompt (the task a subagent was given) is a `subagent_prompt`
+  notice, never a turn of the session (review ADP-6).
 - **Large tool outputs** go to `tool-results/*.txt`. The Bash
   `toolUseResult` then has `persistedOutputPath` / `persistedOutputSize`, and
   the `tool_result` content in the log is a truncated preview.

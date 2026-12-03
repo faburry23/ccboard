@@ -144,6 +144,11 @@ impl ClaudeAdapter {
         if stripped.is_empty() && images == 0 {
             return Vec::new();
         }
+        // a subagent's prompt (its lines inline in the parent's log) is no turn of the
+        // session (PLAN 7.1: a turn starts at each real user prompt; review ADP-6)
+        if env.sidechain {
+            return vec![notice(&env, "subagent_prompt", text.to_string())];
+        }
         self.meta.turns += 1;
         env.turn = self.meta.turns;
         let prompt = UserPrompt {
