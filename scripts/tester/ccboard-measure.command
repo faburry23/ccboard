@@ -25,6 +25,8 @@ fi
 OUT="$HOME/Desktop/ccboard-measure-$(date +%Y%m%d-%H%M).csv"
 echo "Sampling for $HOURS hour(s), every 30 s, into $OUT"
 echo "Keep ccboard and Claude Code running as you normally would. Leave this window open."
+# Ctrl+C ends the sampling, not this window: the closing lines still show (review SYS-14)
+trap 'echo; echo "Stopped early. Send $OUT"; read -r -p "Press Enter to close. " _; exit 0' INT
 "$CLI" measure --find --seconds "$SECS" --interval 30 --log "$OUT"
 echo
 echo "Done. Send $OUT"
