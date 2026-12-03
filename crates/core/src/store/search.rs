@@ -133,17 +133,17 @@ pub fn search(
     if pattern.trim().is_empty() {
         return newest(conn, opts);
     }
-    // a pattern with regex characters is a regex when it is a valid one; otherwise ("C++",
-    // "a[b") it is the words typed, searched literally (review 2026-12-02: an invalid
-    // regex found nothing and said nothing)
+    // a pattern with regex characters is a regex when it is a valid one and stacks no
+    // quantifier; otherwise ("C++", "a**", "a[b") it is the words typed, searched
+    // literally. Rust's parser takes "C++" as (C+)+, a valid regex that matched every
+    // "C" (review STO-1; an invalid regex found nothing and said nothing, 2026-12-02)
     let build = |source: &str| {
         RegexBuilder::new(source)
             .case_insensitive(opts.ignore_case)
             .build()
     };
-    let as_regex = pattern
-        .chars()
-        .any(|c| REGEX_CHARS.contains(c))
+    let stacked = Regex::new(r"[*+?]\s*[*+]").expect("a valid pattern");
+    let as_regex = (pattern.chars().any(|c| REGEX_CHARS.contains(c)) && !stacked.is_match(pattern))
         .then(|| build(pattern).ok())
         .flatten();
     let (rx, words) = match as_regex {

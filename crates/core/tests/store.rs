@@ -144,10 +144,36 @@ fn an_invalid_regex_is_searched_as_the_words_typed() {
         "cpp-session",
         "{\"type\": \"user\", \"timestamp\": \"2026-11-24T10:00:00.000Z\", \"message\": {\"role\": \"user\", \"content\": \"port the parser to C++ please\"}}\n",
     );
+    // review STO-1: Rust's regex parser takes "C++" as (C+)+, a valid regex, so the
+    // fallback never ran and every line with a "C" matched; "a[b" is really invalid
+    s.add_text(
+        "claude-session",
+        "{\"type\": \"user\", \"timestamp\": \"2026-11-24T11:00:00.000Z\", \"message\": {\"role\": \"user\", \"content\": \"ask Claude about Cargo\"}}\n",
+    );
+    s.add_text(
+        "bracket-session",
+        "{\"type\": \"user\", \"timestamp\": \"2026-11-24T12:00:00.000Z\", \"message\": {\"role\": \"user\", \"content\": \"index it with a[b and go\"}}\n",
+    );
     index::ensure(&s.conn, &s.archive).unwrap();
     let hits = search(&s.conn, "C++", &kinds(&["prompts"])).unwrap();
-    assert_eq!(hits.len(), 1, "{hits:?}");
-    assert!(hits[0].line.contains("C++"));
+    let lines: Vec<&str> = hits.iter().map(|h| h.line.as_str()).collect();
+    assert_eq!(
+        lines,
+        ["port the parser to C++ please"],
+        "a lone C is no C++"
+    );
+    let stacked = search(&s.conn, "a**", &kinds(&["prompts"])).unwrap();
+    assert!(
+        stacked.is_empty(),
+        "a stacked quantifier is literal: {stacked:?}"
+    );
+    let bracket = search(&s.conn, "a[b", &kinds(&["prompts"])).unwrap();
+    let lines: Vec<&str> = bracket.iter().map(|h| h.line.as_str()).collect();
+    assert_eq!(
+        lines,
+        ["index it with a[b and go"],
+        "an invalid regex is literal"
+    );
     let valid = search(&s.conn, r"to C\+\+", &kinds(&["prompts"])).unwrap();
     assert_eq!(valid.len(), 1, "a valid regex still is one: {valid:?}");
     assert!(
