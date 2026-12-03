@@ -364,9 +364,56 @@ fn client_frames_round_trip() {
     }
 }
 
+/// Every server frame type, by its place in [`SERVER_TYPES`]: an exhaustive `match` with
+/// no catch-all, so a new variant does not compile until it is listed here, in
+/// `every_server_frame` and in `SERVER_TYPES` (review PRO-18).
+fn place(frame: &ServerFrame) -> Option<usize> {
+    Some(match frame {
+        ServerFrame::Welcome { .. } => 0,
+        ServerFrame::Session { .. } => 1,
+        ServerFrame::NoSession { .. } => 2,
+        ServerFrame::Snapshot { .. } => 3,
+        ServerFrame::Events { .. } => 4,
+        ServerFrame::State { .. } => 5,
+        ServerFrame::Status { .. } => 6,
+        ServerFrame::Select { .. } => 7,
+        ServerFrame::Recorder { .. } => 8,
+        ServerFrame::System { .. } => 9,
+        ServerFrame::Skipped { .. } => 10,
+        ServerFrame::Notes { .. } => 11,
+        ServerFrame::Marks { .. } => 12,
+        ServerFrame::Layouts { .. } => 13,
+        ServerFrame::Layout { .. } => 14,
+        ServerFrame::Settings { .. } => 15,
+        ServerFrame::Sessions { .. } => 16,
+        ServerFrame::Search { .. } => 17,
+        ServerFrame::TaskOutput { .. } => 18,
+        ServerFrame::ReplayState { .. } => 19,
+        ServerFrame::ProjectFiles { .. } => 20,
+        ServerFrame::File { .. } => 21,
+        ServerFrame::FileChange { .. } => 22,
+        ServerFrame::FileHistory { .. } => 23,
+        ServerFrame::Stats { .. } => 24,
+        ServerFrame::Days { .. } => 25,
+        ServerFrame::Approvals { .. } => 26,
+        ServerFrame::Panes { .. } => 27,
+        ServerFrame::PaneReload { .. } => 28,
+        ServerFrame::Query { .. } => 29,
+        ServerFrame::Export { .. } => 30,
+        ServerFrame::Error { .. } => 31,
+        ServerFrame::Pong => 32,
+        ServerFrame::Live { .. } => 33,
+        ServerFrame::Unknown => return None,
+    })
+}
+
 #[test]
 fn server_frames_round_trip() {
     let frames = every_server_frame();
+    // the cases, built from the exhaustive match: each type once, in SERVER_TYPES' order
+    let places: Vec<Option<usize>> = frames.iter().map(place).collect();
+    let all: Vec<Option<usize>> = (0..SERVER_TYPES.len()).map(Some).collect();
+    assert_eq!(places, all, "one case per frame type, in order");
     let types: Vec<String> = frames.iter().map(type_of).collect();
     assert_eq!(types, SERVER_TYPES, "one case per frame type");
     for frame in frames {

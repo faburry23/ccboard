@@ -1816,6 +1816,19 @@ fn every_running_session_is_reported_for_the_strip() {
     // a board that connects now gets the list after welcome
     let (_, rx2) = hub.connect();
     assert_eq!(types(&drain(&rx2)), ["welcome", "live"]);
+    // the last one ends: an empty list goes out, so the strip clears (review PRO-18)
+    for n in [1, 2] {
+        std::fs::remove_file(s.dirs.claude.join(format!("sessions/{n}.json"))).unwrap();
+    }
+    hub.tick_at(Instant::now() + Duration::from_secs(8));
+    for rx in [&rx, &rx2] {
+        let frames = drain(rx);
+        let empty = frames
+            .iter()
+            .find(|f| f["type"] == "live")
+            .expect("a live frame");
+        assert_eq!(empty["sessions"], json!([]));
+    }
 }
 
 #[test]
