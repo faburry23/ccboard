@@ -27,8 +27,11 @@ use crate::model::{Event, EventBody};
 use crate::paths::{mtime, now_secs};
 use crate::watch::Watchers;
 
-/// The most bytes copied per poll.
+/// The most bytes copied per poll, unless one line is longer.
 pub const CHUNK: usize = 8 * 1024 * 1024;
+/// The longest line copied (pasted images, a huge inlined result); past it recording
+/// stops with a reason (review STO-7).
+pub const MAX_LINE: usize = 256 * 1024 * 1024;
 /// Bytes at the end of the archive compared with the log before appending.
 pub const CHECK_BYTES: u64 = 4096;
 /// Time between attempts to take over the lock.
@@ -67,6 +70,8 @@ pub struct Recorder {
     watchers: Watchers,
     indexer: Indexer,
     task_files: BTreeSet<PathBuf>,
+    /// A line longer than [`CHUNK`] was met and logged (once).
+    long_line_seen: bool,
 }
 
 impl Recorder {
@@ -89,6 +94,7 @@ impl Recorder {
             watchers: Watchers::default(),
             indexer,
             task_files: BTreeSet::new(),
+            long_line_seen: false,
         }
     }
 
@@ -240,8 +246,33 @@ impl Recorder {
         }
         src.seek(SeekFrom::Start(have))?;
         let mut data = Vec::new();
-        src.take(CHUNK as u64).read_to_end(&mut data)?;
-        let Some(end) = data.iter().rposition(|b| *b == b'\n') else {
+        (&mut src).take(CHUNK as u64).read_to_end(&mut data)?;
+        let mut end = data.iter().rposition(|b| *b == b'\n');
+        // a full chunk with no newline is one long line: read on to its end, bounded;
+        // before, every poll read the same window and the archive froze (review STO-7)
+        if end.is_none() && data.len() == CHUNK {
+            if !self.long_line_seen {
+                self.long_line_seen = true;
+                tracing::warn!(session = %self.session_id, "archive: a log line longer than 8 MiB; reading on to its end");
+            }
+            while end.is_none() && data.len() < MAX_LINE {
+                let before = data.len();
+                (&mut src).take(CHUNK as u64).read_to_end(&mut data)?;
+                if data.len() == before {
+                    break; // the line is still being written
+                }
+                end = data[before..]
+                    .iter()
+                    .position(|b| *b == b'\n')
+                    .map(|i| before + i);
+            }
+            if end.is_none() && data.len() >= MAX_LINE {
+                self.stopped = Some("a log line is longer than 256 MiB".into());
+                tracing::warn!(session = %self.session_id, "archive: recording stopped, a log line is longer than 256 MiB");
+                return Ok(0);
+            }
+        }
+        let Some(end) = end else {
             return Ok(0);
         };
         data.truncate(end + 1);

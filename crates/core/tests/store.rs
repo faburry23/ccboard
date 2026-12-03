@@ -765,3 +765,34 @@ fn a_regex_search_gives_the_newest_hits_across_kinds_up_to_the_limit() {
         "{hits:?}"
     );
 }
+
+#[test]
+fn a_line_longer_than_a_chunk_is_archived() {
+    // review STO-7: with no newline in the CHUNK bytes after the archive's end, copy
+    // returned 0 for good: the archive and the index froze at a long line (pasted images)
+    use ccboard_core::store::archive::CHUNK;
+    let s = store();
+    let log = s._tmp.join("long.jsonl");
+    let big = "x".repeat(CHUNK + 1024);
+    let mut text = String::from(
+        "{\"type\": \"user\", \"timestamp\": \"2026-11-24T10:00:00.000Z\", \"message\": {\"content\": \"first\"}}\n",
+    );
+    text += &format!(
+        "{{\"type\": \"user\", \"timestamp\": \"2026-11-24T10:00:01.000Z\", \"message\": {{\"content\": \"{big}\"}}}}\n"
+    );
+    text += "{\"type\": \"user\", \"timestamp\": \"2026-11-24T10:00:02.000Z\", \"message\": {\"content\": \"after the long line\"}}\n";
+    std::fs::write(&log, &text).unwrap();
+    let mut r = Recorder::new(&log, "long-session", &s.archive);
+    for _ in 0..4 {
+        r.poll(Some(&s.conn));
+    }
+    assert_eq!(
+        std::fs::metadata(r.archive()).unwrap().len(),
+        text.len() as u64,
+        "the archive got past the long line"
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM prompts WHERE session_id = 'long-session'"),
+        3
+    );
+}
