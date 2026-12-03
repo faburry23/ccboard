@@ -2032,10 +2032,17 @@ fn deltas_of_one_poll_keep_the_order_new_entries_arrived_in() {
         format!("{}\n{}\n{result}\n", call("k1"), call("k2")).as_bytes(),
     );
     hub.tick();
+    // one frame for the slice's changes of the tick (review PRO-14), in order
     let keys: Vec<Value> = drain(&rx)
         .iter()
         .filter(|f| f["type"] == "state" && f["slice"] == "calls")
-        .map(|f| f["delta"]["key"].clone())
+        .flat_map(|f| {
+            f["deltas"]
+                .as_array()
+                .cloned()
+                .unwrap_or_else(|| vec![f["delta"].clone()])
+        })
+        .map(|d| d["key"].clone())
         .collect();
     assert_eq!(keys, [json!("k1"), json!("k2")]);
 }
@@ -2059,4 +2066,32 @@ fn system_samples_go_out_once_a_second_however_often_the_hub_ticks() {
     hub.tick_at(t0 + Duration::from_millis(1000));
     hub.tick_at(t0 + Duration::from_millis(1500));
     assert_eq!(samples(drain(&rx)), 1, "the next a second later");
+}
+
+#[test]
+fn one_big_poll_never_drops_a_client_that_keeps_up() {
+    // review PRO-14: a frame per delta, so 1,200 new calls in one poll overflowed the
+    // 1,000-frame queue of a client that drains after every tick
+    let s = setup();
+    let log = s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick();
+    drain(&rx);
+    let mut lines = String::new();
+    for i in 0..1_200 {
+        let call = json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": format!("many{i}"), "name": "Bash", "input": {"command": "ls"}}]}});
+        lines += &format!("{call}\n");
+    }
+    append(&log, lines.as_bytes());
+    hub.tick();
+    let frames = drain(&rx);
+    assert_eq!(hub.clients(), 1, "the client was dropped");
+    let upserts: usize = frames
+        .iter()
+        .filter(|f| f["type"] == "state" && f["slice"] == "calls")
+        .map(|f| f["deltas"].as_array().map_or(1, Vec::len))
+        .sum();
+    assert_eq!(upserts, 1_200);
 }

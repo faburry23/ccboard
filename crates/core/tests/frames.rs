@@ -206,6 +206,7 @@ fn every_server_frame() -> Vec<ServerFrame> {
                     value: json!({"turn": 1}),
                 },
             }),
+            deltas: None,
         },
         ServerFrame::Status {
             sub: sub(),
@@ -453,4 +454,35 @@ fn the_protocol_document_names_every_frame() {
     want_server.sort();
     assert_eq!(client, want_client, "docs/PROTOCOL.md client frames");
     assert_eq!(server, want_server, "docs/PROTOCOL.md server frames");
+}
+
+#[test]
+fn a_ticks_changes_to_a_slice_travel_in_one_state_frame() {
+    // review PRO-14
+    let frame = ServerFrame::State {
+        sub: "main".into(),
+        slice: "calls".into(),
+        snapshot: None,
+        delta: None,
+        deltas: Some(vec![
+            WireDelta {
+                op: Op::Upsert {
+                    key: "c1".into(),
+                    value: json!({"id": "c1"}),
+                },
+            },
+            WireDelta {
+                op: Op::Remove {
+                    key: "c0".into(),
+                    dropped: None,
+                },
+            },
+        ]),
+    };
+    let text = serde_json::to_string(&frame).unwrap();
+    let wire: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(wire["deltas"][0]["op"], "upsert");
+    assert_eq!(wire["deltas"][1]["key"], "c0");
+    assert!(wire.get("delta").is_none());
+    assert_eq!(parse_server(&text), Some(frame));
 }

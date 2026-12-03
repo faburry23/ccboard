@@ -74,6 +74,8 @@ export type ServerFrame =
       slice: string;
       snapshot?: unknown;
       delta?: DeltaOp;
+      /** Several changes of one tick, in order (review PRO-14). */
+      deltas?: DeltaOp[];
     }
   | ({ type: "status"; sub: string } & Status)
   | {

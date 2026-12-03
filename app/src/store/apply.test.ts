@@ -168,6 +168,32 @@ describe("each frame type", () => {
     expect(h.events.length).toBe(EVENTS_MAX);
   });
 
+  test("a tick's changes to a slice arrive as one frame, applied in order", () => {
+    // review PRO-14
+    const s = replay([
+      {
+        type: "state",
+        sub: "main",
+        slice: "calls",
+        snapshot: { calls: [{ id: "a", status: "running" }] },
+      },
+      {
+        type: "state",
+        sub: "main",
+        slice: "calls",
+        deltas: [
+          { op: "upsert", key: "b", value: { id: "b", status: "running" } },
+          { op: "upsert", key: "c", value: { id: "c", status: "running" } },
+          { op: "remove", key: "a" },
+        ],
+      },
+    ]);
+    expect(
+      entries<{ id: string }>(s.slices.calls ?? null).map((c) => c.id),
+    ).toEqual(["b", "c"]);
+    expect(s.changed.calls).toBe(1000);
+  });
+
   test("state snapshots and deltas", () => {
     let s = replay([
       {

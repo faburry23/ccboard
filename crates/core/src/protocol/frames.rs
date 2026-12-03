@@ -436,6 +436,10 @@ pub enum ServerFrame {
         /// One change.
         #[serde(skip_serializing_if = "Option::is_none")]
         delta: Option<WireDelta>,
+        /// Several changes of one tick, in order: one frame per slice per tick, so a big
+        /// poll never floods a client's queue (review PRO-14).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        deltas: Option<Vec<WireDelta>>,
     },
     /// Claude's live status, on change and every 5 s.
     Status {

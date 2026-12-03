@@ -1029,6 +1029,7 @@ impl Inner {
                 slice: slice.into(),
                 snapshot: Some(snapshot),
                 delta: None,
+                deltas: None,
             },
             None => error("no_slice", &format!("no slice named {slice:?}"), Some(sub)),
         };
@@ -1335,14 +1336,26 @@ impl Inner {
                 });
             }
         }
-        for delta in coalesce(deltas) {
-            let slice = delta.slice.to_string();
-            let op = delta.op.clone();
+        // a slice's changes of this tick in one frame, slices in the order they changed
+        let mut slices: Vec<(&'static str, Vec<WireDelta>)> = Vec::new();
+        for d in coalesce(deltas) {
+            let op = WireDelta { op: d.op };
+            match slices.iter_mut().find(|(s, _)| *s == d.slice) {
+                Some((_, ops)) => ops.push(op),
+                None => slices.push((d.slice, vec![op])),
+            }
+        }
+        for (slice, mut ops) in slices {
+            let (delta, deltas) = match ops.len() {
+                1 => (ops.pop(), None),
+                _ => (None, Some(ops)),
+            };
             self.broadcast(key, None, |sub| ServerFrame::State {
                 sub: sub.into(),
-                slice: slice.clone(),
+                slice: slice.to_string(),
                 snapshot: None,
-                delta: Some(WireDelta { op: op.clone() }),
+                delta: delta.clone(),
+                deltas: deltas.clone(),
             });
         }
     }
@@ -1657,6 +1670,7 @@ fn greeting(f: &Follower, sub: &str, history: &HistorySpec, switched: bool) -> V
             slice: slice.into(),
             snapshot,
             delta: None,
+            deltas: None,
         });
     }
     out

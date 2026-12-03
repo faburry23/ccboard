@@ -28,7 +28,9 @@ in [the event model](../PLAN.md#appendix-a--events).
 - Unknown frame types and unknown fields are ignored by both sides.
 - Every frame carries `sub` when it belongs to a subscription.
 - Events on the wire carry a `kind` field equal to the event's variant name.
-- A `state` frame carries either `snapshot` (the whole slice) or `delta`, one change:
+- A `state` frame carries `snapshot` (the whole slice), `delta` (one change) or
+  `deltas` (a slice's changes of one tick, in order: one frame per slice per tick, so a
+  burst never floods a client's queue). A change is
   `{"op": "upsert", "key": "<entry key>", "value": {...}}`, `{"op": "remove", "key": "..."}`
   or `{"op": "set", "value": {...}}` (the whole slice replaced). The key is a call id, a
   path, a turn number, or (`findings`, `errors`) the entry's number in the session,
@@ -89,7 +91,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `none` | `sub`, `project`, `recent: string[]` | no session yet |
 | `snapshot` | `sub`, `events[]`, `more: bool`, `tail_seq`, `before?` | history in chunks: with `history: "all"` the newest 2,000 events (`FIRST_PAGE`, 9.7b); the last chunk's `before` counts the older events left out (0 when none), which `history` brings back turn by turn |
 | `events` | `sub`, `events[]`, `replay: bool`, `history: bool`, `more?: bool` | a `history` answer comes in chunks under 1 MB; every chunk but the last says `more: true` |
-| `state` | `sub`, `slice`, `snapshot?`, `delta?` | derived state |
+| `state` | `sub`, `slice`, `snapshot?`, `delta?`, `deltas?` | derived state |
 | `status` | `sub`, `state`, `detail`, `since`, `doing` | on change and every 5 s |
 | `select` | `sub`, `turn`, `call?`, `file?`, `seq?`, `src?`, `origin` | from another client |
 | `recorder` | `sub`, `on: bool`, `stopped?: string` | |

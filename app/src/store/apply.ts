@@ -87,14 +87,20 @@ export function applyFrame(
       };
     case "state": {
       if (!isSlice(f.slice)) return touched;
-      const next = f.delta
-        ? applyDelta(f.slice, s.slices[f.slice] ?? null, f.delta)
-        : fromSnapshot(f.slice, f.snapshot);
+      // one change (`delta`), or a tick's changes to the slice in order (`deltas`)
+      const ops = f.deltas ?? (f.delta ? [f.delta] : null);
+      const slice = f.slice;
+      const next = ops
+        ? ops.reduce(
+            (v, op) => applyDelta(slice, v, op),
+            s.slices[slice] ?? null,
+          )
+        : fromSnapshot(slice, f.snapshot);
       return {
         ...touched,
-        slices: { ...s.slices, [f.slice]: next },
+        slices: { ...s.slices, [slice]: next },
         // a snapshot is the past; only a delta is something that just arrived
-        changed: f.delta ? { ...s.changed, [f.slice]: now } : s.changed,
+        changed: ops ? { ...s.changed, [slice]: now } : s.changed,
       };
     }
     case "status": {
