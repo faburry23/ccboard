@@ -31,8 +31,9 @@ copied. The format is not a stable API, so the parser must tolerate unknown
   `sessionId`, and no `uuid` appears in more than one file.
 - **No subagent files anywhere.** No nested `.jsonl` exists, and `isSidechain`
   is `false` on all 20,766 lines that carry it. I couldn't observe subagent
-  events in this data. The parser will label `isSidechain: true` when it shows
-  up (and keep `agent_id` if the line carries one), but that path is untested.
+  events in this data. The adapter labels an event `sidechain` when its line has
+  `isSidechain: true`; it keeps no agent id (an event has no such field). That path
+  is tested with made-up lines only.
   A sidechain `user` prompt (the task a subagent was given) is a `subagent_prompt`
   notice, never a turn of the session (review ADP-6).
 - **Large tool outputs** go to `tool-results/*.txt`. The Bash
@@ -56,9 +57,10 @@ Every line is a JSON object with `type`. Counts across all logs:
 |---|---|---|---|
 | `assistant` | 10043 | **yes** | model output, **one content block per line** (see §3) |
 | `user` | 5036 | **yes** | prompts *and* tool results *and* meta/system-injected text |
-| `attachment` | 4729 | no | context injections (`attachment.type`: `deferred_tools_record`, `environment`, `edited_text_file`, `date`, …) |
-| `system` | 958 | some | `subtype`: `turn_duration`, `away_summary`, `scheduled_task_fire`, `local_command`, `stop_hook_summary`, `informational`, `compact_boundary` |
-| `mode`, `permission-mode`, `atis-latch` | ~1.7k each | no | session state |
+| `attachment` | 4729 | some | context injections (`attachment.type`: `deferred_tools_record`, `environment`, `edited_text_file`, `date`, …); the adapter reads `queued_command`, `hook_success` and seven context types (§11) |
+| `system` | 958 | some | `subtype`: `turn_duration`, `away_summary`, `scheduled_task_fire`, `local_command`, `stop_hook_summary`, `informational`, `compact_boundary`; the adapter reads three (§11) |
+| `mode`, `permission-mode` | ~1.7k each | some | session state: the adapter reads `mode.mode` and `permission-mode.permissionMode` (§11) |
+| `atis-latch` | ~1.7k | no | session state |
 | `last-prompt`, `ai-title`, `custom-title`, `agent-name` | | header | `aiTitle` / `customTitle` work as a session title in `ccview sessions` |
 | `file-history-snapshot`, `file-history-delta` | | no | checkpoint bookkeeping: `{type, messageId, snapshot: {messageId, trackedFileBackups, timestamp}, isSnapshotUpdate}`, no `uuid` and no top-level `timestamp` (the only time is `snapshot.timestamp`); 13 of the owner's 67 logs end with one (survey 2026-12-03, review ADP-3) |
 | `queue-operation` | 279 | no | queued prompts while busy |
@@ -93,9 +95,12 @@ and so on, not a `user` line. To find session metadata, scan forward.
     `thinking` string** (redacted or signature only). `--include-thinking` can
     only show the ones that have text, and empty ones should be skipped.
   - `tool_use`: `{type, id, name, input, caller}`. `id` looks like `toolu_…`.
-    `caller` is new and not in the brief.
+    `caller` is new and not in the brief: an object `{type}` (the fixtures use
+    `{"type": "direct"}`); the adapter takes its `type`, or the value itself when it
+    is a string, as `ToolCall.caller`.
 - `stop_reason`: `tool_use`, `end_turn`, `stop_sequence`, or `null`.
-- `isApiErrorMessage` / `error` mark API-error lines. Show them as text.
+- `isApiErrorMessage: true` marks an API-error line. Show it as text. (An `error` key
+  may come with it; the adapter does not read it, as the reference did not.)
 
 ## 4. User lines: four kinds
 
@@ -339,16 +344,47 @@ JSON on stdin:
 8. Bonus: `~/.claude/sessions/<pid>.json` lists live sessions with `cwd` and
    `status`.
 
+## 11. Shapes the adapter reads
+
+What `crates/core/src/adapter/claude` takes from each line, and the event it makes.
+Anything not listed is ignored (or counted as drift, below).
+
+| line (or attachment type) | keys read | event |
+|---|---|---|
+| every line | `sessionId`, `cwd`, `version`, `gitBranch`, `customTitle` (wins), `aiTitle`, top-level `timestamp` | `SessionMeta` |
+| every event's line | `timestamp`, `isSidechain`, `uuid` | the event's `ts`, `sidechain`, `uuid` |
+| `assistant` | `message.{content, stop_reason, model, usage}`, `apiBlockIndex`, `isApiErrorMessage` | `AssistantText`, `Thinking`, `ToolCall` (`id`, `name`, `input`, `caller`), `Usage` (on the message's first line) |
+| `user`, list with `tool_result` | `tool_use_id`, `content`, `is_error`, `toolUseResult` | `ToolResult`; `TodoUpdate` and `BackgroundStart`/`BackgroundEvent` when the call implies one (§6, §7) |
+| `user`, text | `message.content`, `isMeta`, `isCompactSummary`, the tags of §4 | `UserPrompt` or a `Notice` |
+| `attachment` `queued_command` | `prompt` (string or blocks), `timestamp` | as `user` text, `queued` |
+| `attachment` `hook_success` | `content` (the to-do carry-over) | `TodoUpdate` (carried) |
+| `attachment` `model` | `identity.{modelId, marketingName}` | `ContextInfo` Model |
+| `attachment` `skill_listing` | `names[]` | `ContextInfo` Skills |
+| `attachment` `invoked_skills` | `skills[].name` | `ContextInfo` SkillUsed |
+| `attachment` `mcp_instructions_delta` | `addedNames[]`, `removedNames[]` | `ContextInfo` Mcp |
+| `attachment` `agent_listing_delta` | `addedTypes[]`, `removedTypes[]` | `ContextInfo` Agents |
+| `attachment` `instructions` | `files[].{path, type}` | `ContextInfo` Instructions |
+| `attachment` `environment` | `snapshot` (its plain values; not `scratchpadDirectory`) | `ContextInfo` Environment |
+| `mode` | `mode` | `ContextInfo` Mode |
+| `permission-mode` | `permissionMode` | `ContextInfo` Permission |
+| `cost-state` | `totalCostUSD`, `totalLinesAdded`, `totalLinesRemoved`, `modelUsage`, `totalAPIDuration`, `totalDuration` | `CostState` |
+| `system` `local_command` | `content` (the §4 command tags) | a `command` or `command_output` notice |
+| `system` `compact_boundary` | `compactMetadata.{trigger, preTokens, postTokens}` | `Compaction` |
+| `system` `turn_duration` | `durationMs` | a `turn_duration` notice |
+
 ## Drift detection (2026-11-26)
 
-The parser is strict only in tests. At runtime it counts what it did not understand
-in `ClaudeCodeParser.skipped`, by kind: `line:<type>` (an unknown line type that
-carries a `message`), `block:<type>` (a content block other than text, thinking,
+The adapter is strict only in tests. At runtime it counts what it did not understand
+in `Skipped` (`ClaudeAdapter::skipped()`), by kind: `line:<type>` (an unknown line type
+that carries a `message`), `block:<type>` (a content block other than text, thinking,
 redacted_thinking, tool_use in assistant lines, or text, image, tool_result in user
-lines), `orphan-result` (a result for a call never seen), `second-result` (4.1's
+lines), `attachment:queued_command` (a queued prompt that is neither a string nor a list
+of blocks), `orphan-result` (a result for a call never seen), `second-result` (§5's
 duplicate that is neither an error nor an interruption), `bad-json`, and
-`adapter-error:<Exception>`. The errors pane shows one "⚠ log format" entry with the
-total and the top kinds, and the context pane a line under environment. On 2026-11-26 every local log gave zero. A non-zero count after
-a Claude Code update is the cue to survey the logs (as above) and update
-`parser.py` and this file.
+`adapter-error` (a panic while reading the line). Each kind keeps up to three shapes:
+keys and JSON types, never values. The errors pane shows one "⚠ log format" entry with
+the total and the top kinds, and the context pane a line under environment. On
+2026-11-26 every local log gave zero, and again on 2026-12-03 (67 logs, the opt-in
+`real_logs` test). A non-zero count after a Claude Code update is the cue to survey the
+logs (as above) and update the adapter and this file.
 
