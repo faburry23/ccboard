@@ -377,9 +377,19 @@ pub fn schema_markdown(conn: &Connection) -> rusqlite::Result<String> {
     let mut out = vec![
         "# Database schema".to_string(),
         String::new(),
-        "Generated from the code (`crates/core/src/store/db.rs`); a test fails when it is stale.".to_string(),
-        format!("Schema version {SCHEMA_VERSION}. The file is `<app dir>/ccboard.sqlite`. Every table except"),
-        "notes, bookmarks, layouts, settings and approvals is rebuilt from the archive by `ccboard reindex`.".to_string(),
+        "Generated from the code (`crates/core/src/store/db.rs`); a test fails when it is stale."
+            .to_string(),
+        format!("Schema version {SCHEMA_VERSION}. The file is `<app dir>/ccboard.sqlite`."),
+        format!(
+            "`ccboard reindex` rebuilds these tables from the archive: {}. The others",
+            SESSION_TABLES.map(|(t, _)| format!("`{t}`")).join(", ")
+        ),
+        "(notes, bookmarks, layouts, settings, approvals, `fts_notes`, built from the notes, and"
+            .to_string(),
+        "`schema_version`) are the user's and stay.".to_string(),
+        "Migrations run forward only, each in one transaction that adds one `schema_version` row;"
+            .to_string(),
+        "nothing is ever migrated back.".to_string(),
         "Query it with `ccboard query \"<sql>\"` (read-only).".to_string(),
     ];
     let mut stmt = conn.prepare(
@@ -408,6 +418,29 @@ pub fn schema_markdown(conn: &Connection) -> rusqlite::Result<String> {
                 kind.as_str()
             };
             out.push(format!("| `{name}` | {kind} | {meaning} |"));
+        }
+    }
+    // the indexes (review STO-D2): their names and what they cover
+    let mut idx = conn.prepare(
+        "SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL
+         ORDER BY name",
+    )?;
+    let indexes: Vec<(String, String, String)> = idx
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    if !indexes.is_empty() {
+        out.extend([
+            String::new(),
+            "## Indexes".to_string(),
+            String::new(),
+            "| index | table | columns |".to_string(),
+            "|---|---|---|".to_string(),
+        ]);
+        for (name, table, sql) in indexes {
+            let columns = sql
+                .rsplit_once('(')
+                .map_or("", |(_, rest)| rest.trim_end_matches(')'));
+            out.push(format!("| `{name}` | `{table}` | {columns} |"));
         }
     }
     Ok(out.join("\n") + "\n")
