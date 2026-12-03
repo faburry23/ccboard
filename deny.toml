@@ -6,10 +6,31 @@ all-features = true
 
 [bans]
 multiple-versions = "allow"
+# HTTP clients and servers, WebSocket crates, and the socket layers under them (review
+# SYS-22: a short list let curl, isahc, attohttpc, minreq, h2 and others through).
 deny = [
     { crate = "reqwest" },
     { crate = "hyper" },
+    { crate = "hyper-util" },
+    { crate = "h2" },
+    { crate = "h3" },
+    { crate = "axum" },
     { crate = "ureq" },
     { crate = "tungstenite" },
-    { crate = "axum" },
+    { crate = "tokio-tungstenite" },
+    { crate = "async-tungstenite" },
+    { crate = "websocket" },
+    { crate = "ws" },
+    { crate = "curl" },
+    { crate = "isahc" },
+    { crate = "attohttpc" },
+    { crate = "minreq" },
+    { crate = "surf" },
+    { crate = "actix-web" },
+    { crate = "warp" },
+    { crate = "tide" },
+    { crate = "tiny_http" },
+    { crate = "rouille" },
+    { crate = "quinn" },
+    { crate = "socket2" },
 ]

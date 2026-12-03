@@ -59,7 +59,10 @@ jobs:
         run: cargo deny --manifest-path crates/core/Cargo.toml check bans
 
       - name: No network crate in ccboard-core
-        run: cargo tree -p ccboard-core -e normal | grep -E "reqwest|hyper|axum|ureq|tungstenite" && exit 1 || true
+        run: cargo tree -p ccboard-core -e normal | grep -wE "reqwest|hyper|hyper-util|h2|h3|axum|ureq|tungstenite|tokio-tungstenite|async-tungstenite|websocket|ws|curl|isahc|attohttpc|minreq|surf|actix-web|warp|tide|tiny_http|rouille|quinn|socket2" && exit 1 || true
+
+      - name: No network code in ccboard-core (review SYS-22)
+        run: grep -rnE "std::net|TcpStream|TcpListener|UdpSocket" crates/core/src && exit 1 || true
 
       - name: make lint
         run: make lint

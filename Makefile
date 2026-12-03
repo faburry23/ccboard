@@ -1,7 +1,8 @@
 # The only commands you need. Run from the repository root.
 .PHONY: dev test lint fmt build tester measure bench clean examples
 
-NETWORK_CRATES := reqwest|hyper|axum|ureq|tungstenite
+# the network crates the core must never depend on, as in deny.toml (review SYS-22)
+NETWORK_CRATES := reqwest|hyper|hyper-util|h2|h3|axum|ureq|tungstenite|tokio-tungstenite|async-tungstenite|websocket|ws|curl|isahc|attohttpc|minreq|surf|actix-web|warp|tide|tiny_http|rouille|quinn|socket2
 
 dev:
 	pnpm -C app tauri dev
@@ -15,8 +16,10 @@ lint:
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets -- -D warnings
 	cargo deny --manifest-path crates/core/Cargo.toml check bans
-	@if cargo tree -p ccboard-core -e normal | grep -E "$(NETWORK_CRATES)"; then \
+	@if cargo tree -p ccboard-core -e normal | grep -wE "$(NETWORK_CRATES)"; then \
 		echo "ccboard-core depends on a network crate"; exit 1; fi
+	@if grep -rnE "std::net|TcpStream|TcpListener|UdpSocket" crates/core/src; then \
+		echo "ccboard-core has network code"; exit 1; fi
 	pnpm -C app lint
 	pnpm -C sdk/pane-sdk lint
 	node scripts/check-links.mjs
