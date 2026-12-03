@@ -2278,3 +2278,25 @@ fn a_day_older_than_the_newest_500_sessions_still_lists_its_sessions() {
         .collect();
     assert_eq!(ids, [json!("old")]);
 }
+
+#[test]
+fn a_history_answer_names_its_turn_even_when_empty() {
+    // review PRO-9 = BRD-7: an empty answer carried nothing to tell which request it was
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    drain(&rx);
+    for turn in [2, 999] {
+        hub.receive(
+            id,
+            &json!({"type": "history", "sub": "main", "turn": turn}).to_string(),
+        );
+        let frames = drain(&rx);
+        assert!(!frames.is_empty());
+        for f in &frames {
+            assert_eq!(f["turn"], turn, "{f}");
+        }
+    }
+}

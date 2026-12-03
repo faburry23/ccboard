@@ -1011,6 +1011,7 @@ impl Inner {
                 replay: false,
                 history: true,
                 more: i + 1 < n,
+                turn: Some(turn),
             })
             .collect();
         for frame in &frames {
@@ -1348,6 +1349,7 @@ impl Inner {
                     replay,
                     history: false,
                     more: false,
+                    turn: None,
                 });
             }
         }

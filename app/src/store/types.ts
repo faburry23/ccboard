@@ -67,6 +67,8 @@ export type ServerFrame =
       history: boolean;
       /** A history answer's chunk with more chunks to come. */
       more?: boolean;
+      /** The turn a history answer is for (review PRO-9). */
+      turn?: number;
     }
   | {
       type: "state";

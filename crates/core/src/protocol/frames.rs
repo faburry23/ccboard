@@ -423,6 +423,10 @@ pub enum ServerFrame {
         /// absent on the last one and on live events.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         more: bool,
+        /// The turn a `history` answer is for, on every chunk, empty answers included
+        /// (review PRO-9 = BRD-7); absent on live events.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        turn: Option<u32>,
     },
     /// Derived state: a whole slice or one change.
     State {
