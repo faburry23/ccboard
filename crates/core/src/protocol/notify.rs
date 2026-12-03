@@ -190,7 +190,10 @@ impl Notifier {
         turn: u32,
     ) -> Option<Notice> {
         let before = self.state.replace(state);
-        if before == Some(state) {
+        // a prompt or question for another call is new even in the same state: each is
+        // posted once by its key (review PRO-13)
+        let asking = matches!(state, LiveState::NeedsApproval | LiveState::NeedsInput);
+        if before == Some(state) && !asking {
             return None;
         }
         let key = call.map_or_else(|| format!("at:{}", since.unwrap_or(0)), str::to_string);
@@ -392,6 +395,39 @@ mod tests {
             }),
             ..finding(FindingKind::Danger, FindingLevel::Danger, "", "")
         }
+    }
+
+    #[test]
+    fn a_second_prompt_notifies_with_no_other_state_between() {
+        // review PRO-13: two prompts in a row, never `working` between them on the hub's
+        // side: the second was dropped as "the same state"
+        let mut n = Notifier::default();
+        assert!(
+            n.status(LiveState::NeedsApproval, Some("c1"), Some(1), 1)
+                .is_some()
+        );
+        assert_eq!(
+            n.status(LiveState::NeedsApproval, Some("c2"), Some(2), 1)
+                .map(|x| x.kind),
+            Some(Kind::Approval)
+        );
+        assert!(
+            n.status(LiveState::NeedsApproval, Some("c2"), Some(2), 1)
+                .is_none(),
+            "still once per call"
+        );
+        assert!(
+            n.status(LiveState::NeedsInput, Some("q1"), Some(3), 1)
+                .is_some()
+        );
+        assert_eq!(
+            n.status(LiveState::NeedsInput, Some("q2"), Some(4), 1)
+                .map(|x| x.kind),
+            Some(Kind::Question)
+        );
+        // the same state with nothing new stays quiet
+        assert!(n.status(LiveState::Working, None, Some(5), 1).is_none());
+        assert!(n.status(LiveState::Working, None, Some(5), 1).is_none());
     }
 
     #[test]

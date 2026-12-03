@@ -1457,7 +1457,8 @@ impl Inner {
         if live.state == crate::follow::LiveState::NeedsApproval && call.is_some() {
             entry.asked = call.clone();
         }
-        if changed && let Some(n) = notifier(&mut self.notifiers, entry, first) {
+        // also unchanged: a new prompt's call id is not in the frame (review PRO-13)
+        if let Some(n) = notifier(&mut self.notifiers, entry, first) {
             notices.extend(n.status(live.state, call.as_deref(), live.since, turn));
         }
         if idle_minutes > 0 {
