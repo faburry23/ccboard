@@ -234,6 +234,13 @@ impl Slice for Turns {
     fn apply(&mut self, event: &Event) -> Vec<Delta> {
         let changed = match &event.body {
             EventBody::UserPrompt(p) => {
+                // a call of an earlier turn with no result yet never will run on: the calls
+                // slice marks it stale (review STA-11)
+                let mut out = Vec::new();
+                for t in self.turns.values_mut().filter(|t| t.running > 0) {
+                    t.running = 0;
+                    out.push(upsert(Self::NAME, t.turn, &*t));
+                }
                 let stats = TurnStats {
                     turn: event.turn,
                     prompt: cut(&p.text, PROMPT_MAX),
@@ -242,7 +249,8 @@ impl Slice for Turns {
                     ..TurnStats::default()
                 };
                 self.turns.insert(event.turn, stats);
-                Some(event.turn)
+                out.extend(self.changed(event.turn));
+                return out;
             }
             EventBody::CostState(c) => {
                 self.state = Some(c.clone());

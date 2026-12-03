@@ -109,12 +109,29 @@ impl Slice for Diffs {
                 Vec::new()
             }
             EventBody::ToolResult(r) => self.result(event, r),
+            EventBody::UserPrompt(_) => self.stale(event.turn),
             _ => Vec::new(),
         }
     }
 }
 
 impl Diffs {
+    /// A new prompt: an earlier turn's edit with no result yet stops "running", as the
+    /// calls slice marks it stale (review STA-11). A late result still fills it in.
+    fn stale(&mut self, turn: u32) -> Vec<Delta> {
+        let mut out = Vec::new();
+        for id in self.calls.keys() {
+            if let Some(d) = self.diffs.get_mut(id)
+                && d.running
+                && d.turn < turn
+            {
+                d.running = false;
+                out.push(upsert(Self::NAME, id, &*d));
+            }
+        }
+        out
+    }
+
     fn result(&mut self, event: &Event, r: &ToolResult) -> Vec<Delta> {
         let Some(call) = self.calls.remove(&r.tool_use_id) else {
             return Vec::new();

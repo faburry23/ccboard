@@ -111,3 +111,47 @@ fn a_huge_prompt_is_sent_short_with_every_change_of_its_turn() {
             .starts_with("log line")
     );
 }
+
+#[test]
+fn a_call_without_a_result_stops_running_at_the_next_prompt() {
+    // review STA-11: the calls slice marks it stale; the turns slice kept ◐ and the diff
+    // "running" for good (a session killed, then resumed)
+    use ccboard_core::model::{Event, EventBody, ToolCall, UserPrompt};
+    use ccboard_core::state::State;
+    let at = |turn: u32, seq: u64, body: EventBody| Event {
+        turn,
+        seq,
+        ts: None,
+        sidechain: false,
+        uuid: None,
+        body,
+    };
+    let prompt = |turn: u32, seq: u64| {
+        at(
+            turn,
+            seq,
+            EventBody::UserPrompt(UserPrompt {
+                text: format!("p{turn}"),
+                ..Default::default()
+            }),
+        )
+    };
+    let mut state = State::default();
+    state.apply(&prompt(1, 1));
+    state.apply(&at(
+        1,
+        2,
+        EventBody::ToolCall(ToolCall {
+            id: "e1".into(),
+            name: "Edit".into(),
+            input: serde_json::json!({"file_path": "/p/a.py", "old_string": "a", "new_string": "b"}),
+            ..Default::default()
+        }),
+    ));
+    assert_eq!(state.turns.get(1).unwrap().running, 1);
+    let deltas = state.apply(&prompt(2, 3));
+    assert_eq!(state.turns.get(1).unwrap().running, 0, "turn 1 is over");
+    assert!(!state.diffs.get("e1").unwrap().running, "the diff is over");
+    let sent: Vec<&str> = deltas.iter().map(|d| d.slice).collect();
+    assert!(sent.contains(&"diffs"), "the board hears it: {sent:?}");
+}
