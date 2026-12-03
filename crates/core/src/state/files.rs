@@ -46,7 +46,7 @@ pub struct Touch {
     pub by_command: u32,
     /// Claude created it.
     pub created: bool,
-    /// Log line of the latest change (or read, if never changed).
+    /// Log line of the latest change's call (or of the read, if never changed).
     pub last_seq: u64,
     /// Turn of the latest change (or read).
     pub last_turn: u32,
@@ -65,8 +65,10 @@ impl Touch {
 #[derive(Debug, Default, Serialize)]
 pub struct Files {
     files: BTreeMap<String, Touch>,
+    /// Calls waiting for their result, with their log line and turn: a version is at
+    /// its call (review STA-10).
     #[serde(skip)]
-    pending: HashMap<String, ToolCall>,
+    pending: HashMap<String, (ToolCall, u64, u32)>,
 }
 
 impl Files {
@@ -102,23 +104,25 @@ impl Files {
                 vec![upsert(Self::NAME, &t.path, &*t)]
             }
             (name, Some(_)) if EDIT_TOOLS.contains(&name) => {
-                self.pending.insert(c.id.clone(), c.clone());
+                self.pending
+                    .insert(c.id.clone(), (c.clone(), event.seq, event.turn));
                 Vec::new()
             }
             ("Bash", _) => {
-                self.pending.insert(c.id.clone(), c.clone());
+                self.pending
+                    .insert(c.id.clone(), (c.clone(), event.seq, event.turn));
                 Vec::new()
             }
             _ => Vec::new(),
         }
     }
 
-    fn result(&mut self, event: &Event, r: &crate::model::ToolResult) -> Vec<Delta> {
-        let Some(call) = self.pending.remove(&r.tool_use_id) else {
+    fn result(&mut self, r: &crate::model::ToolResult) -> Vec<Delta> {
+        let Some((call, seq, turn)) = self.pending.remove(&r.tool_use_id) else {
             return Vec::new();
         };
         if call.name == "NotebookEdit" && !r.is_error {
-            return self.notebook(event, &call);
+            return self.notebook(&call, seq, turn);
         }
         if r.is_error || !is_file_change(&call, Some(r)) {
             return Vec::new();
@@ -131,8 +135,8 @@ impl Files {
         let mut out = Vec::new();
         for d in diffs_for(&call, Some(r)) {
             let version = Version {
-                turn: event.turn,
-                seq: event.seq,
+                turn,
+                seq,
                 call_id: call.id.clone(),
                 kind: d.kind,
                 added: d.added(),
@@ -146,7 +150,7 @@ impl Files {
                 t.edits += 1;
                 t.created |= d.kind == DiffKind::Create;
             }
-            (t.last_seq, t.last_turn) = (event.seq, event.turn);
+            (t.last_seq, t.last_turn) = (seq, turn);
             if t.versions.last().is_none_or(|v| v.call_id != call.id) {
                 t.versions.push(version);
             }
@@ -159,13 +163,13 @@ impl Files {
 impl Files {
     /// A NotebookEdit changed its notebook: an edit with a version and no line counts
     /// (its result has no patch; review STA-9).
-    fn notebook(&mut self, event: &Event, call: &ToolCall) -> Vec<Delta> {
+    fn notebook(&mut self, call: &ToolCall, seq: u64, turn: u32) -> Vec<Delta> {
         let Some(path) = call.input.get("notebook_path").and_then(Value::as_str) else {
             return Vec::new();
         };
         let version = Version {
-            turn: event.turn,
-            seq: event.seq,
+            turn,
+            seq,
             call_id: call.id.clone(),
             kind: DiffKind::Edit,
             added: 0,
@@ -174,7 +178,7 @@ impl Files {
         };
         let t = self.touch(path);
         t.edits += 1;
-        (t.last_seq, t.last_turn) = (event.seq, event.turn);
+        (t.last_seq, t.last_turn) = (seq, turn);
         t.versions.push(version);
         vec![upsert(Self::NAME, &t.path, &*t)]
     }
@@ -186,7 +190,7 @@ impl Slice for Files {
     fn apply(&mut self, event: &Event) -> Vec<Delta> {
         match &event.body {
             EventBody::ToolCall(c) => self.call(event, c),
-            EventBody::ToolResult(r) => self.result(event, r),
+            EventBody::ToolResult(r) => self.result(r),
             _ => Vec::new(),
         }
     }

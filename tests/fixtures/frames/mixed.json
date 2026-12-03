@@ -1088,12 +1088,12 @@
           "edits": 1,
           "by_command": 1,
           "created": false,
-          "last_seq": 43,
+          "last_seq": 42,
           "last_turn": 3,
           "versions": [
             {
               "turn": 1,
-              "seq": 8,
+              "seq": 7,
               "call_id": "toolu_edit1",
               "kind": "edit",
               "added": 1,
@@ -1102,7 +1102,7 @@
             },
             {
               "turn": 3,
-              "seq": 43,
+              "seq": 42,
               "call_id": "toolu_sed",
               "kind": "bash",
               "added": 1,
@@ -1117,12 +1117,12 @@
           "edits": 1,
           "by_command": 0,
           "created": true,
-          "last_seq": 10,
+          "last_seq": 9,
           "last_turn": 1,
           "versions": [
             {
               "turn": 1,
-              "seq": 10,
+              "seq": 9,
               "call_id": "toolu_write1",
               "kind": "create",
               "added": 2,

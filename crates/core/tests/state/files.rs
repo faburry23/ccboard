@@ -176,3 +176,39 @@ fn a_notebook_edit_marks_the_notebook_changed() {
     assert_eq!(nb.versions.len(), 1);
     assert_eq!(nb.versions[0].call_id, "nb1");
 }
+
+#[test]
+fn a_version_is_at_its_calls_line() {
+    // review STA-10: `Version.seq` and `last_seq` were the result's line, so a selection
+    // made on the call's line found no file (the reference and versions.rs use the call's)
+    use ccboard_core::model::{Event, EventBody, ToolCall, ToolResult};
+    use ccboard_core::state::State;
+    let at = |seq: u64, body: EventBody| Event {
+        turn: 3,
+        seq,
+        ts: None,
+        sidechain: false,
+        uuid: None,
+        body,
+    };
+    let mut state = State::default();
+    state.apply(&at(
+        5,
+        EventBody::ToolCall(ToolCall {
+            id: "e1".into(),
+            name: "Edit".into(),
+            input: serde_json::json!({"file_path": "/p/a.py", "old_string": "x = 1", "new_string": "x = 2"}),
+            ..Default::default()
+        }),
+    ));
+    state.apply(&at(
+        9,
+        EventBody::ToolResult(ToolResult {
+            tool_use_id: "e1".into(),
+            content: "ok".into(),
+            ..Default::default()
+        }),
+    ));
+    let f = state.files.get("/p/a.py").unwrap();
+    assert_eq!((f.versions[0].seq, f.last_seq), (5, 5));
+}
