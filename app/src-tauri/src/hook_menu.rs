@@ -61,8 +61,11 @@ fn settings_path() -> PathBuf {
 /// The settings file now: an empty object when there is none, an error when it cannot be
 /// read or is not JSON (then nothing is written).
 fn read() -> Result<Value, String> {
-    let path = settings_path();
-    match std::fs::read(&path) {
+    read_at(&settings_path())
+}
+
+fn read_at(path: &Path) -> Result<Value, String> {
+    match std::fs::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| {
             format!(
                 "{} is not valid JSON ({e}); nothing changed",
@@ -74,11 +77,12 @@ fn read() -> Result<Value, String> {
     }
 }
 
-fn write(settings: &Value) -> Result<(), String> {
-    let path = settings_path();
+fn write_at(path: &Path, settings: &Value) -> Result<(), String> {
     let text = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())? + "\n";
-    std::fs::create_dir_all(claude_dir()).map_err(|e| e.to_string())?;
-    write_atomic(&path, text.as_bytes())
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    write_atomic(path, text.as_bytes())
         .map_err(|e| format!("{} could not be written ({e})", path.display()))
 }
 
@@ -147,18 +151,18 @@ enum Change {
     Remove,
 }
 
-/// Read, change and write the settings file; the notification's text.
-fn apply(change: Change) -> Result<&'static str, String> {
-    let settings = read()?;
+/// Read, change and write the settings file at `path`, registering `command`; the
+/// notification's text (review SYS-8: the path and the command are given, for tests).
+fn apply(path: &Path, command: &str, change: Change) -> Result<&'static str, String> {
+    let settings = read_at(path)?;
     let (without, _) = hook_setup::remove(settings);
     let next = match change {
         Change::Remove => without,
         Change::Install { carry_over, .. } => {
-            let command = hook_command();
-            hook_setup::merge(without, &hook_setup::snippet(&command, carry_over)).0
+            hook_setup::merge(without, &hook_setup::snippet(command, carry_over)).0
         }
     };
-    write(&next)?;
+    write_at(path, &next)?;
     Ok(match change {
         Change::Remove => "ccboard's hook is removed",
         Change::Install { updating: true, .. } => "ccboard's hook is updated",
@@ -169,7 +173,7 @@ fn apply(change: Change) -> Result<&'static str, String> {
 /// The file work, off the main thread (as `save_file` does); then the label follows.
 fn finish<R: Runtime>(app: AppHandle<R>, change: Change) {
     std::thread::spawn(move || {
-        match apply(change) {
+        match apply(&settings_path(), &hook_command(), change) {
             Ok(done) => notify(&app, done),
             Err(e) => notify(&app, &e),
         }
@@ -299,6 +303,92 @@ mod tests {
             refusal(&program, &moved.join("ccboard-app")).is_some(),
             "a translocated app"
         );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A temp folder for one test, removed at the end.
+    fn temp(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("ccboard-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    const INSTALL: Change = Change::Install {
+        carry_over: false,
+        updating: false,
+    };
+
+    #[test]
+    fn install_writes_a_missing_file_and_remove_takes_only_ours_out() {
+        // review SYS-8: apply had never run in a test
+        let dir = temp("apply-missing");
+        let path = dir.join(".claude/settings.json");
+        assert_eq!(
+            apply(&path, &hook_setup::command_for(HERE), INSTALL),
+            Ok("ccboard's hook is installed")
+        );
+        let v: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(
+            hook_setup::registered(&v).map(|h| h.command),
+            Some(HERE.into())
+        );
+        assert_eq!(
+            apply(&path, &hook_setup::command_for(HERE), Change::Remove),
+            Ok("ccboard's hook is removed")
+        );
+        let v: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert!(hook_setup::registered(&v).is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn update_replaces_our_old_path_and_keeps_the_users_hooks() {
+        let dir = temp("apply-foreign");
+        let path = dir.join("settings.json");
+        let theirs = json!({"type": "command", "command": "/usr/local/bin/notify-me"});
+        let start = json!({"model": "opus", "hooks": {"Stop": [{"hooks": [theirs.clone()]}]}});
+        std::fs::write(&path, start.to_string()).unwrap();
+        apply(
+            &path,
+            &hook_setup::command_for("/Users/me/old/ccboard"),
+            INSTALL,
+        )
+        .unwrap();
+        let update = Change::Install {
+            carry_over: false,
+            updating: true,
+        };
+        assert_eq!(
+            apply(&path, &hook_setup::command_for(HERE), update),
+            Ok("ccboard's hook is updated")
+        );
+        let text = std::fs::read_to_string(&path).unwrap();
+        let v: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(v["model"], "opus", "other settings stay");
+        assert!(
+            text.contains("/usr/local/bin/notify-me"),
+            "the user's hook stays"
+        );
+        assert!(
+            !text.contains("/Users/me/old/ccboard"),
+            "our old path is gone"
+        );
+        assert_eq!(
+            hook_setup::registered(&v).map(|h| h.command),
+            Some(HERE.into())
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_file_that_is_not_json_is_left_as_it_is() {
+        let dir = temp("apply-invalid");
+        let path = dir.join("settings.json");
+        std::fs::write(&path, "{ not json").unwrap();
+        let err = apply(&path, &hook_setup::command_for(HERE), INSTALL).unwrap_err();
+        assert!(err.contains("is not valid JSON"), "{err}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not json");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
