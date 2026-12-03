@@ -111,3 +111,42 @@ fn a_capped_slice_counts_what_it_dropped() {
         .unwrap();
     assert_eq!(last, ("t2".to_string(), Some(3)));
 }
+
+#[test]
+fn a_long_output_line_is_kept_cut_and_said_so() {
+    // 9.7 (measured 2026-12-03): the head and tail lines were counted but not bounded in
+    // length, so 5,000 calls with an 11 KB line each kept 57 MB and sent it as one frame.
+    // The full output is read from the log on demand; the slice keeps a preview.
+    use ccboard_core::state::calls::LINE_MAX;
+    let long = "x".repeat(11_000);
+    let output = format!("{long}\nshort\n");
+    let events = events_of(vec![
+        json!({"type": "user", "message": {"content": "go"}}),
+        json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "cat big"}}]}}),
+        json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": output}]}, "toolUseResult": {"stdout": output}}),
+    ]);
+    let (state, _, _) = state_of_events(events);
+    let c = state.calls.get("t1").unwrap();
+    assert_eq!(c.output_head.len(), 2);
+    assert_eq!(
+        c.output_head[0].chars().count(),
+        LINE_MAX + 1,
+        "cut, with a mark"
+    );
+    assert!(c.output_head[0].ends_with('…'));
+    assert_eq!(c.output_head[1], "short", "a short line is whole");
+    assert!(c.output_cut, "the entry says a line was cut");
+    assert_eq!((c.output_lines, c.output_bytes), (2, output.len()));
+    let kept: usize = c.output_head.iter().map(String::len).sum();
+    assert!(kept < 4_000, "{kept} bytes kept of {}", output.len());
+    // a cut line is cut on a character boundary
+    let wide = "é".repeat(LINE_MAX + 5);
+    let events = events_of(vec![
+        json!({"type": "user", "message": {"content": "go"}}),
+        json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t2", "name": "Bash", "input": {"command": "cat wide"}}]}}),
+        json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t2", "content": wide}]}}),
+    ]);
+    let (state, _, _) = state_of_events(events);
+    let c = state.calls.get("t2").unwrap();
+    assert_eq!(c.output_head[0].chars().count(), LINE_MAX + 1);
+}

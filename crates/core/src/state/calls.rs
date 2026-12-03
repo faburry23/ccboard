@@ -14,6 +14,10 @@ pub const COMMAND_LINES: usize = 3;
 pub const OUTPUT_HEAD: usize = 3;
 /// Output lines kept from the end.
 pub const OUTPUT_TAIL: usize = 5;
+/// Characters kept of one head or tail line; a longer one is cut, with a mark (9.7: the
+/// lines were counted but not bounded, and 5,000 calls with an 11 KB line each kept
+/// 57 MB; the full output is read from the log on demand).
+pub const LINE_MAX: usize = 1_000;
 
 /// One tool call and, once it arrived, what its result said.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -48,6 +52,10 @@ pub struct CallEntry {
     pub output_lines: usize,
     /// Bytes in the whole output.
     pub output_bytes: usize,
+    /// A head or tail line was longer than [`LINE_MAX`] and is kept cut; absent on the
+    /// wire when false.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub output_cut: bool,
     /// Where Claude Code spilled the full output.
     pub spilled_path: Option<String>,
     /// From a subagent.
@@ -102,17 +110,25 @@ impl Calls {
     }
 }
 
-/// The first and last lines of an output.
-fn head_tail(text: &str) -> (Vec<String>, Vec<String>, usize) {
+/// The first and last lines of an output, each at most [`LINE_MAX`] characters; the
+/// count of lines; whether a line was cut.
+fn head_tail(text: &str) -> (Vec<String>, Vec<String>, usize, bool) {
+    let mut cut = false;
+    let mut keep = |l: &&str| -> String {
+        let mut chars = l.char_indices();
+        match chars.nth(LINE_MAX) {
+            Some((end, _)) => {
+                cut = true;
+                format!("{}…", &l[..end])
+            }
+            None => l.to_string(),
+        }
+    };
     let lines: Vec<&str> = text.lines().collect();
-    let head: Vec<String> = lines
-        .iter()
-        .take(OUTPUT_HEAD)
-        .map(|l| l.to_string())
-        .collect();
+    let head: Vec<String> = lines.iter().take(OUTPUT_HEAD).map(&mut keep).collect();
     let from = lines.len().saturating_sub(OUTPUT_TAIL).max(head.len());
-    let tail = lines[from..].iter().map(|l| l.to_string()).collect();
-    (head, tail, lines.len())
+    let tail = lines[from..].iter().map(&mut keep).collect();
+    (head, tail, lines.len(), cut)
 }
 
 impl Slice for Calls {
@@ -148,12 +164,13 @@ impl Slice for Calls {
                 let Some(c) = self.calls.get_mut(&r.tool_use_id) else {
                     return Vec::new();
                 };
-                let (head, tail, lines) = head_tail(&r.content);
+                let (head, tail, lines, cut) = head_tail(&r.content);
                 c.status = result_status(Some(r));
                 c.duration_ms = r.duration_ms;
                 c.exit_code = r.exit_code;
                 c.note = r.benign_nonzero.clone();
-                (c.output_head, c.output_tail, c.output_lines) = (head, tail, lines);
+                (c.output_head, c.output_tail, c.output_lines, c.output_cut) =
+                    (head, tail, lines, cut);
                 c.output_bytes = r.content.len();
                 c.spilled_path = r
                     .spilled_path

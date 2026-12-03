@@ -34,6 +34,7 @@ import {
   fullOutput,
   searchText,
   useCalls,
+  everyLine,
   wholeOutput,
   type Call,
 } from "./data";
@@ -76,7 +77,7 @@ function Entry({
     const inCommand = previewWith(command, lines.slice(COMMAND_LINES), needle);
     const inOutput = previewWith(
       output,
-      wholeOutput(c) ? [] : c.output_head,
+      everyLine(c) ? [] : c.output_head,
       needle,
     );
     if (!shown.some((l) => holds(l, needle))) {
@@ -126,7 +127,9 @@ function Entry({
         <pre className="call-output">
           {!open && hidden > 0
             ? `… ${hidden} lines above · Enter to expand\n`
-            : ""}
+            : !open && c.output_cut
+              ? "… long lines cut · Enter to expand\n"
+              : ""}
           <Marked text={output.join("\n")} />
         </pre>
       ) : null}

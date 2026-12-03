@@ -20,6 +20,7 @@ import { resetUi, useUi } from "../../store/ui";
 import { attach } from "../../transport/connect";
 import { FakeTransport } from "../../transport/fake";
 import "../index";
+import { type Call, wholeOutput } from "./data";
 
 let transport: FakeTransport;
 
@@ -484,6 +485,43 @@ test("folded, a short output shows whole; a long one its last lines (bug, 2026-1
   expect(output("toolu_find")).toBe(
     "… 15 lines above · Enter to expand\ntest one ok\ntest two ok\nerror: alpha failed\ntest four ok\ndone",
   );
+});
+
+test("a cut output line is not the whole output: the fold says so and expanding fetches it (9.7)", () => {
+  one();
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  const output = (id: string) =>
+    document.querySelector(`[data-call="${id}"] .call-output`)?.textContent ??
+    null;
+  act(() =>
+    transport.push(
+      longCall({
+        id: "toolu_cut",
+        seq: 9_002,
+        output_head: ["x".repeat(1000) + "…"],
+        output_tail: [],
+        output_lines: 1,
+        output_bytes: 11_000,
+        output_cut: true,
+      }),
+    ),
+  );
+  expect(output("toolu_cut")).toContain("… long lines cut · Enter to expand");
+  const c: Call = {
+    id: "toolu_cut",
+    turn: 3,
+    seq: 9_002,
+    name: "Bash",
+    summary: "$ cat big",
+    status: "ok",
+    output_head: ["x…"],
+    output_tail: [],
+    output_lines: 1,
+    output_bytes: 11_000,
+    sidechain: false,
+  };
+  expect(wholeOutput(c)).toBe(true);
+  expect(wholeOutput({ ...c, output_cut: true })).toBe(false);
 });
 
 test("expanding a call older than the board's events reads its output from the log (9.7b)", async () => {

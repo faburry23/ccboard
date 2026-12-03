@@ -94,8 +94,8 @@ Every tool call with how it ended.
 | `status` | TEXT | running, stale, ok, error, note, denied or interrupted. |
 | `duration_ms` | INTEGER | Milliseconds from call to result. |
 | `exit_code` | INTEGER | Bash exit code, when known. |
-| `output_head` | TEXT | The first 3 lines of the output. |
-| `output_tail` | TEXT | The last 5 lines of the output. |
+| `output_head` | TEXT | The first 3 lines of the output, each cut at 1,000 characters. |
+| `output_tail` | TEXT | The last 5 lines of the output, each cut at 1,000 characters. |
 
 ## files
 

@@ -19,6 +19,9 @@ export interface Call {
   output_tail: string[];
   output_lines: number;
   output_bytes: number;
+  /** A head or tail line was cut at 1,000 characters (9.7); the full output is in the
+   * log. Absent when false. */
+  output_cut?: boolean;
   spilled_path?: string | null;
   sidechain: boolean;
   risk?: "Danger" | "Caution" | "Info" | null;
@@ -51,16 +54,20 @@ export function fullOutput(id: string): string | null {
   return e ? String(e.content ?? "") : null;
 }
 
-/** True when the first and last lines kept hold the whole output (the core keeps the
- * first 3 and the last 5, never a line twice: an output of 8 lines or fewer). */
-export const wholeOutput = (c: Call): boolean =>
+/** True when every line of the output is kept (the core keeps the first 3 and the last
+ * 5, never a line twice: an output of 8 lines or fewer), cut or not. */
+export const everyLine = (c: Call): boolean =>
   c.output_head.length + c.output_tail.length >= c.output_lines;
+
+/** True when the lines kept are the whole output: every line, none of them cut (9.7:
+ * a line longer than 1,000 characters is kept cut; the log has the rest). */
+export const wholeOutput = (c: Call): boolean => everyLine(c) && !c.output_cut;
 
 /** What a folded entry shows of the output: all of a short one, else its last lines.
  * (Showing only the tail hid a 1-to-3-line output entirely, and the first 3 lines of a
  * 4-to-8-line one: the core puts those in the head.) */
 export const foldedOutput = (c: Call): string[] =>
-  wholeOutput(c) ? [...c.output_head, ...c.output_tail] : c.output_tail;
+  everyLine(c) ? [...c.output_head, ...c.output_tail] : c.output_tail;
 
 export const searchText = (c: Call): string =>
   [c.summary, c.command ?? "", ...c.output_head, ...c.output_tail]

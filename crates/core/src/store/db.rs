@@ -258,8 +258,14 @@ pub const COMMENTS: &[(&str, &str)] = &[
     ),
     ("calls.duration_ms", "Milliseconds from call to result."),
     ("calls.exit_code", "Bash exit code, when known."),
-    ("calls.output_head", "The first 3 lines of the output."),
-    ("calls.output_tail", "The last 5 lines of the output."),
+    (
+        "calls.output_head",
+        "The first 3 lines of the output, each cut at 1,000 characters.",
+    ),
+    (
+        "calls.output_tail",
+        "The last 5 lines of the output, each cut at 1,000 characters.",
+    ),
     ("files", "Every file a session read or changed."),
     ("files.session_id", "The session."),
     ("files.path", "The file (absolute)."),
