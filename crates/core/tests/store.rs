@@ -698,6 +698,7 @@ fn reindex_rebuilds_the_same_rows() {
 }
 
 #[test]
+#[ignore]
 fn search_over_a_hundred_sessions_is_fast() {
     let s = store();
     let mixed = std::fs::read_to_string(fixtures().join("mixed.jsonl")).unwrap();
@@ -722,11 +723,9 @@ fn search_over_a_hundred_sessions_is_fast() {
     let took = start.elapsed();
     assert_eq!(hits.len(), 50);
     println!("search over 100 sessions: {took:?}");
-    // review STO-17: a wall-clock bound fails in a debug build on a loaded machine; it
-    // holds in a release build (`make bench`) or with CCBOARD_TIMING_TESTS=1
-    if !cfg!(debug_assertions) || std::env::var_os("CCBOARD_TIMING_TESTS").is_some() {
-        assert!(took.as_millis() < 100, "search took {took:?}");
-    }
+    // review STO-17: a wall-clock budget, so this test is `--ignored` and `make bench`
+    // runs it in --release; a loaded debug machine fails it for reasons not the search's
+    assert!(took.as_millis() < 100, "search took {took:?}");
 }
 
 #[test]

@@ -341,7 +341,7 @@ fn the_hook_writes_no_pointer_outside_its_folder() {
 }
 
 #[test]
-fn the_hook_is_silent_fast_and_always_exits_zero() {
+fn the_hook_is_silent_and_always_exits_zero() {
     let env = Env::new();
     let inputs = [
         payload(&env, "s1", "startup"),
@@ -350,22 +350,12 @@ fn the_hook_is_silent_fast_and_always_exits_zero() {
         "[1,2]".into(),
         "{\"cwd\": 5}".into(),
     ];
-    // the first program a test starts can cost most of a second on macOS whatever it
-    // is: start one before timing the hook
-    let _ = env.cmd().arg("--version").output();
     for input in inputs {
-        let start = Instant::now();
         let out = env.cmd().arg("hook").write_stdin(input).output().unwrap();
-        let took = start.elapsed();
         assert_eq!(
             (out.status.code(), out.stdout.len(), out.stderr.len()),
             (Some(0), 0, 0)
         );
-        // a wall-clock bound fails on a loaded machine: it holds in a release build or
-        // with CCBOARD_TIMING_TESTS=1 (as the search's, review STO-17)
-        if !cfg!(debug_assertions) || std::env::var_os("CCBOARD_TIMING_TESTS").is_some() {
-            assert!(took.as_millis() < 500, "the hook took {took:?}");
-        }
     }
     let bytes = std::fs::read(env.app().join("sessions/s1.json")).unwrap();
     let pointer: Value = serde_json::from_slice(&bytes).unwrap();
@@ -373,6 +363,26 @@ fn the_hook_is_silent_fast_and_always_exits_zero() {
         (pointer["session_id"].clone(), pointer["source"].clone()),
         (json!("s1"), json!("startup"))
     );
+}
+
+/// PLAN 7.8: the hook answers fast (Claude Code waits for it). A wall-clock budget, so
+/// it runs in `make bench` only (--release, `--ignored`), never in `make test`: a loaded
+/// debug machine fails it for reasons that are not the hook's.
+#[test]
+#[ignore]
+fn the_hook_answers_in_under_500_ms() {
+    let env = Env::new();
+    // the first program a test starts costs most of a second on macOS whatever it is:
+    // start one first, so the hook is what gets timed
+    let _ = env.cmd().arg("--version").output();
+    for input in [payload(&env, "s1", "startup"), "not json".into()] {
+        let start = Instant::now();
+        let out = env.cmd().arg("hook").write_stdin(input).output().unwrap();
+        let took = start.elapsed();
+        assert_eq!(out.status.code(), Some(0));
+        println!("hook: {took:?}");
+        assert!(took.as_millis() < 500, "the hook took {took:?}");
+    }
 }
 
 #[test]
