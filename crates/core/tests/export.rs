@@ -348,3 +348,29 @@ fn zero_lines_kept_is_one_and_never_a_panic() {
         "a\n… 2 lines omitted …"
     );
 }
+
+#[test]
+fn the_review_shows_the_home_it_is_given_as_a_tilde() {
+    // review STO-16: rel() read HOME while rendering; HOME=/ turned every "/" into "~",
+    // and the expected files depended on the tester's home
+    let dir = common::TempDir::new();
+    let log = dir.join("outside.jsonl");
+    let lines = [
+        r#"{"type": "user", "cwd": "/Users/dev/demo", "timestamp": "2026-11-24T10:00:00.000Z", "message": {"content": "fix the other one"}}"#,
+        r#"{"type": "assistant", "cwd": "/Users/dev/demo", "timestamp": "2026-11-24T10:00:01.000Z", "message": {"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "w1", "name": "Write", "input": {"file_path": "/Users/dev/other/a.py", "content": "x = 1\n"}}]}}"#,
+        r#"{"type": "user", "cwd": "/Users/dev/demo", "timestamp": "2026-11-24T10:00:02.000Z", "message": {"content": [{"type": "tool_result", "tool_use_id": "w1", "content": "File created"}]}}"#,
+    ];
+    std::fs::write(&log, lines.join("\n") + "\n").unwrap();
+    let t = Transcript::load(&log).unwrap();
+    let with = |home: Option<&str>| {
+        let o = Options {
+            home: home.map(str::to_string),
+            ..Options::default()
+        };
+        render(&t, "review", &o).unwrap()
+    };
+    assert!(with(Some("/Users/dev")).contains("## ~/other/a.py"));
+    let root = with(Some("/"));
+    assert!(root.contains("## /Users/dev/other/a.py"), "{root}");
+    assert!(with(None).contains("## /Users/dev/other/a.py"));
+}

@@ -29,14 +29,19 @@ static MATTERS: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 
-fn rel(path: &str, root: Option<&str>) -> String {
+/// A path relative to the project, or with the given home as `~` (none, "" or "/" is no
+/// home: "/" turned every slash into "~"; review STO-16).
+fn rel(path: &str, root: Option<&str>, home: Option<&str>) -> String {
     if let Some(root) = root
         && let Some(rest) = path.strip_prefix(&format!("{}/", root.trim_end_matches('/')))
     {
         return rest.to_string();
     }
-    match std::env::var("HOME") {
-        Ok(home) if !home.is_empty() => path.replace(&home, "~"),
+    let home = home
+        .map(|h| h.trim_end_matches('/'))
+        .filter(|h| !h.is_empty());
+    match home.and_then(|h| path.strip_prefix(h)) {
+        Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("~{rest}"),
         _ => path.to_string(),
     }
 }
@@ -143,13 +148,14 @@ fn file_section(
     path: &str,
     originals: &std::collections::HashMap<String, Option<String>>,
     limit: Option<usize>,
+    home: Option<&str>,
     out: &mut Vec<String>,
 ) {
     let root = t.meta.cwd.as_deref();
     let pairs = changes_of(&t.events, path);
     out.extend([
         String::new(),
-        format!("## {}", rel(path, root)),
+        format!("## {}", rel(path, root, home)),
         String::new(),
     ]);
     let at: Vec<(u32, u64)> = pairs.iter().map(|(_, e, _)| (e.turn, e.seq)).collect();
@@ -164,7 +170,7 @@ fn file_section(
     let start = vs.first().and_then(|v| v.before.clone());
     let end = vs.last().and_then(|v| v.after.clone());
     if let (Some(start), Some(end)) = (start, end) {
-        let name = rel(path, root);
+        let name = rel(path, root, home);
         let diff = unified(&start, &end, &name);
         let n = pairs.len();
         let changes = format!("{n} change{}", if n == 1 { "" } else { "s" });
@@ -274,7 +280,7 @@ pub fn render(t: &Transcript, o: &Options) -> String {
     // one pass over the log for every file's first original (review STA-16)
     let originals = first_originals_from_log(&t.path);
     for path in changed_files(&t.events) {
-        file_section(t, &path, &originals, limit, &mut out);
+        file_section(t, &path, &originals, limit, o.home.as_deref(), &mut out);
     }
     let cmds = commands(t);
     if !cmds.is_empty() {

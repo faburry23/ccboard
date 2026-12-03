@@ -363,6 +363,7 @@ pub fn export(a: &ExportArgs) -> anyhow::Result<u8> {
         lines: a.lines,
         thinking: a.include_thinking,
         turn: None,
+        home: std::env::var("HOME").ok(),
     };
     let mut report = Report::default();
     let text = if a.redact {

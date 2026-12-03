@@ -31,6 +31,9 @@ pub struct Options {
     pub thinking: bool,
     /// Only this turn: its prompt, commands, diffs and answer (phase 9.3d).
     pub turn: Option<u32>,
+    /// The home folder shown as `~` in the review's paths outside the project; the
+    /// caller passes it, rendering reads no environment (review STO-16).
+    pub home: Option<String>,
 }
 
 impl Default for Options {
@@ -41,6 +44,7 @@ impl Default for Options {
             lines: 40,
             thinking: false,
             turn: None,
+            home: None,
         }
     }
 }

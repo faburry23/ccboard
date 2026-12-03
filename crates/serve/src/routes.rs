@@ -233,6 +233,7 @@ fn export_body(
         full: q.get("full").is_some_and(|v| v == "1" || v == "true"),
         // only one turn (phase 9.3d)
         turn: q.get("turn").and_then(|v| v.parse().ok()),
+        home: std::env::var("HOME").ok(),
         ..Options::default()
     };
     let text = if q.get("redact").is_none_or(|v| v != "0" && v != "false") {

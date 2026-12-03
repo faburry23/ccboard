@@ -266,6 +266,7 @@ impl Inner {
         let options = Options {
             full,
             turn,
+            home: std::env::var("HOME").ok(),
             ..Options::default()
         };
         let content = if redacted {
