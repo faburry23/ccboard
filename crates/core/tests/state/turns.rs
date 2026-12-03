@@ -58,3 +58,56 @@ fn deltas_name_the_turn() {
         .collect();
     assert!(keys.contains(&"1".to_string()) && keys.contains(&"3".to_string()));
 }
+
+#[test]
+fn a_huge_prompt_is_sent_short_with_every_change_of_its_turn() {
+    // review STA-6: `prompt` and `preview` were the whole prompt, sent twice with every
+    // upsert of the turn (each call, result, answer and usage)
+    use ccboard_core::model::{Event, EventBody, ToolCall, UserPrompt};
+    use ccboard_core::state::State;
+    let pasted = "log line\n".repeat(25_000); // 225 KB
+    let mut state = State::default();
+    let at = |seq: u64, body: EventBody| Event {
+        turn: 1,
+        seq,
+        ts: None,
+        sidechain: false,
+        uuid: None,
+        body,
+    };
+    let prompt = at(
+        1,
+        EventBody::UserPrompt(UserPrompt {
+            text: pasted.clone(),
+            ..Default::default()
+        }),
+    );
+    state.apply(&prompt);
+    let call = at(
+        2,
+        EventBody::ToolCall(ToolCall {
+            id: "c1".into(),
+            name: "Bash".into(),
+            ..Default::default()
+        }),
+    );
+    let deltas = state.apply(&call);
+    let turn = deltas
+        .iter()
+        .find(|d| d.slice == "turns")
+        .map(|d| serde_json::to_value(d).unwrap())
+        .unwrap();
+    let text = |k: &str| turn["value"][k].as_str().unwrap().chars().count();
+    assert!(text("preview") <= 300, "preview: {} chars", text("preview"));
+    assert!(
+        text("prompt") <= 8 * 1024 + 1,
+        "prompt: {} chars",
+        text("prompt")
+    );
+    assert!(
+        turn["value"]["prompt"]
+            .as_str()
+            .unwrap()
+            .starts_with("log line")
+    );
+}

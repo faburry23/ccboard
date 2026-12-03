@@ -14,6 +14,24 @@ use super::{Delta, Slice, upsert};
 use crate::adapter::claude::time::duration_ms;
 use crate::model::{CostState, Event, EventBody, ToolCall};
 
+/// Characters of a prompt the slice keeps: it goes out with every change of its turn,
+/// and the messages pane has the whole text (review STA-6).
+pub const PROMPT_MAX: usize = 8 * 1024;
+/// Characters of the one-line preview.
+pub const PREVIEW_MAX: usize = 300;
+
+/// At most `max` characters: when there were more, the first `max - 1` and "…".
+fn cut(text: &str, max: usize) -> String {
+    if text.char_indices().nth(max).is_none() {
+        return text.to_string();
+    }
+    let end = text
+        .char_indices()
+        .nth(max - 1)
+        .map_or(text.len(), |(i, _)| i);
+    format!("{}…", &text[..end])
+}
+
 /// Tools counted as edits.
 pub const EDIT_TOOLS: [&str; 4] = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
 
@@ -22,9 +40,9 @@ pub const EDIT_TOOLS: [&str; 4] = ["Edit", "Write", "MultiEdit", "NotebookEdit"]
 pub struct TurnStats {
     /// The turn number, from 1.
     pub turn: u32,
-    /// The prompt as typed.
+    /// The prompt as typed, its first [`PROMPT_MAX`] characters.
     pub prompt: String,
-    /// The prompt on one line.
+    /// The prompt on one line, its first [`PREVIEW_MAX`] characters.
     pub preview: String,
     /// The prompt's timestamp.
     pub start: Option<String>,
@@ -218,8 +236,8 @@ impl Slice for Turns {
             EventBody::UserPrompt(p) => {
                 let stats = TurnStats {
                     turn: event.turn,
-                    prompt: p.text.clone(),
-                    preview: super::prompt_preview(&p.text),
+                    prompt: cut(&p.text, PROMPT_MAX),
+                    preview: cut(&super::prompt_preview(&p.text), PREVIEW_MAX),
                     start: event.ts.clone(),
                     ..TurnStats::default()
                 };
