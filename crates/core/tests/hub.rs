@@ -2039,3 +2039,24 @@ fn deltas_of_one_poll_keep_the_order_new_entries_arrived_in() {
         .collect();
     assert_eq!(keys, [json!("k1"), json!("k2")]);
 }
+
+#[test]
+fn system_samples_go_out_once_a_second_however_often_the_hub_ticks() {
+    // review PRO-5: every tick (a log line, a client frame) sent a sample
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.receive(id, r#"{"type": "system_on", "sub": "main"}"#);
+    drain(&rx);
+    let samples = |frames: Vec<Value>| frames.iter().filter(|f| f["type"] == "system").count();
+    let t0 = Instant::now();
+    for ms in [0, 100, 400, 999] {
+        hub.tick_at(t0 + Duration::from_millis(ms));
+    }
+    assert_eq!(samples(drain(&rx)), 1, "one sample in the first second");
+    hub.tick_at(t0 + Duration::from_millis(1000));
+    hub.tick_at(t0 + Duration::from_millis(1500));
+    assert_eq!(samples(drain(&rx)), 1, "the next a second later");
+}

@@ -129,6 +129,9 @@ pub(super) struct Inner {
     pub(super) dev_pane: Option<std::path::PathBuf>,
     started: String,
     system: Option<sysinfo::System>,
+    /// When the system is sampled next: once a second, however often the hub ticks
+    /// (PLAN 2.2; review PRO-5).
+    next_system: Option<Instant>,
     wake_tx: Sender<()>,
     /// When the archive is swept next (set on the first tick).
     next_clean: Option<Instant>,
@@ -160,6 +163,7 @@ impl Hub {
             dev_pane: None,
             started: iso(now_secs()),
             system: None,
+            next_system: None,
             wake_tx: wake_tx.clone(),
             next_clean: None,
             live: Vec::new(),
@@ -1065,7 +1069,7 @@ impl Inner {
         for key in keys {
             self.tick_entry(&key, now);
         }
-        self.system_sample();
+        self.system_sample(now);
         self.live_sessions(now);
         match self.next_clean {
             None => self.next_clean = Some(now + CLEAN_FIRST),
@@ -1572,7 +1576,7 @@ impl Inner {
         }
     }
 
-    fn system_sample(&mut self) {
+    fn system_sample(&mut self, now: Instant) {
         let wanted: Vec<(u64, Vec<String>)> = self
             .clients
             .iter()
@@ -1581,8 +1585,13 @@ impl Inner {
             .collect();
         if wanted.is_empty() {
             self.system = None;
+            self.next_system = None;
             return;
         }
+        if self.next_system.is_some_and(|t| now < t) {
+            return;
+        }
+        self.next_system = Some(now + Duration::from_secs(1));
         let sample = super::system::sample(
             self.system.get_or_insert_with(sysinfo::System::new),
             &self.cfg.dirs.claude,
