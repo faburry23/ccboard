@@ -5,51 +5,12 @@
 
 mod common;
 
-use std::io::Write;
 use std::time::{Duration, Instant};
 
 use ccboard_core::follow::{Follower, Options, Session, Source};
 use ccboard_core::paths::Dirs;
-use common::{TempDir, fixtures};
+use common::{TempDir, rss, write_big_log as write_log};
 use serde_json::{Value, json};
-
-/// Groups of three lines (prompt, Bash call, large result) shaped like the fixtures.
-fn write_log(path: &std::path::Path, groups: usize, output_bytes: usize) -> (u64, usize) {
-    let fixture = std::fs::read_to_string(fixtures().join("mixed.jsonl")).unwrap();
-    let envelope: Value = serde_json::from_str(fixture.lines().next().unwrap()).unwrap();
-    let mut file = std::io::BufWriter::new(std::fs::File::create(path).unwrap());
-    let output: String = "x".repeat(output_bytes - 1) + "\n";
-    let mut lines = 0;
-    for g in 0..groups {
-        let id = format!("toolu_{g}");
-        let ts = format!("2026-11-24T10:{:02}:{:02}.000Z", (g / 60) % 60, g % 60);
-        let with = |extra: Value| {
-            let mut line = envelope.clone();
-            line.as_object_mut()
-                .unwrap()
-                .extend(extra.as_object().unwrap().clone());
-            line["timestamp"] = json!(ts);
-            line
-        };
-        let prompt = with(
-            json!({"type": "user", "message": {"role": "user", "content": format!("prompt {g}")}}),
-        );
-        let call = with(
-            json!({"type": "assistant", "message": {"role": "assistant", "stop_reason": "tool_use",
-            "content": [{"type": "tool_use", "id": id, "name": "Bash", "input": {"command": "make test"}}]}}),
-        );
-        let result = with(json!({"type": "user",
-            "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": id, "content": output, "is_error": false}]},
-            "toolUseResult": {"stdout": output, "stderr": "", "interrupted": false}}));
-        for line in [prompt, call, result] {
-            serde_json::to_writer(&mut file, &line).unwrap();
-            file.write_all(b"\n").unwrap();
-            lines += 1;
-        }
-    }
-    file.flush().unwrap();
-    (std::fs::metadata(path).unwrap().len(), lines)
-}
 
 #[test]
 #[ignore]
@@ -165,13 +126,6 @@ fn history_of_turn_1_of_a_220_mb_log_in_under_200_ms() {
 }
 
 /// This process's resident memory, in bytes.
-fn rss() -> u64 {
-    use sysinfo::{Pid, ProcessesToUpdate, System};
-    let pid = Pid::from_u32(std::process::id());
-    let mut system = System::new();
-    system.refresh_processes(ProcessesToUpdate::Some(&[pid]), true);
-    system.process(pid).map_or(0, |p| p.memory())
-}
 
 #[test]
 #[ignore]

@@ -131,3 +131,39 @@ Sampled every 10 ms during the replay and the greeting (review FOL-11, same day)
 716 MB, 680 MB queued, 581 MB drained, **+709 MB**. The peak is during the replay, above
 what the queued and drained samples showed. Activity Monitor's peak for `ccboard-app`
 is not taken yet.
+
+Where it goes (2026-12-03, `cargo test --release -p ccboard-core --test memory_owners --
+--ignored --nocapture`: a counting allocator reports the live heap and its high-water mark
+at each stage, next to RSS):
+
+| Stage | Live heap | Peak live since the last stage | RSS |
+|---|---|---|---|
+| baseline, the 228 MB log written | 0 MB | | 8 MB |
+| poll 1 (71 MB read, 9,401 events) | 236 MB | **308 MB** | 398 MB |
+| poll 1's batch dropped | 72 MB | | 396 MB |
+| poll 2 | 263 MB | **335 MB** | 498 MB |
+| poll 3 | 269 MB | **341 MB** | 563 MB |
+| poll 4 (the last 14 MB) | 137 MB | 151 MB | 565 MB |
+| caught up, the follower alone | 106 MB | | 566 MB |
+| the follower dropped | 0.9 MB | | **621 MB** |
+| hub: subscribed and greeted, frames queued | 226 MB | 346 MB | 413 MB |
+| hub: drained | 106 MB | | 411 MB |
+| hub dropped | 0.9 MB | | 480 MB |
+
+What the caught-up follower owns (106 MB): the ring 25 MB (3,321 events, bounded as
+designed), the `calls` slice **57 MB** (5,000 entries whose `output_head` holds the
+result's one 11 KB line each), `turns` 3 MB, the rest small. The greeting's frames are
+the same: `state calls` is one 57 MB frame; the events page is 1 MB chunks.
+
+So, three causes, in order of size:
+1. **The catch-up's poll.** Each poll reads up to 64 MB of lines into a `Vec<Vec<u8>>`,
+   makes every event of them (a result holds its 11 KB output twice: `content` and
+   `data.stdout`), clones every event into the ring and only then trims the ring, and
+   returns the whole batch, which `Build::run` drops unread. Live heap peaks at about
+   340 MB per poll, 235 MB above what is kept.
+2. **The allocator keeps the peak.** After the follower is dropped the live heap is
+   0.9 MB and RSS 621 MB: macOS's malloc holds what the polls' peaks used, and the
+   fragmentation of a million small frees grows it poll after poll (398 → 498 → 563 MB
+   for the same live peak). "580 MB drained" above was never live data.
+3. **The `calls` slice keeps whole lines.** Head and tail lines are counted (3 + 5) but
+   not bounded in length: 5,000 calls × an 11 KB line is 57 MB kept and 57 MB sent.
