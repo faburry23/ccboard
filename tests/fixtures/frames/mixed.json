@@ -1463,6 +1463,15 @@
     }
   },
   {
+    "type": "skipped",
+    "sub": "main",
+    "counts": {
+      "bad-json": 2,
+      "orphan-result": 1
+    },
+    "shapes": {}
+  },
+  {
     "type": "status",
     "sub": "main",
     "state": "not_running",

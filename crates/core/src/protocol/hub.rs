@@ -968,6 +968,7 @@ impl Inner {
         entry.git_job = None;
         entry.last_status = None;
         entry.skipped_sent = 0;
+        entry.owner = false;
         true
     }
 
@@ -986,7 +987,8 @@ impl Inner {
             self.send(id, &frame);
             return;
         };
-        let frames = greeting(f, sub, history, false);
+        let mut frames = greeting(f, sub, history, false);
+        frames.extend(extras(entry, sub));
         let status = entry.last_status.clone().map(|s| with_sub(s, sub));
         for frame in frames.iter().chain(status.iter()) {
             self.send(id, frame);
@@ -1309,14 +1311,29 @@ impl Inner {
 
     /// The entry's session changed (or its log was replaced): greet every subscriber again.
     fn switched(&mut self, key: &str) {
-        let Some(f) = self.entries.get(key).and_then(|e| e.follower.as_ref()) else {
+        let Some(entry) = self.entries.get(key) else {
+            return;
+        };
+        let Some(f) = entry.follower.as_ref() else {
             return;
         };
         let subs = self.subscribers(key);
         let frames: Vec<(u64, Vec<ServerFrame>)> = subs
             .iter()
-            .map(|(id, sub)| (*id, greeting(f, sub, &HistorySpec::default(), true)))
+            .map(|(id, sub)| {
+                let mut frames = greeting(f, sub, &HistorySpec::default(), true);
+                frames.extend(extras(entry, sub));
+                (*id, frames)
+            })
             .collect();
+        // what they were told; `send_extras` sends only what changes after this
+        if let Some(entry) = self.entries.get_mut(key) {
+            entry.skipped_sent = entry
+                .follower
+                .as_ref()
+                .map_or(0, |f| f.adapter().skipped().total());
+            entry.owner = entry.recorder.as_ref().is_some_and(|r| r.owner);
+        }
         for (id, frames) in frames {
             for frame in &frames {
                 self.send(id, frame);
@@ -1562,16 +1579,15 @@ impl Inner {
                 .into_iter()
                 .collect::<BTreeMap<_, _>>(),
         );
+        // no recorder (recording turned off) is "off" (review PRO-1)
         let recorder = entry
             .recorder
             .as_ref()
-            .map(|r| (r.owner, r.stopped.clone()));
-        let owner_changed = recorder.as_ref().is_some_and(|(on, _)| *on != entry.owner);
+            .map_or((false, None), |r| (r.owner, r.stopped.clone()));
+        let owner_changed = recorder.0 != entry.owner;
         let skipped_changed = total != entry.skipped_sent;
         entry.skipped_sent = total;
-        if let Some((on, _)) = &recorder {
-            entry.owner = *on;
-        }
+        entry.owner = recorder.0;
         if skipped_changed {
             self.broadcast(key, None, |sub| ServerFrame::Skipped {
                 sub: sub.into(),
@@ -1579,7 +1595,8 @@ impl Inner {
                 shapes: shapes.clone(),
             });
         }
-        if let (true, Some((on, stopped))) = (owner_changed, recorder) {
+        if owner_changed {
+            let (on, stopped) = recorder;
             self.broadcast(key, None, |sub| ServerFrame::Recorder {
                 sub: sub.into(),
                 on,
@@ -1671,6 +1688,28 @@ fn greeting(f: &Follower, sub: &str, history: &HistorySpec, switched: bool) -> V
             snapshot,
             delta: None,
             deltas: None,
+        });
+    }
+    out
+}
+
+/// The drift counters and the recorder's state as they are now, for a board greeted on an
+/// entry (review PRO-1): otherwise they go out only when they change.
+fn extras(entry: &Entry, sub: &str) -> Vec<ServerFrame> {
+    let Some(f) = entry.follower.as_ref() else {
+        return Vec::new();
+    };
+    let skipped = f.adapter().skipped();
+    let mut out = vec![ServerFrame::Skipped {
+        sub: sub.into(),
+        counts: skipped.most_common().into_iter().collect(),
+        shapes: skipped.shapes(),
+    }];
+    if let Some(r) = entry.recorder.as_ref() {
+        out.push(ServerFrame::Recorder {
+            sub: sub.into(),
+            on: r.owner,
+            stopped: r.stopped.clone(),
         });
     }
     out

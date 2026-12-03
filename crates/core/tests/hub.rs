@@ -2095,3 +2095,64 @@ fn one_big_poll_never_drops_a_client_that_keeps_up() {
         .sum();
     assert_eq!(upserts, 1_200);
 }
+
+#[test]
+fn a_second_subscriber_gets_the_drift_counts_and_a_switch_to_a_clean_log_sends_zeros() {
+    // review PRO-1: `skipped` went out only when its total changed
+    let s = setup();
+    s.log("mixed.jsonl", "first");
+    let hub = s.hub(false);
+    let (a, rxa) = hub.connect();
+    subscribe(&hub, a, "main");
+    hub.tick();
+    let skipped = |frames: &[Value]| frames.iter().find(|f| f["type"] == "skipped").cloned();
+    let first = skipped(&drain(&rxa)).expect("the first board's counts");
+    assert_eq!(first["counts"]["bad-json"], 2);
+    let (b, rxb) = hub.connect();
+    subscribe(&hub, b, "main");
+    let second = skipped(&drain(&rxb)).expect("the second board's counts");
+    assert_eq!(second["counts"], first["counts"]);
+    // a new session with no skipped lines: the boards hear its counts are none
+    s.log("tasks.jsonl", "second");
+    let frames = tick_until(
+        &hub,
+        &rxa,
+        Instant::now() + Duration::from_secs(2),
+        "session",
+    );
+    let clean = skipped(&frames).expect("the new session's counts");
+    assert_eq!(clean["counts"], json!({}));
+}
+
+#[test]
+fn turning_recording_off_tells_the_boards_and_the_archive_stops_growing() {
+    // review PRO-1, PRO-18: the recorder's state went out only when its owner flag changed
+    let s = setup();
+    let log = s.log("mixed.jsonl", "s1");
+    let hub = s.hub(true);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    let frames = tick_until(&hub, &rx, Instant::now(), "recorder");
+    let on = frames.iter().find(|f| f["type"] == "recorder").unwrap();
+    assert_eq!(on["on"], true);
+    // a second board hears it too, when it subscribes
+    let (b, rxb) = hub.connect();
+    subscribe(&hub, b, "main");
+    let greeted = drain(&rxb);
+    let told = greeted.iter().find(|f| f["type"] == "recorder");
+    assert_eq!(told.map(|f| f["on"].clone()), Some(json!(true)));
+    hub.set_recording(false);
+    hub.tick();
+    let off = drain(&rx);
+    let off = off
+        .iter()
+        .find(|f| f["type"] == "recorder")
+        .expect("a recorder frame");
+    assert_eq!(off["on"], false);
+    let archived = s.dirs.app.join("archive/s1.jsonl");
+    let size = std::fs::metadata(&archived).unwrap().len();
+    let call = json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "late", "name": "Bash", "input": {"command": "ls"}}]}});
+    append(&log, format!("{call}\n").as_bytes());
+    hub.tick();
+    assert_eq!(std::fs::metadata(&archived).unwrap().len(), size);
+}

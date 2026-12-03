@@ -45,6 +45,10 @@ export function applyFrame(
           loading: true,
           selection: null,
           taskOutput: {},
+          // the new session's counts and recorder come after its greeting (review PRO-1)
+          skipped: {},
+          skippedShapes: {},
+          recording: null,
           generation: s.generation + 1,
         };
       }

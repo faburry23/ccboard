@@ -168,6 +168,33 @@ describe("each frame type", () => {
     expect(h.events.length).toBe(EVENTS_MAX);
   });
 
+  test("a switch forgets the old session's drift counts and recording", () => {
+    // review PRO-1: a switch to a log with no skipped lines sent no counts, and the
+    // board kept showing the old session's
+    const session = (id: string, switched: boolean): ServerFrame =>
+      ({
+        type: "session",
+        sub: "main",
+        session: { id, path: `${id}.jsonl` },
+        meta: {},
+        switched,
+      }) as ServerFrame;
+    const s = replay([
+      session("old", false),
+      {
+        type: "skipped",
+        sub: "main",
+        counts: { "bad-json": 2 },
+        shapes: { x: ["a"] },
+      },
+      { type: "recorder", sub: "main", on: true },
+      session("new", true),
+    ] as ServerFrame[]);
+    expect(s.skipped).toEqual({});
+    expect(s.skippedShapes).toEqual({});
+    expect(s.recording).toBeNull();
+  });
+
   test("a tick's changes to a slice arrive as one frame, applied in order", () => {
     // review PRO-14
     const s = replay([

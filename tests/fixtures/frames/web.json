@@ -680,6 +680,12 @@
     }
   },
   {
+    "type": "skipped",
+    "sub": "main",
+    "counts": {},
+    "shapes": {}
+  },
+  {
     "type": "status",
     "sub": "main",
     "state": "your_turn",
