@@ -7,12 +7,18 @@ NETWORK_CRATES := reqwest|hyper|hyper-util|h2|h3|axum|ureq|tungstenite|tokio-tun
 dev:
 	pnpm -C app tauri dev
 
-test:
+# The desktop app's crate needs the built board to compile (tauri's generate_context!
+# checks `frontendDist`), and app/dist is not in git: a fresh checkout (CI) has none. Built
+# once when missing; `make build` and `make dev` build it again each time.
+app/dist:
+	pnpm -C app build
+
+test: app/dist
 	cargo test --workspace
 	pnpm -C app test
 	pnpm -C sdk/pane-sdk test
 
-lint:
+lint: app/dist
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets -- -D warnings
 	cargo deny --manifest-path crates/core/Cargo.toml check bans
