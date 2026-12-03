@@ -428,13 +428,43 @@ fn sessions_list_filters() {
     s.add("mixed.jsonl", MIXED);
     s.add("tasks.jsonl", TASKS);
     index::ensure(&s.conn, &s.archive).unwrap();
-    assert_eq!(sessions(&s.conn, None, 50).unwrap().len(), 2);
-    let greeting = sessions(&s.conn, Some("greeting"), 50).unwrap();
+    assert_eq!(sessions(&s.conn, None, None, 50).unwrap().len(), 2);
+    let greeting = sessions(&s.conn, Some("greeting"), None, 50).unwrap();
     assert_eq!(
         greeting.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
         [MIXED]
     );
     assert_eq!(greeting[0].turns, 3);
+}
+
+#[test]
+fn sessions_of_a_local_day_are_counted_at_its_offset() {
+    // review PRO-8 = STO-2: the day is filtered in SQL, with the bounds `local_day` uses
+    use ccboard_core::store::search::local_day;
+    let s = store();
+    let two_east = chrono::FixedOffset::east_opt(2 * 3600).unwrap();
+    for (id, started) in [
+        ("late", "2026-11-01T21:59:59.000Z"), // 23:59:59 on 1 November there
+        ("early", "2026-11-01T22:30:00.000Z"), // 00:30 on 2 November there
+    ] {
+        s.conn
+            .execute(
+                "INSERT INTO sessions(id, started, last_update) VALUES (?1, ?2, ?2)",
+                [id, started],
+            )
+            .unwrap();
+        assert!(local_day(started, two_east).is_some());
+    }
+    let on = |day: &str| -> Vec<String> {
+        sessions(&s.conn, None, Some((day, two_east)), 50)
+            .unwrap()
+            .into_iter()
+            .map(|r| r.id)
+            .collect()
+    };
+    assert_eq!(on("2026-11-01"), ["late"]);
+    assert_eq!(on("2026-11-02"), ["early"]);
+    assert!(on("not a day").is_empty());
 }
 
 #[test]

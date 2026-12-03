@@ -54,7 +54,7 @@ pub struct SessionsArgs {
 
 pub fn sessions(a: &SessionsArgs) -> anyhow::Result<u8> {
     let (_, conn) = store()?;
-    let rows = list_sessions(&conn, a.query.as_deref(), a.limit)?;
+    let rows = list_sessions(&conn, a.query.as_deref(), None, a.limit)?;
     let home = std::env::var("HOME").unwrap_or_default();
     for r in &rows {
         let project = r.project.clone().unwrap_or_else(|| "?".into());

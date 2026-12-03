@@ -302,19 +302,31 @@ pub struct SessionRow {
     pub size: i64,
 }
 
-/// Indexed sessions, newest first; `query` filters on title, project and id.
+/// Indexed sessions, newest first; `query` filters on title, project and id, `day` on the
+/// local day (`YYYY-MM-DD` at that offset, as the day view counts them) they started. The
+/// day is part of the query, so `limit` counts that day's sessions only (review PRO-8 =
+/// STO-2); a day that is not a date lists none.
 pub fn sessions(
     conn: &Connection,
     query: Option<&str>,
+    day: Option<(&str, chrono::FixedOffset)>,
     limit: usize,
 ) -> rusqlite::Result<Vec<SessionRow>> {
     let like = format!("%{}%", query.unwrap_or(""));
+    let (from, to) = match day {
+        None => (None, None),
+        Some((day, offset)) => match day_bounds(day, offset) {
+            Some((from, to)) => (Some(from), Some(to)),
+            None => return Ok(Vec::new()),
+        },
+    };
     let mut stmt = conn.prepare(
         "SELECT id, started, last_update, project, title, turns, cost, size FROM sessions
-         WHERE coalesce(title, '') LIKE ?1 OR coalesce(project, '') LIKE ?1 OR id LIKE ?1
+         WHERE (coalesce(title, '') LIKE ?1 OR coalesce(project, '') LIKE ?1 OR id LIKE ?1)
+           AND (?3 IS NULL OR (started >= ?3 AND started < ?4))
          ORDER BY started DESC LIMIT ?2",
     )?;
-    let rows = stmt.query_map(rusqlite::params![like, limit as i64], |r| {
+    let rows = stmt.query_map(rusqlite::params![like, limit as i64, from, to], |r| {
         Ok(SessionRow {
             id: r.get(0)?,
             started: r.get(1)?,
@@ -327,6 +339,14 @@ pub fn sessions(
         })
     })?;
     rows.collect()
+}
+
+/// A local day's start and end (the next day's start) in UTC, as the index writes times.
+fn day_bounds(day: &str, offset: chrono::FixedOffset) -> Option<(String, String)> {
+    let date = chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d").ok()?;
+    let midnight = date.and_hms_opt(0, 0, 0)?.and_utc().timestamp();
+    let start = midnight - i64::from(offset.local_minus_utc());
+    Some((iso(start as f64), iso((start + 86_400) as f64)))
 }
 
 /// One day and project of statistics.

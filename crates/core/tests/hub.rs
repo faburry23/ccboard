@@ -2241,3 +2241,40 @@ fn export_refuses_a_session_id_that_leaves_the_archive() {
         );
     }
 }
+
+#[test]
+fn a_day_older_than_the_newest_500_sessions_still_lists_its_sessions() {
+    // review PRO-8 = STO-2: the day filter ran after the newest-500 cut
+    let s = setup();
+    let hub = s.hub(true);
+    let (id, rx) = hub.connect();
+    drain(&rx);
+    {
+        use ccboard_core::store::{db, db_path};
+        let conn = db::open(&db_path(&s.dirs.app)).unwrap();
+        let add = |id: &str, started: &str| {
+            conn.execute(
+                "INSERT INTO sessions(id, started, last_update) VALUES (?1, ?2, ?2)",
+                [id, started],
+            )
+            .unwrap();
+        };
+        for i in 0..500 {
+            add(
+                &format!("new{i}"),
+                &format!("2026-11-20T12:{:02}:00.000Z", i % 60),
+            );
+        }
+        // noon UTC: 1 November in every time zone from UTC-11 to UTC+11
+        add("old", "2026-11-01T12:00:00.000Z");
+    }
+    hub.receive(id, r#"{"type": "sessions", "day": "2026-11-01"}"#);
+    let reply = drain(&rx);
+    let ids: Vec<Value> = reply[0]["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["id"].clone())
+        .collect();
+    assert_eq!(ids, [json!("old")]);
+}

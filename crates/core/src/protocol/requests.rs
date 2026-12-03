@@ -6,7 +6,7 @@ use super::hub::{Inner, error, safe_id, value};
 use crate::export::redact::{Identity, Report, redact};
 use crate::export::{Options, Transcript, export_name, render};
 use crate::paths::now_secs;
-use crate::store::search::{SearchOptions, days, history, local_day, search, sessions, stats};
+use crate::store::search::{SearchOptions, days, history, search, sessions, stats};
 use crate::store::{archive_dir, layouts, notes, settings};
 
 /// A store call's result, with a failure written to the debug log (review.md B.1): the
@@ -141,14 +141,9 @@ impl Inner {
                 }
             }
             ClientFrame::Sessions { query, day } => {
-                let mut rows = sessions(self.db.as_ref()?, query.as_deref(), 500).logged()?;
-                if let Some(day) = day {
-                    // the local day, with the offset the day view used (phase 9.3c)
-                    let offset = local_offset();
-                    rows.retain(|r| {
-                        r.started.as_deref().and_then(|s| local_day(s, offset)) == Some(day.clone())
-                    });
-                }
+                // the local day, with the offset the day view used (phase 9.3c)
+                let day = day.as_deref().map(|d| (d, local_offset()));
+                let rows = sessions(self.db.as_ref()?, query.as_deref(), day, 500).logged()?;
                 ServerFrame::Sessions { rows: value(&rows) }
             }
             ClientFrame::Days { since } => ServerFrame::Days {
