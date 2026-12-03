@@ -191,6 +191,16 @@ fn file_section(
 }
 
 fn commands(t: &Transcript) -> Vec<String> {
+    // each call's turn, once: a search through every event per command was
+    // O(steps × events) (review STO-8)
+    let turns: std::collections::HashMap<&str, u32> = t
+        .events
+        .iter()
+        .filter_map(|e| match &e.body {
+            EventBody::ToolCall(c) => Some((c.id.as_str(), e.turn)),
+            _ => None,
+        })
+        .collect();
     let mut out = Vec::new();
     for s in t
         .steps
@@ -224,11 +234,7 @@ fn commands(t: &Transcript) -> Vec<String> {
             .chars()
             .take(160)
             .collect();
-        let turn = t
-            .events
-            .iter()
-            .find(|e| matches!(&e.body, EventBody::ToolCall(c) if c.id == s.call.id))
-            .map_or(0, |e| e.turn);
+        let turn = turns.get(s.call.id.as_str()).copied().unwrap_or(0);
         out.push(format!("- turn {turn}: `{first}` — {}{counts}", status(r)));
     }
     out
