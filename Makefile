@@ -31,8 +31,11 @@ fmt:
 # in the sidecar's file name and drops it when bundling (Contents/MacOS/ccboard). The
 # sidecar is named in tauri.sidecar.json, merged here only, so `cargo clippy` and `make
 # dev` never need the file.
+# The board is built first: the command's server embeds app/dist when it is compiled, and
+# Tauri's own board build runs only after it (review SYS-23).
 SIDECAR = app/src-tauri/binaries/ccboard-$(shell rustc -vV | sed -n 's/host: //p')
 build:
+	pnpm -C app build
 	cargo build --release -p ccboard
 	mkdir -p app/src-tauri/binaries
 	cp target/release/ccboard $(SIDECAR)
