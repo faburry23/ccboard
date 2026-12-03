@@ -47,7 +47,7 @@ build:
 tester: build
 	rm -rf target/release/tester && mkdir -p target/release/tester
 	cp -R target/release/bundle/macos/ccboard.app target/release/tester/
-	cp scripts/tester/TESTER.md scripts/tester/*.command target/release/tester/
+	cp scripts/tester/TESTER.md scripts/tester/*.command docs/SECURITY.md target/release/tester/
 	chmod +x target/release/tester/*.command
 	cd target/release/tester && rm -f ../ccboard-tester.zip && zip -qry ../ccboard-tester.zip .
 	@echo "target/release/ccboard-tester.zip"

@@ -2,8 +2,8 @@
 
 Thank you for trying it. ccboard watches the Claude Code sessions on your Mac and shows
 them on a board. It only reads the logs Claude Code already writes; it never sends anything
-to Claude, never runs it, and never reads your credentials. `docs/SECURITY.md` in the
-project lists everything it reads and writes.
+to Claude, never runs it, and never reads your credentials. `SECURITY.md` in this folder
+lists everything it reads and writes.
 
 This is an unsigned build, so macOS will object once. Four steps.
 
@@ -55,7 +55,7 @@ Send a short note of what you did, what you expected and what happened, with:
 - **For slowness, heat or memory**: double-click `ccboard-measure.command`, type how many
   hours (an afternoon is ideal), and work as usual. It writes a CSV on your Desktop with
   the CPU and memory of ccboard and Claude Code every 30 seconds, numbers only. Send the
-  CSV, and if you can, Activity Monitor's memory figure for `ccboard` at the end.
+  CSV, and if you can, Activity Monitor's memory figure for `ccboard-app` at the end.
 - **Which session**: the project folder and roughly when, so the right log can be looked
   at on your side if needed. An export (`e` in the app) holds the session's content; send
   one only if you are comfortable with that, with **redact** ticked.
