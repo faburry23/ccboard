@@ -661,3 +661,24 @@ fn a_subagents_prompt_is_no_turn_of_the_session() {
         "Time a clean build three times.".into()
     )));
 }
+
+#[test]
+fn a_shape_keeps_no_key_of_a_map_keyed_by_data() {
+    // review ADP-7: a map keyed by data kept every key that looked like a name: a
+    // one-word answer, a model name, a file name (the owner's survey of 2026-12-03
+    // printed "Makefile" from a snapshot's trackedFileBackups)
+    use ccboard_core::adapter::shape;
+    let v = json!({"type": "x",
+        "answers": {"Proceed": "yes"},
+        "modelUsage": {"claude-opus-5-5": {"inputTokens": 1}},
+        "snapshot": {"trackedFileBackups": {"Makefile": {"version": 1}}},
+        "env": {"AWS_PROFILE": "prod", "HOME": "/Users/dev"}});
+    let s = shape(&v);
+    for value in ["Proceed", "claude-opus", "Makefile", "AWS_PROFILE", "HOME"] {
+        assert!(!s.contains(value), "{value} in {s}");
+    }
+    assert_eq!(
+        s,
+        r#"{"type": string, "answers": object{…: string}, "modelUsage": object{…: object{"inputTokens": number}}, "snapshot": object{"trackedFileBackups": object{…: object}}, "env": object{…: string}}"#
+    );
+}

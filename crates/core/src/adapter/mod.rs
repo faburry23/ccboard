@@ -31,9 +31,21 @@ pub const SHAPES_MAX: usize = 3;
 /// How deep a shape goes into nested objects.
 const SHAPE_DEPTH: usize = 3;
 
+/// Keys whose object is a map keyed by data (answers, model names, file paths, variable
+/// names): its keys are never written, only `…` (review ADP-7).
+const MAP_HOLDERS: [&str; 6] = [
+    "answers",
+    "annotations",
+    "env",
+    "modelUsage",
+    "trackedFileBackups",
+    "wireToolInputs",
+];
+
 /// A value's shape: its keys and their JSON types, nested objects `object{…}` down to a
 /// few levels, arrays by their first element; never a value. Keys that do not look like
-/// names (a map keyed by text) become `…`.
+/// field names (a map keyed by text, a model name with dashes) and the keys of a known
+/// map ([`MAP_HOLDERS`]) become `…`.
 pub fn shape(v: &serde_json::Value) -> String {
     fn named(k: &str) -> bool {
         let mut chars = k.chars();
@@ -41,10 +53,12 @@ pub fn shape(v: &serde_json::Value) -> String {
             .next()
             .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
             && k.len() <= 40
-            && k.chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+            && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
     }
     fn go(v: &serde_json::Value, depth: usize, top: bool) -> String {
+        go_in(v, depth, top, false)
+    }
+    fn go_in(v: &serde_json::Value, depth: usize, top: bool, a_map: bool) -> String {
         use serde_json::Value;
         match v {
             Value::Null => "null".into(),
@@ -63,8 +77,9 @@ pub fn shape(v: &serde_json::Value) -> String {
                 let mut seen_other = false;
                 let mut fields = Vec::new();
                 for (k, v) in o {
-                    if named(k) {
-                        fields.push(format!("\"{k}\": {}", go(v, depth - 1, false)));
+                    if named(k) && !a_map {
+                        let holder = MAP_HOLDERS.contains(&k.as_str());
+                        fields.push(format!("\"{k}\": {}", go_in(v, depth - 1, false, holder)));
                     } else if !seen_other {
                         seen_other = true;
                         fields.push(format!("…: {}", go(v, depth - 1, false)));
