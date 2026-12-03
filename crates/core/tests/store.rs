@@ -873,3 +873,47 @@ fn a_lock_a_recorder_holds_is_never_removed() {
     assert!(remove_free_lock(&s.archive, "held"), "a free one goes");
     assert!(!lock.exists());
 }
+
+#[test]
+fn a_project_filter_is_a_folder_not_a_like_pattern() {
+    // review STO-15: `_` and `%` in a folder name were LIKE wildcards, and LIKE ignores
+    // ASCII case: /work/my_app also took /work/myXapp and /Work/My_app
+    use ccboard_core::store::search::history;
+    let s = store();
+    for (id, cwd) in [
+        ("mine", "/work/my_app"),
+        ("other", "/work/myXapp"),
+        ("upper", "/Work/My_app"),
+        ("deeper", "/work/myXapp/sub"),
+    ] {
+        s.add_text(
+            id,
+            &format!(
+                concat!(
+                    "{{\"type\": \"user\", \"cwd\": \"{cwd}\", \"timestamp\": \"2026-11-24T10:00:00.000Z\", \"message\": {{\"content\": \"go\"}}}}\n",
+                    "{{\"type\": \"assistant\", \"cwd\": \"{cwd}\", \"timestamp\": \"2026-11-24T10:00:01.000Z\", \"message\": {{\"stop_reason\": \"tool_use\", \"content\": [{{\"type\": \"tool_use\", \"id\": \"w_{id}\", \"name\": \"Write\", \"input\": {{\"file_path\": \"{cwd}/sub/a.py\", \"content\": \"x = 1\\n\"}}}}]}}}}\n",
+                    "{{\"type\": \"user\", \"cwd\": \"{cwd}\", \"timestamp\": \"2026-11-24T10:00:02.000Z\", \"message\": {{\"content\": [{{\"type\": \"tool_result\", \"tool_use_id\": \"w_{id}\", \"content\": \"File created\"}}]}}}}\n",
+                ),
+                cwd = cwd,
+                id = id
+            ),
+        );
+    }
+    index::ensure(&s.conn, &s.archive).unwrap();
+    let only = SearchOptions {
+        project: Some("/work/my_app".into()),
+        ..kinds(&["prompts"])
+    };
+    let found: Vec<String> = search(&s.conn, "", &only)
+        .unwrap()
+        .into_iter()
+        .map(|h| h.session_id)
+        .collect();
+    assert_eq!(found, ["mine"], "sessions of /work/my_app");
+    let changed: Vec<String> = history(&s.conn, None, Some("/work/my_app"), None, 50)
+        .unwrap()
+        .into_iter()
+        .map(|c| c.session_id)
+        .collect();
+    assert_eq!(changed, ["mine"], "files under /work/my_app");
+}

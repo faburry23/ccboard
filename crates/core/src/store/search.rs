@@ -114,9 +114,13 @@ fn session_filters(
     args: &mut Vec<Sql>,
 ) {
     if let Some(project) = opts_project {
-        where_.push("(s.project = ? OR s.project LIKE ?)".into());
+        // the folder or one below it, compared as text: LIKE took `_` and `%` in a folder
+        // name as wildcards and ignored case (review STO-15)
+        let under = format!("{}/", project.trim_end_matches('/'));
+        where_.push("(s.project = ? OR substr(s.project, 1, ?) = ?)".into());
         args.push(Sql::Text(project.to_string()));
-        args.push(Sql::Text(format!("{}/%", project.trim_end_matches('/'))));
+        args.push(Sql::Integer(under.chars().count() as i64));
+        args.push(Sql::Text(under));
     }
     if let Some(days) = since_days {
         where_.push("s.last_update >= ?".into());
@@ -608,9 +612,13 @@ pub fn history(
     exclude: Option<&str>,
     limit: usize,
 ) -> rusqlite::Result<Vec<Change>> {
+    // a folder is compared as text, never as a LIKE pattern (review STO-15)
     let (cond, arg) = match (path, project) {
         (Some(p), _) => ("v.path = ?1", crate::state::turns::normalize(p)),
-        (None, Some(p)) => ("v.path LIKE ?1", format!("{}/%", p.trim_end_matches('/'))),
+        (None, Some(p)) => (
+            "substr(v.path, 1, length(?1)) = ?1",
+            format!("{}/", p.trim_end_matches('/')),
+        ),
         _ => return Ok(Vec::new()),
     };
     let sql = format!(
