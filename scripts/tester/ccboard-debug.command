@@ -18,12 +18,21 @@ if [ ! -x "$APP/Contents/MacOS/$EXE" ]; then
   read -r -p "Press Enter to close. " _
   exit 1
 fi
-# one ccboard at a time: a second start hands over to the running one, which has no log
+# one ccboard at a time: a second start hands over to the running one, which has no log.
+# Quitting can take a few seconds (the server stops): wait until it is gone, up to 15 s
+# (review SYS-12).
 osascript -e 'tell application "ccboard" to quit' >/dev/null 2>&1
-sleep 1
+for _ in $(seq 1 75); do
+  pgrep -x "$EXE" >/dev/null || break
+  sleep 0.2
+done
+if pgrep -x "$EXE" >/dev/null; then
+  echo "ccboard did not quit. Quit it from its menu bar icon, then open this script again."
+  read -r -p "Press Enter to close. " _
+  exit 1
+fi
 echo "Opening $APP with the debug log on."
 echo "When the problem has happened: Help → Open debug log, and send that file."
-CCBOARD_DEBUG=1 "$APP/Contents/MacOS/$EXE" >/dev/null 2>&1 &
-disown
-sleep 2
+# through LaunchServices, as a double-click does, with the variable for this run only
+open -n --env CCBOARD_DEBUG=1 "$APP"
 echo "You can close this window."
