@@ -351,9 +351,12 @@ pub static RAW_RULES: LazyLock<Vec<(&'static str, FindingLevel, &'static str, Re
 
 /// Simple commands of a shell line, in order.
 pub fn split(command: &str) -> Vec<Simple> {
-    let line = command.replace('\n', " ; ");
-    let tokens =
-        tokenize(&line).unwrap_or_else(|| line.split_whitespace().map(str::to_string).collect());
+    // the tokenizer ends a command at each line (review STA-3); without it (an open
+    // quote), words by whitespace, a line still ending a command
+    let tokens = tokenize(command).unwrap_or_else(|| {
+        let line = command.replace('\n', " ; ");
+        line.split_whitespace().map(str::to_string).collect()
+    });
     let mut out: Vec<Simple> = Vec::new();
     let mut current = Simple::default();
     let mut pipe_from: Option<Simple> = None;

