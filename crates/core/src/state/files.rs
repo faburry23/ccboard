@@ -40,7 +40,7 @@ pub struct Touch {
     pub path: String,
     /// Reads.
     pub reads: u32,
-    /// Successful Edit, Write and MultiEdit calls.
+    /// Successful Edit, Write, MultiEdit and NotebookEdit calls.
     pub edits: u32,
     /// Bash commands that changed it.
     pub by_command: u32,
@@ -117,6 +117,9 @@ impl Files {
         let Some(call) = self.pending.remove(&r.tool_use_id) else {
             return Vec::new();
         };
+        if call.name == "NotebookEdit" && !r.is_error {
+            return self.notebook(event, &call);
+        }
         if r.is_error || !is_file_change(&call, Some(r)) {
             return Vec::new();
         }
@@ -150,6 +153,30 @@ impl Files {
             out.push(upsert(Self::NAME, &t.path, &*t));
         }
         out
+    }
+}
+
+impl Files {
+    /// A NotebookEdit changed its notebook: an edit with a version and no line counts
+    /// (its result has no patch; review STA-9).
+    fn notebook(&mut self, event: &Event, call: &ToolCall) -> Vec<Delta> {
+        let Some(path) = call.input.get("notebook_path").and_then(Value::as_str) else {
+            return Vec::new();
+        };
+        let version = Version {
+            turn: event.turn,
+            seq: event.seq,
+            call_id: call.id.clone(),
+            kind: DiffKind::Edit,
+            added: 0,
+            removed: 0,
+            user_modified: false,
+        };
+        let t = self.touch(path);
+        t.edits += 1;
+        (t.last_seq, t.last_turn) = (event.seq, event.turn);
+        t.versions.push(version);
+        vec![upsert(Self::NAME, &t.path, &*t)]
     }
 }
 

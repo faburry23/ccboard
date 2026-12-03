@@ -135,3 +135,44 @@ fn originals_come_from_the_raw_log() {
         )])
     );
 }
+
+#[test]
+fn a_notebook_edit_marks_the_notebook_changed() {
+    // review STA-9: NotebookEdit was queued, then dropped at its result (not a file
+    // change, and its path is `notebook_path`)
+    use ccboard_core::model::{Event, EventBody, ToolCall, ToolResult};
+    use ccboard_core::state::State;
+    let at = |seq: u64, body: EventBody| Event {
+        turn: 2,
+        seq,
+        ts: None,
+        sidechain: false,
+        uuid: None,
+        body,
+    };
+    let mut state = State::default();
+    state.apply(&at(
+        7,
+        EventBody::ToolCall(ToolCall {
+            id: "nb1".into(),
+            name: "NotebookEdit".into(),
+            input: serde_json::json!({"notebook_path": "/p/a.ipynb", "new_source": "x = 1", "cell_id": "c3"}),
+            ..Default::default()
+        }),
+    ));
+    state.apply(&at(
+        8,
+        EventBody::ToolResult(ToolResult {
+            tool_use_id: "nb1".into(),
+            content: "Updated cell c3".into(),
+            ..Default::default()
+        }),
+    ));
+    let nb = state
+        .files
+        .get("/p/a.ipynb")
+        .expect("the notebook is listed");
+    assert_eq!((nb.edits, nb.changed()), (1, true));
+    assert_eq!(nb.versions.len(), 1);
+    assert_eq!(nb.versions[0].call_id, "nb1");
+}
