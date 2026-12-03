@@ -2,6 +2,7 @@
 //! turns, and Claude's live status. The caller polls; the follower never blocks.
 
 use std::collections::{HashSet, VecDeque};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::locator::Session;
@@ -97,6 +98,56 @@ pub struct Reread {
     pub events: Vec<Event>,
     /// The bytes read.
     pub read: u64,
+}
+
+/// Where to read one turn again in a log: from the start of the turn before it (or its
+/// own) to the start of the next one.
+#[derive(Debug, Clone)]
+pub struct RereadPlan {
+    path: PathBuf,
+    turn: u32,
+    from: TurnStart,
+    end: Option<u64>,
+}
+
+impl RereadPlan {
+    /// Read the turn; empty when the log cannot be read from there.
+    pub fn run(&self) -> Reread {
+        use std::io::{BufRead, Seek};
+        let (turn, from, end) = (self.turn, self.from, self.end);
+        let mut out = Reread::default();
+        let Ok(mut file) = std::fs::File::open(&self.path) else {
+            return out;
+        };
+        if file.seek(std::io::SeekFrom::Start(from.offset)).is_err() {
+            return out;
+        }
+        let mut reader = std::io::BufReader::new(file);
+        // the first line is a prompt: the adapter counts it as `from.turn`
+        let mut adapter = ClaudeAdapter::resume(from.turn.saturating_sub(1), from.lines);
+        let mut line = Vec::new();
+        loop {
+            if end.is_some_and(|end| from.offset + out.read >= end) {
+                break;
+            }
+            line.clear();
+            match reader.read_until(b'\n', &mut line) {
+                Ok(n) if n > 0 && line.ends_with(b"\n") => out.read += n as u64,
+                _ => break,
+            }
+            for e in adapter.feed(&line) {
+                // a task list rebuilt from part of the log names tasks made earlier only
+                // as "Task #N": the to-dos pane has the whole list from its slice
+                if e.turn == turn && !matches!(e.body, EventBody::TodoUpdate(_)) {
+                    out.events.push(e);
+                }
+            }
+            if adapter.meta().turns > turn {
+                break;
+            }
+        }
+        out
+    }
 }
 
 impl Follower {
@@ -248,49 +299,27 @@ impl Follower {
     /// (history on demand for a turn no longer kept; review.md B.7). Empty when the turn
     /// was never seen.
     pub fn reread_turn(&self, turn: u32) -> Reread {
-        use std::io::{BufRead, Seek};
-        let mut out = Reread::default();
-        let Some(start) = self.turn_start(turn) else {
-            return out;
-        };
+        self.reread_plan(turn)
+            .map(|plan| plan.run())
+            .unwrap_or_default()
+    }
+
+    /// What [`Follower::reread_turn`] reads, to run without the follower (the hub runs it
+    /// off its lock; review PRO-6). None when the turn was never seen.
+    pub fn reread_plan(&self, turn: u32) -> Option<RereadPlan> {
+        let start = self.turn_start(turn)?;
         // from the turn before: a call made there can have its result in this turn (a
         // prompt queued while it ran), and the adapter must know it (review ADP-5)
         let from = (turn >= 2)
             .then(|| self.turn_start(turn - 1))
             .flatten()
             .unwrap_or(start);
-        let Ok(mut file) = std::fs::File::open(&self.session.path) else {
-            return out;
-        };
-        if file.seek(std::io::SeekFrom::Start(from.offset)).is_err() {
-            return out;
-        }
-        let end = self.turn_start(turn + 1).map(|t| t.offset);
-        let mut reader = std::io::BufReader::new(file);
-        // the first line is a prompt: the adapter counts it as `from.turn`
-        let mut adapter = ClaudeAdapter::resume(from.turn.saturating_sub(1), from.lines);
-        let mut line = Vec::new();
-        loop {
-            if end.is_some_and(|end| from.offset + out.read >= end) {
-                break;
-            }
-            line.clear();
-            match reader.read_until(b'\n', &mut line) {
-                Ok(n) if n > 0 && line.ends_with(b"\n") => out.read += n as u64,
-                _ => break,
-            }
-            for e in adapter.feed(&line) {
-                // a task list rebuilt from part of the log names tasks made earlier only
-                // as "Task #N": the to-dos pane has the whole list from its slice
-                if e.turn == turn && !matches!(e.body, EventBody::TodoUpdate(_)) {
-                    out.events.push(e);
-                }
-            }
-            if adapter.meta().turns > turn {
-                break;
-            }
-        }
-        out
+        Some(RereadPlan {
+            path: self.session.path.clone(),
+            turn,
+            from,
+            end: self.turn_start(turn + 1).map(|t| t.offset),
+        })
     }
 
     /// The permission prompt is open: if the newest pending Bash call is risky, say so

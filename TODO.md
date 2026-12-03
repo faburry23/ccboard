@@ -14,8 +14,9 @@
   Phase 5 left unverified: `<bash-stderr>` alone and `<local-command-stderr>` were not
   in the owner's logs (LOG_FORMAT §4 says so); sidechain prompts are tested with
   made-up lines only.
-  Phase 3 left for later: `history`'s reread of an old turn still runs under the hub's
-  lock (PRO-6 names it; 3a's list did not). The project listing moved off it in 7a. `make bench` after phase 3: greet 1.28 s, paced 1.24 s, turn-1
+  PRO-6's two leftovers from phase 3 (the project listing and history's reread of an
+  old turn) run off the hub's lock since 7a. `make bench` after phase 3: greet 1.28 s,
+  paced 1.24 s, turn-1
   history 0.15 ms, replay 0.34 / 1.12 s; 9.7 still fails as before (+699 MB; +678 and
   +695 MB at the commit before phase 3, same machine, same hour).
 

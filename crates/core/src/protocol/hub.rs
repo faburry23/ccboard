@@ -23,7 +23,7 @@ use crate::adapter::Adapter;
 use crate::follow::locator::recent_projects;
 use crate::follow::tailer::Tailer;
 use crate::follow::watch::watch_into;
-use crate::follow::{Follower, Locator, Options, Target};
+use crate::follow::{Follower, Locator, Options, RereadPlan, Target};
 use crate::model::{Event, EventBody};
 use crate::paths::{Dirs, now_secs};
 use crate::shell::Shell;
@@ -145,13 +145,20 @@ pub(super) struct Inner {
     /// Followers built on workers for a tick's switch, to install (review PRO-6).
     built_tx: Sender<Built>,
     built_rx: Receiver<Built>,
+    /// History answers read again from a log on workers, to send (review PRO-6).
+    history_tx: Sender<Answer>,
+    history_rx: Receiver<Answer>,
 }
+
+/// A turn read again on a worker: the client, its subscription, the turn, the events.
+type Answer = (u64, String, u32, Vec<Event>);
 
 impl Hub {
     /// A hub with no clients yet.
     pub fn new(cfg: HubConfig) -> Arc<Self> {
         let (wake_tx, wake_rx) = channel();
         let (built_tx, built_rx) = channel();
+        let (history_tx, history_rx) = channel();
         // always open: settings, layouts, notes and bookmarks live there whether or not
         // sessions are recorded; `record` gates the archive and the index only (review B.2)
         let db = crate::store::db::open(&crate::store::db_path(&cfg.dirs.app))
@@ -174,6 +181,8 @@ impl Hub {
             next_live: None,
             built_tx,
             built_rx,
+            history_tx,
+            history_rx,
         };
         Arc::new(Self {
             inner: Mutex::new(inner),
@@ -271,6 +280,29 @@ impl Hub {
                 truncated,
             };
             self.lock().send(id, &frame);
+            return;
+        }
+        // a turn no longer in memory is read again from the log on a worker, which sends
+        // the answer itself: a big turn, or a log that is slow to open, never holds the
+        // hub (review PRO-6)
+        if let ClientFrame::History { sub, turn } = &frame
+            && let Some(plan) = inner.history_plan(id, sub, *turn)
+        {
+            let (done, wake) = (inner.history_tx.clone(), inner.wake_tx.clone());
+            drop(inner);
+            let (sub, turn) = (sub.clone(), *turn);
+            // the answer is sent by the next tick, which the worker wakes
+            let read = move || {
+                let events = plan.run().events;
+                let _ = done.send((id, sub, turn, events));
+                let _ = wake.send(());
+            };
+            if let Err(e) = std::thread::Builder::new()
+                .name("ccboard-history".into())
+                .spawn(read)
+            {
+                tracing::warn!(error = %e, "cannot start a worker to read a turn again");
+            }
             return;
         }
         // a new subscription's session is read to its end off the lock: the other clients
@@ -1034,13 +1066,29 @@ impl Inner {
         }
     }
 
+    /// A history request for a turn no longer in memory: where to read it again (`Hub::
+    /// receive` runs it off the lock). None when it is kept, or was never seen.
+    fn history_plan(&self, id: u64, sub: &str, turn: u32) -> Option<RereadPlan> {
+        let f = self.follower_for(id, sub)?;
+        if f.events_of_turn(turn, None).is_some() {
+            return None;
+        }
+        f.reread_plan(turn)
+    }
+
     fn history(&mut self, id: u64, sub: &str, turn: u32) {
         let Some(f) = self.follower_for(id, sub) else {
             return;
         };
-        let kept = f.events_of_turn(turn, None);
-        let events = kept.unwrap_or_else(|| f.reread_turn(turn).events);
-        let parts = chunks(&events);
+        // a turn to read again is answered in `Hub::receive`, off the lock; here what is
+        // kept, or nothing for a turn never seen
+        let events = f.events_of_turn(turn, None).unwrap_or_default();
+        self.send_history(id, sub, turn, &events);
+    }
+
+    /// A history answer, in chunks (the board gathers them until one says no more).
+    fn send_history(&mut self, id: u64, sub: &str, turn: u32, events: &[Event]) {
+        let parts = chunks(events);
         let n = parts.len();
         // the board gathers the chunks until one says no more follow
         let frames: Vec<ServerFrame> = parts
@@ -1079,6 +1127,10 @@ impl Inner {
     }
 
     fn tick(&mut self, now: Instant) {
+        // turns read again on workers since the last tick (review PRO-6)
+        while let Ok((id, sub, turn, events)) = self.history_rx.try_recv() {
+            self.send_history(id, &sub, turn, &events);
+        }
         let silent: Vec<u64> = self
             .clients
             .iter()

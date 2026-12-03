@@ -339,6 +339,21 @@ fn a_big_history_comes_in_chunks_under_a_megabyte() {
     assert_eq!(total, 120);
 }
 
+/// The frames of a history answer read again on a worker: ticks until they come.
+fn history_answer(hub: &Hub, rx: &Receiver<String>) -> Vec<Value> {
+    let mut frames = Vec::new();
+    wait_until(
+        || {
+            hub.tick();
+            frames.extend(drain(rx).into_iter().filter(|f| f["history"] == true));
+            frames.last().is_some_and(|f| f["more"] != true)
+        },
+        Duration::from_secs(10),
+        "a history answer",
+    );
+    frames
+}
+
 #[test]
 fn history_of_a_turn_no_longer_kept_reads_it_from_the_log() {
     // review.md B.7: turn 1 is older than the follower keeps; it is read again from
@@ -362,7 +377,8 @@ fn history_of_a_turn_no_longer_kept_reads_it_from_the_log() {
         id,
         &json!({"type": "history", "sub": "main", "turn": 1}).to_string(),
     );
-    let frames = drain(&rx);
+    // read again on a worker; the next tick sends it (review PRO-6)
+    let frames = history_answer(&hub, &rx);
     let events: Vec<&Value> = frames
         .iter()
         .flat_map(|f| f["events"].as_array().unwrap())
@@ -377,7 +393,7 @@ fn history_of_a_turn_no_longer_kept_reads_it_from_the_log() {
         id,
         &json!({"type": "history", "sub": "main", "turn": 101}).to_string(),
     );
-    let frames = drain(&rx);
+    let frames = history_answer(&hub, &rx);
     let e = &frames[0]["events"][0];
     assert_eq!(
         (e["turn"].as_u64(), e["seq"].as_u64()),
