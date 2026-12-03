@@ -2281,7 +2281,7 @@ kind field is written `<variant>_kind` on the wire (`notice_kind`, `context_kind
 | `Usage` | `input`, `output`, `cache_read`, `cache_create`, `model` |
 | `CostState` | `total_usd: f64`, `lines_added`, `lines_removed`, `model_usage: Map` |
 | `ContextInfo` | `context_kind: Model\|Mode\|Permission\|Skills\|SkillUsed\|Mcp\|Instructions\|Agents\|Environment`, `text` |
-| `Notice` | `notice_kind: String`, one of `command`, `command_output`, `task_notification`, `interrupt` (a user line), `interrupted` (a second result), `compact_summary`, `turn_duration`; `text` |
+| `Notice` | `notice_kind: String`, one of `command` (a slash command or `! cmd`), `command_output`, `task_notification`, `system_reminder`, `interrupt` (a user line), `interrupted` (a second result), `compact_summary`, `turn_duration`; `text` |
 | `Compaction` | `trigger`, `pre_tokens`, `post_tokens` |
 | `Finding` | `finding_kind: Danger\|Secret\|Claim\|Loop` (`Loop` from phase 9), `level: Danger\|Caution`, `text`, `detail`, `call_id: Option<String>` |
 

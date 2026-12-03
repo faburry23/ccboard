@@ -602,3 +602,44 @@ fn release_builds_unwind_so_an_adapter_panic_costs_one_line() {
         "[profile.release] aborts on panic:{release}"
     );
 }
+
+#[test]
+fn bash_mode_failed_commands_and_reminders_start_no_turn() {
+    // review ADP-2: `! cmd` (bash mode) is logged as user text <bash-input>, then
+    // <bash-stdout>/<bash-stderr>; a failed slash command's output is
+    // <local-command-stderr>; <system-reminder> text is injected, not typed. Each was a
+    // UserPrompt and a new turn. The owner's logs have <bash-input>, <bash-stdout> and
+    // <system-reminder> (survey of 2026-12-03); the two stderr tags are from the finding.
+    let (adapter, events) = parse("bashmode.jsonl");
+    let prompts: Vec<String> = of!(events, UserPrompt)
+        .iter()
+        .map(|p| p.text.clone())
+        .collect();
+    assert_eq!(prompts, ["List the files", "Now run the tests"]);
+    assert_eq!(adapter.meta().turns, 2);
+    let shown: Vec<(String, String)> = notices(&events)
+        .into_iter()
+        .filter(|(k, _)| k != "system_reminder")
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("command".into(), "! ls -a".into()),
+            ("command_output".into(), ".\n..\nMakefile\nsrc".into()),
+            ("command".into(), "! cat missing.txt".into()),
+            (
+                "command_output".into(),
+                "cat: missing.txt: No such file or directory".into()
+            ),
+            ("command".into(), "/nosuch".into()),
+            ("command_output".into(), "Unknown command: /nosuch".into()),
+        ]
+    );
+    let reminders = notices(&events)
+        .into_iter()
+        .filter(|(k, _)| k == "system_reminder")
+        .count();
+    assert_eq!(reminders, 2);
+    // the reminders and the bash lines are all in turn 1; the last prompt opens turn 2
+    assert!(events.iter().filter(|e| e.seq < 9).all(|e| e.turn == 1));
+}

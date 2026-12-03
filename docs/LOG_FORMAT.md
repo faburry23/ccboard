@@ -116,6 +116,18 @@ and so on, not a `user` line. To find session metadata, scan forward.
      id; its `<tool-use-id>` is, so the adapter matches a notification by either (§6).
    - `<command-name>…`, `<local-command-stdout>…`, `<local-command-caveat>…`:
      slash commands. These are worth one dim line each ("/model").
+   - `<bash-input>cmd</bash-input>`: a command run in bash mode (`! cmd`), then a
+     line `<bash-stdout>…</bash-stdout><bash-stderr>…</bash-stderr>` with its output
+     (owner's survey, 2026-12-03: one of each). The adapter makes them a `command`
+     notice ("! cmd") and a `command_output` notice (stdout and stderr, the empty ones
+     left out), not prompts (review ADP-2).
+   - `<local-command-stderr>…`: a failed slash command's output, a `command_output`
+     notice. **Unverified:** not in the owner's logs; from the review's reading of
+     Claude Code. A line starting with `<bash-stderr>` alone is handled the same way and
+     is unverified too.
+   - `<system-reminder>…</system-reminder>` at the start of a text (3 in the owner's
+     logs): injected by Claude Code, a `system_reminder` notice each; the text after
+     them, if any, is the prompt. The messages pane does not show them.
 4. **Compaction summary:** `isCompactSummary: true, isVisibleInTranscriptOnly:
    true`. This is the post-compaction summary text. Not a prompt.
 

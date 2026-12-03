@@ -66,9 +66,27 @@ impl ClaudeAdapter {
         }
     }
 
-    /// Text from a user: a slash command, its output, a task notification, an
-    /// interruption, or a real prompt (which starts a new turn).
+    /// Text from a user: a slash command or a bash-mode command (`! cmd`), its output, a
+    /// task notification, an interruption, a system reminder, or a real prompt (which
+    /// starts a new turn).
     pub(super) fn classify(
+        &mut self,
+        env: Envelope,
+        text: &str,
+        images: u32,
+        queued: bool,
+    ) -> Vec<Event> {
+        // injected reminders before the text are not what the user typed (review ADP-2)
+        let (reminders, text) = split_reminders(text);
+        let mut out: Vec<Event> = reminders
+            .into_iter()
+            .map(|r| notice(&env, "system_reminder", r))
+            .collect();
+        out.extend(self.classify_text(env, text, images, queued));
+        out
+    }
+
+    fn classify_text(
         &mut self,
         mut env: Envelope,
         text: &str,
@@ -76,6 +94,24 @@ impl ClaudeAdapter {
         queued: bool,
     ) -> Vec<Event> {
         let stripped = text.trim_start();
+        // bash mode (`! cmd`) and a failed slash command's output (review ADP-2)
+        if stripped.starts_with("<bash-input>") {
+            let command = tag(stripped, "bash-input").unwrap_or_default();
+            return vec![notice(&env, "command", format!("! {command}"))];
+        }
+        if stripped.starts_with("<bash-stdout>") || stripped.starts_with("<bash-stderr>") {
+            let parts = [tag(stripped, "bash-stdout"), tag(stripped, "bash-stderr")];
+            let output: Vec<String> = parts
+                .into_iter()
+                .flatten()
+                .filter(|p| !p.is_empty())
+                .collect();
+            return vec![notice(&env, "command_output", output.join("\n"))];
+        }
+        if stripped.starts_with("<local-command-stderr>") {
+            let output = tag(stripped, "local-command-stderr").unwrap_or_default();
+            return vec![notice(&env, "command_output", output)];
+        }
         if stripped.starts_with("<command-name>") {
             let name = tag(stripped, "command-name").unwrap_or_default();
             let args = tag(stripped, "command-args").unwrap_or_default();
@@ -116,6 +152,26 @@ impl ClaudeAdapter {
             images,
         };
         vec![env.event(EventBody::UserPrompt(prompt))]
+    }
+}
+
+/// The `<system-reminder>` blocks a text starts with (their inner text), and the rest.
+fn split_reminders(text: &str) -> (Vec<String>, &str) {
+    const OPEN: &str = "<system-reminder>";
+    const CLOSE: &str = "</system-reminder>";
+    let mut reminders = Vec::new();
+    let mut rest = text;
+    while let Some(after) = rest.trim_start().strip_prefix(OPEN) {
+        let Some(end) = after.find(CLOSE) else {
+            break;
+        };
+        reminders.push(after[..end].trim().to_string());
+        rest = &after[end + CLOSE.len()..];
+    }
+    if reminders.is_empty() {
+        (reminders, text)
+    } else {
+        (reminders, rest.trim_start())
     }
 }
 

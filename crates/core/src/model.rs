@@ -346,9 +346,10 @@ pub struct ContextInfo {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Notice {
-    /// `command`, `command_output`, `task_notification`, `interrupt` (a user line),
-    /// `interrupted` (a second result), `compact_summary` or `turn_duration`
-    /// (`notice_kind` on the wire).
+    /// `command` (a slash command, or `! cmd` in bash mode), `command_output`,
+    /// `task_notification`, `system_reminder`, `interrupt` (a user line), `interrupted`
+    /// (a second result), `compact_summary` or `turn_duration` (`notice_kind` on the
+    /// wire).
     #[serde(rename = "notice_kind")]
     pub kind: String,
     /// The text to show.
