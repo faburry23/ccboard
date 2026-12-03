@@ -9,6 +9,12 @@
   history is kept locally in the branch `backup-before-email-rewrite`: push `main` only,
   and delete that branch once the push is fine. Then look at the first CI run (Actions
   tab); expect red on Linux and Windows and decide whether those jobs are informational.
+- [ ] **9.7 memory, a step of its own after the review phases (owner, 2026-12-03):** opening
+  a 228 MB session costs about 700 MB of RSS at the peak and about 580 MB stays after the
+  first page's frames are gone (docs/MEASURE.md 9.7); the budget is 150 MB. The first
+  page's size was not the cause (halving it changed nothing). Measure first: what owns
+  the 580 MB after the read (drop each thing the follower holds in turn, or a heap
+  profiler), report, then fix. Not covered by any review phase.
 - [ ] **First, before phase 8a: the tray's switches do not reach an open Settings screen**
   (owner's check, 2026-12-03). Unticking Recording in Settings unticks the tray, but
   ticking it in the tray leaves Settings showing the old value until the board reconnects.
