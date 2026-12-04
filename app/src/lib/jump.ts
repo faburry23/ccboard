@@ -55,10 +55,22 @@ export function useJump<T extends Jumpable>(
   accepts?: (item: T, src: string | null) => boolean,
   exact?: (item: T, sel: Selection) => boolean,
 ): Jump {
+  // what this pane is about to select (`mine`), and the selection that turned out to be
+  // it: a later selection with the same content, made elsewhere, is not this pane's own
+  // (review BRD-10: commands did not move to turn 5 picked in turns after its own click)
   const own = useRef<string | null>(null);
+  const ownSel = useRef<Selection | null>(null);
   const keyOf = (s: Omit<Selection, "origin"> | null) =>
     s ? `${s.turn}:${s.seq ?? ""}:${s.call ?? ""}:${s.file ?? ""}` : null;
-  const fromHere = selection != null && keyOf(selection) === own.current;
+  if (
+    selection != null &&
+    own.current != null &&
+    keyOf(selection) === own.current
+  ) {
+    ownSel.current = selection;
+    own.current = null;
+  }
+  const fromHere = selection != null && selection === ownSel.current;
   const strict =
     selection && !fromHere ? landing(items, selection, accepts, exact) : null;
   const index =

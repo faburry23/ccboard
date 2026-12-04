@@ -59,3 +59,20 @@ test("useJump: another pane's selection scrolls and flashes for 1.5 s; its own d
     vi.useRealTimers();
   }
 });
+
+test("useJump: a later selection from elsewhere with the same content lands (BRD-10)", () => {
+  const { result, rerender } = renderHook(
+    ({ s }: { s: Selection | null }) => useJump(items, s),
+    { initialProps: { s: null as Selection | null } },
+  );
+  // this pane clicks turn 3's bar: its own selection, nothing moves
+  result.current.mine({ turn: 3 });
+  const own = sel({ turn: 3 });
+  rerender({ s: own });
+  expect(result.current.reveal).toBeNull();
+  rerender({ s: own }); // the same selection again: still its own
+  expect(result.current.reveal).toBeNull();
+  // then turn 3 picked in another pane (or by ] and [): this pane lands on it
+  rerender({ s: sel({ turn: 3, origin: "leaf:y" }) });
+  expect(result.current.reveal).toBe(5);
+});
