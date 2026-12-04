@@ -23,14 +23,19 @@ export const Needle = createContext("");
 export const useNeedle = (): string => useContext(Needle);
 
 /** Lowercase with the same length as `text`, so offsets found in it fit `text` (a few
- * characters, "İ" for one, grow when lowercased; those stay as they are). */
+ * characters, "İ" for one, grow when lowercased; those stay as they are). A final sigma
+ * is a sigma: lowercasing turns a word's last "Σ" into "ς", which "σ" would not find
+ * (review BRD-19). */
 function lower(text: string): string {
   const l = text.toLowerCase();
-  if (l.length === text.length) return l;
-  return Array.from(text, (c) => {
-    const x = c.toLowerCase();
-    return x.length === c.length ? x : c;
-  }).join("");
+  const same =
+    l.length === text.length
+      ? l
+      : Array.from(text, (c) => {
+          const x = c.toLowerCase();
+          return x.length === c.length ? x : c;
+        }).join("");
+  return same.replace(/ς/g, "σ");
 }
 
 /** The start offsets of the matches of `needle` in `text`, each after the end of the one

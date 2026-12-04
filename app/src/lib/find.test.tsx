@@ -27,6 +27,10 @@ test("occurrences: none for an empty needle, one after another, any case", () =>
   expect(occurrences("no hit here", "zz")).toEqual([]);
   // a character that grows when lowercased keeps the offsets of the original text
   expect(occurrences("İx make", "make")).toEqual([3]);
+  // a final sigma is a sigma (BRD-19): "ΟΔΟΣ" lowercases to "οδος"
+  expect(occurrences("ΟΔΟΣ", "σ")).toEqual([3]);
+  expect(occurrences("οδος", "Σ")).toEqual([3]);
+  expect(occurrences("ΣΟΦΟΣ", "σοφος")).toEqual([0]);
 });
 
 test("Marked: each match in a mark, the current one too, the rest as it was", () => {
