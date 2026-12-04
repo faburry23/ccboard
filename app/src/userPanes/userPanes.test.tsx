@@ -16,6 +16,7 @@ import "../panes";
 afterEach(() => {
   reset();
   delete PANES["letters"];
+  delete PANES["clock"];
   vi.restoreAllMocks();
 });
 
@@ -205,4 +206,41 @@ test("ccboard pane dev: the board shows that pane alone and reloads it on a chan
   } finally {
     window.history.replaceState(null, "", "/");
   }
+});
+
+test("a session switch starts the pane again from the new session (PAN-3)", () => {
+  const { t, got, say } = board(info());
+  say({ type: "hello" });
+  const first = last(got, "init") as { session: { id: string } };
+  expect(first.session.id).toBe("mixed");
+  got.length = 0;
+  // another session: its log lines start low again, below the old session's last seq
+  act(() =>
+    t.push({
+      type: "session",
+      sub: "main",
+      switched: true,
+      session: { id: "other", path: "other.jsonl", cwd: "/Users/dev/api" },
+      meta: {},
+    } as unknown as ServerFrame),
+  );
+  const again = last(got, "init") as {
+    session: { id: string };
+    events: unknown[];
+  };
+  expect(again.session.id).toBe("other");
+  expect(again.events).toEqual([]);
+  act(() =>
+    t.push({
+      type: "events",
+      sub: "main",
+      replay: false,
+      history: false,
+      events: [
+        { kind: "UserPrompt", turn: 1, seq: 2, text: "hi", queued: false },
+      ],
+    } as unknown as ServerFrame),
+  );
+  const fresh = last(got, "events") as { events: { seq: number }[] };
+  expect(fresh.events.map((e) => e.seq)).toEqual([2]);
 });

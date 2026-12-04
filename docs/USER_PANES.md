@@ -259,7 +259,7 @@ From the board:
 
 | type | fields | |
 |---|---|---|
-| `init` | `pane`, `props`, `slices`, `events`, `status`, `session` | the answer to `hello` |
+| `init` | `pane`, `props`, `slices`, `events`, `status`, `session` | the answer to `hello`, and again when the board shows another session: start over from it (the SDK does, and calls your listeners) |
 | `props` | `props: {mode, size: {w, h}, visible, focused, zoomed, selection, filter, following}` | when any changes (`size`: the pane's CSS px, title row included) |
 | `slice` | `name`, `value` | a slice whenever it changes: a list slice as `{entries: [...], ...its other fields}`, the others as they are |
 | `events` | `events` | new events (when `slices` has `events`) |

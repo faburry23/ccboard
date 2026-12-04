@@ -89,6 +89,24 @@ export function useBridge(
   postRef.current = post;
   const propsRef = useRef(props);
   propsRef.current = props;
+  // everything the pane starts from: on hello, and again on a session switch (review
+  // PAN-3: `sentSeq` kept the old session's last seq, so the new one's events, starting
+  // low again, were dropped, and the pane never learned of the switch)
+  const init = () => {
+    const s = useBoard.getState();
+    sentSeq.current = s.events.length ? s.events[s.events.length - 1].seq : 0;
+    postRef.current({
+      type: "init",
+      pane: id,
+      props: propsData(propsRef.current),
+      slices: readSlices(s, slices),
+      events: slices.includes("events") ? s.events : [],
+      status: s.status,
+      session: s.session,
+    });
+  };
+  const initRef = useRef(init);
+  initRef.current = init;
 
   // pane → board
   useEffect(() => {
@@ -103,19 +121,7 @@ export function useBridge(
       switch (m.type) {
         case "hello": {
           ready.current = true;
-          const events = slices.includes("events") ? s.events : [];
-          sentSeq.current = s.events.length
-            ? s.events[s.events.length - 1].seq
-            : 0;
-          postRef.current({
-            type: "init",
-            pane: id,
-            props: propsData(propsRef.current),
-            slices: readSlices(s, slices),
-            events,
-            status: s.status,
-            session: s.session,
-          });
+          initRef.current();
           break;
         }
         case "select":
@@ -250,6 +256,11 @@ export function useBridge(
     () =>
       useBoard.subscribe((s, before) => {
         if (!ready.current) return;
+        // another session: the pane starts again from it (the SDK resets on an init)
+        if (s.generation !== before.generation) {
+          initRef.current();
+          return;
+        }
         for (const n of slices) {
           if (n === "events") {
             if (s.events !== before.events) {
