@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "vitest";
 
 import claims from "../../../../tests/fixtures/frames/claims.json";
 import type { ServerFrame } from "../../store/types";
-import { FULL, TILE, reset, showPane, texts } from "../../test/board";
+import { FULL, TILE, counted, reset, showPane, texts } from "../../test/board";
 
 afterEach(reset);
 
@@ -58,4 +58,49 @@ test("full: the newest claim shows while its turn is the current one", () => {
   expect(document.querySelector(".tests-head")?.textContent).toContain(
     "last claim: unverified · claims tests pass · last run failed: 3 failed (heuristic)",
   );
+});
+
+test("the filter marks and counts what a run shows (PAN-15)", () => {
+  showPane("tests", FULL, [
+    {
+      type: "state",
+      sub: "main",
+      slice: "tests",
+      delta: {
+        op: "upsert",
+        key: "toolu_tz",
+        value: {
+          call_id: "toolu_tz",
+          turn: 9,
+          seq: 900,
+          // the second line of the command is never drawn
+          command: "pytest zork\necho zork",
+          framework: "pytest",
+          passed: 1,
+          failed: 7,
+          skipped: 0,
+          errors: 0,
+          // five names show until the run opens
+          failing: Array.from({ length: 7 }, (_, i) =>
+            i === 0 || i === 6 ? `test_zork_${i}` : `test_${i}`,
+          ),
+          parsed: true,
+          ok: false,
+          is_error: false,
+        },
+      },
+    } as ServerFrame,
+  ]);
+  let c = counted("zork");
+  expect(c.box).toBe("2 matches");
+  expect(c.box).toBe(c.marks);
+  act(
+    () =>
+      void fireEvent.doubleClick(
+        document.querySelector('[data-call="toolu_tz"]')!,
+      ),
+  );
+  c = counted("zork");
+  expect(c.box).toBe("3 matches");
+  expect(c.box).toBe(c.marks);
 });

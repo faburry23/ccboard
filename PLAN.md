@@ -1501,7 +1501,7 @@ reads anything new (section 11 stays as it is, except where a step says so).
   that renders the text with each match in `<mark className="match">` and the
   `current`-th one (0-based, optional) also with `className="match current"`. Every pane
   that filters today (commands, diffs, messages, errors, turns, tasks, todos, files,
-  recap, web) wraps the fields it draws of what its filter tests in `<Marked>`: the
+  recap, web, and tests since review PAN-15) wraps the fields it draws of what its filter tests in `<Marked>`: the
   command line and its output, the diff's short path and lines, the prompt and the
   answer, the error's title and detail, the turn's preview, the task's name, command and
   output, the to-do's line, the tree's names, the recap's preview and files, the page's
