@@ -3,6 +3,9 @@
 // pings, and gives you a `Pane`: the props and data now, callbacks when they change, and
 // the calls (select, copy, history, query, settings).
 
+/** The events a pane keeps, the newest first to go: as many as the board keeps. */
+export const EVENTS_MAX = 5000;
+
 /** Claude's state (PLAN Appendix B). */
 export type LiveState =
   | "working"
@@ -105,7 +108,8 @@ export interface Pane {
   readonly props: Props;
   /** The slices now, by name (only those the manifest lists). */
   readonly slices: Record<string, unknown>;
-  /** Every event so far (when the manifest lists `events`). */
+  /** The events so far, the newest EVENTS_MAX of them (when the manifest lists
+   * `events`). */
   readonly events: BoardEvent[];
   readonly status: Status | null;
   readonly session: SessionInfo | null;
@@ -223,7 +227,9 @@ export function connect(channel: Channel = windowChannel()): Promise<Pane> {
         }
         case "events": {
           const fresh = (m.events ?? []) as BoardEvent[];
-          state.events = [...state.events, ...fresh];
+          // the newest EVENTS_MAX, as the board keeps (review PAN-16: every event of a
+          // day, copied on each message); a new array, so a pane may compare it
+          state.events = [...state.events, ...fresh].slice(-EVENTS_MAX);
           listeners.events.forEach((cb) => cb(fresh));
           break;
         }
