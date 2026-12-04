@@ -315,7 +315,14 @@ pub fn sessions(
     day: Option<(&str, chrono::FixedOffset)>,
     limit: usize,
 ) -> rusqlite::Result<Vec<SessionRow>> {
-    let like = format!("%{}%", query.unwrap_or(""));
+    // the words as typed: `_` and `%` in them are letters, not LIKE's wildcards (review
+    // STO-15; the folder filter of `search` had the same fix)
+    let escaped = query
+        .unwrap_or("")
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+    let like = format!("%{escaped}%");
     let (from, to) = match day {
         None => (None, None),
         Some((day, offset)) => match day_bounds(day, offset) {
@@ -325,7 +332,9 @@ pub fn sessions(
     };
     let mut stmt = conn.prepare(
         "SELECT id, started, last_update, project, title, turns, cost, size FROM sessions
-         WHERE (coalesce(title, '') LIKE ?1 OR coalesce(project, '') LIKE ?1 OR id LIKE ?1)
+         WHERE (coalesce(title, '') LIKE ?1 ESCAPE '\\'
+                OR coalesce(project, '') LIKE ?1 ESCAPE '\\'
+                OR id LIKE ?1 ESCAPE '\\')
            AND (?3 IS NULL OR (started >= ?3 AND started < ?4))
          ORDER BY started DESC LIMIT ?2",
     )?;
