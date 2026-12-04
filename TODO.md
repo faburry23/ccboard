@@ -7,33 +7,34 @@ on `dev`; `main` changes through a pull request (CLAUDE.md).
 
 ## Next: PLAN section 14, in order
 
-- [ ] **0.2 CI.** Green on Linux, macOS and Windows on the pull requests from `dev` (#18, #19;
-  Decisions log 2026-12-04 · 0.2). Left: a test tag `v*` making the four artefacts (`.dmg`,
-  `.AppImage`, `.deb`, `.msi`) with `release.yml`. First check `tauri-action` v1's inputs
-  (PR #4 moved it from v0; the workflow runs only on a tag).
 - [ ] **3.7 Parity check and first measurement.** Parity is in docs/PARITY.md; the server's
   numbers in docs/MEASURE.md. Left for the owner: the Chrome tab's CPU while Claude works
   (Chrome's task manager), ten minutes of the `twelve` layout on a live session.
 - [ ] **4.3 Web panes.** Built (the child webview, B.15a–d). Done when, for the owner: a
   YouTube page plays (an embed address opens as its watch page); hiding the pane frees its
   memory (Activity Monitor numbers noted).
-- [ ] **4.4 Release build and updater.** `release.yml` builds on a tag with the `ccboard`
-  sidecar (9.6); unsigned until the owner provides secrets. Left: the updater against GitHub
-  releases; a tag that builds a `.dmg` which opens on the owner's Mac (with 0.2's tag).
+- [ ] **4.4 Release build and updater.** The tag builds the four packages (0.2, 2026-12-04),
+  unsigned until the owner provides secrets; the README says how to open them. Left: the
+  updater against GitHub releases, which needs a signing keypair from the owner
+  (`tauri signer generate`; the private key and its password as repository secrets, the
+  public key in tauri.conf.json), and a `.dmg` that opens on the owner's Mac. The `.dmg` is
+  Apple silicon only; an Intel build would add an `x86_64` runner.
 - [ ] **4.5 All-day measurement.** Eight hours on the owner's side monitor, `make measure`
   every 30 s; numbers into docs/MEASURE.md, memory grown less than 20 %. A run was started
   2026-12-02 on 599bc0a (`--find --seconds 28800 --interval 30 --log ~/Desktop/measure.csv`);
   the WebKit helper (not seen by the sampler) was at 64 MB at the start: note its end value.
 - [ ] **5.1 Games.** Built; in Chrome the runner held 60 fps. Left for the owner: 60 fps in the
   desktop app, and the keys stay in the game (focus a Runner or Snake pane).
-- [ ] **7.1, 7.2, 7.3** other devices and systems. 7.3's core tests pass on Windows in CI
-  since 2026-12-04 (paths with `/`, the file index for a replaced log; Decisions log); left:
-  the `.msi`, WebView2, a manual run. 7.1 was set aside by the owner (2026-11-29).
+- [ ] **7.1, 7.2, 7.3** other devices and systems. 7.3: the core tests pass on Windows in
+  CI, the `.msi` builds and fetches WebView2 (2026-12-04); left: a manual run on a Windows
+  machine or VM, noted in a commit. 7.2: the `.AppImage` and `.deb` build; left: a live
+  session in an Ubuntu VM, the tray, WebKitGTK quirks. 7.1 was set aside by the owner.
 - [ ] **8.2 SDK and dev loop.** Built. Left for the owner: build a pane from the tutorial in
   docs/USER_PANES.md without reading the app's code.
 - [ ] **9.10, 9.11, 9.12** budget alerts, compaction warning, turn-cost outliers: written up,
   deferred by the owner (2026-12-02); build only when scheduled.
-- [ ] **9.13 Tester kit.** Built (`make tester`), not run. After the owner checks below: Help →
+- [ ] **9.13 Tester kit.** `make tester` gives the zip (13 MB, checked 2026-12-04). After
+  the owner checks below: Help →
   Debug log ticks and a restart writes debug.log; unzip the kit on a Mac without Rust (or a
   fresh user) and double-click both `.command` files; then send the zip with TESTER.md.
 

@@ -456,6 +456,10 @@ fn sessions_list_filters() {
     index::ensure(&s.conn, &s.archive).unwrap();
     assert_eq!(sessions(&s.conn, None, None, 50).unwrap().len(), 2);
     let greeting = sessions(&s.conn, Some("greeting"), None, 50).unwrap();
+    // review STO-15: `%` and `_` typed into the sessions filter are letters, not wildcards:
+    // "%" matched every session and "f_x" matched "Fix" before
+    assert_eq!(sessions(&s.conn, Some("%"), None, 50).unwrap().len(), 0);
+    assert_eq!(sessions(&s.conn, Some("f_x"), None, 50).unwrap().len(), 0);
     assert_eq!(
         greeting.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
         [MIXED]

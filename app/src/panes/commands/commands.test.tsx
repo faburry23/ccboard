@@ -167,7 +167,9 @@ test("following pauses on a click and resumes on f; new entries go under the div
   ).toBe("late");
   act(() => void fireEvent.keyDown(window, { key: "f" }));
   expect(screen.queryByText(/paused/)).toBeNull();
-  expect(document.querySelector(".new-divider")).toBeNull();
+  // following again, the divider stays while the row it marks is on screen (additions 4;
+  // BRD-11): it goes once scrolled off the top (lib/follow.test.tsx)
+  expect(document.querySelector(".new-divider")).not.toBeNull();
 });
 
 test("following comes back by itself after 20 s without interaction", () => {

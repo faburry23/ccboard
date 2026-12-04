@@ -165,7 +165,9 @@ export function Full(props: PaneProps) {
     [calls, failuresOnly, filter],
   );
   const preview = usePreview();
-  const divider = useNewDivider(shown.length, props.following);
+  const [top, setTop] = useState(0);
+  // the divider stays until it has scrolled off the top (additions 4; BRD-11)
+  const divider = useNewDivider(shown.length, props.following, top);
   const { reveal, flash, mine } = useJump(
     shown,
     props.selection,
@@ -196,7 +198,6 @@ export function Full(props: PaneProps) {
       reveal,
       shown.find((c) => c.id === cursor),
     );
-  const [top, setTop] = useState(0);
   const headTurn =
     top > 0 && shown[top] && shown[top - 1]?.turn === shown[top].turn
       ? shown[top].turn

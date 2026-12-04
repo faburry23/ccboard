@@ -58,8 +58,10 @@ jobs:
           mkdir -p app/src-tauri/binaries
           cp "target/release/ccboard$ext" "app/src-tauri/binaries/ccboard-$triple$ext"
 
-      # Signing runs only when the secrets exist (PLAN 4.4). Without them the
-      # macOS build is ad-hoc signed.
+      # Signing runs only when the secrets exist (PLAN 4.4). The signing variables must be
+      # absent, not empty, when they do not: Tauri signs whenever APPLE_CERTIFICATE is set,
+      # and an empty one failed the macOS bundle ("failed to import the signing
+      # certificate", the test tag of 2026-12-04). So two steps, one of them runs.
       - name: Signing secrets present?
         id: signing
         shell: bash
@@ -68,15 +70,31 @@ jobs:
         run: |
           if [ -n "$APPLE_CERTIFICATE" ]; then echo "on=true" >> "$GITHUB_OUTPUT"; else echo "on=false" >> "$GITHUB_OUTPUT"; fi
 
-      - uses: tauri-apps/tauri-action@v1
+      - name: Build and upload (signed)
+        if: steps.signing.outputs.on == 'true'
+        uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APPLE_CERTIFICATE: ${{ steps.signing.outputs.on == 'true' && secrets.APPLE_CERTIFICATE || '' }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ steps.signing.outputs.on == 'true' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
-          APPLE_SIGNING_IDENTITY: ${{ steps.signing.outputs.on == 'true' && secrets.APPLE_SIGNING_IDENTITY || '-' }}
-          APPLE_ID: ${{ steps.signing.outputs.on == 'true' && secrets.APPLE_ID || '' }}
-          APPLE_PASSWORD: ${{ steps.signing.outputs.on == 'true' && secrets.APPLE_PASSWORD || '' }}
-          APPLE_TEAM_ID: ${{ steps.signing.outputs.on == 'true' && secrets.APPLE_TEAM_ID || '' }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          projectPath: app
+          tauriScript: pnpm tauri
+          args: --bundles ${{ matrix.bundles }} --config src-tauri/tauri.sidecar.json
+          tagName: ${{ github.ref_name }}
+          releaseName: ccboard ${{ github.ref_name }}
+          releaseDraft: true
+
+      # Unsigned: macOS ad-hoc signs the app; README says how to open it the first time.
+      - name: Build and upload (unsigned)
+        if: steps.signing.outputs.on != 'true'
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: app
           tauriScript: pnpm tauri
