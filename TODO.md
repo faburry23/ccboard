@@ -2,7 +2,14 @@
 
 `PLAN.md` is the roadmap. This file is the short status. Priorities: 1 = next.
 
-- [ ] **First push to https://github.com/faburry23/ccboard** (public; remote `origin`).
+- [ ] **Next: PLAN section 14, step 0.2 CI** (the first unticked step). CI is green on
+  Linux, macOS and Windows on the pull requests from `dev` (#18, #19; Decisions log
+  2026-12-04 · 0.2). Left: a test tag `v*` making the four artefacts (`.dmg`, `.AppImage`,
+  `.deb`, `.msi`) with `release.yml`; check `tauri-action` v1's inputs first (see "Major
+  upgrades waiting"). Then 3.7, 4.3, 4.4, 4.5 and the rest, in order.
+- [x] **First push to https://github.com/faburry23/ccboard** (public; remote `origin`).
+  Done: `main` is pushed and CI runs (on pull requests from `dev` since 2026-12-04). Left
+  for the owner: delete the local branch `backup-before-email-rewrite` once happy.
   The history was rewritten on 2026-12-03 so no commit carries the owner's personal
   address (all 341 now use 144298115+faburry23@users.noreply.github.com); hashes cited in
   commit messages and in these documents were translated to the new commits. The old
@@ -27,7 +34,7 @@
   settings to every client; test: a tray-style toggle sends each client a `settings`
   frame with the new value. Done 2026-12-04: the tray writes through `Hub::put_settings`,
   which sends every board the settings (test `a_setting_changed_from_the_tray_reaches_every_board`).
-- [ ] **Next: the review's fix plan, docs/review/2026-12-02-phases.md.** Phase 0 is done
+- [x] **The review's fix plan, docs/review/2026-12-02-phases.md: finished 2026-12-04.** Phase 0 is done
   (2026-12-02), phases 1 (git parser, panic profile, notes) and 2 (following a session)
   too, phase 3 (the hub and the protocol: 3a, 3b and 3c, 2026-12-03) and phase 4
   (watchers and state slices, 2026-12-03), phase 5 (the adapter and background agents,
@@ -37,7 +44,9 @@
   that counts counts its marks, with a test each; tasks, files and tests too), phase 8b
   (frame, store and screens, 2026-12-04, with the owner's startup-layout item), phase 9
   (panes, user panes, SDK and examples, 2026-12-04; STO-D4 was already in USER_PANES.md
-  and panes.rs); phase 10 is next.
+  and panes.rs) and phase 10 (the plan and the project documents, 2026-12-04; DOC-5 was
+  done in 7b, DOC-16's keys part in 8b as BRD-27).
+  What the phases left open, by id:
   Phase 8b left open: the "── new ──" divider goes as soon as a pane follows, not once it
   has also scrolled off the top (additions 4; BRD-11: the hook has no scroll position).
   One session per phase.
