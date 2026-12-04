@@ -2279,6 +2279,14 @@ One line per decision the plan did not make: date, step, decision, why.
   before `libsqlite3-sys` 0.39 has RUSTSEC-2026-0459. Feature `fallible_uint` keeps `u64`
   binding as 0.37 had it (an error above `i64::MAX`); `query_readonly` takes `&mut
   Connection` because the progress handler now needs it.
+- 2026-12-03 · 7.3 · The core keeps, compares and sends paths with `/` on every system:
+  `paths::slash` turns `\` into `/` and drops `\\?\` on Windows only (elsewhere `\` can be
+  in a name), applied where paths come in: `normalize` (files, diffs, git), the project's
+  file list and the session's `cwd`. The board strips `cwd + "/"`, and a log's `C:\...`
+  never matched git's `C:/...` before. The tailer tells a replaced log on Windows by its
+  file index through `winapi-util` (Windows only; already in the tree via notify, walkdir,
+  same-file); creation time cannot, NTFS hands it to a file made under a just-freed name.
+  `make test` runs with `--no-fail-fast` so one CI run lists every Windows failure.
 
 ## Appendix A — events
 

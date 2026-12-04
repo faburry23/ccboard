@@ -178,7 +178,7 @@ impl ClaudeAdapter {
             m.session_id = Some(id);
         }
         if m.cwd.is_none() {
-            m.cwd = opt_str(d, "cwd");
+            m.cwd = opt_str(d, "cwd").map(|c| crate::paths::slash(&c));
             m.project = m.cwd.as_deref().and_then(project_name);
         }
         if let Some(version) = opt_str(d, "version") {

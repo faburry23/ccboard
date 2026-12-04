@@ -81,8 +81,12 @@ impl TempDir {
         let dir =
             std::env::temp_dir().join(format!("ccboard-test-{}-{n}-{nanos}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        // Canonical, so it compares equal to what the locator resolves (/private/var on macOS).
-        Self(std::fs::canonicalize(&dir).unwrap())
+        // Canonical, so it compares equal to what the locator resolves (/private/var on macOS;
+        // the long name for RUNNER~1 on Windows), without the `\\?\` that Windows puts in
+        // front: Claude Code's logs and git name a folder as `C:\...`.
+        let real = std::fs::canonicalize(&dir).unwrap();
+        let text = real.to_string_lossy();
+        Self(PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text)))
     }
 
     /// A path inside the folder.
@@ -95,6 +99,12 @@ impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
     }
+}
+
+/// A path as it goes inside a JSON string: a fixture's `/Users/dev/demo` replaced by a
+/// Windows path needs its `\` written `\\`.
+pub fn in_json(path: &std::path::Path) -> String {
+    path.to_string_lossy().replace('\\', "\\\\")
 }
 
 /// Waits until `cond` holds, checking often, failing after `timeout`.

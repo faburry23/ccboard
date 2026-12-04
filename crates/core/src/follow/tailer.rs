@@ -184,7 +184,7 @@ impl Tailer {
             self.more = false;
             return Vec::new();
         };
-        let id = file_id(&meta);
+        let id = file_id(&self.path, &meta);
         if self.file_id.is_some() && id != self.file_id {
             self.restart();
         }
@@ -278,16 +278,27 @@ impl Pace {
     }
 }
 
-/// What tells a replaced file from the same file: the inode on Unix. Elsewhere there
-/// is none, and only a shrinking file is noticed.
+/// What tells a replaced file from the same file: the inode on Unix, the file index on
+/// Windows (its creation time does not: NTFS gives a file made under a just-removed name
+/// the old one's for 15 s). Elsewhere there is none, and only a shrinking file is noticed.
 #[cfg(unix)]
-fn file_id(meta: &std::fs::Metadata) -> Option<u64> {
+fn file_id(_path: &Path, meta: &std::fs::Metadata) -> Option<u64> {
     use std::os::unix::fs::MetadataExt;
     Some(meta.ino())
 }
 
-#[cfg(not(unix))]
-fn file_id(_meta: &std::fs::Metadata) -> Option<u64> {
+/// Opened only to ask: `File::open` on Windows shares reading, writing and deleting, so
+/// Claude Code's writes and renames go on.
+#[cfg(windows)]
+fn file_id(path: &Path, _meta: &std::fs::Metadata) -> Option<u64> {
+    let file = File::open(path).ok()?;
+    winapi_util::file::information(&file)
+        .ok()
+        .map(|i| i.file_index())
+}
+
+#[cfg(not(any(unix, windows)))]
+fn file_id(_path: &Path, _meta: &std::fs::Metadata) -> Option<u64> {
     None
 }
 

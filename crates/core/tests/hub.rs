@@ -14,7 +14,7 @@ use ccboard_core::paths::Dirs;
 use ccboard_core::protocol::frames::{ServerFrame, parse_server};
 use ccboard_core::protocol::hub::{CLEAN_FIRST, Hub, HubConfig, QUEUE_MAX};
 use ccboard_core::shell::{NoopShell, Shell};
-use common::{TempDir, append, fixtures, set_mtime, wait_until};
+use common::{TempDir, append, fixtures, in_json, set_mtime, wait_until};
 use serde_json::{Value, json};
 
 struct Setup {
@@ -677,7 +677,7 @@ fn git_is_read_for_a_new_session_and_after_tool_results_only() {
     std::fs::write(s.project.join("a.txt"), "x\n").unwrap();
     // the session's folder is the repository
     let text = std::fs::read_to_string(fixtures().join("mixed.jsonl")).unwrap();
-    let cwd = s.project.to_string_lossy();
+    let cwd = in_json(&s.project);
     let log = s.logs().join("s1.jsonl");
     std::fs::write(&log, text.replace("/Users/dev/demo", &cwd)).unwrap();
     let hub = s.hub(false);
@@ -791,11 +791,7 @@ fn the_project_folder_is_listed_and_read_inside_only() {
     std::fs::write(s.project.join("a.txt"), "hello\n").unwrap();
     let text = std::fs::read_to_string(fixtures().join("mixed.jsonl")).unwrap();
     let log = s.logs().join("s1.jsonl");
-    std::fs::write(
-        &log,
-        text.replace("/Users/dev/demo", &s.project.to_string_lossy()),
-    )
-    .unwrap();
+    std::fs::write(&log, text.replace("/Users/dev/demo", &in_json(&s.project))).unwrap();
     let hub = s.hub(false);
     let (id, rx) = hub.connect();
     subscribe(&hub, id, "main");
@@ -922,11 +918,7 @@ fn a_task_output_is_read_from_the_file_its_log_line_named() {
     std::fs::write(&out, "compiling\nlinking\n").unwrap();
     let text = std::fs::read_to_string(fixtures().join("web.jsonl")).unwrap();
     let path = s.logs().join("w1.jsonl");
-    std::fs::write(
-        &path,
-        text.replace("/tmp/demo/bg1.output", &out.to_string_lossy()),
-    )
-    .unwrap();
+    std::fs::write(&path, text.replace("/tmp/demo/bg1.output", &in_json(&out))).unwrap();
     let hub = s.hub(false);
     let (id, rx) = hub.connect();
     hub.receive(

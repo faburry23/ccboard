@@ -48,6 +48,22 @@ impl Dirs {
     }
 }
 
+/// A path as the core keeps, compares and sends it: parts joined by `/` (PLAN 7.3). On
+/// Windows, which takes both separators, `\` becomes `/` and the `\\?\` prefix that
+/// `canonicalize` adds goes (`\\?\UNC\host\share` is `//host/share`), so a path from a
+/// log, from git and from the file system are the same text. Elsewhere `\` can be part of
+/// a name and the text is kept as it is.
+pub fn slash(path: &str) -> String {
+    if !cfg!(windows) {
+        return path.to_string();
+    }
+    let plain = match path.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => path.strip_prefix(r"\\?\").unwrap_or(path).to_string(),
+    };
+    plain.replace('\\', "/")
+}
+
 /// The debug log's file name in the app folder.
 pub const DEBUG_LOG: &str = "debug.log";
 /// The flag file that turns the debug log on at the next start without the environment
@@ -159,5 +175,20 @@ mod tests {
         std::fs::write(dir.join(super::DEBUG_FLAG), b"on\n").unwrap();
         assert!(super::debug_wanted(&dir));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_path_is_kept_with_slashes() {
+        let cases = [
+            (r"C:\Users\dev\demo\a.txt", "C:/Users/dev/demo/a.txt"),
+            (r"\\?\C:\Users\dev\demo", "C:/Users/dev/demo"),
+            (r"\\?\UNC\host\share\a.txt", "//host/share/a.txt"),
+            ("C:/Users/dev/demo/a.txt", "C:/Users/dev/demo/a.txt"),
+            ("/Users/dev/demo/a.txt", "/Users/dev/demo/a.txt"),
+        ];
+        for (path, windows) in cases {
+            let want = if cfg!(windows) { windows } else { path };
+            assert_eq!(slash(path), want, "{path}");
+        }
     }
 }

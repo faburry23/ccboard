@@ -25,7 +25,7 @@ pub const SKIP_DIRS: [&str; 12] = [
     "target",
 ];
 
-/// Absolute paths of the project's files and whether the list was cut at
+/// Absolute paths of the project's files, with `/` ([`crate::paths::slash`]), and whether the list was cut at
 /// [`MAX_FILES`]: git's view (tracked and untracked, not ignored) in a repository,
 /// else a walk that skips [`SKIP_DIRS`] and hidden folders.
 pub fn files(root: &Path) -> (Vec<String>, bool) {
@@ -34,7 +34,7 @@ pub fn files(root: &Path) -> (Vec<String>, bool) {
         let paths = names.into_iter().take(MAX_FILES);
         return (
             paths
-                .map(|n| root.join(n).to_string_lossy().into_owned())
+                .map(|n| crate::paths::slash(&root.join(n).to_string_lossy()))
                 .collect(),
             cut,
         );
@@ -85,7 +85,7 @@ fn walk(dir: &Path, found: &mut Vec<String>) -> bool {
             if found.len() >= MAX_FILES {
                 return true;
             }
-            found.push(e.path().to_string_lossy().into_owned());
+            found.push(crate::paths::slash(&e.path().to_string_lossy()));
         }
     }
     false
@@ -205,7 +205,10 @@ mod tests {
         let (paths, cut) = files(&d);
         let rel: Vec<String> = paths
             .iter()
-            .map(|p| p.strip_prefix(&*d.to_string_lossy()).unwrap().to_string())
+            .map(|p| {
+                let root = crate::paths::slash(&d.to_string_lossy());
+                p.strip_prefix(&*root).unwrap().to_string()
+            })
             .collect();
         assert_eq!(rel, ["/README.md", "/img.bin", "/src/a.py"]);
         assert!(!cut);

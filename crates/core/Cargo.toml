@@ -24,6 +24,10 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 # the local wall clock for quiet hours and the local day (phase 9; PLAN 4, Decisions log)
 chrono = "0.4"
 
+[target.'cfg(windows)'.dependencies]
+# the file index that tells a replaced log (PLAN 7.3, Decisions log); in the tree already
+winapi-util = "0.1"
+
 [dev-dependencies]
 insta = { version = "1", features = ["json"] }
 mimalloc = "0.1.52"

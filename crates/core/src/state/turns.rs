@@ -217,8 +217,10 @@ fn extend_end(t: &mut TurnStats, event: &Event) {
     }
 }
 
-/// A path with `.` and `..` parts resolved, as the reference's `os.path.normpath`.
+/// A path with `.` and `..` parts resolved, as the reference's `os.path.normpath`, and
+/// with `/` between its parts ([`crate::paths::slash`]).
 pub fn normalize(path: &str) -> String {
+    let path = &crate::paths::slash(path);
     let absolute = path.starts_with('/');
     let mut parts: Vec<&str> = Vec::new();
     for part in path.split('/') {
