@@ -29,7 +29,7 @@
   sessions, settings with a keys editor, export, two themes.
 - Panes: commands, messages, diffs, turns, to-dos, recap, errors, questions, files, cost,
   tests, tasks (with live output), web, git, timeline, context, system, notes, history,
-  plot, a web page, and two games.
+  plot, agents, approvals, a web page, and two games.
 - Settings, layouts, notes and bookmarks are kept with recording off too.
 
 ### Desktop app (macOS)
@@ -39,6 +39,26 @@
 - Help → Install hook… (Update…, Remove…) registers the `ccboard` command bundled in the
   app as Claude Code's hook, after asking; Help → Debug log turns the debug log on from
   the next start, and Help → Open debug log shows it.
+
+### Phase 9: attention, looking back, seeing the work
+- A menu bar in the app (the screens, layouts, theme, density, help) and a help screen.
+- Attention: a reminder after N idle minutes with the window hidden, a notice when a
+  background task ends, quiet hours with one summary after, a loop detector (a command
+  that fails again and again, a file edited over and over with nothing run, tests that
+  never pass), and a quick glance in the tray's menu.
+- Looking back: a search screen over prompts, commands, files, answers and notes (the
+  prompt library), the approvals pane with the rules to add, a day view in the sessions
+  screen, and exporting one turn.
+- Seeing the work: the agents pane, opening a changed file in your editor at its line,
+  side-by-side diffs (`v`), and copying the whole board as text (`Ctrl+y`).
+- Health: what the parser could not read, by shape (never values); `ccboard config` for
+  settings and layouts.
+- The hook from the app (Help → Install hook…), a lighter first page for long sessions,
+  panes that show what fits their size, and find in a pane (marks, a counter, `Enter` and
+  `Shift+Enter` to step).
+- Several running sessions as rows in the strip, a click follows one; ↑ and ↓ select the
+  next and previous entry; `c` clears what errors and tasks show, `d` shows it again.
+- A tester kit (`make tester`): the app with a guide, for someone trying it on their Mac.
 
 ### Your own panes
 - Install a folder as a sandboxed pane (`ccboard panes install`), with the `@ccboard/pane-sdk`
