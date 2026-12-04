@@ -21,9 +21,10 @@ Measured on the owner's Mac (Apple silicon), averaged over 60 s unless stated.
 
 ## How to measure
 
-`make measure` runs `ccboard measure [--seconds N] [--find]`. It samples every process
-whose command line contains `ccboard`, plus `claude`, once per second, and prints the
-average and peak CPU and RSS per process. For the webview helper processes, also note
+`make measure` runs `ccboard measure [--seconds N] [--find]`. With `--find` it samples
+every process whose program name (the command's file name) contains `ccboard` (the app,
+the server, the command) and each live Claude Code session's process, once per second,
+and prints the average and peak CPU and RSS per process. For the webview helper processes, also note
 Activity Monitor's numbers.
 
 The table ends with each process's first and last RSS and the growth between them; `--log

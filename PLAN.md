@@ -1732,9 +1732,9 @@ On the owner's Mac (Apple silicon), averaged over 60 s unless stated:
 | Search over 100 sessions | under 100 ms |
 
 `make measure` runs `ccboard measure [--seconds N] [--find]` (port of
-`ref:tools/measure.py`): it samples every process whose command line contains
-`ccboard`, plus `claude`, once per second, and prints average and peak CPU and RSS per
-process. For the webview helper processes also note Activity Monitor's numbers. Write
+`ref:tools/measure.py`): with `--find` it samples every process whose program name
+contains `ccboard` (Decisions 1.5) and each live Claude Code session's process, once per
+second, and prints average and peak CPU and RSS per process. For the webview helper processes also note Activity Monitor's numbers. Write
 results in `docs/MEASURE.md` with date, commit, machine, layout, and what Claude was
 doing.
 
