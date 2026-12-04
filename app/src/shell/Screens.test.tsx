@@ -513,3 +513,36 @@ test("settings: why recording stopped for the session is shown by its toggle", (
   const dialog = screen.getByRole("dialog", { name: "Settings" });
   expect(dialog.textContent).toContain("the log no longer matches the archive");
 });
+
+test("settings: a number is saved when the field is left with a whole number (BRD-20)", () => {
+  const { sent } = board();
+  key(",");
+  const days = screen.getByLabelText("archive_days") as HTMLInputElement;
+  const puts = () => sent.filter((f) => f.type === "settings_put");
+  // emptied to type a new one: nothing saved while typing, nor when left empty
+  fireEvent.change(days, { target: { value: "" } });
+  fireEvent.change(days, { target: { value: "3" } });
+  expect(puts()).toEqual([]);
+  fireEvent.change(days, { target: { value: "" } });
+  fireEvent.blur(days);
+  expect(puts()).toEqual([]);
+  expect(days.value).toBe("90"); // back to what it was
+  // a negative number is refused too
+  fireEvent.change(days, { target: { value: "-5" } });
+  fireEvent.blur(days);
+  expect(puts()).toEqual([]);
+  // a whole number, then Enter: saved once
+  fireEvent.change(days, { target: { value: "30" } });
+  fireEvent.keyDown(days, { key: "Enter" });
+  fireEvent.blur(days);
+  expect(puts()).toEqual([
+    { type: "settings_put", values: { archive_days: 30 } },
+  ]);
+  // follow-again takes 1 second at least: 0 is put back
+  const follow = screen.getByLabelText(
+    "follow_again_seconds",
+  ) as HTMLInputElement;
+  fireEvent.change(follow, { target: { value: "0" } });
+  fireEvent.blur(follow);
+  expect(puts()).toHaveLength(1);
+});

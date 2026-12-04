@@ -387,6 +387,42 @@ export function clampScale(x: number): number {
   return Math.round(Math.min(2, Math.max(0.5, x)) * 10) / 10;
 }
 
+/** A whole-number setting, saved when the field is left (or Enter) with a whole number
+ * of at least `min`; anything else puts the value back (review BRD-20: every keystroke
+ * saved, and an emptied field saved 0, "no limit" for the archive). */
+function NumberField({
+  name,
+  value,
+  min,
+  onSave,
+}: {
+  name: string;
+  value: number;
+  min: number;
+  onSave(n: number): void;
+}) {
+  return (
+    <input
+      key={value} // a value changed elsewhere shows
+      type="number"
+      aria-label={name}
+      min={min}
+      step={1}
+      defaultValue={value}
+      onBlur={(e) => {
+        const text = e.target.value.trim();
+        const n = Number(text);
+        if (text !== "" && Number.isInteger(n) && n >= min) {
+          if (n !== value) onSave(n);
+        } else e.target.value = String(value);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
+    />
+  );
+}
+
 function Settings() {
   const keys = useUi((s) => s.keys);
   // why this session's archive stopped growing, from the `recorder` frame (review PRO-20)
@@ -419,12 +455,12 @@ function Settings() {
       onChange={(e) => set(key, e.target.checked)}
     />
   );
-  const number = (key: string) => (
-    <input
-      type="number"
-      aria-label={key}
+  const number = (key: string, min = 0) => (
+    <NumberField
+      name={key}
       value={Number(setting(values, key))}
-      onChange={(e) => set(key, Number(e.target.value))}
+      min={min}
+      onSave={(n) => set(key, n)}
     />
   );
   const time = (key: string) => (
@@ -493,7 +529,7 @@ function Settings() {
           </tr>
           <tr>
             <th>Follow again after (s)</th>
-            <td>{number("follow_again_seconds")}</td>
+            <td>{number("follow_again_seconds", 1)}</td>
           </tr>
           <tr>
             <th>Notify: needs approval</th>
