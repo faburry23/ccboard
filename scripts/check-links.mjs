@@ -42,10 +42,15 @@ function slug(heading) {
     .replace(/\s/g, "-");
 }
 
+// Headings outside fenced code, inline code kept: "## Commands (`commands`)" is
+// "commands-commands", as the help screen's slug makes it (review DOC-16: stripping the
+// code made "commands-", and a link could pass here and miss in the board).
 function anchorsOf(path) {
   const anchors = new Set();
-  for (const line of proseLines(readFileSync(path, "utf8"))) {
-    const match = /^#{1,6}\s+(.*)$/.exec(line);
+  let fenced = false;
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    if (line.trimStart().startsWith("```")) fenced = !fenced;
+    const match = fenced ? null : /^#{1,6}\s+(.*)$/.exec(line);
     if (match) anchors.add(slug(match[1]));
   }
   return anchors;

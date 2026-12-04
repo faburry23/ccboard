@@ -7,8 +7,8 @@ anything back to Claude.
 ## The strip
 
 The line at the top says Claude's state in a word you can read from across the room:
-**WORKING**, **YOUR TURN**, **NEEDS APPROVAL** or **NEEDS INPUT**, with how long it has
-been so. Next to it: the project, the turn, and the panes you paused.
+**WORKING**, **YOUR TURN**, **NEEDS APPROVAL**, **NEEDS INPUT** or **NOT RUNNING** (no
+session running), with how long it has been so. Next to it: the project, the turn, and the panes you paused.
 
 With several Claude Code sessions running, a row below lists each one: its state, how long
 a working one has worked, and its project. The one on the board says so; click another to

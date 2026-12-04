@@ -146,6 +146,14 @@ The same, as a snake.
 
 One series per turn, as a chart: tokens, cost, duration or context use.
 
+## Approvals (`approvals`)
+
+The commands you approved by hand in the last 30 days, most often first, each with the
+allow rule to paste into Claude Code's `settings.json` so it stops asking
+(`Bash(npm test:*)`). {key:copy} copies the selected rule, {key:copy_more} every rule as a
+ready `"permissions"` block. Only sessions ccboard was watching are counted, and only
+while recording is on.
+
 ## Agents (`agents`)
 
 The subagents Claude started (its Agent and Task tools): what each was asked, whether it is
@@ -155,11 +163,3 @@ says how many are running and done. An agent Claude started in the background st
 running until Claude Code says it finished or failed, and also shows in the Tasks pane.
 Claude Code's log has no per-agent cost or commands;
 when its subagent lines do appear, each agent says how many calls ran inside it.
-
-## Approvals (`approvals`)
-
-The commands you approved by hand in the last 30 days, most often first, each with the
-allow rule to paste into Claude Code's `settings.json` so it stops asking
-(`Bash(npm test:*)`). {key:copy} copies the selected rule, {key:copy_more} every rule as a
-ready `"permissions"` block. Only sessions ccboard was watching are counted, and only
-while recording is on.
