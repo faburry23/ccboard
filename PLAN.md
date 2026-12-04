@@ -268,7 +268,7 @@ fixes the review of 2026-11-26 asked for):
 | Board state | Zustand | 5 | Small, simple store. |
 | Long lists | `@tanstack/react-virtual` | 3 | Renders only visible rows. |
 | Markdown | `react-markdown` | 9 | Safe by default (no raw HTML). |
-| Code colours | `highlight.js` | 11 | Commands and file previews. |
+| Code colours | `highlight.js` | 11 | Commands and file previews. Not built: plain text (Decisions log, 2026-12-04). |
 | Charts | uPlot | 1.6 | Tiny, built for live time series. |
 | Database | SQLite via `rusqlite` features `bundled`, `fts5` | 0.4x | One file, full-text search. |
 | File watching | `notify` | 7 | 0 % CPU when nothing changes. |
@@ -2320,6 +2320,10 @@ One line per decision the plan did not make: date, step, decision, why.
   (`LAYOUT_WAIT_MS`). Before, the default layout's panes subscribed and drew for nothing,
   then gave way to the saved one (the owner, 2026-12-03). The wait is the app's
   (main.tsx sets `layoutWait`); a dev pane does not wait.
+- 2026-12-04 · 4 · Review DOC-12: `highlight.js` (section 4, code colours for commands
+  and file previews) was never added. Commands, outputs and previews are plain text, and
+  diff lines are coloured by kind (added, removed, context), not by syntax. A later step
+  may add it; until then nothing loads it.
 
 ## Appendix A — events
 
