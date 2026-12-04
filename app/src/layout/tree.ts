@@ -166,6 +166,11 @@ export const PRESETS: Record<string, LayoutNode> = {
   ]),
 };
 
+/** Whether `name` is a preset: one of its own keys, not "constructor" or "__proto__",
+ * which `in` also finds (review BRD-14: `#layout/constructor` broke the board). */
+export const isPreset = (name: string): boolean =>
+  Object.prototype.hasOwnProperty.call(PRESETS, name);
+
 export interface Rect {
   x: number;
   y: number;

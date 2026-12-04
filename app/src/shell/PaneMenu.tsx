@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   PRESETS,
   changeView,
+  isPreset,
   leaves,
   neighbour,
   splitLeaf,
@@ -254,7 +255,7 @@ export function PaneMenu() {
       // the server has it; the shell applies the frame when it arrives
       useUi.setState({ pendingLayout: name });
       api.send({ type: "layout_get", name });
-    } else if (name in PRESETS) {
+    } else if (isPreset(name)) {
       setLayout(PRESETS[name], name);
       notify(`layout: ${name}`);
     }
