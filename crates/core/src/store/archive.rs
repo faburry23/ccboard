@@ -523,7 +523,8 @@ pub fn archived(dir: &Path) -> Vec<Archived> {
 
 /// Remove archived sessions older than `days`, then the oldest until the archive is
 /// under `max_mb`: never one a recorder holds, never one updated in the last 24 hours,
-/// never its notes or bookmarks. Returns what was (or, on a dry run, would be) removed.
+/// never its notes or bookmarks (its board "seen" lists go). Returns what was (or, on a
+/// dry run, would be) removed.
 pub fn clean_archive(
     dir: &Path,
     conn: Option<&Connection>,
@@ -563,6 +564,8 @@ pub fn clean_archive(
         for a in &gone {
             if let Some(conn) = conn {
                 let _ = super::db::remove_session(conn, &a.session_id);
+                // the board's cleared entries of that session go with it (review BRD-21)
+                let _ = super::settings::drop_acks(conn, &a.session_id);
             }
             for ext in ["jsonl", "meta.json", "lock"] {
                 let _ = std::fs::remove_file(dir.join(format!("{}.{ext}", a.session_id)));
