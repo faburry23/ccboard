@@ -312,46 +312,66 @@ a browser download for saving).
 
 ```
 ccboard/
-  Cargo.toml                  Rust workspace
+  Cargo.toml  Cargo.lock      Rust workspace
+  rust-toolchain.toml         the Rust channel and components
+  deny.toml                   cargo deny: the core's network ban
   crates/
     core/                     ccboard-core (library). No network code.
       src/model.rs            events (Appendix A)
-      src/adapter/mod.rs      the Adapter trait and Skipped counters
-      src/adapter/claude/     the Claude Code adapter
+      src/adapter/            the Adapter trait and Skipped counters; claude/, the Claude Code adapter
       src/state/              derived state (one file per structure)
-      src/follow/             locator.rs, tailer.rs, status.rs, wake.rs, follower.rs
-      src/watch/              risk.rs, secrets.rs, claims.rs
-      src/store/              db.rs (schema), archive.rs, index.rs, search.rs, notes.rs, layouts.rs, settings.rs
-      src/export/             markdown.rs, html.rs, json.rs, review.rs, redact.rs
-      src/protocol/           frames.rs, hub.rs
+      src/follow/             locator.rs, tailer.rs, status.rs, wake.rs, watch.rs, follower.rs
+      src/watch/              risk.rs, secrets.rs, claims.rs, loops.rs, rules.rs (rules.toml), shell.rs
+      src/store/              db.rs (schema), archive.rs, index.rs, search.rs, notes.rs, layouts.rs,
+                              settings.rs, config.rs (the settings file), query.rs, change.rs
+      src/export/             markdown.rs, html.rs, json.rs, review.rs, redact.rs, transcript.rs
+      src/protocol/           frames.rs, hub.rs, requests.rs, notify.rs, system.rs
       src/shell.rs            the Shell trait
-      src/hook.rs             hook handler
-    serve/                    ccboard-serve (library): axum server, static board, token, Tailscale identity
-    cli/                      ccboard (binary): all commands, including `serve` and `hook`
+      src/hook_setup.rs       the hook's entry in Claude Code's settings.json (init, the app)
+      src/footprint.rs        the one table of what ccboard reads, writes and sends (section 11)
+      src/paths.rs, project.rs, panes.rs, taskout.rs
+                              folders and paths; the project's files; user panes; task output
+    serve/                    ccboard-serve (library): axum server, token, Tailscale identity,
+                              webhook; board/ is the placeholder page embedded without app/dist
+    cli/                      ccboard (binary): every command; hook.rs is the hook itself
   app/
-    src-tauri/                the Tauri app: starts the server, tray, window, notifications, Shell impl
+    src-tauri/                the Tauri app: starts the server, tray, menu bar, window,
+                              notifications, Shell impl
     src/                      the board (React)
       main.tsx, App.tsx
-      store/                  Zustand store, frame handling
-      transport/              WebSocket client with reconnect
-      layout/                 tree model, Split, Leaf, dividers, zoom
-      shell/                  Strip, PaneFrame, Settings, Sessions, Export, KeysEditor
-      panes/<name>/           manifest.ts, Tile.tsx, Full.tsx, <name>.test.tsx
-      lib/                    virtual list, keys, theme, formatting helpers
+      store/                  Zustand stores (board and ui), frame handling
+      transport/              WebSocket client with reconnect, history requests
+      layout/                 tree.ts (the model), Board.tsx (splits, leaves, dividers, zoom)
+      shell/                  Shell, Strip, PaneFrame, PaneMenu, Screens (settings with the keys
+                              editor, sessions, export), Search, Help, DayView, hash
+      panes/<name>/           index.tsx and <name>.test.tsx (commands: manifest.ts, Tile.tsx,
+                              Full.tsx); registry.ts, definePane.ts, types.ts
+      userPanes/              installed panes in their sandboxed iframes
+      lib/                    virtual list, keys, theme, find, fit, jump, follow, formatting
+      test/                   helpers the tests share
   sdk/pane-sdk/               @ccboard/pane-sdk: TypeScript types and helpers for user panes (phase 8)
   examples/panes/             example user panes, e.g. letter-count (phase 8)
   docs/
     SCHEMA.md                 the SQLite tables and columns, generated from the code (step 1.11)
     LOG_FORMAT.md             copied from ref:NOTES.md §1–10 and "Drift detection"; maintained here
     PANES.md                  how to write a pane (section 9 + an example)
+    USER_PANES.md             how to write and install your own pane (phase 8)
     PROTOCOL.md               Appendix B, kept current
     SECURITY.md               what is read, what is written, what listens, what never happens
+    EXPORT.md                 the export formats
     MEASURE.md                budgets and measured numbers (section 15)
+    PARITY.md                 the reference's panes and keys, and what is here
+    help/                     the help screen's pages (bundled into the board)
+    review/                   the trace review of 2026-12-02 and its fix plan
+  scripts/                    check-links.mjs (lint), tray-icons.py, tester/ (the tester kit)
   tests/fixtures/             copied from ref:tests/fixtures (scrubbed), new ones added here
-  .github/workflows/          ci.yml, release.yml
-  Makefile                    dev, test, lint, fmt, build, measure
+  .github/workflows/          ci.yml, bench.yml (pull requests to main), release.yml (tags)
+  Makefile                    dev, test, lint, fmt, build, measure, bench, examples, tester
   PLAN.md                     this file
+  additions.md                the owner's answers; binds like this file and wins
+  CLAUDE.md                   notes for Claude Code sessions here
   TODO.md                     open work, short
+  review.md, issues.md        the lead's review; problems seen in use, until confirmed gone
   CHANGELOG.md  LICENSE  README.md
 ```
 
