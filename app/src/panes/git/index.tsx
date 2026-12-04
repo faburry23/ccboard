@@ -1,7 +1,7 @@
 // Git (Appendix D; the reference's git pane). Tile: the branch, how many files are
 // uncommitted (how many of them Claude changed), the commits made this session. Full:
 // the branch with ahead/behind, the uncommitted files with "✎ claude", and the commits.
-import { fit, ShowsMore } from "../../lib/fit";
+import { fitHeights, ShowsMore } from "../../lib/fit";
 import { parseTs } from "../../lib/format";
 import { useWhole } from "../../lib/slice";
 import { useBoard } from "../../store/store";
@@ -136,15 +136,26 @@ function Full(props: PaneProps) {
   // 9.8c: by priority, as many as fit: branch and counts; uncommitted; commits
   const dirty = Math.min(g.dirty.length, DIRTY_SHOWN);
   const more = dirtyCount(g) - dirty;
+  // the two lists show 3 rows at least and scroll in what they get (review PAN-11)
   const blocks = [
     { key: "branch", h: ROW },
     {
       key: "dirty",
       h: SUB + ROW * Math.max(1, dirty) + (more > 0 ? ROW : 0),
+      min: SUB + ROW * 3,
     },
-    { key: "commits", h: SUB + ROW * Math.max(1, g.commits.length) },
+    {
+      key: "commits",
+      h: SUB + ROW * Math.max(1, g.commits.length),
+      min: SUB + ROW * 3,
+    },
   ];
-  const shown = new Set(fit(props.size, blocks));
+  const heights = fitHeights(props.size, blocks);
+  const shown = new Set(heights.keys());
+  const scrolls = (key: string) => ({
+    maxHeight: heights.get(key),
+    overflowY: "auto" as const,
+  });
   return (
     <div className="git-full">
       <ShowsMore when={shown.size < blocks.length} />
@@ -152,7 +163,7 @@ function Full(props: PaneProps) {
         <Branch g={g} />
       </div>
       {shown.has("dirty") ? (
-        <div data-block="dirty">
+        <div data-block="dirty" style={scrolls("dirty")}>
           <div className="git-sub">
             <strong>uncommitted ({dirtyCount(g)})</strong>
           </div>
@@ -172,7 +183,7 @@ function Full(props: PaneProps) {
         </div>
       ) : null}
       {shown.has("commits") ? (
-        <div data-block="commits">
+        <div data-block="commits" style={scrolls("commits")}>
           <div className="git-sub">
             <strong>commits this session ({g.commits.length})</strong>
           </div>

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { TITLE_ROW, fit, type Block } from "./fit";
+import { TITLE_ROW, fit, fitHeights, type Block } from "./fit";
 
 const blocks: Block[] = [
   { key: "total", h: 40 },
@@ -32,6 +32,18 @@ test("fit: nothing after the first block that does not fit; a min lets a list in
     { key: "list", h: 500, min: 40 },
     { key: "after", h: 10 },
   ];
-  // the list takes what is left; nothing remains for the block after it
-  expect(fit({ w: 300, h: 100 + TITLE_ROW }, scrolls)).toEqual(["a", "list"]);
+  // the list takes its few rows first, so the block after it fits (PAN-11); what is left
+  // goes to the list, up to its height
+  expect(fit({ w: 300, h: 100 + TITLE_ROW }, scrolls)).toEqual([
+    "a",
+    "list",
+    "after",
+  ]);
+  expect(fitHeights({ w: 300, h: 200 + TITLE_ROW }, scrolls)).toEqual(
+    new Map([
+      ["a", 50],
+      ["list", 140],
+      ["after", 10],
+    ]),
+  );
 });

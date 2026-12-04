@@ -1,7 +1,7 @@
 // Questions (Appendix D): what Claude is waiting on you for. Tile: the first open
 // question and its option count, or "Nothing waiting". Full: every open question with
 // its options, the permission prompt and its detail, the last answers.
-import { fit, present, ShowsMore } from "../../lib/fit";
+import { fitHeights, present, ShowsMore } from "../../lib/fit";
 import { useWhole } from "../../lib/slice";
 import { useBoard, type BoardState } from "../../store/store";
 import { definePane } from "../definePane";
@@ -99,9 +99,15 @@ function Full(props: PaneProps) {
         key: "detail",
         h: (doing ? ROW * 2 : 0) + ROW * risks.length,
       },
-    answered.length > 0 && { key: "answers", h: ROW * (answered.length + 1) },
+    // the past answers show 3 at least and scroll in what they get (review PAN-11)
+    answered.length > 0 && {
+      key: "answers",
+      h: ROW * (answered.length + 1),
+      min: ROW * (Math.min(answered.length, 3) + 1),
+    },
   ]);
-  const shown = new Set(fit(props.size, blocks));
+  const heights = fitHeights(props.size, blocks);
+  const shown = new Set(heights.keys());
   return (
     <div className="questions-full" data-block="waiting">
       <ShowsMore when={shown.size < blocks.length} />
@@ -151,7 +157,11 @@ function Full(props: PaneProps) {
         <div className="dim">Nothing waiting</div>
       ) : null}
       {answered.length && shown.has("answers") ? (
-        <div className="answered dim" data-block="answers">
+        <div
+          className="answered dim"
+          data-block="answers"
+          style={{ maxHeight: heights.get("answers"), overflowY: "auto" }}
+        >
           <div>Last answers</div>
           {answered.map(([question, answer]) => (
             <div key={question}>
