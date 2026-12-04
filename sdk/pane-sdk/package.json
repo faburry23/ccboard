@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "@types/node": "^22",
-    "jsdom": "^25",
+    "jsdom": "^31",
     "typescript": "~5.9",
     "vitest": "^4"
   }
