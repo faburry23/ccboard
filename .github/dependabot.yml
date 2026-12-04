@@ -1,0 +1,43 @@
+# Version updates (security updates are on in the repository settings and need no file).
+# Monthly; minor and patch updates come as one PR per ecosystem and folder, majors one each.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: Deps
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: Deps
+    groups:
+      cargo-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /app
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: Deps
+    groups:
+      app-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /sdk/pane-sdk
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: Deps
+    groups:
+      sdk-minor-patch:
+        update-types: [minor, patch]
