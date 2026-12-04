@@ -2348,6 +2348,11 @@ One line per decision the plan did not make: date, step, decision, why.
   line as `line` (`[{turn, line, label}]`, `MarkWire` in frames.rs, PROTOCOL.md), not
   `seq` as additions.md 5 writes it: the same number (Appendix A's `seq` is the log line),
   named as the store keeps it. Plain turn numbers are still accepted.
+- 2026-12-04 · 9.2b · Review DOC-17: 9.2b's test runs `mixed.jsonl` (two tasks that
+  completed) and `web.jsonl` (one that failed) through the notifier
+  (`a_background_task_that_ends_notifies_once`), not `tasks.jsonl` as the step says: those
+  two hold a finished and a failed task. The step's text is left as written, this line
+  says what the test uses.
 
 ## Appendix A — events
 

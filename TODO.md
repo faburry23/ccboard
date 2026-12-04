@@ -64,6 +64,9 @@
   there while zoomed; type a new address.
 - [ ] B.15c: start the app with `CCBOARD_DEBUG=1`, play a video in the page pane, zoom in and
   out three times and drag a divider. Nothing should freeze for more than a frame or two.
+- [ ] B.17: with Claude Code in auto mode, have it run `rm -rf ~/ccboard-check-does-not-exist`
+  (no prompt): the app shows the "ccboard found something" notification, not only the
+  errors pane's ☠ (review.md B.17's done-when; ticked there, never asked here).
   If something still does: `debug.log` has a "page op asked" / "page op done" line per op
   with `waited_ms` and `took_ms`; send the lines around the freeze, and note Activity
   Monitor's Memory Pressure graph and the page process's memory at that moment.
@@ -318,7 +321,8 @@ Decided where the plan did not say (each has its Decisions-log line in PLAN 18 u
 - [ ] 4.3 Web panes (M; spike first, 2 hours: can a child webview be placed over a leaf and
   follow resizes on macOS with Tauri 2's `unstable` feature?). Do: on yes, a child webview
   shown and hidden with its leaf; on no, an always-on-top window and a Decisions-log line. URL
-  field, back, reload, open in system browser. Done when: a YouTube embed URL plays; hiding the
+  field, back, reload, open in system browser. Done when: a YouTube page plays (an embed
+  address opens as its watch page, B.15d); hiding the
   pane frees its memory (Activity Monitor numbers noted; owner).
 - [ ] 4.4 Release build and updater (M). Do: release.yml builds the .dmg on a tag; unsigned until
   the owner provides secrets, README says how to open it the first time; updater against
