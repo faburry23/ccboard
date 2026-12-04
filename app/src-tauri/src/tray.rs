@@ -227,7 +227,6 @@ pub fn create(app: &AppHandle, hub: Arc<Hub>) -> tauri::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ccboard_core::paths::Dirs;
 
     #[cfg(unix)]
     #[test]
@@ -235,6 +234,7 @@ mod tests {
         // review SYS-5: the handler took the hub's lock on the app's main thread. Here the
         // hub is held by a project listing whose `git` hangs until the gate opens.
         use ccboard_core::follow::locator::encode_project;
+        use ccboard_core::paths::Dirs;
         use ccboard_core::protocol::hub::HubConfig;
         use ccboard_core::shell::NoopShell;
         use std::os::unix::fs::PermissionsExt;
