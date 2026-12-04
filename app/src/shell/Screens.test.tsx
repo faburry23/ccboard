@@ -8,6 +8,7 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import frames from "../../../tests/fixtures/frames/mixed.json";
+import { localTime } from "../lib/format";
 import { useBoard } from "../store/store";
 import type { ClientFrame, ServerFrame } from "../store/types";
 import { useUi } from "../store/ui";
@@ -132,7 +133,8 @@ test("sessions: the table filters through the server; a row opens a replay", () 
   );
   const row = document.querySelector('[data-session="abc123456"]')!;
   expect(row.textContent).toBe(
-    "2026-11-24 10:00demoFix the greeting3$0.5020.0KB",
+    // the local day and time (review BRD-8), whatever zone the test runs in
+    `${localTime(Date.parse("2026-11-24T10:00:01Z"))}demoFix the greeting3$0.5020.0KB`,
   );
   fireEvent.click(row);
   expect(sent.filter((f) => f.type === "replay").pop()).toEqual({

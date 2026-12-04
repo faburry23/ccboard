@@ -4,6 +4,7 @@
 // kind it lists the newest entries of that kind: "prompts" is the prompt library.
 import { useEffect, useMemo, useState } from "react";
 
+import { localDay, parseTs } from "../lib/format";
 import { notify } from "../lib/notice";
 import { useBoard } from "../store/store";
 import type { ClientFrame } from "../store/types";
@@ -40,6 +41,13 @@ function marked(line: string, query: string) {
   const parts = line.split(new RegExp(`(${words.join("|")})`, "gi"));
   return parts.map((p, i) => (i % 2 ? <mark key={i}>{p}</mark> : p));
 }
+
+/** The local day a session started (review BRD-8: the UTC day is off by one in the
+ * evening). */
+const dayOf = (started: string | null): string => {
+  const t = parseTs(started);
+  return t == null ? "" : localDay(t);
+};
 
 const folder = (p: string | null) =>
   (p ?? "").split(/[\\/]/).filter(Boolean).pop() ?? "";
@@ -148,7 +156,7 @@ export function Search() {
                 onFocus={() => setAt(i)}
                 onClick={() => openHit(h, api.send)}
               >
-                <td>{(h.started ?? "").slice(0, 10)}</td>
+                <td>{dayOf(h.started)}</td>
                 <td>{folder(h.project)}</td>
                 <td>
                   <code>{h.session_id.slice(0, 8)}</code>

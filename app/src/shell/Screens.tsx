@@ -12,7 +12,7 @@ import {
   keyName,
   shown,
 } from "../lib/keys";
-import { money, parseTs, size } from "../lib/format";
+import { localTime, money, parseTs, size } from "../lib/format";
 import { notify } from "../lib/notice";
 import type { ThemeChoice } from "../lib/theme";
 import { useBoard } from "../store/store";
@@ -668,14 +668,7 @@ function Sessions() {
         <tbody>
           {rows.map((r) => (
             <tr key={r.id} data-session={r.id} onClick={() => open(r.id)}>
-              <td>
-                {r.started
-                  ? new Date(parseTs(r.started) ?? 0)
-                      .toISOString()
-                      .slice(0, 16)
-                      .replace("T", " ")
-                  : ""}
-              </td>
+              <td>{r.started ? localTime(parseTs(r.started) ?? 0) : ""}</td>
               <td>{(r.project ?? "").split("/").filter(Boolean).pop()}</td>
               <td>{r.title ?? ""}</td>
               <td>{r.turns}</td>
