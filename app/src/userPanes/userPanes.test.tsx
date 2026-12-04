@@ -310,3 +310,15 @@ test("a failed pane that answers again is not failed (PAN-4)", () => {
     vi.useRealTimers();
   }
 });
+
+test("a user pane's found message is the filter box's count (PAN-25)", () => {
+  const { say } = board(info());
+  say({ type: "hello" });
+  act(() => useUi.setState({ filters: { "": "x" }, filterOpen: "" }));
+  say({ type: "found", found: { index: -1, total: 3 } });
+  expect(document.querySelector('[aria-label="matches"]')?.textContent).toBe(
+    "3 matches",
+  );
+  say({ type: "found", found: null }); // no count
+  expect(document.querySelector('[aria-label="matches"]')).toBeNull();
+});

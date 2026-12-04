@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { EVENTS_MAX, connect, render } from "../src/index";
+import { EVENTS_MAX, connect, render, windowChannel } from "../src/index";
 import { fakeBoard, tick } from "./fake";
 
 test("connect says hello, resolves on init, answers pings", async () => {
@@ -118,4 +118,20 @@ test("a pane keeps the newest EVENTS_MAX events, as the board does (PAN-16)", as
   expect(pane.events.length).toBe(EVENTS_MAX);
   expect(pane.events[0].seq).toBe(2000);
   expect(pane.events.at(-1)?.seq).toBe(6999);
+});
+
+test("the page's channel hears the board only, not another frame or window (PAN-25)", () => {
+  const parent = {} as Window;
+  const page = new EventTarget() as EventTarget & { parent: Window };
+  page.parent = parent;
+  const heard: unknown[] = [];
+  const off = windowChannel(page as unknown as Window).listen((m) => heard.push(m));
+  const from = (source: unknown, data: unknown) =>
+    page.dispatchEvent(new MessageEvent("message", { data, source: source as Window }));
+  from({} as Window, { ccboard: 1, type: "ping" }); // another frame
+  from(null, { ccboard: 1, type: "ping" }); // the page itself
+  from(parent, { ccboard: 1, type: "ping" }); // the board
+  off();
+  from(parent, { ccboard: 1, type: "ping" }); // after off: nothing
+  expect(heard).toEqual([{ ccboard: 1, type: "ping" }]);
 });

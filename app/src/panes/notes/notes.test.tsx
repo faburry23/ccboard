@@ -125,3 +125,32 @@ test("a switch inside the save window writes nothing to the new session (review 
   expect(area().value).toBe("other's notes");
   expect(document.querySelector(".notes-head")?.textContent).toContain("saved");
 });
+
+test("a session switch during the autosave saves the text to neither session (PAN-25)", () => {
+  vi.useFakeTimers();
+  try {
+    const { sent, t } = editor();
+    const area = document.querySelector<HTMLTextAreaElement>(".notes-editor")!;
+    fireEvent.change(area, { target: { value: "typed for mixed" } });
+    // the board moves to another session before the save
+    act(() =>
+      t.push({
+        type: "session",
+        sub: "main",
+        switched: true,
+        session: { id: "other", path: "other.jsonl", cwd: "/Users/dev/api" },
+        meta: {},
+      } as unknown as ServerFrame),
+    );
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(
+      sent.filter(
+        (f) =>
+          f.type === "notes_set" &&
+          (f as { text?: string }).text === "typed for mixed",
+      ),
+    ).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
