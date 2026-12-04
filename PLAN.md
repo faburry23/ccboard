@@ -2158,8 +2158,9 @@ One line per decision the plan did not make: date, step, decision, why.
 - 2026-12-01 · owner · List panes: the turn rule is no longer `position: sticky` inside a
   virtual row (it held for one row and the output ran over it); instead the pane shows a
   turn head above the list for the first row on screen when that row is not the first of its
-  turn (commands, diffs, messages). `j` / `k` (`next_entry`, `prev_entry`, entries scope)
-  select the next or previous entry in the focused pane like a click. A selection of a turn
+  turn (commands, diffs, messages). ↑ / ↓ (`next_entry`, `prev_entry`, entries scope; the
+  line above: `j` / `k` lasted a day) select the next or previous entry in the focused
+  pane like a click. A selection of a turn
   the pane has nothing of lands on the last entry before it; the diffs notice stays. `f` and
   `End` scroll every list to the newest even when the pane already followed. The errors pane
   drops its turn bars: each line says its turn, in log order (sorted by `seq`).
