@@ -10,7 +10,13 @@ import { afterEach, expect, test, vi } from "vitest";
 import App from "./App";
 import { useNotice } from "./lib/notice";
 import frames from "../../tests/fixtures/frames/mixed.json";
-import { PRESETS, leaves, readingOrder, type SplitNode } from "./layout/tree";
+import {
+  PRESETS,
+  changeView,
+  leaves,
+  readingOrder,
+  type SplitNode,
+} from "./layout/tree";
 import { register } from "./panes/registry";
 import { PANES } from "./panes/registry";
 import { BoardContext } from "./shell/context";
@@ -19,7 +25,7 @@ import { modeFor } from "./shell/PaneFrame";
 import { applyFrame } from "./store/apply";
 import { resetBoard, useBoard, type BoardState } from "./store/store";
 import type { ClientFrame, ServerFrame } from "./store/types";
-import { resetUi, useUi } from "./store/ui";
+import { resetUi, setLayout, useUi } from "./store/ui";
 import { attach } from "./transport/connect";
 import { FakeTransport } from "./transport/fake";
 import type { PaneProps } from "./panes/types";
@@ -289,6 +295,41 @@ test("a pane that throws is isolated", () => {
     document.querySelector('[data-view="commands"] .pane-failed')?.textContent,
   ).toContain("failed");
   expect(screen.getByTestId("diffs-full")).toBeTruthy();
+});
+
+test("a failed pane recovers when its view changes; a counter that throws is isolated (BRD-17)", () => {
+  const spy = console.error;
+  console.error = () => {};
+  try {
+    register({
+      ...quiet("commands", { w: 0, h: 0 }),
+      Full: () => {
+        throw new Error("boom");
+      },
+    });
+    register({
+      ...quiet("diffs", { w: 0, h: 0 }),
+      Counters: () => {
+        throw new Error("counter boom");
+      },
+    });
+    register(quiet("turns", { w: 0, h: 0 }));
+    render(<Shell />);
+    // the board stands: diffs' body draws though its counter threw
+    expect(screen.getByTestId("diffs-full")).toBeTruthy();
+    expect(
+      document.querySelector('[data-view="commands"] .pane-failed'),
+    ).not.toBeNull();
+    // Change pane to… on the failed one: the new view draws, not "failed"
+    const at = leaves(useUi.getState().tree).find(
+      (l) => l.leaf.view === "commands",
+    )!.path;
+    act(() => setLayout(changeView(useUi.getState().tree, at, "turns")));
+    expect(screen.getByTestId("turns-full")).toBeTruthy();
+    expect(document.querySelector(".pane-failed")).toBeNull();
+  } finally {
+    console.error = spy;
+  }
 });
 
 test("the saved layout is loaded and changes are saved as last", async () => {
