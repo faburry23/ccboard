@@ -14,7 +14,8 @@
       "Bash(rg:*)",
       "Bash(grep:*)",
       "Bash(find:*)",
-      "Bash(wc:*)"
+      "Bash(wc:*)",
+      "Bash(gh pr merge:*)"
     ],
     "ask": [
       "Bash(rm -rf:*)",
