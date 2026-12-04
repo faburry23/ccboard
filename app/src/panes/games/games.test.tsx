@@ -144,3 +144,29 @@ test("the tile: name, best, and an invitation while Claude works", () => {
     "Claude is working, play while you wait",
   );
 });
+
+test("snake mounted hidden takes the grid it has room for once shown (PAN-21)", () => {
+  // a hidden leaf measures 0 × 0; shown, the field is 400 × 300
+  let shown = false;
+  for (const k of ["clientWidth", "clientHeight"] as const)
+    Object.defineProperty(HTMLElement.prototype, k, {
+      configurable: true,
+      get: () => (shown ? (k === "clientWidth" ? 400 : 300) : 0),
+    });
+  try {
+    useUi.setState({ zoomed: "s" }); // the snake's leaf is zoomed away at mount
+    board("snake");
+    const width = () =>
+      parseFloat(
+        document.querySelector<HTMLCanvasElement>(".game-field canvas")!.style
+          .width,
+      );
+    const small = width();
+    shown = true;
+    act(() => toggleZoom("s")); // back: every pane, the snake's too
+    expect(width()).toBeGreaterThan(small);
+  } finally {
+    for (const k of ["clientWidth", "clientHeight"] as const)
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>)[k];
+  }
+});

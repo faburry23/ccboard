@@ -70,11 +70,16 @@ function Full(props: PaneProps) {
     const { w, h } = grid();
     return newSnake(w, h);
   };
+  // the grid the pane has room for, measured again until the game has started: a pane
+  // mounted hidden (zoomed away) measures 0 and got the smallest grid (review PAN-21)
+  const started = useRef(false);
   useEffect(() => {
-    setGame(fresh()); // the grid the pane has room for
+    if (!props.visible || started.current) return;
+    setGame(fresh());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [props.visible, props.size.w, props.size.h]);
   const tick = useCallback(() => {
+    started.current = true;
     setGame((g) => {
       const next = step(g);
       if (next.dead && !g.dead) record(next.score);
@@ -89,7 +94,10 @@ function Full(props: PaneProps) {
   const onKey = (key: string) => {
     if (game.paused) return setGame((g) => ({ ...g, paused: false }));
     if (game.dead) {
-      if (key === " " || key === "Enter") setGame(fresh());
+      if (key === " " || key === "Enter") {
+        started.current = false;
+        setGame(fresh());
+      }
       return;
     }
     const dir = KEYS[key] ?? KEYS[key.toLowerCase()];
