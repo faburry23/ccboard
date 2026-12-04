@@ -10,6 +10,12 @@ export function openUrl(api: BoardApi, url: string): void {
   api.send({ type: "shell", action: "open_url", args: { url } });
 }
 
+/** Whether `url` is an http or https address, the only ones drawn as links: one taken
+ * from the log (a fetched page, a search result) may be `javascript:` or anything else,
+ * which a browser board would follow (review PAN-12; the app opens http(s) only). */
+export const webLink = (url: string): boolean =>
+  /^https?:\/\//i.test(url.trim());
+
 /** The props of an `<a>` to `url`. */
 export function linkProps(api: BoardApi, url: string) {
   return {
