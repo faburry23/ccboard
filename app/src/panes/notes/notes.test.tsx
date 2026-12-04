@@ -80,8 +80,9 @@ test("full: the saved notes, autosave a second after typing, the notes are asked
 });
 
 test("full: Ctrl+n adds a timestamped entry; bookmarks are listed and select", () => {
+  const at = new Date(2026, 10, 28, 14, 5); // the time the entry is stamped with
   vi.useFakeTimers();
-  vi.setSystemTime(new Date(2026, 10, 28, 14, 5));
+  vi.setSystemTime(at);
   editor();
   act(() =>
     useBoard.setState({
@@ -91,8 +92,8 @@ test("full: Ctrl+n adds a timestamped entry; bookmarks are listed and select", (
   );
   act(() => paneAction("new_entry", ""));
   const area = document.querySelector<HTMLTextAreaElement>(".notes-editor")!;
-  expect(area.value.endsWith(`\n\n${stamp(new Date(), 3)}\n\n`)).toBe(true);
-  expect(stamp(new Date(), 3)).toBe("## 14:05 · turn 3");
+  expect(area.value.endsWith(`\n\n${stamp(at, 3)}\n\n`)).toBe(true);
+  expect(stamp(at, 3)).toBe("## 14:05 · turn 3");
   expect(document.querySelector(".notes-mark")?.textContent).toBe(
     "★ turn 2 Login expired",
   );

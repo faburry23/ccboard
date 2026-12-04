@@ -38,8 +38,10 @@ afterEach(() => {
   for (const k of Object.keys(PANES)) delete PANES[k];
 });
 
-const applyFrameTo = (s: BoardState, f: ServerFrame) =>
-  applyFrame(s, f, Date.now());
+/** A fixed "now": a test never reads the clock (CLAUDE.md; review BRD-23). */
+const NOW = 1_800_000_000_000;
+
+const applyFrameTo = (s: BoardState, f: ServerFrame) => applyFrame(s, f, NOW);
 
 function frameViews(): string[] {
   return Array.from(document.querySelectorAll("[data-view]")).map(
@@ -415,16 +417,27 @@ test("the edge: accent for 5 s after live data, red on alert, unread dot", () =>
 });
 
 test("disconnected: the strip says so with the last update", () => {
-  render(<Shell />);
-  act(() =>
-    useBoard.setState({ connection: "open", lastUpdate: Date.now() - 12_000 }),
-  );
-  act(() => useBoard.setState({ connection: "closed" }));
-  expect(screen.getByTestId("strip").textContent).toContain(
-    "disconnected · last update 12s ago",
-  );
-  act(() => useBoard.setState({ connection: "open" }));
-  expect(screen.getByTestId("strip").textContent).not.toContain("disconnected");
+  // the strip reads Date.now(): a fixed one, or a slow run says "13s" (review BRD-23)
+  vi.useFakeTimers({
+    now: NOW,
+    toFake: ["Date", "setInterval", "clearInterval"],
+  });
+  try {
+    render(<Shell />);
+    act(() =>
+      useBoard.setState({ connection: "open", lastUpdate: NOW - 12_000 }),
+    );
+    act(() => useBoard.setState({ connection: "closed" }));
+    expect(screen.getByTestId("strip").textContent).toContain(
+      "disconnected · last update 12s ago",
+    );
+    act(() => useBoard.setState({ connection: "open" }));
+    expect(screen.getByTestId("strip").textContent).not.toContain(
+      "disconnected",
+    );
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("[ and ] move the selection and tell the server", () => {
