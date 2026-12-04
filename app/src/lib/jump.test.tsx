@@ -76,3 +76,19 @@ test("useJump: a later selection from elsewhere with the same content lands (BRD
   rerender({ s: sel({ turn: 3, origin: "leaf:y" }) });
   expect(result.current.reveal).toBe(5);
 });
+
+test("a list not in log order (errors, grouped by kind) lands by seq, not by place (PAN-23)", () => {
+  // turn 5: a danger at seq 20 listed first, a failure at seq 10 after it
+  const grouped = [
+    { turn: 5, seq: 20, kind: "danger" },
+    { turn: 5, seq: 10, kind: "failed" },
+    { turn: 3, seq: 4, kind: "danger" },
+    { turn: 3, seq: 2, kind: "failed" },
+  ];
+  // a line after both: the newest of them, the danger
+  expect(landing(grouped, sel({ turn: 5, seq: 25, src: "commands" }))).toBe(0);
+  // the start of the turn: its first by seq
+  expect(landing(grouped, sel({ turn: 5 }))).toBe(1);
+  // nothing of turn 6: the newest entry before it, by turn then seq
+  expect(landingNear(grouped, sel({ turn: 6 }))).toBe(0);
+});
