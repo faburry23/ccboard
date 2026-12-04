@@ -201,7 +201,9 @@ export interface FindOptions<T> {
   /** The entries the pane shows, filtered, in order. */
   shown: T[];
   keyOf(item: T): string;
-  /** The text the filter tested (the same, so the counter agrees with what is shown). */
+  /** The text the entry draws with `<Marked>` once open, all of it and nothing else, so
+   * the counter agrees with the marks (review PAN-5, PAN-6). Kept stable (a module
+   * function or a `useCallback`): the counts are taken again when it changes. */
   textOf(item: T): string;
   /** A CSS selector for an entry's element inside the pane ('[data-call="…"]'). */
   rowOf(key: string): string;
@@ -229,14 +231,11 @@ export function useFind<T>(o: FindOptions<T>): FindState<T> {
   const needle = o.props.filter;
   const fns = useRef(o);
   fns.current = o;
+  const { shown, textOf } = o;
   const counts = useMemo(
     () =>
-      needle
-        ? o.shown.map(
-            (it) => occurrences(fns.current.textOf(it), needle).length,
-          )
-        : [],
-    [o.shown, needle],
+      needle ? shown.map((it) => occurrences(textOf(it), needle).length) : [],
+    [shown, needle, textOf],
   );
   const starts = useMemo(() => {
     const out: number[] = [];

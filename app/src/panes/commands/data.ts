@@ -69,7 +69,22 @@ export const wholeOutput = (c: Call): boolean => everyLine(c) && !c.output_cut;
 export const foldedOutput = (c: Call): string[] =>
   everyLine(c) ? [...c.output_head, ...c.output_tail] : c.output_tail;
 
+/** What the filter tests: every text the call has, its hidden output lines too, so an
+ * entry whose match is out of sight still passes. The counter counts `drawnText`. */
 export const searchText = (c: Call): string =>
   [c.summary, c.command ?? "", ...c.output_head, ...c.output_tail]
     .join("\n")
     .toLowerCase();
+
+/** What an entry draws once open, which the find counter counts (9.9b; review PAN-5): a
+ * Bash call's command and its output (the whole output when the board has it, as the
+ * open entry shows it), any other call's summary. A step to a match beyond a collapsed
+ * entry's preview opens it. */
+export function drawnText(c: Call, fetched?: string): string {
+  if (c.name !== "Bash") return c.summary;
+  const output =
+    fullOutput(c.id) ??
+    fetched ??
+    [...c.output_head, ...c.output_tail].join("\n");
+  return `${c.command ?? c.summary}\n${output}`;
+}

@@ -30,6 +30,7 @@ import type { PaneProps } from "../types";
 import {
   FAILED,
   GLYPH,
+  drawnText,
   foldedOutput,
   fullOutput,
   searchText,
@@ -83,7 +84,7 @@ function Entry({
     if (!shown.some((l) => holds(l, needle))) {
       if (inCommand.swapped) command = inCommand.lines;
       else if (inOutput.swapped) output = inOutput.lines;
-      count = occurrences(searchText(c), needle).length;
+      count = occurrences(drawnText(c, fetched), needle).length;
     }
   }
   return (
@@ -165,11 +166,19 @@ export function Full(props: PaneProps) {
     undefined,
     (c, sel) => !!sel.call && c.id === sel.call,
   );
-  // 9.9b: Enter / Shift+Enter in the filter box, Ctrl+g / Ctrl+Shift+g: the matches in turn
+  // the full output of a call whose result is older than the board's events (the first
+  // page is the newest 2,000, 9.7b): read from the log through history, once per call
+  const [fetched, setFetched] = useState<Map<string, string>>(new Map());
+  // 9.9b: Enter / Shift+Enter in the filter box, Ctrl+g / Ctrl+Shift+g: the matches in
+  // turn, counted over what the entries draw (review PAN-5)
+  const textOf = useCallback(
+    (c: Call) => drawnText(c, fetched.get(c.id)),
+    [fetched],
+  );
   const find = useFind({
     shown,
     keyOf: (c) => c.id,
-    textOf: searchText,
+    textOf,
     rowOf: (id) => `[data-call=${JSON.stringify(id)}]`,
     expand: (c) => setOpen((m) => new Map(m).set(c.seq, true)),
     props,
@@ -202,9 +211,6 @@ export function Full(props: PaneProps) {
   };
   usePaneKey("next_entry", () => stepEntry(1));
   usePaneKey("prev_entry", () => stepEntry(-1));
-  // the full output of a call whose result is older than the board's events (the first
-  // page is the newest 2,000, 9.7b): read from the log through history, once per call
-  const [fetched, setFetched] = useState<Map<string, string>>(new Map());
   const fetchOutput = useCallback(
     (c: Call) => {
       if (fullOutput(c.id) != null || wholeOutput(c) || fetched.has(c.id))
