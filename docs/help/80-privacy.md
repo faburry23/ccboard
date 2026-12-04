@@ -12,6 +12,8 @@
 - **It listens** on `127.0.0.1` only, behind a random token, unless you add `--tailscale`.
 - **It sends** nothing, except the webhook you set, which carries the state and never the
   session's content.
-- **It never** sends input to Claude, runs `claude`, or reads your credentials.
+- **It never** sends input to Claude, runs `claude`, or reads your credentials. The one
+  exception is yours to turn on: the hook can carry the open to-dos of the previous
+  session into a new one ([the hook](10-start.md#the-hook-optional)).
 
 `ccboard audit` prints the same list with the real paths on your machine.
