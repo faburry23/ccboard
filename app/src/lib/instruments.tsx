@@ -1,9 +1,8 @@
 // Small instruments drawn on a canvas (PLAN 3.5: the cost pane's gauge and sparkline,
-// the tests and system panes). Passive: they draw when their values change, never on
-// a timer. Colours come from the theme's CSS custom properties.
-import { useEffect, useRef } from "react";
-
-import { useUi } from "../store/ui";
+// the tests and system panes). Passive: they draw when their values, their size or the
+// theme shown change, never on a timer. Colours come from the theme's CSS custom
+// properties.
+import { useEffect, useRef, useState } from "react";
 
 /** A theme colour by token name ("--accent"), resolved on the page. */
 function colour(el: Element, token: string): string {
@@ -20,7 +19,30 @@ function useCanvas(
   deps: unknown[],
 ) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const theme = useUi((s) => s.theme); // the colours change with it
+  // the theme shown, not the one chosen: under "system" the OS switches it (review
+  // BRD-18); `applyTheme` sets it on the page
+  const [theme, setTheme] = useState(
+    () => document.documentElement.dataset.theme ?? "",
+  );
+  useEffect(() => {
+    const root = document.documentElement;
+    const watch = new MutationObserver(() =>
+      setTheme(root.dataset.theme ?? ""),
+    );
+    watch.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => watch.disconnect();
+  }, []);
+  // a canvas drawn for one width is stretched at another (blurry): drawn again
+  const [size, setSize] = useState("");
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() =>
+      setSize(`${el.clientWidth}x${el.clientHeight}`),
+    );
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
   useEffect(() => {
     const el = ref.current;
     const ctx = el?.getContext?.("2d");
@@ -33,7 +55,7 @@ function useCanvas(
     ctx.clearRect(0, 0, w, h);
     draw(ctx, w, h, el);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, theme]);
+  }, [...deps, theme, size]);
   return ref;
 }
 
