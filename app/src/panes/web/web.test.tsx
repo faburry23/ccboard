@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "vitest";
 import web from "../../../../tests/fixtures/frames/web.json";
 import { useBoard } from "../../store/store";
 import type { ServerFrame } from "../../store/types";
-import { FULL, TILE, reset, showPane, texts } from "../../test/board";
+import { FULL, TILE, counted, reset, showPane, texts } from "../../test/board";
 
 afterEach(reset);
 
@@ -40,4 +40,43 @@ test("full: fetches with links, searches with results; click selects", () => {
     turn: 1,
     call: "toolu_search1",
   });
+});
+
+test("the counter counts the marks: the query and the results listed (PAN-6)", () => {
+  const hit = (i: number): [string, string] => [
+    i === 0 || i === 6 ? `zork result ${i}` : `result ${i}`,
+    `https://zork.example/${i}`,
+  ];
+  showPane("web", FULL, [
+    {
+      type: "state",
+      sub: "main",
+      slice: "web",
+      delta: {
+        op: "upsert",
+        key: "toolu_zork",
+        value: {
+          call_id: "toolu_zork",
+          tool: "WebSearch",
+          turn: 9,
+          seq: 900,
+          target: "zork query",
+          host: null,
+          status: "ok",
+          duration_ms: 10,
+          code: null,
+          bytes: null,
+          // seven results: five listed until the entry opens
+          hits: Array.from({ length: 7 }, (_, i) => hit(i)),
+        },
+      },
+    } as ServerFrame,
+  ]);
+  let c = counted("zork");
+  expect(c.box).toBe("2 matches");
+  expect(c.box).toBe(c.marks);
+  fireEvent.doubleClick(document.querySelector('[data-call="toolu_zork"]')!);
+  c = counted("zork");
+  expect(c.box).toBe("3 matches");
+  expect(c.box).toBe(c.marks);
 });

@@ -206,11 +206,19 @@ function Full(props: PaneProps) {
         : turns,
     [turns, filter],
   );
-  // 9.9b: the filter box counts the matches
+  // 9.9b: the filter box counts the matches in what each card shows: the preview and
+  // the files listed (review PAN-6)
   const findTexts = useMemo(
     () =>
-      shown.map((t) => `${t.prompt}\n${Object.keys(t.files ?? {}).join("\n")}`),
-    [shown],
+      shown.map((t) =>
+        [
+          t.preview,
+          ...Object.keys(t.files ?? {})
+            .slice(0, MAX_FILES)
+            .map((p) => rel(p, root)),
+        ].join("\n"),
+      ),
+    [shown, root],
   );
   useFindCount(findTexts, props);
   const divider = useNewDivider(shown.length, props.following);

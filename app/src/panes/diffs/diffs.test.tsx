@@ -1,9 +1,10 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 
+import { paneAction } from "../../shell/Shell";
 import { useBoard } from "../../store/store";
 import { afterEach, expect, test } from "vitest";
 
-import { FULL, TILE, reset, showPane, texts } from "../../test/board";
+import { FULL, TILE, counted, reset, showPane, texts } from "../../test/board";
 import type { ServerFrame } from "../../store/types";
 
 afterEach(reset);
@@ -125,4 +126,54 @@ test("v shows the changes side by side and back; the choice is kept with the lea
   expect(document.querySelector(".pane-counters")?.textContent).not.toContain(
     "side by side",
   );
+});
+
+test("the counter counts the marks: short path, lines without their sign, both sides (PAN-6)", () => {
+  showPane("diffs", FULL, [
+    {
+      type: "state",
+      sub: "main",
+      slice: "diffs",
+      delta: {
+        op: "upsert",
+        key: "toolu_dz",
+        value: {
+          call_id: "toolu_dz",
+          tool: "Edit",
+          turn: 9,
+          seq: 900,
+          running: false,
+          failed: false,
+          user_modified: false,
+          more_files: 0,
+          files: [
+            {
+              // drawn as "…/demo/src/app/zork.py": the first "zork" is cut off
+              path: "/Users/zork/demo/src/app/zork.py",
+              kind: "edit",
+              hunks: [
+                {
+                  old_start: 1,
+                  new_start: 1,
+                  lines: [" zork context", "-old zork", "+new zork"],
+                },
+              ],
+              content: null,
+              approximate: false,
+              added: 1,
+              removed: 1,
+            },
+          ],
+        },
+      },
+    } as ServerFrame,
+  ]);
+  let c = counted("zork");
+  expect(c.box).toBe("4 matches");
+  expect(c.box).toBe(c.marks);
+  // side by side, the context line is drawn on both sides
+  act(() => paneAction("diff_side", ""));
+  c = counted("zork");
+  expect(c.box).toBe("5 matches");
+  expect(c.box).toBe(c.marks);
 });

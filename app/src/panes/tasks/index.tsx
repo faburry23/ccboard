@@ -207,13 +207,23 @@ function Full(props: PaneProps) {
       }),
     [tasks, showFinished, showFailed, filter, exact, seen],
   );
-  // 9.9b: the filter box counts the matches (this pane does not step through them)
+  // 9.9b: the filter box counts the matches in what each entry shows (this pane does not
+  // step through them; review PAN-6): its name, its command's first line, its last event,
+  // its summary, and the output lines of the open one
   const findTexts = useMemo(
     () =>
-      shown.map(
-        (t) => `${t.label}\n${t.command}\n${t.summary}\n${t.last_event}`,
+      shown.map((t) =>
+        [
+          t.label || t.command.split("\n")[0],
+          t.command ? t.command.split("\n")[0].slice(0, 200) : "",
+          t.last_event,
+          t.summary,
+          open === t.task_id
+            ? (outputs[t.task_id]?.lines.join("\n") ?? "")
+            : "",
+        ].join("\n"),
       ),
-    [shown],
+    [shown, open, outputs],
   );
   useFindCount(findTexts, props);
   usePaneKey("ack", () =>

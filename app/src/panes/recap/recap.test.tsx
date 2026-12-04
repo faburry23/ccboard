@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "vitest";
 import risky from "../../../../tests/fixtures/frames/risky.json";
 import { useBoard } from "../../store/store";
 import type { ServerFrame } from "../../store/types";
-import { FULL, TILE, reset, showPane, texts } from "../../test/board";
+import { FULL, TILE, counted, reset, showPane, texts } from "../../test/board";
 
 afterEach(reset);
 
@@ -35,4 +35,40 @@ test("full: a card per turn with counts, files, tests and flags; click selects",
   );
   fireEvent.click(document.querySelector('.recap-card[data-turn="2"]')!);
   expect(useBoard.getState().selection?.turn).toBe(2);
+});
+
+test("the counter counts the marks: the preview and the files listed (PAN-6)", () => {
+  const files = Object.fromEntries(
+    Array.from({ length: 6 }, (_, i) => [
+      `/Users/dev/demo/zork${i}.py`,
+      [1, 0] as [number, number],
+    ]),
+  );
+  showPane("recap", FULL, [
+    {
+      type: "state",
+      sub: "main",
+      slice: "turns",
+      delta: {
+        op: "upsert",
+        key: "9",
+        value: {
+          turn: 9,
+          prompt: `zork first ${"y ".repeat(200)} zork last`,
+          preview: "zork first y y y…",
+          commands: 0,
+          failed: 0,
+          errors: 0,
+          running: 0,
+          files,
+          questions: 0,
+          output_tokens: 0,
+        },
+      },
+    } as ServerFrame,
+  ]);
+  const c = counted("zork");
+  // the preview once, four of the six files
+  expect(c.box).toBe("5 matches");
+  expect(c.box).toBe(c.marks);
 });

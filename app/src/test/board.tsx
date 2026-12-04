@@ -1,7 +1,8 @@
 // Shared by pane tests: the recorded frames in a fake transport, one pane on the board.
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 
 import frames from "../../../tests/fixtures/frames/mixed.json";
+import { foundText } from "../lib/find";
 import { useNotice } from "../lib/notice";
 import { Shell } from "../shell/Shell";
 import { resetBoard } from "../store/store";
@@ -40,3 +41,15 @@ export const texts = (selector: string): string[] =>
   Array.from(document.querySelectorAll(selector)).map(
     (e) => e.textContent ?? "",
   );
+
+/** With `needle` as the pane's filter: what the filter box counts, and the words it
+ * would say for the marks drawn (9.9b "the counter agrees with what is visible"). */
+export function counted(needle: string): { box: string; marks: string } {
+  act(() => useUi.setState({ filters: { "": needle }, filterOpen: "" }));
+  const marks = document.querySelectorAll(".pane mark.match").length;
+  return {
+    box:
+      document.querySelector('[aria-label="matches"]')?.textContent ?? "none",
+    marks: foundText({ index: -1, total: marks }),
+  };
+}

@@ -155,6 +155,15 @@ function Counters() {
   return n ? <span className="status-error">{n}</span> : null;
 }
 
+/** The title as an entry's header draws it: one line, 160 characters at most. */
+const titleOf = (e: ErrorEntry): string =>
+  e.title.split(/\s+/).join(" ").slice(0, 160);
+
+/** What an entry draws once open, which the find counter counts (9.9b; review PAN-6):
+ * its title and its detail. The kind is a label, never marked. */
+export const drawnText = (e: ErrorEntry): string =>
+  `${titleOf(e)}\n${e.detail.trim()}`;
+
 function Block({
   e,
   open,
@@ -173,11 +182,11 @@ function Block({
   let shown = open ? lines : lines.slice(0, DETAIL_LINES);
   // 9.9a: collapsed, with no match in what shows, the first matching line is shown
   let count = 0;
-  if (!open && needle && !holds(e.title, needle)) {
+  if (!open && needle && !holds(titleOf(e), needle)) {
     const p = previewWith(shown, lines.slice(DETAIL_LINES), needle);
     if (p.swapped) {
       shown = p.lines;
-      count = occurrences(`${e.title}\n${e.detail}`, needle).length;
+      count = occurrences(drawnText(e), needle).length;
     }
   }
   return (
@@ -194,7 +203,7 @@ function Block({
         </span>
         <span className="dim"> turn {e.turn} </span>
         <strong>
-          <Marked text={e.title.split(/\s+/).join(" ").slice(0, 160)} />
+          <Marked text={titleOf(e)} />
         </strong>
         <MatchCount n={count} />
       </div>
@@ -254,7 +263,7 @@ function Full(props: PaneProps) {
   const find = useFind({
     shown,
     keyOf: (x) => String(x.id),
-    textOf: (x) => `${x.kind}\n${x.title}\n${x.detail}`,
+    textOf: drawnText,
     rowOf: (id) => `[data-error="${id}"]`,
     expand: (x) => setOpen((m) => new Map(m).set(x.id, true)),
     props,

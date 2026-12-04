@@ -7,7 +7,7 @@ import { Shell, paneAction } from "../../shell/Shell";
 import { useBoard } from "../../store/store";
 import type { ClientFrame, ServerFrame } from "../../store/types";
 import { useUi } from "../../store/ui";
-import { FULL, TILE, reset, texts } from "../../test/board";
+import { FULL, TILE, counted, reset, texts } from "../../test/board";
 import { attach } from "../../transport/connect";
 import { FakeTransport } from "../../transport/fake";
 
@@ -141,4 +141,22 @@ test("a click shows the file's last change in the other panes; double-click copi
   );
   act(() => paneAction("copy", ""));
   expect(copied.pop()).toBe("@hello.py");
+});
+
+test("the counter counts the marks: the tree's names, not the folder above (PAN-6)", () => {
+  const { t } = board();
+  const R = "/Users/zork/demo";
+  act(() =>
+    t.push({
+      type: "project_files",
+      sub: "main",
+      root: R,
+      paths: [`${R}/zork/a.py`, `${R}/b.py`],
+      truncated: false,
+    } as ServerFrame),
+  );
+  const c = counted("zork");
+  // only the folder "zork/" is drawn with the word; the root holds it too, unseen
+  expect(c.box).toBe("1 match");
+  expect(c.box).toBe(c.marks);
 });
