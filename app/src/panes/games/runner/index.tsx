@@ -2,7 +2,7 @@
 // obstacle hit ends the run; space plays again. When Claude stops working the game
 // pauses once and says why in large type; any key resumes it. A tap jumps. The best
 // score is kept in the settings (`games.runner.best`).
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { definePane } from "../../definePane";
 import type { PaneManifest, PaneProps } from "../../types";
@@ -80,10 +80,13 @@ function Full(props: PaneProps) {
   const tick = useCallback(() => {
     setGame((g) => {
       const next = step(g, width());
-      if (next.dead && !g.dead) record(next.score);
       return next;
     });
-  }, [record]);
+  }, []);
+  // a game over records its score, once, outside the state updater (review PAN-22)
+  useEffect(() => {
+    if (game.dead) record(game.score);
+  }, [game.dead, game.score, record]);
   useFixedStep(props, TICK_MS, tick);
   const state = useClaudeStops(() =>
     setGame((g) => (g.dead ? g : { ...g, paused: true })),

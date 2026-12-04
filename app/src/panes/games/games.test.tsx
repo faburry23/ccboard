@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { BoardContext } from "../../shell/context";
@@ -169,4 +170,35 @@ test("snake mounted hidden takes the grid it has room for once shown (PAN-21)", 
     for (const k of ["clientWidth", "clientHeight"] as const)
       delete (HTMLElement.prototype as unknown as Record<string, unknown>)[k];
   }
+});
+
+test("a new best is sent once, even where updaters run twice (StrictMode; PAN-22)", () => {
+  const sent: ClientFrame[] = [];
+  useUi.setState({
+    tree: {
+      split: "right",
+      size: 0.5,
+      first: { view: "runner" },
+      second: { view: "cost" },
+    },
+    focused: "f",
+  });
+  render(
+    <StrictMode>
+      <BoardContext.Provider
+        value={{
+          send: (f) => void sent.push(f),
+          copy: () => {},
+          history: async () => [],
+        }}
+      >
+        <Shell sizes={{ f: FULL, s: FULL }} />
+      </BoardContext.Provider>
+    </StrictMode>,
+  );
+  play(4000);
+  expect(message()).toContain("crashed");
+  expect(sent.filter((f) => f.type === "settings_put")).toEqual([
+    { type: "settings_put", values: { "games.runner.best": score() } },
+  ]);
 });

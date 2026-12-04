@@ -51,14 +51,19 @@ export function useBest(key: string): [number, (score: number) => void] {
   const api = useBoardApi();
   const saved = useBoard((s) => Number(s.settings[key] ?? 0) || 0);
   const [best, setBest] = useState(saved);
-  useEffect(() => setBest((b) => Math.max(b, saved)), [saved]);
+  // the best so far beside the state, so `record` sends from outside an updater, which
+  // must stay pure (StrictMode runs updaters twice; review PAN-22)
+  const bestRef = useRef(saved);
+  useEffect(() => {
+    bestRef.current = Math.max(bestRef.current, saved);
+    setBest(bestRef.current);
+  }, [saved]);
   const record = useCallback(
     (score: number) => {
-      setBest((b) => {
-        if (score <= b) return b;
-        api.send({ type: "settings_put", values: { [key]: score } });
-        return score;
-      });
+      if (score <= bestRef.current) return;
+      bestRef.current = score;
+      setBest(score);
+      api.send({ type: "settings_put", values: { [key]: score } });
     },
     [api, key],
   );
