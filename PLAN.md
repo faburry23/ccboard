@@ -1495,8 +1495,9 @@ reads anything new (section 11 stays as it is, except where a step says so).
   Enter for the next, Shift+Enter for the previous). Nothing new is read or sent; this is
   the board only. Build it before 9.6.
   **9.9a The matches are marked.** `lib/find.ts`: `occurrences(text, needle): number[]`
-  (the start offsets of every match, case-insensitive, no regex: a lowercase `indexOf`
-  loop; an empty needle gives none) and a component `<Marked text needle current? />`
+  (the start offsets of the matches, each after the end of the one before, as the marks
+  are drawn, case-insensitive, no regex: a lowercase `indexOf` loop; an empty needle gives
+  none) and a component `<Marked text needle current? />`
   that renders the text with each match in `<mark className="match">` and the
   `current`-th one (0-based, optional) also with `className="match current"`. Every pane
   that filters today (commands, diffs, messages, errors, turns, tasks, todos, files,
@@ -1513,7 +1514,7 @@ reads anything new (section 11 stays as it is, except where a step says so).
   kept, `.match.current` an orange one with a 1 px outline, both readable in dark and
   light (the theme variables `--match`, `--match-current`; `lib/theme.ts` lists them
   with the others). **Test:** `find.test.ts` (`occurrences`: none for an empty needle,
-  overlapping text like "aaa" / "aa" gives offsets 0 and 1, case-insensitive);
+  "aaaa" / "aa" gives offsets 0 and 2, as many as the marks drawn, case-insensitive);
   `commands.test.tsx` (a filter marks the word in a command and in its output; a
   collapsed output whose preview has no match shows the matching line and "· N matches").
   **9.9b Next and previous.** The leaf's filter box (`layout/Board.tsx`) gains, to its
@@ -2290,6 +2291,9 @@ One line per decision the plan did not make: date, step, decision, why.
   `paths::canonical` is `canonicalize` without Windows' `\\?\`: the locator resolved the
   project to `\\?\C:\...`, which never matches the log folder Claude Code names from
   `C:\...` (the tests hid it by using `\\?\` folders too).
+- 2026-12-04 · 9.9a · Review BRD-5: `occurrences` no longer counts overlapping matches
+  ("aaaa" holds "aa" twice, not three times). The marks never overlapped, so the counter
+  said more than it showed and a step could land twice on the same mark.
 
 ## Appendix A — events
 

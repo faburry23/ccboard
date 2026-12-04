@@ -33,14 +33,16 @@ function lower(text: string): string {
   }).join("");
 }
 
-/** The start offsets of every match of `needle` in `text`, overlapping ones included;
- * none for an empty needle. */
+/** The start offsets of the matches of `needle` in `text`, each after the end of the one
+ * before (as `<Marked>` draws them, so a count is the number of marks: "aaaa" holds "aa"
+ * twice, review BRD-5); none for an empty needle. */
 export function occurrences(text: string, needle: string): number[] {
   if (!needle) return [];
   const hay = lower(text);
   const n = lower(needle);
   const out: number[] = [];
-  for (let i = hay.indexOf(n); i !== -1; i = hay.indexOf(n, i + 1)) out.push(i);
+  for (let i = hay.indexOf(n); i !== -1; i = hay.indexOf(n, i + n.length))
+    out.push(i);
   return out;
 }
 
@@ -53,8 +55,7 @@ export const holds = (text: string, needle: string): boolean =>
 export const MARK_CAP = 1000;
 
 /** `text` with every match in `<mark className="match">`, the `current`-th one (0-based)
- * also "current". The needle comes from the pane's filter unless given. A match that
- * starts inside the previous one is part of it. */
+ * also "current". The needle comes from the pane's filter unless given. */
 export function Marked({
   text,
   needle,

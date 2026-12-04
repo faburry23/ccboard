@@ -18,9 +18,11 @@ import { LeafContext, sendPaneKey } from "./paneKeys";
 
 afterEach(cleanup);
 
-test("occurrences: none for an empty needle, overlapping ones, any case", () => {
+test("occurrences: none for an empty needle, one after another, any case", () => {
   expect(occurrences("anything", "")).toEqual([]);
-  expect(occurrences("aaa", "aa")).toEqual([0, 1]);
+  // as many as the marks drawn: a match starts after the previous one ends (BRD-5)
+  expect(occurrences("aaa", "aa")).toEqual([0]);
+  expect(occurrences("aaaa", "aa")).toEqual([0, 2]);
   expect(occurrences("Make check; MAKE all", "make")).toEqual([0, 12]);
   expect(occurrences("no hit here", "zz")).toEqual([]);
   // a character that grows when lowercased keeps the offsets of the original text
@@ -39,14 +41,16 @@ test("Marked: each match in a mark, the current one too, the rest as it was", ()
   ]);
 });
 
-test("Marked: the needle comes from the pane; overlaps join; no needle, no mark", () => {
+test("Marked: the needle comes from the pane; as many marks as occurrences; no needle, no mark", () => {
   const { container } = render(
     <Needle.Provider value="aa">
-      <Marked text="aaa b" />
+      <Marked text="aaaa b" />
     </Needle.Provider>,
   );
-  expect(container.querySelectorAll("mark").length).toBe(1);
-  expect(container.textContent).toBe("aaa b");
+  expect(container.querySelectorAll("mark").length).toBe(
+    occurrences("aaaa b", "aa").length,
+  );
+  expect(container.textContent).toBe("aaaa b");
   cleanup();
   const plain = render(<Marked text="nothing to mark" />);
   expect(plain.container.querySelector("mark")).toBeNull();
