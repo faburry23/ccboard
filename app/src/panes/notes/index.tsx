@@ -98,12 +98,15 @@ function Full(props: PaneProps) {
     }, SAVE_AFTER_MS);
     return () => clearTimeout(t);
   }, [text, state, session, api]);
-  const change = (next: string) => {
-    editing.current = true;
-    editFor.current = session;
-    setText(next);
-    setState("editing");
-  };
+  const change = useCallback(
+    (next: string) => {
+      editing.current = true;
+      editFor.current = session;
+      setText(next);
+      setState("editing");
+    },
+    [session],
+  );
   const newEntry = useCallback(() => {
     const head = stamp(new Date(), turn);
     const next = text.trim()
@@ -116,7 +119,7 @@ function Full(props: PaneProps) {
       el.focus();
       el.setSelectionRange(next.length, next.length);
     });
-  }, [text, turn]);
+  }, [text, turn, change]);
   usePaneKey("new_entry", newEntry);
   // 9.8c: the editor fills what is there; the bookmarks below it only when 120 px remain
   const blocks = [

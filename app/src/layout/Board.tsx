@@ -147,7 +147,7 @@ function Leaf({
     };
     target.addEventListener(PANE_KEY, on);
     return () => target.removeEventListener(PANE_KEY, on);
-  }, [target, follow]);
+  }, [target, follow, ref]);
   const select = useCallback(
     (sel: Omit<Selection, "origin">) => {
       const full = { src: view, ...sel };
