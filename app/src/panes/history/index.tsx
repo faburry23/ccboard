@@ -5,7 +5,6 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { localDay, parseTs } from "../../lib/format";
-import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useEntries } from "../../lib/slice";
 import { useBoardApi } from "../../shell/context";
@@ -35,7 +34,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["files", "session"],
   tile: false,
-  keys: DEFAULT_KEYS.filter((k) => k.id === "expand"),
 };
 
 /** The file the pane is about: the selected one, else the newest changed one. */

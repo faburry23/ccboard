@@ -95,7 +95,6 @@ const quiet = (name: string, threshold = { w: 300, h: 200 }) => ({
     kind: "passive" as const,
     slices: [],
     tileThreshold: threshold,
-    keys: [],
   },
   Tile: (p: PaneProps) => (
     <p data-testid={`${name}-tile`}>

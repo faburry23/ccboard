@@ -17,7 +17,6 @@ export interface PaneManifest {
   kind: "passive" | "active";
   slices: SliceName[];             // which store slices the pane reads, e.g. ["calls", "status"]
   tileThreshold: { w: number; h: number }; // show the tile when the leaf is smaller (CSS px)
-  keys: KeyDef[];                  // id, default, what, scope: "pane" | "entries"
   maxEntries?: number;             // default 2000
 }
 ```

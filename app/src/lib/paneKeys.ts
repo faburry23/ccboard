@@ -1,5 +1,6 @@
-// Keys reach the focused pane as events on its leaf, so a pane handles only the keys
-// its manifest declares and never listens to the whole window.
+// Keys reach the focused pane as events on its leaf, so a pane never listens to the whole
+// window. Which action a key is goes by lib/keys.ts (a pane key's `panes`, else the board's
+// and the entries' keys); a pane acts on the ones it listens to with `usePaneKey`.
 import { createContext, useContext, useEffect } from "react";
 
 export const LeafContext = createContext<EventTarget | null>(null);

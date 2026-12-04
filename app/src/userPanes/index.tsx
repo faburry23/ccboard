@@ -350,7 +350,6 @@ export function registerUserPanes(list: UserPaneInfo[]): string[] {
         // what it reads: its edge lights up and its unread dot shows like a built-in's
         slices: m.slices as PaneModule["manifest"]["slices"],
         tileThreshold: m.tileThreshold ?? { w: 0, h: 0 },
-        keys: [],
         timeline: false,
       },
       Tile: View,

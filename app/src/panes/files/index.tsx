@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { Marked, useFindCount } from "../../lib/find";
-import { DEFAULT_KEYS, hint } from "../../lib/keys";
+import { hint } from "../../lib/keys";
 import { openInEditor } from "../../lib/editor";
 import { usePaneKey } from "../../lib/paneKeys";
 import { VirtualList } from "../../lib/VirtualList";
@@ -46,9 +46,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["files", "diffs", "session"],
   tile: false,
-  keys: DEFAULT_KEYS.filter((k) =>
-    ["files_touched", "files_history"].includes(k.id),
-  ),
 };
 
 const useFiles = () => useEntries<Touched>("files");

@@ -44,7 +44,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["git", "session"],
   tileThreshold: { w: 360, h: 200 },
-  keys: [],
 };
 
 const useGit = () => useWhole<Git>("git");

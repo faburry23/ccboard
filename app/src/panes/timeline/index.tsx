@@ -29,7 +29,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["timing", "turns"],
   tile: false,
-  keys: [],
 };
 
 const useTiming = () => useEntries<TurnTiming>("timing");

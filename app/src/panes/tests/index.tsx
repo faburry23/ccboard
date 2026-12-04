@@ -7,7 +7,6 @@ import { useCallback, useMemo, useState } from "react";
 import { Marked, useFindCount } from "../../lib/find";
 import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
-import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { currentOf, useJump } from "../../lib/jump";
 import { useEntries } from "../../lib/slice";
@@ -49,7 +48,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["tests", "findings", "turns", "events"],
   tile: false,
-  keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
 };
 
 const useRuns = () => useEntries<Run>("tests");

@@ -19,7 +19,7 @@ import {
   useNeedle,
 } from "../../lib/find";
 import { useNewDivider } from "../../lib/follow";
-import { DEFAULT_KEYS, hint } from "../../lib/keys";
+import { hint } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { TurnHead, usePreview } from "../../lib/TurnBar";
 import { landing, useJump } from "../../lib/jump";
@@ -38,14 +38,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["events"],
   tile: false,
-  keys: DEFAULT_KEYS.filter(
-    (k) =>
-      k.id === "notes_toggle" ||
-      k.id === "expand" ||
-      k.id === "sync" ||
-      k.id === "find_next" ||
-      k.id === "find_prev",
-  ),
 };
 
 /** Long prompts (pastes) collapse to this many lines; Enter or a double-click expands. */

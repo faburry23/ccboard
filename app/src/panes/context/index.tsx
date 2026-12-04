@@ -34,7 +34,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["context"],
   tileThreshold: { w: 360, h: 200 },
-  keys: [],
 };
 
 const useContext = () => useWhole<Context>("context");

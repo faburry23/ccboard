@@ -7,7 +7,6 @@ import { Marked, useFind } from "../../lib/find";
 import { duration, parseTs } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { useJump } from "../../lib/jump";
-import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
@@ -36,9 +35,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["turns"],
   tile: false,
-  keys: DEFAULT_KEYS.filter(
-    (k) => k.id === "find_next" || k.id === "find_prev",
-  ),
 };
 
 const useTurns = () => useEntries<Turn>("turns");

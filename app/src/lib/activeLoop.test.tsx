@@ -66,7 +66,6 @@ test("an active pane's loop stops when it is no longer visible", () => {
       kind: "active",
       slices: [],
       tileThreshold: { w: 0, h: 0 },
-      keys: [],
     },
     Tile: Game,
     Full: Game,

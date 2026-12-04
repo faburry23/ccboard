@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Marked, useFindCount } from "../../lib/find";
 import { FLASH_MS } from "../../lib/jump";
-import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useWhole } from "../../lib/slice";
 import { definePane } from "../definePane";
@@ -47,9 +46,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["todos"],
   tile: false,
-  keys: DEFAULT_KEYS.filter(
-    (k) => k.id === "toggle_done" || k.id === "todo_sort",
-  ),
 };
 
 /** By priority (unset last), then by number; or by number only. */

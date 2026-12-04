@@ -9,7 +9,6 @@
 import { useMemo, useState } from "react";
 
 import { duration, parseTs } from "../../lib/format";
-import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useEntries } from "../../lib/slice";
 import { useCalls, type Call } from "../commands/data";
@@ -24,7 +23,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["calls", "background"],
   tile: false,
-  keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
 };
 
 const AGENTS = ["Agent", "Task"];

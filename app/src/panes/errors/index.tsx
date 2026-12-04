@@ -14,7 +14,7 @@ import {
   useFind,
   useNeedle,
 } from "../../lib/find";
-import { DEFAULT_KEYS, hint } from "../../lib/keys";
+import { hint } from "../../lib/keys";
 import { useNewDivider } from "../../lib/follow";
 import { usePaneKey } from "../../lib/paneKeys";
 import { currentOf, useJump } from "../../lib/jump";
@@ -109,13 +109,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["errors"],
   tile: false,
-  keys: DEFAULT_KEYS.filter(
-    (k) =>
-      k.id === "expand" ||
-      k.id === "sync" ||
-      k.id === "find_next" ||
-      k.id === "find_prev",
-  ),
 };
 
 const useErrors = () => useEntries<ErrorEntry>("errors");

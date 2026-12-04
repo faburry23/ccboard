@@ -6,7 +6,6 @@
 import { useEffect, useRef, useState } from "react";
 
 import { localDay } from "../../lib/format";
-import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useBoardApi } from "../../shell/context";
 import { useBoard } from "../../store/store";
@@ -31,7 +30,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["questions"],
   tile: false,
-  keys: DEFAULT_KEYS.filter((k) => k.id === "copy" || k.id === "copy_more"),
 };
 
 /** The block to paste into Claude Code's settings.json. */

@@ -30,7 +30,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["questions", "status"],
   tileThreshold: { w: 380, h: 220 },
-  keys: [],
 };
 
 function useWaiting() {

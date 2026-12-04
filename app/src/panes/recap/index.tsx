@@ -52,7 +52,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["turns", "findings", "session"],
   tile: false,
-  keys: [],
 };
 
 export const tokens = (n: number) =>

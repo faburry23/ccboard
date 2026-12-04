@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { fit, ShowsMore } from "../../lib/fit";
-import { DEFAULT_KEYS, hint } from "../../lib/keys";
+import { hint } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useBoardApi } from "../../shell/context";
 import { useBoard } from "../../store/store";
@@ -23,7 +23,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["session"],
   tileThreshold: { w: 380, h: 220 },
-  keys: DEFAULT_KEYS.filter((k) => k.id === "new_entry"),
 };
 
 /** "## 14:05 · turn 7", the head of a new entry. */

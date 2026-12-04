@@ -7,7 +7,6 @@ import { useCallback, useMemo, useState } from "react";
 import { Marked, useFindCount } from "../../lib/find";
 import { duration, size } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
-import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { currentOf, useJump } from "../../lib/jump";
 import { linkProps } from "../../lib/links";
@@ -41,7 +40,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["web"],
   tile: false,
-  keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
 };
 
 const useWeb = () => useEntries<WebEntry>("web");

@@ -561,7 +561,6 @@ export interface PaneManifest {
   slices: SliceName[];             // which store slices the pane reads, e.g. ["calls", "status"]
   tileThreshold?: { w: number; h: number }; // state panes: show the tile when the leaf is smaller (CSS px)
   tile?: false;                    // list panes: no tile, the full view at any size (additions 9.1)
-  keys: KeyDef[];                  // id, default, what, scope: "pane" | "entries"
   maxEntries?: number;             // default 2000
 }
 

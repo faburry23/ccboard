@@ -39,7 +39,6 @@ const manifest: PaneManifest = {
   kind: "active",
   slices: ["status"],
   tileThreshold: { w: 300, h: 200 },
-  keys: [],
 };
 
 function Tile() {
