@@ -20,7 +20,7 @@ import {
 import { register } from "./panes/registry";
 import { PANES } from "./panes/registry";
 import { BoardContext } from "./shell/context";
-import { Shell } from "./shell/Shell";
+import { LAYOUT_WAIT_MS, Shell } from "./shell/Shell";
 import { modeFor } from "./shell/PaneFrame";
 import { applyFrame } from "./store/apply";
 import { resetBoard, useBoard, type BoardState } from "./store/store";
@@ -614,6 +614,57 @@ test("a reconnect waits for the saved layout; the old one is not applied again (
   const changed = { ...saved, second: { view: "turns" } };
   act(() => useBoard.setState({ layout: { name: "last", tree: changed } }));
   expect(frameViews()).toEqual(["commands", "turns"]);
+});
+
+/** The board at startup as the app starts it: waiting for the saved layout. */
+function waitingBoard() {
+  register(quiet("commands", { w: 0, h: 0 }));
+  register(quiet("cost", { w: 0, h: 0 }));
+  for (const l of leaves(PRESETS.default)) register(quiet(l.leaf.view));
+  useUi.setState({ layoutWait: true });
+  render(
+    <BoardContext.Provider
+      value={{ send: () => {}, copy: () => {}, history: async () => [] }}
+    >
+      <Shell />
+    </BoardContext.Provider>,
+  );
+  act(() => useBoard.setState({ connection: "open" }));
+}
+
+test("at startup no pane draws before the saved layout; then the saved one first (owner, 8b)", () => {
+  waitingBoard();
+  expect(frameViews()).toEqual([]); // no default pane drawn, none subscribed
+  expect(screen.getByTestId("strip")).toBeTruthy();
+  const saved = {
+    split: "right",
+    size: 0.5,
+    first: { view: "commands" },
+    second: { view: "cost" },
+  };
+  act(() => useBoard.setState({ layout: { name: "last", tree: saved } }));
+  expect(frameViews()).toEqual(["commands", "cost"]);
+});
+
+test("at startup the server's no saved layout draws the default at once (owner, 8b)", () => {
+  waitingBoard();
+  act(() => useBoard.setState({ layout: { name: "last", tree: null } }));
+  expect(frameViews()).toEqual(leaves(PRESETS.default).map((l) => l.leaf.view));
+});
+
+test("at startup with no answer the default draws after a while (owner, 8b)", () => {
+  vi.useFakeTimers();
+  try {
+    waitingBoard();
+    act(() => void vi.advanceTimersByTime(LAYOUT_WAIT_MS - 1));
+    expect(frameViews()).toEqual([]);
+    act(() => void vi.advanceTimersByTime(1));
+    expect(frameViews()).toEqual(
+      leaves(PRESETS.default).map((l) => l.leaf.view),
+    );
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("End makes the focused pane follow again", () => {

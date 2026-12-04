@@ -28,6 +28,10 @@ import { PaneMenu } from "./PaneMenu";
 import { ReplayBar, Screens, applySettings, clampScale } from "./Screens";
 import { Strip } from "./Strip";
 
+/** How long the board waits at startup for the saved layout before it draws the
+ * default one (no server yet, or a slow one). */
+export const LAYOUT_WAIT_MS = 2000;
+
 function moveTurn(step: number, send: (f: ClientFrame) => void): void {
   const last = lastTurn();
   if (!last) return;
@@ -307,7 +311,8 @@ export function Shell({
     if (connection !== "open") return;
     setLayoutRead(false);
     const dev = devPane();
-    if (dev) useUi.setState({ tree: { view: dev }, focused: "" });
+    if (dev)
+      useUi.setState({ tree: { view: dev }, focused: "", layoutWait: false });
     else api.send({ type: "layout_get", name: "last" });
     api.send({ type: "settings_get" });
     // a new connection subscribes to the live session again; the running sessions come
@@ -355,8 +360,25 @@ export function Shell({
     if (layoutRead || layout?.name !== "last") return;
     setLayoutRead(true);
     const saved = parse(layout.tree);
-    if (saved) useUi.setState({ tree: saved, focused: leaves(saved)[0].path });
+    // the board draws now: the saved layout, or the default when there is none
+    if (saved)
+      useUi.setState({
+        tree: saved,
+        focused: leaves(saved)[0].path,
+        layoutWait: false,
+      });
+    else useUi.setState({ layoutWait: false });
   }, [layout, layoutRead]);
+  // no answer (no server yet, a slow one): the default after a while
+  const layoutWait = useUi((s) => s.layoutWait);
+  useEffect(() => {
+    if (!layoutWait) return;
+    const t = setTimeout(
+      () => useUi.setState({ layoutWait: false }),
+      LAYOUT_WAIT_MS,
+    );
+    return () => clearTimeout(t);
+  }, [layoutWait]);
   useEffect(() => {
     // a saved layout picked in the pane menu, now here
     const pending = useUi.getState().pendingLayout;
@@ -471,7 +493,11 @@ export function Shell({
     <div className="shell">
       <Strip />
       <ReplayBar />
-      <Board sizes={sizes} />
+      {layoutWait ? (
+        <div className="board" data-testid="board" aria-busy="true" />
+      ) : (
+        <Board sizes={sizes} />
+      )}
       <Screens />
       <PaneMenu />
     </div>

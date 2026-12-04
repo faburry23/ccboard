@@ -2314,6 +2314,11 @@ One line per decision the plan did not make: date, step, decision, why.
   bundled Inter and JetBrains Mono. A bare name (a font installed on the Mac) is quoted
   and the bundled font follows it, so a name that is not installed falls back; they travel
   in the settings file.
+- 2026-12-04 · 3.6 · At startup the board draws no pane until the saved layout ("last")
+  has come or the server said there is none; with no answer, the default after 2 s
+  (`LAYOUT_WAIT_MS`). Before, the default layout's panes subscribed and drew for nothing,
+  then gave way to the saved one (the owner, 2026-12-03). The wait is the app's
+  (main.tsx sets `layoutWait`); a dev pane does not wait.
 
 ## Appendix A — events
 

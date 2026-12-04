@@ -9,13 +9,14 @@
   history is kept locally in the branch `backup-before-email-rewrite`: push `main` only,
   and delete that branch once the push is fine. Then look at the first CI run (Actions
   tab); expect red on Linux and Windows and decide whether those jobs are informational.
-- [ ] **Phase 8b, a BRD item (owner, 2026-12-03): the board renders the default layout, then
+- [x] **Phase 8b, a BRD item (owner, 2026-12-03): the board renders the default layout, then
   swaps to the saved one.** Shell.tsx renders panes as soon as the page loads and asks for
   the saved layout only when the connection opens (seconds at startup); every default pane
   subscribes and renders for nothing. Render panes only once `layoutRead` is set (or the
   server says there is no saved layout), the strip and an empty board meanwhile; after a
   second or two with no answer, the default. Tests: no pane before the answer; the saved
-  layout renders first; the default on no answer.
+  layout renders first; the default on no answer. Done 2026-12-04: `layoutWait` (set by
+  main.tsx), the default after LAYOUT_WAIT_MS = 2 s or at once on the server's "none".
 - [x] **First, before phase 8a: the tray's switches do not reach an open Settings screen**
   (owner's check, 2026-12-03). Unticking Recording in Settings unticks the tray, but
   ticking it in the tray leaves Settings showing the old value until the board reconnects.

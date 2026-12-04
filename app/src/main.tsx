@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 
 import App from "./App";
 import { BoardContext, type BoardApi } from "./shell/context";
+import { useUi } from "./store/ui";
 import { attach } from "./transport/connect";
 import { requestHistory } from "./transport/history";
 import { inApp, liveSubscribe } from "./transport/live";
@@ -32,6 +33,9 @@ const api: BoardApi = {
   copy: (text) => void navigator.clipboard?.writeText(text),
   history: (turn) => requestHistory(transport, turn),
 };
+
+// no pane until the saved layout is known (Shell; the owner, 2026-12-03)
+useUi.setState({ layoutWait: true });
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

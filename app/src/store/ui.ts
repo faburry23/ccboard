@@ -50,6 +50,11 @@ export interface UiState {
   menuStep: "name" | "layout" | null;
   /** A saved layout asked from the server, applied when its frame arrives. */
   pendingLayout: string | null;
+  /** At startup, the board draws no pane until the saved layout ("last") has come, the
+   * server said there is none, or LAYOUT_WAIT_MS passed: the default layout's panes
+   * subscribed and drew for nothing, then gave way (the owner, 2026-12-03). Set by the
+   * app's entry (main.tsx); off in tests unless they turn it on. */
+  layoutWait: boolean;
 }
 
 export const initialUi = (): UiState => ({
@@ -73,6 +78,7 @@ export const initialUi = (): UiState => ({
   menu: false,
   menuStep: null,
   pendingLayout: null,
+  layoutWait: false,
   paused: new Set(),
 });
 
