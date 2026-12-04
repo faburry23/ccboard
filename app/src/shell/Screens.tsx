@@ -289,6 +289,10 @@ function readText(file: File): Promise<string> {
 /** Settings and saved layouts as a file (phase 9.5b): Export… builds it from the settings
  * and each layout (layouts_list, then layout_get for each name); Import… reads the file
  * you pick, here in the page, and sends settings_put and layout_put. */
+/** How long Export… waits for the layouts it asked for: one that does not come (an error
+ * for its name, a lost connection) left the button on "exporting…" (review BRD-22). */
+export const EXPORT_WAIT_MS = 5000;
+
 function ConfigFile() {
   const api = useBoardApi();
   const names = useBoard((s) => s.layouts);
@@ -317,6 +321,18 @@ function ConfigFile() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [names]);
+  useEffect(() => {
+    if (!want) return;
+    const t = setTimeout(() => {
+      const missing = want.filter((n) => !(n in got.current)).length;
+      notify(
+        `${missing} layout${missing === 1 ? "" : "s"} did not come: exported without`,
+      );
+      finish(got.current);
+    }, EXPORT_WAIT_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [want]);
   useEffect(() => {
     if (!want || !layout || !want.includes(layout.name)) return;
     got.current[layout.name] = layout.tree;

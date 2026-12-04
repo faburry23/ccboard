@@ -16,6 +16,7 @@ import { reset } from "../test/board";
 import { attach } from "../transport/connect";
 import { FakeTransport } from "../transport/fake";
 import { BoardContext } from "./context";
+import { EXPORT_WAIT_MS } from "./Screens";
 import { Shell } from "./Shell";
 
 afterEach(() => {
@@ -466,6 +467,39 @@ test("settings: Export… gathers the settings and every layout into one file", 
     } as ServerFrame),
   );
   expect(saved.length).toBe(1);
+});
+
+test("settings: Export… does not wait for ever for a layout that never comes (BRD-22)", () => {
+  vi.useFakeTimers();
+  try {
+    const { t } = board();
+    const saved: Blob[] = [];
+    URL.createObjectURL = (b: Blob) => (saved.push(b), "blob:x");
+    URL.revokeObjectURL = () => {};
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    key(",");
+    fireEvent.click(screen.getByRole("button", { name: "Export…" }));
+    act(() =>
+      t.push({ type: "layouts", names: ["last", "work"] } as ServerFrame),
+    );
+    act(() =>
+      t.push({
+        type: "layout",
+        name: "last",
+        tree: { view: "diffs" },
+      } as ServerFrame),
+    );
+    // "work" never comes (an error for it, a lost connection)
+    act(() => void vi.advanceTimersByTime(EXPORT_WAIT_MS - 1));
+    expect(saved.length).toBe(0);
+    act(() => void vi.advanceTimersByTime(1));
+    expect(saved.length).toBe(1);
+    expect(
+      screen.getByRole("button", { name: "Export…" }).hasAttribute("disabled"),
+    ).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("settings: a font applies at once as a CSS variable and is saved", () => {
