@@ -30,4 +30,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: make bench
+        # the budgets are the owner's Mac's; shared runners vary by a third (tests' budget())
+        env:
+          CCBOARD_BENCH_SLACK: "1.5"
         run: make bench

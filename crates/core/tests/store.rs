@@ -12,7 +12,7 @@ use ccboard_core::paths::now_secs;
 use ccboard_core::store::archive::{Recorder, clean_archive};
 use ccboard_core::store::search::{SearchOptions, history, search, sessions, stats};
 use ccboard_core::store::{db, index, layouts, notes, settings};
-use common::{TempDir, fixtures, set_mtime};
+use common::{TempDir, budget, fixtures, set_mtime};
 use rusqlite::Connection;
 use serde_json::json;
 
@@ -725,7 +725,7 @@ fn search_over_a_hundred_sessions_is_fast() {
     println!("search over 100 sessions: {took:?}");
     // review STO-17: a wall-clock budget, so this test is `--ignored` and `make bench`
     // runs it in --release; a loaded debug machine fails it for reasons not the search's
-    assert!(took.as_millis() < 100, "search took {took:?}");
+    assert!(took.as_secs_f64() < budget(0.1), "search took {took:?}");
 }
 
 #[test]

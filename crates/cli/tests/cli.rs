@@ -6,6 +6,18 @@ use std::time::Instant;
 use assert_cmd::Command;
 use serde_json::{Value, json};
 
+/// A speed budget for the opt-in bench (`make bench`): the owner's Mac's figure, times
+/// `CCBOARD_BENCH_SLACK` when set. CI sets 1.5: GitHub's shared macOS runners vary by a
+/// third from run to run, and the budgets leave about 15 % (bench.yml).
+fn budget(on_the_mac: f64) -> f64 {
+    let slack = std::env::var("CCBOARD_BENCH_SLACK")
+        .ok()
+        .and_then(|s| s.parse::<f64>().ok())
+        .filter(|s| *s >= 1.0)
+        .unwrap_or(1.0);
+    on_the_mac * slack
+}
+
 fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures")
 }
@@ -381,7 +393,7 @@ fn the_hook_answers_in_under_500_ms() {
         let took = start.elapsed();
         assert_eq!(out.status.code(), Some(0));
         println!("hook: {took:?}");
-        assert!(took.as_millis() < 500, "the hook took {took:?}");
+        assert!(took.as_secs_f64() < budget(0.5), "the hook took {took:?}");
     }
 }
 

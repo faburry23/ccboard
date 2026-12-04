@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use ccboard_core::follow::{Follower, Options, Session, Source};
 use ccboard_core::paths::Dirs;
-use common::{TempDir, rss, write_big_log as write_log};
+use common::{TempDir, budget, rss, write_big_log as write_log};
 use serde_json::{Value, json};
 
 #[test]
@@ -56,7 +56,7 @@ fn replay_of_a_220_mb_log() {
         total.as_secs_f64()
     );
     assert!(bytes > 220_000_000 && lines == 30_000);
-    assert!(total.as_secs_f64() < 2.0, "replay took {total:?}");
+    assert!(total.as_secs_f64() < budget(2.0), "replay took {total:?}");
 }
 
 #[test]
@@ -93,7 +93,10 @@ fn a_paced_replay_of_a_220_mb_archive_starts_in_under_2_s() {
         total.as_secs_f64()
     );
     assert!(events > 0);
-    assert!(total.as_secs_f64() < 2.0, "paced replay took {total:?}");
+    assert!(
+        total.as_secs_f64() < budget(2.0),
+        "paced replay took {total:?}"
+    );
 }
 
 #[test]
@@ -127,7 +130,7 @@ fn history_of_turn_1_of_a_220_mb_log_in_under_200_ms() {
         turn.read
     );
     assert_eq!(turn.events.len(), 3);
-    assert!(took.as_millis() < 200, "{took:?}");
+    assert!(took.as_secs_f64() < budget(0.2), "{took:?}");
 }
 
 /// This process's resident memory, in bytes.
