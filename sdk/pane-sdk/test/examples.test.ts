@@ -1,7 +1,7 @@
 // The example panes (examples/panes, step 8.3) run against a fake board.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 // @ts-expect-error plain JavaScript
 import * as clock from "../../../examples/panes/clock/main.js";
@@ -116,4 +116,27 @@ test("plot: a running turn is not plotted at 0; an unknown saved pick does not t
   reply(board, "settings.get", "context"); // an old pick: no such series now
   await started;
   expect(Object.keys(plot.SERIES)).toContain(root.querySelector("select")?.value);
+});
+
+test("clock: hidden for 15 s, it ticks nothing, and runs again when shown (phase 9's done-when)", async () => {
+  vi.useFakeTimers();
+  try {
+    const board = fakeBoard();
+    const root = document.createElement("div");
+    const started = clock.start(root, board.channel);
+    board.init();
+    const c = await started;
+    const before = c.ticks();
+    board.say({ type: "props", props: props({ visible: false }) });
+    vi.advanceTimersByTime(15_000);
+    expect(c.running()).toBe(false);
+    expect(c.ticks()).toBe(before); // nothing ran while hidden
+    board.say({ type: "props", props: props({ visible: true, mode: "full", focused: true }) });
+    expect(c.running()).toBe(true);
+    vi.advanceTimersByTime(2_000);
+    expect(c.ticks()).toBe(before + 2);
+    board.say({ type: "props", props: props({ visible: false }) }); // stop it for the next test
+  } finally {
+    vi.useRealTimers();
+  }
 });
