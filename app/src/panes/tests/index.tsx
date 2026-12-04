@@ -190,8 +190,8 @@ function Block({
       <div className="dim">
         $ <Marked text={commandLine(r)} />
       </div>
-      {names.map((n) => (
-        <div key={n} className="status-error">
+      {names.map((n, i) => (
+        <div key={`${i}:${n}`} className="status-error">
           ✗ <Marked text={n} />
         </div>
       ))}

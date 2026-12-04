@@ -119,8 +119,8 @@ function Full(props: PaneProps) {
           {shown.has("detail") ? (
             <div data-block="detail">
               {doing ? <code>{doing}</code> : null}
-              {risks.map((r) => (
-                <div key={r.text + r.detail} className="status-denied">
+              {risks.map((r, i) => (
+                <div key={`${i}:${r.text}`} className="status-denied">
                   ☠ {r.level.toUpperCase()} · {r.text}{" "}
                   <span className="dim">{r.detail}</span>
                 </div>
@@ -163,8 +163,8 @@ function Full(props: PaneProps) {
           style={{ maxHeight: heights.get("answers"), overflowY: "auto" }}
         >
           <div>Last answers</div>
-          {answered.map(([question, answer]) => (
-            <div key={question}>
+          {answered.map(([question, answer], i) => (
+            <div key={`${i}:${question}`}>
               {question} → <strong>{answer}</strong>
             </div>
           ))}

@@ -1,5 +1,5 @@
 import { act } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { FULL, TILE, reset, showPane } from "../../test/board";
 import type { ServerFrame } from "../../store/types";
@@ -82,4 +82,34 @@ test("full: the options, the last answers, and the permission prompt with its ri
   expect(now).toContain("Claude needs your approval · permission prompt");
   expect(now).toContain("$ git push --force");
   expect(now).toContain("☠ DANGER · force-push");
+});
+
+test("a question answered twice is listed twice, with no repeated key (PAN-19)", () => {
+  const warned = vi.spyOn(console, "error").mockImplementation(() => {});
+  showPane("questions", FULL, [
+    {
+      type: "state",
+      sub: "main",
+      slice: "questions",
+      delta: {
+        op: "set",
+        value: {
+          open: [],
+          answered: [
+            ["Which shell?", "zsh"],
+            ["Which shell?", "fish"],
+          ],
+          risks: {},
+        },
+      },
+    } as ServerFrame,
+  ]);
+  expect(
+    document.querySelector('[data-block="answers"]')?.textContent,
+  ).toContain("fish");
+  const repeated = warned.mock.calls.some((c) =>
+    String(c[0]).includes("same key"),
+  );
+  warned.mockRestore();
+  expect(repeated).toBe(false);
 });

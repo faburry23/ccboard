@@ -2,8 +2,9 @@ import { act } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { paneAction } from "../../shell/Shell";
-import type { ServerFrame } from "../../store/types";
+import type { BoardEvent, ServerFrame } from "../../store/types";
 import { FULL, TILE, counted, reset, showPane, texts } from "../../test/board";
+import { rows } from ".";
 
 afterEach(reset);
 
@@ -139,4 +140,17 @@ test("the counter counts the marks: the text Markdown draws, not its syntax (PAN
   const c = counted("zork");
   expect(c.box).toBe("1 match");
   expect(c.box).toBe(c.marks);
+});
+
+test("two text blocks of one log line are two rows with their own keys (PAN-19)", () => {
+  const block = (text: string) =>
+    ({
+      kind: "AssistantText",
+      turn: 2,
+      seq: 50,
+      text,
+      final: true,
+    }) as BoardEvent;
+  const r = rows([block("first"), block("second")], false);
+  expect(r.map((x) => x.key)).toEqual(["answer:50", "answer:50:1"]);
 });
