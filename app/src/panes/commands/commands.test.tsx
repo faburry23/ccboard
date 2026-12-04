@@ -613,6 +613,49 @@ test("expanding a call older than the board's events reads its output from the l
   expect(asked).toEqual([3]);
 });
 
+test("expand all reads an old call's output too, and says what is not loaded yet (PAN-8)", async () => {
+  one();
+  const asked: number[] = [];
+  let answer: (v: unknown[]) => void = () => {};
+  render(
+    <BoardContext.Provider
+      value={{
+        send: () => {},
+        copy: () => {},
+        history: (turn) => {
+          asked.push(turn);
+          return new Promise((r) => (answer = r as (v: unknown[]) => void));
+        },
+      }}
+    >
+      <Shell sizes={{ "": { w: 900, h: 600 } }} />
+    </BoardContext.Provider>,
+  );
+  act(() => transport.push(longCall()));
+  const output = () =>
+    document.querySelector('[data-call="toolu_find"] .call-output')
+      ?.textContent ?? "";
+  fireEvent.click(screen.getByRole("button", { name: "expand all" }));
+  expect(asked).toEqual([3]); // asked by opening, not only by Enter
+  // until it comes: the kept lines, and the gap said, not 8 lines that look whole
+  expect(output()).toContain(
+    "building gamma\n… 12 lines not loaded …\ntest one ok",
+  );
+  await act(async () =>
+    answer([
+      {
+        kind: "ToolResult",
+        turn: 3,
+        seq: 9_001,
+        tool_use_id: "toolu_find",
+        content: "all 20 lines",
+      },
+    ]),
+  );
+  expect(output()).toContain("all 20 lines");
+  expect(output()).not.toContain("not loaded");
+});
+
 test("a session switch starts the pane afresh: no entry stays open (PAN-7)", () => {
   one();
   render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);

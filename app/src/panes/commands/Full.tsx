@@ -2,7 +2,7 @@
 // the command and the last lines of the output, status, duration and risk mark;
 // expand shows all of it; x shows failures only. Commands only: progress notes are in
 // the messages pane (the owner, 2026-11-30; review B.18).
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   holds,
@@ -33,8 +33,10 @@ import {
   drawnText,
   foldedOutput,
   fullOutput,
+  keptOutput,
   searchText,
   useCalls,
+  useOldOutputs,
   everyLine,
   wholeOutput,
   type Call,
@@ -46,6 +48,7 @@ function Entry({
   c,
   open,
   fetched,
+  onFetch,
   selected,
   onSelect,
   onToggle,
@@ -54,6 +57,8 @@ function Entry({
   open: boolean;
   /** The full output read from the log for a call older than the board's events. */
   fetched?: string;
+  /** Ask the log for it (an open entry asks once, however it was opened). */
+  onFetch(c: Call): void;
   selected: boolean;
   onSelect(): void;
   onToggle(): void;
@@ -62,12 +67,13 @@ function Entry({
   const mark = c.risk === "Danger" ? "☠ " : c.risk === "Caution" ? "⚠ " : "";
   const lines = (c.command ?? c.summary).split("\n");
   let command = open ? lines : lines.slice(0, COMMAND_LINES);
+  // open by any way (Enter, expand all, a find step): the full output of an old call
+  // comes from the log (review PAN-8)
+  useEffect(() => {
+    if (open && !wholeOutput(c)) onFetch(c);
+  }, [open, c, onFetch]);
   let output = open
-    ? (
-        fullOutput(c.id) ??
-        fetched ??
-        [...c.output_head, ...c.output_tail].join("\n")
-      ).split("\n")
+    ? ((fullOutput(c.id) ?? fetched)?.split("\n") ?? keptOutput(c))
     : foldedOutput(c);
   const hidden = c.output_lines - foldedOutput(c).length;
   // 9.9a: collapsed, with no match in what shows, the first matching line takes the
@@ -168,7 +174,7 @@ export function Full(props: PaneProps) {
   );
   // the full output of a call whose result is older than the board's events (the first
   // page is the newest 2,000, 9.7b): read from the log through history, once per call
-  const [fetched, setFetched] = useState<Map<string, string>>(new Map());
+  const { fetched, fetch: fetchOutput } = useOldOutputs(props.requestHistory);
   // 9.9b: Enter / Shift+Enter in the filter box, Ctrl+g / Ctrl+Shift+g: the matches in
   // turn, counted over what the entries draw (review PAN-5)
   const textOf = useCallback(
@@ -211,27 +217,12 @@ export function Full(props: PaneProps) {
   };
   usePaneKey("next_entry", () => stepEntry(1));
   usePaneKey("prev_entry", () => stepEntry(-1));
-  const fetchOutput = useCallback(
-    (c: Call) => {
-      if (fullOutput(c.id) != null || wholeOutput(c) || fetched.has(c.id))
-        return;
-      void props.requestHistory(c.turn).then((events) => {
-        const e = events.find(
-          (x) => x.kind === "ToolResult" && x.tool_use_id === c.id,
-        );
-        if (e) setFetched((m) => new Map(m).set(c.id, String(e.content ?? "")));
-      });
-    },
-    [props, fetched],
-  );
   const toggle = useCallback(
     (c: Call) => {
-      const opening = !(open.get(c.seq) ?? openAll);
       setOpen((m) => new Map(m).set(c.seq, !(m.get(c.seq) ?? openAll)));
       props.pause();
-      if (opening) fetchOutput(c);
     },
-    [props, openAll, open, fetchOutput],
+    [props, openAll],
   );
   usePaneKey("failures_only", () => setFailuresOnly((v) => !v));
   usePaneKey("sync", () => {
@@ -319,6 +310,7 @@ export function Full(props: PaneProps) {
               c={c}
               open={isOpen(c.seq)}
               fetched={fetched.get(c.id)}
+              onFetch={fetchOutput}
               selected={
                 props.selection?.call
                   ? props.selection.call === c.id
