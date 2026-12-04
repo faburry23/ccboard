@@ -64,6 +64,22 @@ pub fn slash(path: &str) -> String {
     plain.replace('\\', "/")
 }
 
+/// `canonicalize`, without the `\\?\` that Windows puts in front (`\\?\UNC\host\share`
+/// is `\\host\share`): Claude Code names a project and its log folder from `C:\...`, and a
+/// canonical folder must still match them (PLAN 7.3). Elsewhere the same as
+/// `canonicalize`.
+pub fn canonical(path: &Path) -> std::io::Result<PathBuf> {
+    let real = std::fs::canonicalize(path)?;
+    if !cfg!(windows) {
+        return Ok(real);
+    }
+    let text = real.to_string_lossy();
+    Ok(match text.strip_prefix(r"\\?\UNC\") {
+        Some(share) => PathBuf::from(format!(r"\\{share}")),
+        None => PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text)),
+    })
+}
+
 /// The debug log's file name in the app folder.
 pub const DEBUG_LOG: &str = "debug.log";
 /// The flag file that turns the debug log on at the next start without the environment
@@ -189,6 +205,21 @@ mod tests {
         for (path, windows) in cases {
             let want = if cfg!(windows) { windows } else { path };
             assert_eq!(slash(path), want, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_canonical_folder_has_no_verbatim_prefix() {
+        let dir = std::env::temp_dir();
+        let got = canonical(&dir).unwrap();
+        assert!(
+            !got.to_string_lossy().starts_with(r"\\?\"),
+            "{}",
+            got.display()
+        );
+        assert!(got.is_absolute());
+        if !cfg!(windows) {
+            assert_eq!(got, std::fs::canonicalize(&dir).unwrap());
         }
     }
 }

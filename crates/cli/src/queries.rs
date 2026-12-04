@@ -205,8 +205,10 @@ pub struct HistoryArgs {
 
 pub fn history(a: &HistoryArgs) -> anyhow::Result<u8> {
     let (_, conn) = store()?;
-    let path = std::fs::canonicalize(&a.path).unwrap_or_else(|_| a.path.clone());
-    let found = file_history(&conn, Some(&path.to_string_lossy()), None, None, a.limit)?;
+    // the index keeps paths with `/` (paths::slash)
+    let path = ccboard_core::paths::canonical(&a.path).unwrap_or_else(|_| a.path.clone());
+    let path = ccboard_core::paths::slash(&path.to_string_lossy());
+    let found = file_history(&conn, Some(&path), None, None, a.limit)?;
     for c in &found {
         let id: String = c.session_id.chars().take(8).collect();
         let prompt: String = c.prompt.chars().take(80).collect();

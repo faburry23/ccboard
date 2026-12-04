@@ -149,7 +149,7 @@ fn a_first_subscription_to_a_220_mb_log_stays_small() {
         claude: tmp.join("claude"),
         app: tmp.join("app"),
     };
-    let session = std::fs::canonicalize(&path).unwrap();
+    let session = ccboard_core::paths::canonical(&path).unwrap();
     let before = rss();
     // the peak is during the replay and the greeting, not after: sampled all along
     // (review FOL-11; the sleep is the sampling interval, not a wait)

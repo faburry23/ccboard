@@ -84,9 +84,7 @@ impl TempDir {
         // Canonical, so it compares equal to what the locator resolves (/private/var on macOS;
         // the long name for RUNNER~1 on Windows), without the `\\?\` that Windows puts in
         // front: Claude Code's logs and git name a folder as `C:\...`.
-        let real = std::fs::canonicalize(&dir).unwrap();
-        let text = real.to_string_lossy();
-        Self(PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text)))
+        Self(ccboard_core::paths::canonical(&dir).unwrap())
     }
 
     /// A path inside the folder.

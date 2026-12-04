@@ -2287,6 +2287,9 @@ One line per decision the plan did not make: date, step, decision, why.
   file index through `winapi-util` (Windows only; already in the tree via notify, walkdir,
   same-file); creation time cannot, NTFS hands it to a file made under a just-freed name.
   `make test` runs with `--no-fail-fast` so one CI run lists every Windows failure.
+  `paths::canonical` is `canonicalize` without Windows' `\\?\`: the locator resolved the
+  project to `\\?\C:\...`, which never matches the log folder Claude Code names from
+  `C:\...` (the tests hid it by using `\\?\` folders too).
 
 ## Appendix A — events
 

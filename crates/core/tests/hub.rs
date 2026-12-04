@@ -210,7 +210,7 @@ fn a_project_without_a_session_gets_none_then_the_session_when_it_appears() {
     assert_eq!(types(&frames), ["welcome", "none"]);
     assert_eq!(
         frames[1]["project"],
-        json!(s.project.canonicalize().unwrap())
+        json!(ccboard_core::paths::canonical(&s.project).unwrap())
     );
     s.log("tasks.jsonl", "late");
     let frames = tick_until(

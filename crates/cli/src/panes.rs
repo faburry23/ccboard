@@ -63,7 +63,7 @@ fn stamp(folder: &std::path::Path) -> Vec<(PathBuf, std::time::SystemTime, u64)>
 
 fn dev(folder: &std::path::Path, port: u16, no_open: bool) -> anyhow::Result<u8> {
     use ccboard_serve::{ServeConfig, start};
-    let folder = folder.canonicalize()?;
+    let folder = ccboard_core::paths::canonical(folder)?;
     let m = panes::read_manifest(&folder)?;
     let dirs = Dirs::from_env();
     // the saved Recording setting, as `ccboard serve` reads it (review SYS-18)

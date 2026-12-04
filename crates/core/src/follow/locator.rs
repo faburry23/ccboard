@@ -134,7 +134,7 @@ impl Locator {
     /// A locator whose idea of "now" is `clock` (tests).
     pub fn with_clock(dirs: Dirs, target: Target, clock: Box<dyn Fn() -> f64 + Send>) -> Self {
         let target = match target {
-            Target::Project(p) => Target::Project(std::fs::canonicalize(&p).unwrap_or(p)),
+            Target::Project(p) => Target::Project(crate::paths::canonical(&p).unwrap_or(p)),
             other => other,
         };
         Self {

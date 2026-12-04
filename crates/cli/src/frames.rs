@@ -26,7 +26,7 @@ pub fn frames_of(log: &Path) -> anyhow::Result<Vec<Value>> {
         shell: Arc::new(NoopShell),
     });
     let (id, rx) = hub.connect();
-    let path = std::fs::canonicalize(log)?;
+    let path = ccboard_core::paths::canonical(log)?;
     hub.receive(
         id,
         &json!({"type": "subscribe", "sub": "main", "session": path, "history": "all"}).to_string(),

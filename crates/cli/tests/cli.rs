@@ -25,7 +25,7 @@ impl Env {
         for d in ["claude/projects", "claude/sessions", "app/archive", "work"] {
             std::fs::create_dir_all(root.join(d)).unwrap();
         }
-        let root = std::fs::canonicalize(root).unwrap();
+        let root = ccboard_core::paths::canonical(&root).unwrap();
         Self { root }
     }
 

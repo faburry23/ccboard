@@ -154,7 +154,7 @@ fn where_the_memory_goes_when_a_big_session_is_opened() {
         shell: Arc::new(NoopShell),
     });
     let (id, rx) = hub.connect();
-    let canonical = std::fs::canonicalize(&path).unwrap();
+    let canonical = ccboard_core::paths::canonical(&path).unwrap();
     hub.receive(
         id,
         &json!({"type": "subscribe", "sub": "main", "session": canonical, "history": "all"})
