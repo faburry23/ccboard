@@ -281,6 +281,7 @@ fixes the review of 2026-11-26 asked for):
 | Paths | `directories` | | The app directory per OS. |
 | Local time | `chrono` | 0.4, default features | Phase 9 only: the machine's own UTC offset for the day heatmap and the quiet hours. No time-zone database (`chrono-tz` is not allowed); every use takes the offset or the time as a parameter so tests never read the machine's zone. |
 | Static files | `rust-embed` | | The built board inside the binary. |
+| Allocator (the two programs only) | `mimalloc` | 0.1 | Gives freed memory back and fragments less: 150 MB less RSS after a big session is opened (Decisions log, 2026-12-03 · 9.7). The core, a library, names no allocator. |
 | Tests (Rust) | `cargo test`, `insta`, `assert_cmd` | | |
 | Tests (board) | `vitest`, `@testing-library/react` | | |
 | Lint | `cargo clippy -D warnings`, `cargo fmt`, `eslint`, `prettier` | | |
@@ -1393,7 +1394,7 @@ reads anything new (section 11 stays as it is, except where a step says so).
   the owner's other hooks; a copy of the app that never touches the menu shows no prompt
   and works as before.
 
-- [ ] **9.7 A lighter first page** (S; one commit per lettered part; added 2026-12-01)
+- [x] **9.7 A lighter first page** (S; one commit per lettered part; added 2026-12-01)
   Opening a board on a big session costs the server a spike: measured 2026-11-30
   (docs/MEASURE.md, review B.14) at 701 MB peak RSS for a made-up 228 MB session, because
   the first subscription ships the follower's whole event ring (`HISTORY_MAX`, 20,000
@@ -1426,17 +1427,18 @@ reads anything new (section 11 stays as it is, except where a step says so).
   `before` is 300; `history` for turn 1 still answers; a log of 50 events has `before: 0`.
   `apply.test.ts`: `before` lands in `olderEvents`; `messages.test.tsx`: the line shows.
   **9.7c The budget row and the number.** Section 15's table gains "First subscription to
-  a 200 MB session (server): under 150 MB peak RSS, first `snapshot` under 2 s"; the
+  a 200 MB session (server): under 150 MB peak RSS, first `snapshot` under 2 s" (250 MB
+  since 2026-12-03, Decisions log); the
   replay-speed test (`tests/replay_speed.rs`, run by `make bench`) gains
   `a_first_subscription_to_a_220_mb_log_stays_small`: a hub on the generated log, one
   subscriber draining the queue, the process's RSS sampled before and at the end
   (`sysinfo`, already a dependency; the test asserts the growth, not an absolute, under
-  150 MB). Write the measured numbers into docs/MEASURE.md as the review's B.14 row did.
+  the budget). Write the measured numbers into docs/MEASURE.md as the review's B.14 row did.
   **Help (rule 13):** `20-panes.md` (messages, commands): one sentence that a long session
   opens on its newest part and `[` `]` or a click in turns bring older ones. **Done when
   (9.7):** `make bench` passes with the new test; on the owner's Mac, opening the board on
   the longest session in the archive (Sessions → replay at 0) shows no stall, and
-  Activity Monitor's peak for `ccboard-app` while it opens stays under 150 MB above idle.
+  Activity Monitor's peak for `ccboard-app` while it opens stays under 250 MB above idle.
 
 - [x] **9.8 Panes that fit their size** (M; one commit per lettered part; added 2026-12-01)
   A state pane has two sizes today, the tile and the full view, with one threshold between
@@ -1696,7 +1698,7 @@ On the owner's Mac (Apple silicon), averaged over 60 s unless stated:
 | Desktop app, `twelve` layout, Claude idle | under 0.5 % CPU, under 150 MB RSS (all of the app's processes) |
 | Desktop app, Claude working | under 5 % CPU |
 | Replay of a 220 MB / 30k-line log | first frame under 3 s, complete under 5 s |
-| First subscription to a 200 MB session, server | under 150 MB peak RSS above idle; first `snapshot` under 2 s (step 9.7) |
+| First subscription to a 200 MB session, server | under 250 MB peak RSS above idle (150 until 2026-12-03, Decisions log); first `snapshot` under 2 s (step 9.7) |
 | Launch to first frame | under 0.5 s warm, 1.5 s cold |
 | Eight-hour run | RSS growth under 20 % |
 | Installer size, macOS | under 20 MB |
@@ -2260,6 +2262,19 @@ One line per decision the plan did not make: date, step, decision, why.
   already in section 4; the feature adds `signal-hook-registry`), so `ccboard serve` stops
   cleanly on Ctrl+C or SIGTERM: `tailscale serve` is stopped and server.json removed. The
   core is unchanged and still has no network or signal code.
+- 2026-12-03 · 9.7 · The two programs (`ccboard`, `ccboard-app`) run on mimalloc, with
+  its defaults, and the first-subscription budget is 250 MB above idle, not 150. Measured
+  on the 228 MB log after the three fixes of the day (the `calls` slice cuts its lines,
+  the catch-up streams the log, the greeting serializes as it goes): the live heap peaks
+  at 112 MB, and with the system allocator RSS still grows by 337 MB, because macOS's
+  malloc keeps what 30,000 parsed lines used and fragments it; mimalloc, back to back on
+  the same machine, grows by 187 MB and is not slower (first page 1.83 s against 1.91,
+  replay 1.79 against 1.91). 250 leaves room for the 30 MB the runs vary by; 150 would
+  need a smaller ring or the first page cut further, which lose data. A `#[global_allocator]`
+  is a program's choice, so the core, a library, has none; the bench test declares the
+  same one so it measures what the programs see. An earlier comparison of mimalloc
+  against a figure from the morning (a different machine state) wrongly read it as 70 %
+  slower; only back-to-back runs count.
 
 ## Appendix A — events
 

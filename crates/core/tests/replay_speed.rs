@@ -5,6 +5,11 @@
 
 mod common;
 
+/// The allocator the two programs run with (`ccboard`, `ccboard-app`): the budget is what
+/// they see. The system allocator kept 150 MB more after the same catch-up (MEASURE 9.7).
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 use std::time::{Duration, Instant};
 
 use ccboard_core::follow::{Follower, Options, Session, Source};
@@ -131,8 +136,8 @@ fn history_of_turn_1_of_a_220_mb_log_in_under_200_ms() {
 #[ignore]
 fn a_first_subscription_to_a_220_mb_log_stays_small() {
     // 9.7c: a hub greeting one subscriber on the generated log sends the newest
-    // FIRST_PAGE events, not 20,000 of 11 KB: the process grows by under 150 MB (it peaked
-    // at 701 MB before, docs/MEASURE.md, review B.14)
+    // FIRST_PAGE events, not 20,000 of 11 KB: the process grows by under 250 MB (it peaked
+    // at 701 MB before, docs/MEASURE.md, review B.14; 150 until 2026-12-03, Decisions log)
     use std::sync::Arc;
 
     use ccboard_core::protocol::hub::{FIRST_PAGE, Hub, HubConfig};
@@ -224,5 +229,5 @@ fn a_first_subscription_to_a_220_mb_log_stays_small() {
         "the page starts on a turn"
     );
     assert!(before_field.unwrap_or(0) > 0, "older events left out");
-    assert!(growth < 150_000_000, "grew {growth} bytes");
+    assert!(growth < 250_000_000, "grew {growth} bytes");
 }

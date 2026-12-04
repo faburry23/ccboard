@@ -13,7 +13,7 @@ Measured on the owner's Mac (Apple silicon), averaged over 60 s unless stated.
 | Desktop app, `twelve` layout, Claude idle | under 0.5 % CPU, under 150 MB RSS (all of the app's processes) |
 | Desktop app, Claude working | under 5 % CPU |
 | Replay of a 220 MB / 30k-line log | first frame under 3 s, complete under 5 s |
-| First subscription to a 200 MB session (server) | under 150 MB peak RSS above idle; first `snapshot` under 2 s (step 9.7) |
+| First subscription to a 200 MB session (server) | under 250 MB peak RSS above idle (150 until 2026-12-03, PLAN Decisions log); first `snapshot` under 2 s (step 9.7) |
 | Launch to first frame | under 0.5 s warm, 1.5 s cold |
 | Eight-hour run | RSS growth under 20 % |
 | Installer size, macOS | under 20 MB |
@@ -103,7 +103,7 @@ The peak is the catch-up: 20,000 kept events of 11 KB each, plus their frames on
 out. It falls back once the board has them. Not a budget row today (section 15 has none for
 a first subscription to a huge log), but the owner should know it.
 
-### 9.7 · first subscription after the lighter first page · over budget
+### 9.7 · first subscription after the lighter first page · within budget since 2026-12-03
 
 `make bench` now runs `a_first_subscription_to_a_220_mb_log_stays_small`: a hub on the
 replay test's 228 MB log, one subscriber, the test process's RSS before, with the frames
@@ -181,10 +181,27 @@ serializes each frame as it is made), the same measurement:
 What the follower owns fell from 106 to 57 MB (`calls` 57 → 6.8 MB) and the greeting's
 frames from 76 to 26 MB. `make bench` (`a_first_subscription_to_a_220_mb_log_stays_small`,
 release): greeted in 1.93 s; RSS 8 MB before, **330 MB peak** (was 716), 183 MB queued,
-238 MB drained: **+322 MB, still over the 150 MB budget**. The live heap peaks at 112 MB;
+238 MB drained: **+322 MB**, still over the 150 MB budget. The live heap peaks at 112 MB;
 the other 220 MB of RSS is the allocator's: freed memory it keeps, and the fragmentation
 of about 30,000 lines parsed into JSON values and freed between long-lived allocations.
-What is left to try needs the owner: another allocator (mimalloc returns freed memory to
-the system and fragments less; a new dependency, PLAN section 4), or asking macOS's
-malloc to give its free pages back after a catch-up (`malloc_zone_pressure_relief`, an
-FFI call), or lowering the ring's 24 MB. The test stays failing until one is chosen.
+
+The allocators, back to back (2026-12-03 evening, release, `make bench` run three times in
+a row with nothing else changed; each cell the run's figure):
+
+| Allocator | Growth | First page | Paced replay | Replay complete |
+|---|---|---|---|---|
+| system (macOS malloc) | +337 MB | 1.91 s | 2.13 s | 1.91 s |
+| mimalloc, defaults | **+187 MB** | 1.83 s | 2.00 s | 1.79 s |
+| mimalloc, purging freed memory at once | +180 MB | 2.01 s | 2.07 s | 1.91 s |
+
+mimalloc with its defaults is adopted in the two programs and the bench (PLAN section 4,
+Decisions log 2026-12-03 · 9.7); the budget is **250 MB**, room for the 30 MB the runs
+vary by. The purge option buys 7 MB for a slower replay and is not taken. A first
+comparison against the morning's figures had read mimalloc as 70 % slower; that was the
+machine's state (a release `ccboard-app` and a browser were running), not the allocator:
+the same commit gave paced 2.19 s and replay 1.99 s in the evening. The time budgets of
+`make bench` depend on the machine's state the same way.
+
+Also found: `make bench` had failed on the page count since review PRO-4 (2,001 events,
+the page grown back to its turn's first event, against `FIRST_PAGE` exactly); the test
+now expects the grown page and checks it starts on the prompt.

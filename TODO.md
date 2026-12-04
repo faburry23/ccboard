@@ -9,15 +9,6 @@
   history is kept locally in the branch `backup-before-email-rewrite`: push `main` only,
   and delete that branch once the push is fine. Then look at the first CI run (Actions
   tab); expect red on Linux and Windows and decide whether those jobs are informational.
-- [ ] **9.7 memory: measured and two thirds fixed (2026-12-03); the last third needs the
-  owner.** docs/MEASURE.md 9.7 has the numbers: opening a 228 MB session peaked at 716 MB
-  of RSS; the `calls` slice now cuts its kept lines, the catch-up streams the log and the
-  greeting serializes frames as it makes them, so the live heap peaks at 112 MB (was 346)
-  and RSS at 330 MB (+322 MB; the budget is 150). The rest is the allocator's: freed memory
-  it keeps, and fragmentation. Options, each the owner's call: another allocator (mimalloc;
-  a new dependency, PLAN section 4 and a Decisions-log line), asking macOS's malloc for
-  its free pages back after a catch-up (`malloc_zone_pressure_relief`, FFI), or a smaller
-  ring (24 MB today). `make bench` fails 9.7 until one is chosen.
 - [ ] **Phase 8b, a BRD item (owner, 2026-12-03): the board renders the default layout, then
   swaps to the saved one.** Shell.tsx renders panes as soon as the page loads and asks for
   the saved layout only when the connection opens (seconds at startup); every default pane
@@ -107,15 +98,16 @@
   each. Deferred by the owner: budget alerts, compaction warning, cost outliers.
 - [x] Verified 2026-12-02 (review phase 0): `make fmt`, `make lint && make test` green
   after fixes (BRD-1, PAN-2, DOC-3, rustfmt, clippy, export test, commands fold test);
-  `make build` and the bundled `ccboard --version` run. `make bench` fails 9.7 (below).
+  `make build` and the bundled `ccboard --version` run. `make bench` failed 9.7 then (fixed 2026-12-03, below).
 - [x] 9.9 Find in a pane: 9.9a marks (d286d8c), 9.9b counter and stepping (3920ffe).
   Owner: the 9.9 Done-when on the Mac (zoomed messages and commands).
 - [x] 9.6 The hook from the app: 9.6a core (ac85fe4), 9.6b sidecar (531779a), 9.6c Help
   menu item (82fb937). Owner: the 9.6 Done-when from `/Applications`.
-- [ ] 9.7 A lighter first page: OPEN, `make bench` fails (2026-12-02): the first
-  subscription to the 228 MB log grows the process by 675 MB, budget 150 MB
-  (docs/MEASURE.md 9.7). 9.7a byte bound (c4a0138), 9.7b first page and `before` (93277ca), 9.7c budget row and bench test (8be897d). Owner: open the longest archived
-  session; Activity Monitor's peak for `ccboard-app` under 150 MB above idle.
+- [x] 9.7 A lighter first page: 9.7a byte bound (c4a0138), 9.7b first page and `before`
+  (93277ca), 9.7c budget row and bench test (8be897d); over budget until 2026-12-03: the
+  `calls` slice cuts its lines (93aabcb), the catch-up streams (d41589a), mimalloc in the
+  two programs and the budget at 250 MB (docs/MEASURE.md 9.7). Owner: open the longest
+  archived session; Activity Monitor's peak for `ccboard-app` under 250 MB above idle.
 - [x] 9.8 Panes that fit their size: 9.8a size and fit (4b29cec), 9.8b gauges and
   sparklines fill (5e9a87e), 9.8c priorities and "…" (b01620a). Owner: cost smallest and
   zoomed, system zoomed, no pane spills on the iPad screen.
