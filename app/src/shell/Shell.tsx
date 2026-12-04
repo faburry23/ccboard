@@ -438,18 +438,26 @@ export function Shell({
     };
   }, [api]);
   // a search hit opened: once its replay's session is on the board, select the turn so
-  // every pane lands there (phase 9.3a)
+  // every pane lands there (phase 9.3a); its own session frame, not the session the
+  // board already showed (review BRD-6)
   const jump = useUi((s) => s.jumpTo);
   const onBoard = useBoard((s) => s.session?.id);
   const replayed = useBoard((s) => s.replaying?.session);
+  const generation = useBoard((s) => s.generation);
   useEffect(() => {
-    if (!jump || onBoard !== jump.session || replayed !== jump.session) return;
+    if (
+      !jump ||
+      generation <= jump.after ||
+      onBoard !== jump.session ||
+      replayed !== jump.session
+    )
+      return;
     useBoard.setState({
       selection: { turn: jump.turn, src: "search", origin: "here" },
     });
     api.send({ type: "select", sub: "main", turn: jump.turn, src: "search" });
     useUi.setState({ jumpTo: null });
-  }, [jump, onBoard, replayed, api]);
+  }, [jump, onBoard, replayed, generation, api]);
   return (
     <div className="shell">
       <Strip />

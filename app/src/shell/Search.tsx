@@ -45,13 +45,18 @@ const folder = (p: string | null) =>
   (p ?? "").split(/[\\/]/).filter(Boolean).pop() ?? "";
 
 /** Open a hit: replay its session from the start, then select its turn (Shell does it
- * once the replay's session frame has arrived). */
+ * once the replay's own session frame has arrived, which clears the selection: when the
+ * board already shows that session, waiting for the session alone selected too early). */
 export function openHit(hit: Hit, send: (f: ClientFrame) => void): void {
   send({ type: "replay", sub: "main", session: hit.session_id, speed: 0 });
   useBoard.setState({ replaying: { session: hit.session_id, speed: 0 } });
   useUi.setState({
     screen: null,
-    jumpTo: { session: hit.session_id, turn: hit.turn },
+    jumpTo: {
+      session: hit.session_id,
+      turn: hit.turn,
+      after: useBoard.getState().generation,
+    },
   });
 }
 

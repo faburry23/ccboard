@@ -40,8 +40,10 @@ export interface UiState {
   screen: Screen | null;
   /** The help section to show when the help screen opens (a heading's slug). */
   helpAt: string | null;
-  /** A search hit opened: select its turn once its replay's session has arrived. */
-  jumpTo: { session: string; turn: number } | null;
+  /** A search hit opened: select its turn once its replay's session has arrived, which
+   * is a session frame after `after` (the board's generation when the hit was opened: the
+   * board may show that session already, review BRD-6). */
+  jumpTo: { session: string; turn: number; after: number } | null;
   /** The pane menu is open (additions.md 6). */
   menu: boolean;
   /** The step the pane menu opens at (the menu bar's Save layout as… / Load layout…). */
