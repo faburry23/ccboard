@@ -198,9 +198,13 @@ mimalloc with its defaults is adopted in the two programs and the bench (PLAN se
 Decisions log 2026-12-03 · 9.7); the budget is **250 MB**, room for the 30 MB the runs
 vary by. The purge option buys 7 MB for a slower replay and is not taken. A first
 comparison against the morning's figures had read mimalloc as 70 % slower; that was the
-machine's state (a release `ccboard-app` and a browser were running), not the allocator:
-the same commit gave paced 2.19 s and replay 1.99 s in the evening. The time budgets of
-`make bench` depend on the machine's state the same way.
+machine's state, not the allocator: the same commit gave paced 2.19 s and replay 1.99 s in
+the evening. The cause, found later that night: the Mac was on battery with **Low Power
+Mode** on, which slows every timing by about 1.7× (paced replay 2.00 to 2.18 s on five runs,
+over its 2 s budget; 1.24 s a minute later on AC power with the mode off; first page 1.83 s
+against 1.16 s; the memory figures were the same throughout). `pmset -g | grep lowpowermode`
+says 1 when it is on. Run `make bench` on power; a time over budget on battery is not a
+regression until it shows on power too.
 
 Also found: `make bench` had failed on the page count since review PRO-4 (2,001 events,
 the page grown back to its turn's first event, against `FIRST_PAGE` exactly); the test
