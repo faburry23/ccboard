@@ -666,7 +666,7 @@ dependencies = [
  "axum",
  "ccboard-core",
  "futures-util",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "rust-embed",
  "serde_json",
  "tokio",
