@@ -24,7 +24,9 @@ You need Rust (stable), Node 22 with pnpm 9, and on macOS the Xcode command line
    ccboard init
    ```
 3. **Open the board**, one of:
-   - the desktop app: `make build`, then open `target/release/bundle/macos/ccboard.app`.
+   - the desktop app: `make build`, then open `target/release/bundle/macos/ccboard.app`
+     (or a package from the [releases](https://github.com/faburry23/ccboard/releases):
+     `.dmg`, `.AppImage`, `.deb`, `.msi`; see "Opening a downloaded build" below).
      It lives in the menu bar, follows the newest Claude Code session (by its hook's
      pointer, else its log; a session started later takes over), and notifies you when Claude needs approval, asks a question, finishes, or does
      something dangerous;
@@ -36,6 +38,20 @@ You need Rust (stable), Node 22 with pnpm 9, and on macOS the Xcode command line
 On the board: `Ctrl+p` opens the pane menu (add, change, move, close panes; layouts), `z`
 zooms the focused pane, `,` opens the settings (keys included), `s` the archived sessions,
 `e` export.
+
+## Opening a downloaded build
+
+The release builds are not signed yet, so each system objects once:
+
+- **macOS**: drag `ccboard.app` to `/Applications`, right-click it, **Open**, then **Open**
+  in the dialog. If macOS only offers "Move to Trash": **System Settings → Privacy &
+  Security**, scroll down, **Open Anyway**, then open the app again. If the app later says
+  the command inside it "cannot be opened because the developer cannot be verified":
+  `xattr -dr com.apple.quarantine /Applications/ccboard.app`, once.
+- **Linux**: `chmod +x ccboard_*.AppImage` and run it, or `sudo apt install ./ccboard_*.deb`.
+  It needs WebKitGTK 4.1 and libayatana-appindicator, which the `.deb` pulls in.
+- **Windows**: SmartScreen says the publisher is unknown: **More info → Run anyway**. The
+  installer fetches WebView2 when the machine does not have it.
 
 ## More
 
