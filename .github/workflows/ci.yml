@@ -1,9 +1,18 @@
 name: ci
 
+# Work happens on `dev`; `main` changes only through a pull request from it, so CI runs on
+# pull requests alone (a push to `main` is a merged pull request, already checked).
+# Documents and Claude Code's settings alone start no run (make lint checks the links
+# before each commit); docs/help/ does, since the app bundles it and a test reads it.
 on:
-  push:
-    branches: [main]
   pull_request:
+    paths:
+      - "**"
+      - "!**.md"
+      - "!docs/**"
+      - "docs/help/**"
+      - "!.claude/**"
+      - "!LICENSE"
 
 permissions:
   contents: read

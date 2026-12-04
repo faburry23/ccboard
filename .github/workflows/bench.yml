@@ -2,15 +2,9 @@ name: bench
 
 # The opt-in speed tests (review.md B.12): a 220 MB log must replay in under 2 s, a paced
 # replay must start in under 2 s, and turn 1's history must come in under 200 ms. Only when
-# the code they measure changes.
+# the code they measure changes, on a pull request to `main` (as ci.yml; pushes to `dev`
+# start nothing).
 on:
-  push:
-    paths:
-      - "crates/core/src/adapter/**"
-      - "crates/core/src/follow/**"
-      - "crates/core/src/state/**"
-      - "crates/core/src/watch/**"
-      - "crates/core/tests/replay_speed.rs"
   pull_request:
     paths:
       - "crates/core/src/adapter/**"

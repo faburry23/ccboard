@@ -35,6 +35,9 @@ coding the first unticked step.
 ## Rules that are never broken
 - **One step = one commit**, subject starting with the step id, tests included, box
   ticked in `PLAN.md` in the same commit. `make lint && make test` must exit 0 first.
+- **Work on `dev`.** Commit and push there; `main` changes only through a pull request
+  from `dev`, which is where CI runs (Linux, macOS, Windows). Merge with a merge commit,
+  never squash, so each step keeps its commit.
 - **Never open real logs or archives**: nothing under `~/.claude/projects`,
   `~/.claude/ccview`, `~/.claude/sessions`, or this app's data directory. They hold
   secrets and are huge. Use `tests/fixtures/` for everything. The only exception is the
@@ -63,7 +66,8 @@ coding the first unticked step.
 - Xcode command line tools present.
 - `make dev | test | lint | fmt | build | measure` are the only commands you need
   once step 0.1 creates the Makefile. Before 0.1 exists, there is nothing to run.
-- Tools you may not have: `gh` (GitHub CLI) is not installed; CI runs on push.
+- Tools you may not have: `gh` (GitHub CLI) is not installed; CI runs on pull requests to
+  `main`.
 
 ## Layout
 `PLAN.md` section 5 is the map. Short version: `crates/core` (library, no network),
