@@ -14,7 +14,7 @@ regex = "1"
 rusqlite = { version = "0.43", features = ["bundled", "hooks", "fallible_uint"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-similar = "2"
+similar = "3"
 # user risk rules, <app dir>/rules.toml (step 6.1)
 toml = "1"
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }
