@@ -612,3 +612,26 @@ test("expanding a call older than the board's events reads its output from the l
   fireEvent.doubleClick(document.querySelector('[data-call="toolu_bash_ok"]')!);
   expect(asked).toEqual([3]);
 });
+
+test("a session switch starts the pane afresh: no entry stays open (PAN-7)", () => {
+  one();
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  act(() => transport.push(longCall()));
+  const output = () =>
+    document.querySelector('[data-call="toolu_find"] .call-output')
+      ?.textContent ?? "";
+  fireEvent.doubleClick(document.querySelector('[data-call="toolu_find"]')!);
+  expect(output()).not.toContain("lines above"); // open
+  // another session, whose call has the same log line
+  act(() =>
+    transport.push({
+      type: "session",
+      sub: "main",
+      switched: true,
+      session: { id: "other", path: "other.jsonl", cwd: "/Users/dev/api" },
+      meta: {},
+    } as unknown as ServerFrame),
+  );
+  act(() => transport.push(longCall()));
+  expect(output()).toContain("… 15 lines above"); // folded, as a new entry is
+});

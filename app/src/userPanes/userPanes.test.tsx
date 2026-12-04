@@ -208,13 +208,12 @@ test("ccboard pane dev: the board shows that pane alone and reloads it on a chan
   }
 });
 
-test("a session switch starts the pane again from the new session (PAN-3)", () => {
+test("a session switch starts the pane again from the new session (PAN-3, PAN-7)", () => {
   const { t, got, say } = board(info());
   say({ type: "hello" });
   const first = last(got, "init") as { session: { id: string } };
   expect(first.session.id).toBe("mixed");
-  got.length = 0;
-  // another session: its log lines start low again, below the old session's last seq
+  // another session, whose log lines start low again, below the old session's last seq
   act(() =>
     t.push({
       type: "session",
@@ -224,7 +223,21 @@ test("a session switch starts the pane again from the new session (PAN-3)", () =
       meta: {},
     } as unknown as ServerFrame),
   );
-  const again = last(got, "init") as {
+  // every pane starts afresh (PAN-7): a new iframe, which says hello again
+  const frame = document.querySelector<HTMLIFrameElement>(".user-pane iframe")!;
+  const now: Record<string, unknown>[] = [];
+  vi.spyOn(frame.contentWindow!, "postMessage").mockImplementation(
+    (m: unknown) => void now.push(m as Record<string, unknown>),
+  );
+  act(() => {
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        data: { ccboard: 1, type: "hello" },
+        source: frame.contentWindow,
+      }),
+    );
+  });
+  const again = last(now, "init") as {
     session: { id: string };
     events: unknown[];
   };
@@ -241,7 +254,7 @@ test("a session switch starts the pane again from the new session (PAN-3)", () =
       ],
     } as unknown as ServerFrame),
   );
-  const fresh = last(got, "events") as { events: { seq: number }[] };
+  const fresh = last(now, "events") as { events: { seq: number }[] };
   expect(fresh.events.map((e) => e.seq)).toEqual([2]);
 });
 
