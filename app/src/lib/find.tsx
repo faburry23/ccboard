@@ -346,6 +346,35 @@ export function useFind<T>(o: FindOptions<T>): FindState<T> {
   useEffect(() => {
     opened.current = new Set(); // a new search opens entries again as needed
   }, [needle]);
+  // a row that draws itself again without the pane (VirtualList's rows on a scroll, a
+  // row's own state) loses the class: put it back on the same mark (review BRD-9). Only
+  // added and removed nodes are watched, so setting the class does not call it again.
+  const want = useRef({ key, n });
+  want.current = { key, n };
+  const watching = useRef<{ el: Element; mo: MutationObserver } | null>(null);
+  useEffect(() => {
+    const el = root.current;
+    if (watching.current?.el === el) return;
+    watching.current?.mo.disconnect();
+    watching.current = null;
+    if (!el || typeof MutationObserver === "undefined") return;
+    const mo = new MutationObserver(() => {
+      const { key: k, n: at } = want.current;
+      if (k == null || at < 0) return;
+      const marks = el
+        .querySelector(fns.current.rowOf(k))
+        ?.querySelectorAll("mark.match");
+      const m = marks?.[Math.min(at, marks.length - 1)];
+      if (!m || m.classList.contains("current")) return;
+      el.querySelectorAll("mark.match.current").forEach((x) =>
+        x.classList.remove("current"),
+      );
+      m.classList.add("current");
+    });
+    mo.observe(el, { childList: true, subtree: true });
+    watching.current = { el, mo };
+  });
+  useEffect(() => () => watching.current?.mo.disconnect(), []);
   return {
     root,
     reveal: active && itemIndex >= 0 ? itemIndex : null,

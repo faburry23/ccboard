@@ -302,3 +302,53 @@ test("useFind: a match in the hidden part of a collapsed entry opens it", () => 
   expect(f.current()).toEqual(["l", 1]);
   expect(f.last()).toEqual({ index: 1, total: 2 });
 });
+
+/** A row that draws itself again on its own (as VirtualList's rows do on a scroll),
+ * remounting its marks, while the pane above it does not render. */
+let redrawRow: (() => void) | null = null;
+function SelfRow({ text }: { text: string }) {
+  const [gen, setGen] = useState(0);
+  redrawRow = () => setGen((g) => g + 1);
+  return <Marked key={gen} text={text} />;
+}
+
+function SelfList({ setFound }: { setFound(f: Found | null): void }) {
+  const items = [{ key: "a", text: "ab one ab" }];
+  const find = useFind({
+    shown: items,
+    keyOf: (it) => it.key,
+    textOf: (it) => it.text,
+    rowOf: (k) => `[data-k="${k}"]`,
+    props: { filter: "ab", setFound, selection: null },
+  });
+  return (
+    <Needle.Provider value="ab">
+      <div ref={find.root}>
+        {items.map((it) => (
+          <div key={it.key} data-k={it.key}>
+            <SelfRow text={it.text} />
+          </div>
+        ))}
+      </div>
+    </Needle.Provider>
+  );
+}
+
+test("useFind: the current mark stays when its row draws itself again (BRD-9)", async () => {
+  const target = new EventTarget();
+  render(
+    <LeafContext.Provider value={target}>
+      <SelfList setFound={() => {}} />
+    </LeafContext.Provider>,
+  );
+  act(() => sendPaneKey(target, "find_next"));
+  act(() => sendPaneKey(target, "find_next"));
+  const current = () =>
+    Array.from(document.querySelectorAll("mark.match")).findIndex((m) =>
+      m.classList.contains("current"),
+    );
+  expect(current()).toBe(1);
+  // the observer reports the redraw in a microtask, after the render
+  await act(async () => redrawRow!());
+  expect(current()).toBe(1);
+});
