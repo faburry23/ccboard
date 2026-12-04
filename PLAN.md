@@ -2296,6 +2296,10 @@ One line per decision the plan did not make: date, step, decision, why.
 - 2026-12-04 · 9.9a · Review BRD-5: `occurrences` no longer counts overlapping matches
   ("aaaa" holds "aa" twice, not three times). The marks never overlapped, so the counter
   said more than it showed and a step could land twice on the same mark.
+- 2026-12-04 · 9.9b · Review BRD-16: since 9.9b a key's name includes Shift with Ctrl
+  ("Ctrl+Shift+y"); before, Ctrl+Shift+Y was named "Ctrl+y". A key captured that way in
+  the keys editor no longer fires and has to be captured again. It is not converted on
+  load: a saved "Ctrl+y" may as well be Ctrl+y itself.
 
 ## Appendix A — events
 
