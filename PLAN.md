@@ -2344,6 +2344,10 @@ One line per decision the plan did not make: date, step, decision, why.
   and file previews) was never added. Commands, outputs and previews are plain text, and
   diff lines are coloured by kind (added, removed, context), not by syntax. A later step
   may add it; until then nothing loads it.
+- 2026-12-04 · additions 5 · Review DOC-15: the `marks` frames carry a bookmark's log
+  line as `line` (`[{turn, line, label}]`, `MarkWire` in frames.rs, PROTOCOL.md), not
+  `seq` as additions.md 5 writes it: the same number (Appendix A's `seq` is the log line),
+  named as the store keeps it. Plain turn numbers are still accepted.
 
 ## Appendix A — events
 
