@@ -336,15 +336,22 @@ mod tests {
 
     #[test]
     fn the_hook_runs_the_command_next_to_the_app() {
+        // Windows names the command ccboard.exe and joins it with a backslash
+        let bin = if cfg!(windows) {
+            "ccboard.exe"
+        } else {
+            "ccboard"
+        };
         let exe = Path::new("/Applications/ccboard.app/Contents/MacOS/ccboard-app");
         assert_eq!(
             hook_program(exe),
-            Path::new("/Applications/ccboard.app/Contents/MacOS/ccboard")
+            Path::new("/Applications/ccboard.app/Contents/MacOS").join(bin)
         );
         let spaced = Path::new("/Users/me/My Apps/ccboard.app/Contents/MacOS/ccboard-app");
+        let next_to = Path::new("/Users/me/My Apps/ccboard.app/Contents/MacOS").join(bin);
         assert_eq!(
             ccboard_core::hook_setup::command_for(&hook_program(spaced).to_string_lossy()),
-            "\"/Users/me/My Apps/ccboard.app/Contents/MacOS/ccboard\" hook"
+            format!("\"{}\" hook", next_to.display())
         );
         // this test binary's own folder, as the app's would be
         let me = std::env::current_exe().unwrap();
@@ -354,7 +361,10 @@ mod tests {
             command.trim_start_matches('"').starts_with(&folder),
             "{command}"
         );
-        assert!(command.ends_with("ccboard hook") || command.ends_with("ccboard\" hook"));
+        assert!(
+            command.ends_with(&format!("{bin} hook"))
+                || command.ends_with(&format!("{bin}\" hook"))
+        );
         assert!(
             ccboard_core::hook_setup::parse(&command).is_some(),
             "{command}"
