@@ -142,7 +142,9 @@ These behaviours come from the reference and must be kept the same:
   following again in 20 s · click or press f". It follows again after 20 s without
   interaction, on `End` or `f`, on a click on the marker, or when scrolled to the
   bottom. Entries that arrive while paused start under a thin "── new ──" divider.
-- **History.** A pane keeps the newest 2,000 entries. Selecting an older turn asks the
+- **History.** A list pane shows what its slice keeps, the newest 5,000 entries
+  (additions 9.2; the board's first page holds the newest 2,000 events, 9.7b). Selecting
+  an older turn asks the
   hub for that turn's events and rebuilds the pane from there, with a marker
   "⟲ history from turn N · End for live".
 - **Filter.** `/` opens a text box in the pane. Only entries containing the text stay
@@ -561,7 +563,6 @@ export interface PaneManifest {
   slices: SliceName[];             // which store slices the pane reads, e.g. ["calls", "status"]
   tileThreshold?: { w: number; h: number }; // state panes: show the tile when the leaf is smaller (CSS px)
   tile?: false;                    // list panes: no tile, the full view at any size (additions 9.1)
-  maxEntries?: number;             // default 2000
 }
 
 export interface PaneProps {
@@ -665,7 +666,6 @@ ending in `_API_KEY`, and never runs `claude`. Git commands are read-only: `stat
 | `theme` | `system` | `dark`, `light` |
 | `density` | `comfortable` | `compact` |
 | `follow_again_seconds` | 20 | |
-| `max_entries` | 2000 | per pane |
 | `notify.approval`, `notify.question`, `notify.finished`, `notify.finding` | on, on, on, on | |
 | `launch_at_login` | off | desktop only |
 | `recording` | on | the archive and index |
@@ -677,6 +677,11 @@ ending in `_API_KEY`, and never runs `claude`. Git commands are read-only: `stat
 | `notify.task` | on | phase 9: a background task finished or failed |
 | `notify.quiet_from`, `notify.quiet_to` | empty (off) | phase 9: local `HH:MM`; notifications held between them, one summary after |
 | `editor_url` | empty (off) | phase 9: `vscode://file/{path}:{line}` and the like; only the schemes listed in step 9.4 |
+| `font_sans`, `font_mono` | empty (the bundled Inter, JetBrains Mono) | CSS font-family lists; a bare name is quoted and the bundled font follows it |
+| `ui_scale` | 1 | the board's text size (Cmd+ and Cmd- in the app) |
+| `games.<game>.best` | none | the game panes' best scores |
+| `ack:<pane>:<session>` | none | the entries cleared in errors and tasks; not in the settings file; removed with the session by retention |
+| `pane:<id>` | none | a user pane's own settings, 64 KB at most; not in the settings file |
 
 ---
 
@@ -2299,6 +2304,16 @@ One line per decision the plan did not make: date, step, decision, why.
   ("Ctrl+Shift+y"); before, Ctrl+Shift+Y was named "Ctrl+y". A key captured that way in
   the keys editor no longer fires and has to be captured again. It is not converted on
   load: a saved "Ctrl+y" may as well be Ctrl+y itself.
+- 2026-12-04 · 12 · Review BRD-25, DOC-11: `max_entries` (2,000 per pane) is withdrawn:
+  nothing read it. A list pane shows what its slice keeps (5,000 entries, additions 9.2)
+  and the board's first page is 2,000 events (9.7b); `maxEntries` left the pane manifest.
+  Section 12 lists the settings the code has: the fonts, `ui_scale`, the games' scores,
+  `ack:*` and `pane:*`.
+- 2026-12-04 · 9 · The board's fonts (e46566d) are two settings, `font_sans` and
+  `font_mono`: CSS font-family lists set as `--font-sans` and `--font-mono`, empty for the
+  bundled Inter and JetBrains Mono. A bare name (a font installed on the Mac) is quoted
+  and the bundled font follows it, so a name that is not installed falls back; they travel
+  in the settings file.
 
 ## Appendix A — events
 
