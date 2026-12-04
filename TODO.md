@@ -32,7 +32,9 @@
   (watchers and state slices, 2026-12-03), phase 5 (the adapter and background agents,
   2026-12-03, from the owner's log survey), phase 6 (store, search and export,
   2026-12-03), phase 7a (the shell path and the release, 2026-12-03), phase 7b (the hook, settings.json
-  and the command line, 2026-12-03); phase 8a is next.
+  and the command line, 2026-12-03), phase 8a (find in a pane, 2026-12-04: every pane
+  that counts counts its marks, with a test each; tasks, files and tests too); phase 8b
+  is next.
   One session per phase.
   Phase 6 left open: the sessions screen's filter (`sessions()`, `LIKE '%query%'`)
   still takes `_` and `%` as wildcards (STO-15; the session was told not to touch
