@@ -2010,7 +2010,10 @@ One line per decision the plan did not make: date, step, decision, why.
   close_all on every new connection), so the board still uses no Tauri IPC; its label is
   `page-<id>`, no capability names it and its pages are remote, so it gets no IPC. In a browser
   tab the page is an iframe (`allow-scripts allow-same-origin`, which is safe only because the
-  board's own origin is refused as an address). The address is kept in the leaf's `args`
+  board's own origin is refused as an address; with `allow-popups` for a page's links that
+  open a new tab, `allow-forms` for its search boxes and forms, `allow-presentation` for
+  its video in full screen; and no top navigation, so it cannot replace the board; review
+  DOC-18). The address is kept in the leaf's `args`
   (PaneProps gained `args` and `setArgs`), so it is saved with the layout. Back in a browser
   tab steps through the addresses typed (a framed page's history is out of reach).
 - 2026-11-30 · 5.1 · The games are two panes, `runner` and `snake` (`panes/games/`), with
