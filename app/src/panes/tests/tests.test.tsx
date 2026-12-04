@@ -1,8 +1,14 @@
-import { act, fireEvent } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import claims from "../../../../tests/fixtures/frames/claims.json";
+import frames from "../../../../tests/fixtures/frames/mixed.json";
+import { BoardContext } from "../../shell/context";
+import { Shell, paneAction } from "../../shell/Shell";
 import type { ServerFrame } from "../../store/types";
+import { useUi } from "../../store/ui";
+import { attach } from "../../transport/connect";
+import { FakeTransport } from "../../transport/fake";
 import { FULL, TILE, counted, reset, showPane, texts } from "../../test/board";
 
 afterEach(reset);
@@ -103,4 +109,73 @@ test("the filter marks and counts what a run shows (PAN-15)", () => {
   c = counted("zork");
   expect(c.box).toBe("3 matches");
   expect(c.box).toBe(c.marks);
+});
+
+test("an old run opened reads its output from the log; Y copies it (PAN-9)", async () => {
+  const asked: number[] = [];
+  const copied: string[] = [];
+  const t = new FakeTransport(frames as ServerFrame[]);
+  attach(t);
+  t.connect();
+  useUi.setState({ tree: { view: "tests" }, focused: "" });
+  render(
+    <BoardContext.Provider
+      value={{
+        send: () => {},
+        copy: (text) => void copied.push(text),
+        history: async (turn) => {
+          asked.push(turn);
+          return [
+            {
+              kind: "ToolResult",
+              turn: 4,
+              seq: 901,
+              tool_use_id: "toolu_old",
+              content: "collected 3 items\n3 passed in 0.2s",
+            },
+          ];
+        },
+      }}
+    >
+      <Shell sizes={{ "": FULL }} />
+    </BoardContext.Provider>,
+  );
+  // a run whose result is older than the board's events
+  act(() =>
+    t.push({
+      type: "state",
+      sub: "main",
+      slice: "tests",
+      delta: {
+        op: "upsert",
+        key: "toolu_old",
+        value: {
+          call_id: "toolu_old",
+          turn: 4,
+          seq: 900,
+          command: "pytest",
+          framework: "pytest",
+          passed: 3,
+          failed: 0,
+          skipped: 0,
+          errors: 0,
+          failing: [],
+          parsed: true,
+          ok: true,
+          is_error: false,
+        },
+      },
+    } as ServerFrame),
+  );
+  const block = () => document.querySelector('[data-call="toolu_old"]')!;
+  fireEvent.doubleClick(block());
+  await waitFor(() =>
+    expect(block().querySelector(".call-output")?.textContent).toContain(
+      "3 passed in 0.2s",
+    ),
+  );
+  expect(asked).toEqual([4]);
+  fireEvent.click(block());
+  act(() => paneAction("copy_more", ""));
+  expect(copied).toEqual(["collected 3 items\n3 passed in 0.2s"]);
 });

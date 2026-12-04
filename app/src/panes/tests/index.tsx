@@ -2,7 +2,7 @@
 // (last run, runs, green ones, the trend, the newest unverified claim), then one block
 // per run under a bar per turn: framework, counts, duration, command, failing tests
 // (five, Enter for all and the output's tail).
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Marked, useFindCount } from "../../lib/find";
 import { duration } from "../../lib/format";
@@ -13,7 +13,7 @@ import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { definePane } from "../definePane";
 import type { PaneManifest, PaneProps } from "../types";
-import { fullOutput } from "../commands/data";
+import { fullOutput, useOldOutputs } from "../commands/data";
 
 export interface Run {
   call_id: string;
@@ -117,9 +117,10 @@ function Head({ runs, claim }: { runs: Run[]; claim: Claim | null }) {
 const commandLine = (r: Run): string =>
   r.command.trim().split("\n")[0].slice(0, 150);
 
-/** The last lines of a run's output, which an open run draws. */
-const tailOf = (r: Run): string =>
-  (fullOutput(r.call_id) ?? "")
+/** The last lines of a run's output, which an open run draws: from the board's events,
+ * else as read from the log for an old run (review PAN-9). */
+const tailOf = (r: Run, fetched?: string): string =>
+  (fullOutput(r.call_id) ?? fetched ?? "")
     .replace(/\n+$/, "")
     .split("\n")
     .slice(-30)
@@ -128,20 +129,29 @@ const tailOf = (r: Run): string =>
 function Block({
   r,
   open,
+  fetched,
+  onFetch,
   selected,
   onSelect,
   onToggle,
 }: {
   r: Run;
   open: boolean;
+  /** The output read from the log for a run older than the board's events. */
+  fetched?: string;
+  onFetch(call: { id: string; turn: number }): void;
   selected: boolean;
   onSelect(): void;
   onToggle(): void;
 }) {
+  // an open run older than the board's events: its output comes from the log (PAN-9)
+  useEffect(() => {
+    if (open) onFetch({ id: r.call_id, turn: r.turn });
+  }, [open, r.call_id, r.turn, onFetch]);
   const running = !r.parsed && !r.is_error && r.duration_ms == null;
   const cls = bad(r) ? " bad" : r.parsed ? " ok" : "";
   const names = open ? r.failing : r.failing.slice(0, FAILING_SHOWN);
-  const tail = open ? tailOf(r) : "";
+  const tail = open ? tailOf(r, fetched) : "";
   return (
     <div
       className={`run-block${cls}${selected ? " selected" : ""}`}
@@ -212,6 +222,7 @@ function Full(props: PaneProps) {
   const claim = useClaim();
   const [open, setOpen] = useState<Map<number, boolean>>(new Map());
   const [cursor, setCursor] = useState<string | null>(null);
+  const { fetched, fetch: fetchOutput } = useOldOutputs(props.requestHistory);
   const filter = props.filter.toLowerCase();
   const shown = useMemo(
     () =>
@@ -234,10 +245,10 @@ function Full(props: PaneProps) {
           r.framework,
           commandLine(r),
           ...(o ? r.failing : r.failing.slice(0, FAILING_SHOWN)),
-          o ? tailOf(r) : "",
+          o ? tailOf(r, fetched.get(r.call_id)) : "",
         ].join("\n");
       }),
-    [shown, open],
+    [shown, open, fetched],
   );
   useFindCount(findTexts, props);
   const divider = useNewDivider(shown.length, props.following);
@@ -264,7 +275,11 @@ function Full(props: PaneProps) {
   usePaneKey("copy", () => current && props.copy(current.command));
   usePaneKey(
     "copy_more",
-    () => current && props.copy(fullOutput(current.call_id) ?? ""),
+    () =>
+      current &&
+      props.copy(
+        fullOutput(current.call_id) ?? fetched.get(current.call_id) ?? "",
+      ),
   );
   return (
     <div className="tests-full">
@@ -289,6 +304,8 @@ function Full(props: PaneProps) {
             <Block
               r={r}
               open={!!open.get(r.seq)}
+              fetched={fetched.get(r.call_id)}
+              onFetch={fetchOutput}
               selected={props.selection?.turn === r.turn}
               onToggle={() => toggle(r)}
               onSelect={() => {
