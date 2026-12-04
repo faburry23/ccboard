@@ -312,7 +312,15 @@ export function Shell({
     api.send({ type: "settings_get" });
     // a new connection subscribes to the live session again; the running sessions come
     // again too, and none when none runs (the hub then sends no `live`; review BRD-12)
-    useBoard.setState({ replaying: null, pinned: null, live: [] });
+    // and the layout read is this connection's answer, not the frame kept from the last
+    // save's echo, applied at once (review BRD-13: the focus moved, a change made in
+    // another window was lost)
+    useBoard.setState({
+      replaying: null,
+      pinned: null,
+      live: [],
+      layout: null,
+    });
   }, [api, connection]);
   const settings = useBoard((s) => s.settings);
   useEffect(() => applySettings(settings), [settings]);

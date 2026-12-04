@@ -535,6 +535,34 @@ test("the saved layout is asked for once connected, and never overwritten before
   }
 });
 
+test("a reconnect waits for the saved layout; the old one is not applied again (BRD-13)", () => {
+  render(
+    <BoardContext.Provider
+      value={{ send: () => {}, copy: () => {}, history: async () => [] }}
+    >
+      <Shell />
+    </BoardContext.Provider>,
+  );
+  const saved = {
+    split: "right",
+    size: 0.5,
+    first: { view: "commands" },
+    second: { view: "cost" },
+  };
+  act(() => useBoard.setState({ connection: "open" }));
+  act(() => useBoard.setState({ layout: { name: "last", tree: saved } }));
+  act(() => useUi.setState({ focused: "s" }));
+  // the connection drops and comes back: the focus stays until the answer
+  act(() => useBoard.setState({ connection: "closed" }));
+  act(() => useBoard.setState({ connection: "open" }));
+  expect(useUi.getState().focused).toBe("s");
+  expect(useBoard.getState().layout).toBeNull();
+  // the answer, changed meanwhile in another window, is the one shown
+  const changed = { ...saved, second: { view: "turns" } };
+  act(() => useBoard.setState({ layout: { name: "last", tree: changed } }));
+  expect(frameViews()).toEqual(["commands", "turns"]);
+});
+
 test("End makes the focused pane follow again", () => {
   register(quiet("commands"));
   render(<Shell />);
