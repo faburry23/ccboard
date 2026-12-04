@@ -2356,6 +2356,12 @@ One line per decision the plan did not make: date, step, decision, why.
   (`a_background_task_that_ends_notifies_once`), not `tasks.jsonl` as the step says: those
   two hold a finished and a failed task. The step's text is left as written, this line
   says what the test uses.
+- 2026-12-04 · 0.2 · Work happens on a `dev` branch; `main` changes only through a pull
+  request from it (the owner: a three-system run on every push was too many). `ci.yml`
+  and `bench.yml` run on pull requests to `main`, not on push (a push to `main` is a
+  merged pull request, already checked); a commit that only changes documents (outside
+  docs/help/) or `.claude/` starts no run. 0.2's "a push is green on three OSes" is met by
+  the pull requests' runs (#18, #19).
 
 ## Appendix A — events
 
