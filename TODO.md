@@ -325,6 +325,29 @@ Decided where the plan did not say (each has its Decisions-log line in PLAN 18 u
   --log ~/Desktop/measure.csv`). The WebKit helper (Activity Monitor, 127.0.0.1:49553) used
   64 MB at the start; the sampler does not see it, so note its end value by hand.
 
+## Major upgrades waiting (from Dependabot's first run, 2026-12-03)
+`.github/dependabot.yml` skips major versions; this is the list of the ones it offered (PRs
+closed). Security fixes still come as PRs even when they need a major. Each is a step of its
+own: read the changelog, upgrade, `make lint && make test`, check the board by hand.
+- [ ] **notify 7 → 9** (core, the file watcher; 3 files). Worth it: the watcher is central and
+  two majors behind. Medium: check the event kinds and the poll fallback.
+- [ ] **React 18 → 19 with react-markdown 9 → 10 and @types/react** (app). Worth it, not
+  urgent: 18 still gets fixes. The largest one: every pane, then a check of the board by hand.
+- [ ] **eslint-plugin-react-hooks 5 → 7** (app). Worth it, low risk (lint only): adds the
+  React Compiler rules, so expect new warnings to work through. After React 19.
+- [ ] **@vitejs/plugin-react 4 → 5** (app). With a Vite 6 → 7 upgrade, which it expects.
+- [ ] **vitest 4 → 5 and jsdom 25 → 31** (app and SDK together). Test-only; do with or after
+  React 19, whose testing-library needs a newer jsdom anyway.
+- [ ] **TypeScript 5.9 → 7** (app and SDK together; the new native compiler). Wait until
+  typescript-eslint supports it.
+- [ ] **tokio-tungstenite 0.27 → 0.29** (serve, the WebSocket; 2 files). Low priority; keep it
+  on the tungstenite version axum uses.
+- [ ] **similar 2 → 3** (core, diffs; 2 files). Low value unless a fix in it matters.
+- [ ] **getrandom 0.3 → 0.4** (serve, the token; 1 call). Trivial; any time.
+- Not wanted: **@types/node 22 → 26** in the SDK: the types follow the Node it runs on (22).
+- In PR #4 (merged with the actions): **tauri-action 0 → 1** in `release.yml`. Check its
+  inputs against v1 before the next release tag; that workflow runs only on a tag.
+
 ## Later phases (added to this list phase by phase, as the owner asked)
 - Phase 5, active panes:
   - [ ] 5.1 Games: runner and snake built (2026-11-30). In Chrome the runner held 60 fps (worst

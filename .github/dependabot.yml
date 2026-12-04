@@ -1,5 +1,6 @@
 # Version updates (security updates are on in the repository settings and need no file).
-# Monthly; minor and patch updates come as one PR per ecosystem and folder, majors one each.
+# Monthly; minor and patch updates come as one PR per ecosystem and folder. Major versions
+# are skipped (security fixes still come); the ones offered are listed in TODO.md.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -21,6 +22,9 @@ updates:
     groups:
       cargo-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /app
@@ -31,6 +35,9 @@ updates:
     groups:
       app-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /sdk/pane-sdk
@@ -41,3 +48,6 @@ updates:
     groups:
       sdk-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
