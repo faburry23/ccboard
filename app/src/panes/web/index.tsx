@@ -144,10 +144,19 @@ function Full(props: PaneProps) {
         : all,
     [all, filter],
   );
-  // 9.9b: the filter box counts the matches
+  // 9.9b: the filter box counts the matches in what each entry shows: its target and
+  // the titles of the results listed (all of them once open; review PAN-6)
   const findTexts = useMemo(
-    () => shown.map((w) => [w.tool, w.target, ...w.hits.flat()].join("\n")),
-    [shown],
+    () =>
+      shown.map((w) =>
+        [
+          w.target,
+          ...(open.get(w.seq) ? w.hits : w.hits.slice(0, SHOW_RESULTS)).map(
+            ([title]) => title,
+          ),
+        ].join("\n"),
+      ),
+    [shown, open],
   );
   useFindCount(findTexts, props);
   const divider = useNewDivider(shown.length, props.following);

@@ -279,12 +279,14 @@ function Full(props: PaneProps) {
         (!filter || p.toLowerCase().includes(filter)),
     );
   }, [project, touched, touchedOnly, filter]);
-  // 9.9b: the filter box counts the matches (in the paths, as the filter tests them)
-  useFindCount(paths, props);
   const list = useMemo(
     () => rows(paths, root, touched),
     [paths, root, touched],
   );
+  // 9.9b: the filter box counts the matches in the tree's names, which the rows mark (the
+  // filter tests the whole paths; review PAN-6)
+  const labels = useMemo(() => list.map((r) => r.label), [list]);
+  useFindCount(labels, props);
   const newest =
     [...touchedList].sort((a, b) => b.last_seq - a.last_seq)[0]?.path ?? null;
   const current = picked ?? newest;

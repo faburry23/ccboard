@@ -2,7 +2,8 @@ import { act } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { paneAction } from "../../shell/Shell";
-import { FULL, TILE, reset, showPane, texts } from "../../test/board";
+import type { ServerFrame } from "../../store/types";
+import { FULL, TILE, counted, reset, showPane, texts } from "../../test/board";
 
 afterEach(reset);
 
@@ -114,4 +115,28 @@ test("a first page that left older events out says so (9.7b)", () => {
     }),
   );
   expect(document.body.textContent).toContain("older entries not shown");
+});
+
+test("the counter counts the marks: the text Markdown draws, not its syntax (PAN-6)", () => {
+  showPane("messages", FULL, [
+    {
+      type: "events",
+      sub: "main",
+      replay: false,
+      history: false,
+      events: [
+        {
+          kind: "AssistantText",
+          turn: 9,
+          seq: 901,
+          // a link's address is not drawn; "zo**rk**" draws "zork" in two text nodes
+          text: "**zork** and [a link](https://zork.example) and zo**rk**",
+          final: true,
+        },
+      ],
+    } as ServerFrame,
+  ]);
+  const c = counted("zork");
+  expect(c.box).toBe("1 match");
+  expect(c.box).toBe(c.marks);
 });

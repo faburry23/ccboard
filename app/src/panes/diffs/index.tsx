@@ -287,7 +287,7 @@ function Block({
   );
   // 9.9a: a collapsed block that had to show a matching line says how many it has
   const count = built.some((b) => b[2])
-    ? occurrences(searchText(d, call), needle).length
+    ? occurrences(drawnText(d, side, call), needle).length
     : 0;
   return (
     <div
@@ -330,10 +330,7 @@ function Block({
             </div>
             {i === 0 && d.tool === "Bash" && call?.command ? (
               <div className="dim">
-                ${" "}
-                <Marked
-                  text={call.command.trim().split("\n")[0].slice(0, 150)}
-                />
+                $ <Marked text={commandLine(call) ?? ""} />
               </div>
             ) : null}
             {i === 0 && d.failed && call ? (
@@ -360,6 +357,31 @@ function Block({
   );
 }
 
+/** The command line a Bash change draws under its first file: one line, 150 characters. */
+const commandLine = (call?: Call): string | null =>
+  call?.command ? call.command.trim().split("\n")[0].slice(0, 150) : null;
+
+/** The text a file draws once open: a new file's lines, else every hunk line without its
+ * sign ("\ No newline" whole); side by side, each row's two halves (a context line on
+ * both sides). */
+function fileTexts(f: FileDiff, side: boolean): string[] {
+  if (f.content != null && f.hunks.length === 0)
+    return f.content.replace(/\n$/, "").split("\n");
+  if (side) return sideBySide(f.hunks).flatMap(sideTexts);
+  return f.hunks.flatMap((h) =>
+    h.lines.map((l) => (l.startsWith("\\") ? l : l.slice(1))),
+  );
+}
+
+/** What a block draws once open, which the find counter counts (9.9b; review PAN-6):
+ * each file's short path and lines, and a Bash change's command line. */
+export const drawnText = (d: DiffEntry, side: boolean, call?: Call): string =>
+  [
+    ...(d.files.length && d.tool === "Bash" ? [commandLine(call) ?? ""] : []),
+    ...d.files.flatMap((f) => [shortPath(f.path), ...fileTexts(f, side)]),
+  ].join("\n");
+
+/** What the filter tests: the full paths, every line with its sign, the whole command. */
 const searchText = (d: DiffEntry, call?: Call) =>
   [
     ...d.files.flatMap((f) => [
@@ -413,11 +435,16 @@ function Full(props: PaneProps) {
     else if (missing && known) notify(`no file changes in turn ${sel.turn}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel]);
-  // 9.9b: the filter's matches in turn
+  // 9.9b: the filter's matches in turn, counted over what the blocks draw (review PAN-6)
+  const sideView = Boolean(props.args.side);
+  const textOf = useCallback(
+    (d: DiffEntry) => drawnText(d, sideView, calls[d.call_id]),
+    [sideView, calls],
+  );
   const find = useFind({
     shown,
     keyOf: (d) => d.call_id,
-    textOf: (d) => searchText(d, calls[d.call_id]),
+    textOf,
     rowOf: (id) => `[data-call=${JSON.stringify(id)}]`,
     expand: (d) => setOpen((m) => new Map(m).set(d.seq, true)),
     props,

@@ -50,7 +50,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         // no webview zoom hotkeys: on macOS they are a script that needs Tauri IPC, which
         // the board does not use; the board does Cmd+ / Cmd- itself (ui_scale)
         .build()?;
-    tray::create(app.handle(), running.hub.clone(), dirs)?;
+    tray::create(app.handle(), running.hub.clone())?;
     menu::create(app.handle())?;
     // the hook is optional: one word at start only when ours points to a moved app (9.6c)
     hook_menu::check_moved(app.handle());

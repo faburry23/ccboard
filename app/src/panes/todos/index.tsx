@@ -110,11 +110,8 @@ function Full(props: PaneProps) {
       ),
     [t, byPriority, showDone, filter],
   );
-  // 9.9b: the filter box counts the matches
-  const findTexts = useMemo(
-    () => items.map((i) => `${i.subject}\n${i.active_form ?? ""}`),
-    [items],
-  );
+  // 9.9b: the filter box counts the matches in what each line shows (review PAN-6)
+  const findTexts = useMemo(() => items.map(text), [items]);
   useFindCount(findTexts, props);
   if (!t || t.items.length === 0)
     return <div className="dim todo-empty">{EMPTY_HINT}</div>;

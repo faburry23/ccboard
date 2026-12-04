@@ -126,6 +126,49 @@ export function rows(events: BoardEvent[], notes: boolean): Row[] {
   return out;
 }
 
+/** A text node of the Markdown tree, as far as collecting them needs it. */
+interface TextNode {
+  type: string;
+  value?: string;
+  children?: TextNode[];
+}
+
+/** The texts the Markdown of a prompt or an answer draws, the nodes `rehypeMark` marks,
+ * one per line so no match spans two of them; kept by text (a long session asks again
+ * on every filter). `Markdown` is a plain function: called, it runs the same pipeline as
+ * the row without rendering anything. */
+const drawnMarkdown = new Map<string, string>();
+function markdownText(md: string): string {
+  const kept = drawnMarkdown.get(md);
+  if (kept != null) return kept;
+  const texts: string[] = [];
+  const collect = (n: TextNode) => {
+    if (n.type === "text" && n.value) texts.push(n.value);
+    n.children?.forEach(collect);
+  };
+  Markdown({
+    children: md,
+    skipHtml: true,
+    rehypePlugins: [() => (tree: TextNode) => collect(tree)],
+  });
+  const text = texts.join("\n");
+  if (drawnMarkdown.size > 5_000) drawnMarkdown.clear();
+  drawnMarkdown.set(md, text);
+  return text;
+}
+
+/** What a row draws once open, which the find counter counts (9.9b; review PAN-6): a
+ * notice's text, a compaction's line, a slash command and its output, and for prompts
+ * and answers the text their Markdown renders (not the Markdown itself: a link's
+ * address, the `**` around a word are never marked). */
+export function drawnText(r: Row): string {
+  if (r.kind === "compaction") return `── ${r.text} ──`;
+  if (r.kind === "notice") return r.text;
+  if (r.kind === "slash")
+    return `${r.text || "command output"}\n${r.output?.trim() ?? ""}`;
+  return markdownText(r.text);
+}
+
 function Message({
   r,
   open,
@@ -182,9 +225,7 @@ function Message({
         needle,
       )
     : null;
-  const count = p?.swapped
-    ? occurrences(`${r.text}\n${r.output ?? ""}`, needle).length
-    : 0;
+  const count = p?.swapped ? occurrences(drawnText(r), needle).length : 0;
   const who = you
     ? e.queued
       ? "You (sent while Claude was working)"
@@ -298,7 +339,7 @@ function Full(props: PaneProps) {
   const find = useFind({
     shown,
     keyOf: (r) => `${r.kind}:${r.seq}`,
-    textOf: (r) => `${r.text}\n${r.output ?? ""}`,
+    textOf: drawnText,
     rowOf: (key) => `[data-row="${key}"]`,
     expand: (r) => setOpen((m) => new Map(m).set(r.seq, true)),
     props,

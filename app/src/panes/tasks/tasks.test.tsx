@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "vitest";
 import web from "../../../../tests/fixtures/frames/web.json";
 import { paneAction } from "../../shell/Shell";
 import type { ServerFrame } from "../../store/types";
-import { FULL, TILE, reset, showPane, texts } from "../../test/board";
+import { FULL, TILE, counted, reset, showPane, texts } from "../../test/board";
 
 afterEach(reset);
 
@@ -64,4 +64,41 @@ test("c clears the failed task from the screen; the running one stays (2026-12-0
   );
   act(() => void fireEvent.keyDown(window, { key: "d" }));
   expect(document.querySelector('[data-task="bg1"]')).toBeTruthy();
+});
+
+test("the counter counts the marks: name, the command's first line, the last event (PAN-6)", () => {
+  showPane("tasks", FULL, [
+    {
+      type: "state",
+      sub: "main",
+      slice: "background",
+      delta: {
+        op: "upsert",
+        key: "bzork",
+        value: {
+          task_id: "bzork",
+          kind: "Bash",
+          label: "zork server",
+          // the second line is never drawn
+          command: "zork serve\nzork --again",
+          output_path: null,
+          moved: false,
+          started: null,
+          turn: 9,
+          seq: 900,
+          end_seq: null,
+          end_turn: null,
+          status: "running",
+          ended: null,
+          summary: "",
+          exit_code: null,
+          events: 1,
+          last_event: "zork is up",
+        },
+      },
+    } as ServerFrame,
+  ]);
+  const c = counted("zork");
+  expect(c.box).toBe("3 matches");
+  expect(c.box).toBe(c.marks);
 });

@@ -16,7 +16,7 @@
   server says there is no saved layout), the strip and an empty board meanwhile; after a
   second or two with no answer, the default. Tests: no pane before the answer; the saved
   layout renders first; the default on no answer.
-- [ ] **First, before phase 8a: the tray's switches do not reach an open Settings screen**
+- [x] **First, before phase 8a: the tray's switches do not reach an open Settings screen**
   (owner's check, 2026-12-03). Unticking Recording in Settings unticks the tray, but
   ticking it in the tray leaves Settings showing the old value until the board reconnects.
   Cause: the board asks for the settings once per connection (`settings_get` in
@@ -24,14 +24,17 @@
   `save_launch_at_login` in tray.rs) without the hub sending a `settings` frame. Launch at
   login has the same gap from the tray. Fix: after a tray change, the hub sends the fresh
   settings to every client; test: a tray-style toggle sends each client a `settings`
-  frame with the new value.
+  frame with the new value. Done 2026-12-04: the tray writes through `Hub::put_settings`,
+  which sends every board the settings (test `a_setting_changed_from_the_tray_reaches_every_board`).
 - [ ] **Next: the review's fix plan, docs/review/2026-12-02-phases.md.** Phase 0 is done
   (2026-12-02), phases 1 (git parser, panic profile, notes) and 2 (following a session)
   too, phase 3 (the hub and the protocol: 3a, 3b and 3c, 2026-12-03) and phase 4
   (watchers and state slices, 2026-12-03), phase 5 (the adapter and background agents,
   2026-12-03, from the owner's log survey), phase 6 (store, search and export,
   2026-12-03), phase 7a (the shell path and the release, 2026-12-03), phase 7b (the hook, settings.json
-  and the command line, 2026-12-03); phase 8a is next.
+  and the command line, 2026-12-03), phase 8a (find in a pane, 2026-12-04: every pane
+  that counts counts its marks, with a test each; tasks, files and tests too); phase 8b
+  is next.
   One session per phase.
   Phase 6 left open: the sessions screen's filter (`sessions()`, `LIKE '%query%'`)
   still takes `_` and `%` as wildcards (STO-15; the session was told not to touch

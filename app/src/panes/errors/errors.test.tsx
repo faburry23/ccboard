@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "vitest";
 import risky from "../../../../tests/fixtures/frames/risky.json";
 import { useBoard } from "../../store/store";
 import type { ServerFrame } from "../../store/types";
-import { FULL, TILE, reset, showPane, texts } from "../../test/board";
+import { FULL, TILE, counted, reset, showPane, texts } from "../../test/board";
 import { DRIFT_HINT, GROUP_ORDER } from ".";
 
 afterEach(reset);
@@ -183,4 +183,31 @@ test("groups by kind, worst first; c clears what is shown, d shows it again, new
   expect(document.querySelector(".pane-counters")?.textContent).toBe("1");
   act(() => void fireEvent.keyDown(window, { key: "d" }));
   expect(texts(".error-block").length).toBe(6);
+});
+
+test("the counter counts the marks: title as drawn, detail, never the kind (PAN-6)", () => {
+  showPane("errors", FULL, [
+    {
+      type: "state",
+      sub: "main",
+      slice: "errors",
+      delta: {
+        op: "upsert",
+        key: "90",
+        value: {
+          id: 90,
+          kind: "failed",
+          turn: 9,
+          seq: 900,
+          // the header draws 160 characters: the second "zork" is cut off
+          title: `zork ${"x".repeat(170)} zork`,
+          detail: "zork in the detail",
+          call_id: null,
+        },
+      },
+    } as ServerFrame,
+  ]);
+  const c = counted("zork");
+  expect(c.box).toBe("2 matches");
+  expect(c.box).toBe(c.marks);
 });

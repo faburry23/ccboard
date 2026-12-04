@@ -3,10 +3,8 @@
 use std::sync::Arc;
 
 use ccboard_core::follow::LiveState;
-use ccboard_core::paths::Dirs;
 use ccboard_core::protocol::hub::Hub;
 use ccboard_core::shell::{TrayInfo, Waiting};
-use ccboard_core::store::{db, db_path, settings};
 use serde_json::{Value, json};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -95,18 +93,16 @@ pub fn set_launch_at_login(app: &AppHandle, on: bool) -> bool {
 }
 
 /// Keep the launch-at-login setting as the system has it, where the board's settings
-/// screen reads it (review BRD-2). Off the main thread: it opens the database.
-pub fn save_launch_at_login(dirs: &Dirs, on: bool) {
-    let dirs = dirs.clone();
+/// screen reads it (review BRD-2), and tell the open boards (`Hub::put_settings`). Off the
+/// main thread: the hub's lock may be held for a while.
+pub fn save_launch_at_login(hub: &Arc<Hub>, on: bool) {
+    let hub = hub.clone();
     let spawned = std::thread::Builder::new()
         .name("ccboard-login-setting".into())
         .spawn(move || {
-            if let Ok(conn) = db::open(&db_path(&dirs.app)) {
-                // off is the default, which the settings table does not store
-                let value = if on { Value::Bool(true) } else { Value::Null };
-                let value = [("launch_at_login".to_string(), value)].into();
-                let _ = settings::put(&conn, &value);
-            }
+            // off is the default, which the settings table does not store
+            let value = if on { Value::Bool(true) } else { Value::Null };
+            hub.put_settings(&[("launch_at_login".to_string(), value)].into());
         });
     if let Err(e) = spawned {
         tracing::warn!(error = %e, "tray: cannot save the launch at login setting");
@@ -138,23 +134,17 @@ pub fn show<R: tauri::Runtime>(app: &AppHandle<R>, action: Option<&str>) {
     }
 }
 
-/// Keep the recording setting where the board's settings screen reads it too.
-fn save_recording(dirs: &Dirs, on: bool) {
-    if let Ok(conn) = db::open(&db_path(&dirs.app)) {
-        let _ = settings::put(&conn, &[("recording".to_string(), Value::Bool(on))].into());
-    }
-}
-
 /// The tray's Recording item: turn recording over, keep the setting, then `done` with
 /// the new value. On a thread of its own: the hub's lock may be held for a while, and the
 /// menu's handler runs on the app's main thread (review SYS-5).
-fn toggle_recording(hub: Arc<Hub>, dirs: Dirs, done: impl FnOnce(bool) + Send + 'static) {
+fn toggle_recording(hub: Arc<Hub>, done: impl FnOnce(bool) + Send + 'static) {
     let spawned = std::thread::Builder::new()
         .name("ccboard-tray-recording".into())
         .spawn(move || {
             let on = !hub.recording();
             hub.set_recording(on);
-            save_recording(&dirs, on);
+            // kept where the settings screen reads it, and sent to the open boards
+            hub.put_settings(&[("recording".to_string(), Value::Bool(on))].into());
             done(on);
         });
     if let Err(e) = spawned {
@@ -163,7 +153,7 @@ fn toggle_recording(hub: Arc<Hub>, dirs: Dirs, done: impl FnOnce(bool) + Send + 
 }
 
 /// Create the tray icon and its menu: Open board, Sessions, Recording, Launch at login, Quit.
-pub fn create(app: &AppHandle, hub: Arc<Hub>, dirs: Dirs) -> tauri::Result<()> {
+pub fn create(app: &AppHandle, hub: Arc<Hub>) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open board", true, None::<&str>)?;
     let sessions = MenuItem::with_id(app, "sessions", "Sessions…", true, None::<&str>)?;
     let recording = CheckMenuItem::with_id(
@@ -176,7 +166,7 @@ pub fn create(app: &AppHandle, hub: Arc<Hub>, dirs: Dirs) -> tauri::Result<()> {
     )?;
     // off unless the user turned it on; the settings screen shows what the system has
     let login = app.autolaunch().is_enabled().unwrap_or(false);
-    save_launch_at_login(&dirs, login);
+    save_launch_at_login(&hub, login);
     let at_login =
         CheckMenuItem::with_id(app, "login", "Launch at login", true, login, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit ccboard", true, None::<&str>)?;
@@ -204,7 +194,7 @@ pub fn create(app: &AppHandle, hub: Arc<Hub>, dirs: Dirs) -> tauri::Result<()> {
             "sessions" => show(app, Some("sessions")),
             "recording" => {
                 let (item, app) = (recording.clone(), app.clone());
-                toggle_recording(hub.clone(), dirs.clone(), move |on| {
+                toggle_recording(hub.clone(), move |on| {
                     // the tick is set on the main thread, as the menu wants
                     let _ = app.run_on_main_thread(move || {
                         let _ = item.set_checked(on);
@@ -215,7 +205,7 @@ pub fn create(app: &AppHandle, hub: Arc<Hub>, dirs: Dirs) -> tauri::Result<()> {
                 let on = !app.autolaunch().is_enabled().unwrap_or(false);
                 let now = set_launch_at_login(app, on);
                 let _ = at_login.set_checked(now);
-                save_launch_at_login(&dirs, now);
+                save_launch_at_login(&hub, now);
             }
             "quit" => app.exit(0),
             _ => {}
@@ -244,6 +234,7 @@ mod tests {
         // review SYS-5: the handler took the hub's lock on the app's main thread. Here the
         // hub is held by a project listing whose `git` hangs until the gate opens.
         use ccboard_core::follow::locator::encode_project;
+        use ccboard_core::paths::Dirs;
         use ccboard_core::protocol::hub::HubConfig;
         use ccboard_core::shell::NoopShell;
         use std::os::unix::fs::PermissionsExt;
@@ -316,9 +307,9 @@ mod tests {
         let (returned, handler_done) = std::sync::mpsc::channel();
         let (toggled, toggled_rx) = std::sync::mpsc::channel();
         {
-            let (hub, dirs) = (hub.clone(), dirs.clone());
+            let hub = hub.clone();
             std::thread::spawn(move || {
-                toggle_recording(hub, dirs, move |on| {
+                toggle_recording(hub, move |on| {
                     let _ = toggled.send(on);
                 });
                 let _ = returned.send(());

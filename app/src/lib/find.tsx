@@ -23,24 +23,31 @@ export const Needle = createContext("");
 export const useNeedle = (): string => useContext(Needle);
 
 /** Lowercase with the same length as `text`, so offsets found in it fit `text` (a few
- * characters, "İ" for one, grow when lowercased; those stay as they are). */
+ * characters, "İ" for one, grow when lowercased; those stay as they are). A final sigma
+ * is a sigma: lowercasing turns a word's last "Σ" into "ς", which "σ" would not find
+ * (review BRD-19). */
 function lower(text: string): string {
   const l = text.toLowerCase();
-  if (l.length === text.length) return l;
-  return Array.from(text, (c) => {
-    const x = c.toLowerCase();
-    return x.length === c.length ? x : c;
-  }).join("");
+  const same =
+    l.length === text.length
+      ? l
+      : Array.from(text, (c) => {
+          const x = c.toLowerCase();
+          return x.length === c.length ? x : c;
+        }).join("");
+  return same.replace(/ς/g, "σ");
 }
 
-/** The start offsets of every match of `needle` in `text`, overlapping ones included;
- * none for an empty needle. */
+/** The start offsets of the matches of `needle` in `text`, each after the end of the one
+ * before (as `<Marked>` draws them, so a count is the number of marks: "aaaa" holds "aa"
+ * twice, review BRD-5); none for an empty needle. */
 export function occurrences(text: string, needle: string): number[] {
   if (!needle) return [];
   const hay = lower(text);
   const n = lower(needle);
   const out: number[] = [];
-  for (let i = hay.indexOf(n); i !== -1; i = hay.indexOf(n, i + 1)) out.push(i);
+  for (let i = hay.indexOf(n); i !== -1; i = hay.indexOf(n, i + n.length))
+    out.push(i);
   return out;
 }
 
@@ -53,8 +60,7 @@ export const holds = (text: string, needle: string): boolean =>
 export const MARK_CAP = 1000;
 
 /** `text` with every match in `<mark className="match">`, the `current`-th one (0-based)
- * also "current". The needle comes from the pane's filter unless given. A match that
- * starts inside the previous one is part of it. */
+ * also "current". The needle comes from the pane's filter unless given. */
 export function Marked({
   text,
   needle,
@@ -200,7 +206,9 @@ export interface FindOptions<T> {
   /** The entries the pane shows, filtered, in order. */
   shown: T[];
   keyOf(item: T): string;
-  /** The text the filter tested (the same, so the counter agrees with what is shown). */
+  /** The text the entry draws with `<Marked>` once open, all of it and nothing else, so
+   * the counter agrees with the marks (review PAN-5, PAN-6). Kept stable (a module
+   * function or a `useCallback`): the counts are taken again when it changes. */
   textOf(item: T): string;
   /** A CSS selector for an entry's element inside the pane ('[data-call="…"]'). */
   rowOf(key: string): string;
@@ -228,14 +236,11 @@ export function useFind<T>(o: FindOptions<T>): FindState<T> {
   const needle = o.props.filter;
   const fns = useRef(o);
   fns.current = o;
+  const { shown, textOf } = o;
   const counts = useMemo(
     () =>
-      needle
-        ? o.shown.map(
-            (it) => occurrences(fns.current.textOf(it), needle).length,
-          )
-        : [],
-    [o.shown, needle],
+      needle ? shown.map((it) => occurrences(textOf(it), needle).length) : [],
+    [shown, needle, textOf],
   );
   const starts = useMemo(() => {
     const out: number[] = [];
@@ -346,6 +351,35 @@ export function useFind<T>(o: FindOptions<T>): FindState<T> {
   useEffect(() => {
     opened.current = new Set(); // a new search opens entries again as needed
   }, [needle]);
+  // a row that draws itself again without the pane (VirtualList's rows on a scroll, a
+  // row's own state) loses the class: put it back on the same mark (review BRD-9). Only
+  // added and removed nodes are watched, so setting the class does not call it again.
+  const want = useRef({ key, n });
+  want.current = { key, n };
+  const watching = useRef<{ el: Element; mo: MutationObserver } | null>(null);
+  useEffect(() => {
+    const el = root.current;
+    if (watching.current?.el === el) return;
+    watching.current?.mo.disconnect();
+    watching.current = null;
+    if (!el || typeof MutationObserver === "undefined") return;
+    const mo = new MutationObserver(() => {
+      const { key: k, n: at } = want.current;
+      if (k == null || at < 0) return;
+      const marks = el
+        .querySelector(fns.current.rowOf(k))
+        ?.querySelectorAll("mark.match");
+      const m = marks?.[Math.min(at, marks.length - 1)];
+      if (!m || m.classList.contains("current")) return;
+      el.querySelectorAll("mark.match.current").forEach((x) =>
+        x.classList.remove("current"),
+      );
+      m.classList.add("current");
+    });
+    mo.observe(el, { childList: true, subtree: true });
+    watching.current = { el, mo };
+  });
+  useEffect(() => () => watching.current?.mo.disconnect(), []);
   return {
     root,
     reveal: active && itemIndex >= 0 ? itemIndex : null,

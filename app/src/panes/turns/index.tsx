@@ -62,6 +62,8 @@ function clock(ts?: string | null): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+const previewOf = (t: Turn): string => t.preview;
+
 function Line({
   t,
   marked,
@@ -126,11 +128,12 @@ function Full(props: PaneProps) {
   };
   usePaneKey("next_entry", () => stepEntry(1));
   usePaneKey("prev_entry", () => stepEntry(-1));
-  // 9.9b: the filter's matches in turn (in the prompts the filter tests)
+  // 9.9b: the filter's matches in turn, in the previews the lines draw (review PAN-6;
+  // the filter tests the whole prompt, so a line can pass with nothing marked)
   const find = useFind({
     shown,
     keyOf: (t) => String(t.turn),
-    textOf: (t) => t.prompt,
+    textOf: previewOf,
     rowOf: (turn) => `.turn-line[data-turn="${turn}"]`,
     props,
   });

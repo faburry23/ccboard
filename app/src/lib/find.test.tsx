@@ -18,13 +18,19 @@ import { LeafContext, sendPaneKey } from "./paneKeys";
 
 afterEach(cleanup);
 
-test("occurrences: none for an empty needle, overlapping ones, any case", () => {
+test("occurrences: none for an empty needle, one after another, any case", () => {
   expect(occurrences("anything", "")).toEqual([]);
-  expect(occurrences("aaa", "aa")).toEqual([0, 1]);
+  // as many as the marks drawn: a match starts after the previous one ends (BRD-5)
+  expect(occurrences("aaa", "aa")).toEqual([0]);
+  expect(occurrences("aaaa", "aa")).toEqual([0, 2]);
   expect(occurrences("Make check; MAKE all", "make")).toEqual([0, 12]);
   expect(occurrences("no hit here", "zz")).toEqual([]);
   // a character that grows when lowercased keeps the offsets of the original text
   expect(occurrences("İx make", "make")).toEqual([3]);
+  // a final sigma is a sigma (BRD-19): "ΟΔΟΣ" lowercases to "οδος"
+  expect(occurrences("ΟΔΟΣ", "σ")).toEqual([3]);
+  expect(occurrences("οδος", "Σ")).toEqual([3]);
+  expect(occurrences("ΣΟΦΟΣ", "σοφος")).toEqual([0]);
 });
 
 test("Marked: each match in a mark, the current one too, the rest as it was", () => {
@@ -39,14 +45,16 @@ test("Marked: each match in a mark, the current one too, the rest as it was", ()
   ]);
 });
 
-test("Marked: the needle comes from the pane; overlaps join; no needle, no mark", () => {
+test("Marked: the needle comes from the pane; as many marks as occurrences; no needle, no mark", () => {
   const { container } = render(
     <Needle.Provider value="aa">
-      <Marked text="aaa b" />
+      <Marked text="aaaa b" />
     </Needle.Provider>,
   );
-  expect(container.querySelectorAll("mark").length).toBe(1);
-  expect(container.textContent).toBe("aaa b");
+  expect(container.querySelectorAll("mark").length).toBe(
+    occurrences("aaaa b", "aa").length,
+  );
+  expect(container.textContent).toBe("aaaa b");
   cleanup();
   const plain = render(<Marked text="nothing to mark" />);
   expect(plain.container.querySelector("mark")).toBeNull();
@@ -297,4 +305,54 @@ test("useFind: a match in the hidden part of a collapsed entry opens it", () => 
   expect(document.querySelectorAll("mark.match").length).toBe(2); // opened
   expect(f.current()).toEqual(["l", 1]);
   expect(f.last()).toEqual({ index: 1, total: 2 });
+});
+
+/** A row that draws itself again on its own (as VirtualList's rows do on a scroll),
+ * remounting its marks, while the pane above it does not render. */
+let redrawRow: (() => void) | null = null;
+function SelfRow({ text }: { text: string }) {
+  const [gen, setGen] = useState(0);
+  redrawRow = () => setGen((g) => g + 1);
+  return <Marked key={gen} text={text} />;
+}
+
+function SelfList({ setFound }: { setFound(f: Found | null): void }) {
+  const items = [{ key: "a", text: "ab one ab" }];
+  const find = useFind({
+    shown: items,
+    keyOf: (it) => it.key,
+    textOf: (it) => it.text,
+    rowOf: (k) => `[data-k="${k}"]`,
+    props: { filter: "ab", setFound, selection: null },
+  });
+  return (
+    <Needle.Provider value="ab">
+      <div ref={find.root}>
+        {items.map((it) => (
+          <div key={it.key} data-k={it.key}>
+            <SelfRow text={it.text} />
+          </div>
+        ))}
+      </div>
+    </Needle.Provider>
+  );
+}
+
+test("useFind: the current mark stays when its row draws itself again (BRD-9)", async () => {
+  const target = new EventTarget();
+  render(
+    <LeafContext.Provider value={target}>
+      <SelfList setFound={() => {}} />
+    </LeafContext.Provider>,
+  );
+  act(() => sendPaneKey(target, "find_next"));
+  act(() => sendPaneKey(target, "find_next"));
+  const current = () =>
+    Array.from(document.querySelectorAll("mark.match")).findIndex((m) =>
+      m.classList.contains("current"),
+    );
+  expect(current()).toBe(1);
+  // the observer reports the redraw in a microtask, after the render
+  await act(async () => redrawRow!());
+  expect(current()).toBe(1);
 });

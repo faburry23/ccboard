@@ -2,7 +2,8 @@ import { act, fireEvent } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { useBoard } from "../../store/store";
-import { FULL, TILE, reset, showPane } from "../../test/board";
+import type { ServerFrame } from "../../store/types";
+import { FULL, TILE, counted, reset, showPane } from "../../test/board";
 
 afterEach(reset);
 
@@ -34,4 +35,32 @@ test("full: one line per turn with the reference's counts; bookmarks; click sele
   expect(document.querySelector(`${line(2)} .star`)?.textContent).toBe("★");
   fireEvent.click(document.querySelector(line(1))!);
   expect(useBoard.getState().selection?.turn).toBe(1);
+});
+
+test("the counter counts the marks: the preview, not the whole prompt (PAN-6)", () => {
+  showPane("turns", FULL, [
+    {
+      type: "state",
+      sub: "main",
+      slice: "turns",
+      delta: {
+        op: "upsert",
+        key: "9",
+        value: {
+          turn: 9,
+          prompt: `zork first ${"y ".repeat(200)} zork last`,
+          preview: "zork first y y y…",
+          commands: 0,
+          failed: 0,
+          edits: 0,
+          tools: 0,
+          errors: 0,
+          running: 0,
+        },
+      },
+    } as ServerFrame,
+  ]);
+  const c = counted("zork");
+  expect(c.box).toBe("1 match");
+  expect(c.box).toBe(c.marks);
 });

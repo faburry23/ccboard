@@ -4,6 +4,7 @@
 // (five, Enter for all and the output's tail).
 import { useCallback, useMemo, useState } from "react";
 
+import { Marked, useFindCount } from "../../lib/find";
 import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
 import { DEFAULT_KEYS } from "../../lib/keys";
@@ -114,6 +115,18 @@ function Head({ runs, claim }: { runs: Run[]; claim: Claim | null }) {
   );
 }
 
+/** The command's line a run draws: its first line, 150 characters at most. */
+const commandLine = (r: Run): string =>
+  r.command.trim().split("\n")[0].slice(0, 150);
+
+/** The last lines of a run's output, which an open run draws. */
+const tailOf = (r: Run): string =>
+  (fullOutput(r.call_id) ?? "")
+    .replace(/\n+$/, "")
+    .split("\n")
+    .slice(-30)
+    .join("\n");
+
 function Block({
   r,
   open,
@@ -130,13 +143,7 @@ function Block({
   const running = !r.parsed && !r.is_error && r.duration_ms == null;
   const cls = bad(r) ? " bad" : r.parsed ? " ok" : "";
   const names = open ? r.failing : r.failing.slice(0, FAILING_SHOWN);
-  const tail = open
-    ? (fullOutput(r.call_id) ?? "")
-        .replace(/\n+$/, "")
-        .split("\n")
-        .slice(-30)
-        .join("\n")
-    : "";
+  const tail = open ? tailOf(r) : "";
   return (
     <div
       className={`run-block${cls}${selected ? " selected" : ""}`}
@@ -145,7 +152,9 @@ function Block({
       onDoubleClick={onToggle}
     >
       <div>
-        <strong>{r.framework}</strong>{" "}
+        <strong>
+          <Marked text={r.framework} />
+        </strong>{" "}
         {running ? (
           <span className="c-running">◐ running</span>
         ) : r.parsed ? (
@@ -171,11 +180,11 @@ function Block({
         )}
       </div>
       <div className="dim">
-        $ {r.command.trim().split("\n")[0].slice(0, 150)}
+        $ <Marked text={commandLine(r)} />
       </div>
       {names.map((n) => (
         <div key={n} className="status-error">
-          ✗ {n}
+          ✗ <Marked text={n} />
         </div>
       ))}
       {!open && r.failing.length > FAILING_SHOWN ? (
@@ -183,7 +192,11 @@ function Block({
           … {r.failing.length - FAILING_SHOWN} more · Enter
         </div>
       ) : null}
-      {tail ? <pre className="call-output">{tail}</pre> : null}
+      {tail ? (
+        <pre className="call-output">
+          <Marked text={tail} />
+        </pre>
+      ) : null}
     </div>
   );
 }
@@ -214,6 +227,21 @@ function Full(props: PaneProps) {
         : runs,
     [runs, filter],
   );
+  // 9.9: the filter's matches marked, and counted in what each run shows (review PAN-15)
+  const findTexts = useMemo(
+    () =>
+      shown.map((r) => {
+        const o = !!open.get(r.seq);
+        return [
+          r.framework,
+          commandLine(r),
+          ...(o ? r.failing : r.failing.slice(0, FAILING_SHOWN)),
+          o ? tailOf(r) : "",
+        ].join("\n");
+      }),
+    [shown, open],
+  );
+  useFindCount(findTexts, props);
   const divider = useNewDivider(shown.length, props.following);
   const { reveal, flash, mine } = useJump(shown, props.selection);
   const current = currentOf(

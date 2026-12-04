@@ -437,6 +437,46 @@ test("Enter and Shift+Enter in the filter box step through the matches (9.9b)", 
   expect(screen.queryByLabelText("matches")).toBeNull();
 });
 
+test("the counter counts what is drawn: a command once, a hidden output not (PAN-5)", () => {
+  one();
+  render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+  // the summary repeats a Bash command's first line; the row draws the command only
+  act(() =>
+    transport.push(
+      longCall({ command: "frobnicate --all", summary: "$ frobnicate --all" }),
+    ),
+  );
+  // another tool draws its summary only: its output passes the filter, uncounted
+  act(() =>
+    transport.push(
+      longCall({
+        id: "toolu_read",
+        name: "Read",
+        summary: "Read …/notes.txt",
+        command: null,
+        output_head: ["frobnicate later"],
+        output_tail: [],
+        output_lines: 1,
+      }),
+    ),
+  );
+  act(() => useUi.setState({ filters: { "": "frobnicate" }, filterOpen: "" }));
+  const count = () => screen.getByLabelText("matches").textContent;
+  const marks = () => document.querySelectorAll(".pane mark.match").length;
+  expect(document.querySelector('[data-call="toolu_read"]')).not.toBeNull();
+  expect(count()).toBe("1 match");
+  expect(marks()).toBe(1);
+  act(() => void fireEvent.keyDown(window, { key: "g", ctrlKey: true }));
+  expect(count()).toBe("1 of 1");
+  act(() => void fireEvent.keyDown(window, { key: "g", ctrlKey: true }));
+  expect(count()).toBe("1 of 1"); // one match: the step stays on it
+  // and opens nothing: the entry still shows its folded output
+  expect(
+    document.querySelector('[data-call="toolu_find"] .call-output')
+      ?.textContent,
+  ).toContain("… 15 lines above");
+});
+
 test("Ctrl+g steps from the pane; without a filter it does nothing (9.9b)", () => {
   one();
   render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);

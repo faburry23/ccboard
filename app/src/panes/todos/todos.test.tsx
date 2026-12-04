@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "vitest";
 import { paneAction } from "../../shell/Shell";
 import { useBoard } from "../../store/store";
 import type { ServerFrame } from "../../store/types";
-import { FULL, TILE, reset, showPane, texts } from "../../test/board";
+import { FULL, TILE, counted, reset, showPane, texts } from "../../test/board";
 import { EMPTY_HINT } from ".";
 
 afterEach(reset);
@@ -97,4 +97,37 @@ test("full: no list yet says how to get one", () => {
     },
   ]);
   expect(document.querySelector(".todo-empty")?.textContent).toBe(EMPTY_HINT);
+});
+
+test("the counter counts the marks: the text each line shows (PAN-6)", () => {
+  showPane("todos", FULL, [
+    {
+      type: "state",
+      sub: "main",
+      slice: "todos",
+      delta: {
+        op: "set",
+        value: {
+          source: "Tasks",
+          carried: false,
+          done: 0,
+          turn: 4,
+          items: [
+            {
+              id: "1",
+              // in progress: the line shows the active form, not the subject
+              subject: "zork the docs",
+              status: "in_progress",
+              priority: null,
+              active_form: "Zorking the docs",
+              changed_turn: 2,
+            },
+          ],
+        },
+      },
+    } as ServerFrame,
+  ]);
+  const c = counted("zork");
+  expect(c.box).toBe("1 match");
+  expect(c.box).toBe(c.marks);
 });
