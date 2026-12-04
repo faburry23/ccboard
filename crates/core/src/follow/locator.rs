@@ -21,7 +21,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::status::pid_alive;
-use crate::paths::{Dirs, birth, mtime, now_secs};
+use crate::paths::{Dirs, birth, mtime, now_secs, slash};
 
 /// Seconds between looks for a project's log folder under another name.
 const SCAN_EVERY: f64 = 30.0;
@@ -270,10 +270,11 @@ impl Locator {
 
     /// Pointer files whose `cwd` is this folder.
     fn pointers(&mut self, folder: &Path) -> Vec<Session> {
-        let folder = folder.to_string_lossy();
+        // `\` or `/` (Windows takes both): compared with `/` (paths::slash)
+        let folder = slash(&folder.to_string_lossy());
         let mut out = Vec::new();
         for (t, p) in self.read_pointers() {
-            if p.cwd.as_deref() != Some(&*folder) {
+            if p.cwd.as_deref().map(slash).as_deref() != Some(&*folder) {
                 continue;
             }
             let Some(path) = p.transcript else { continue };
@@ -300,7 +301,8 @@ impl Locator {
             else {
                 continue;
             };
-            if d.get("cwd").and_then(Value::as_str) != Some(&*folder.to_string_lossy()) {
+            let cwd = d.get("cwd").and_then(Value::as_str).map(slash);
+            if cwd.as_deref() != Some(&*slash(&folder.to_string_lossy())) {
                 continue;
             }
             let pid = d
@@ -336,8 +338,8 @@ impl Locator {
             self.next_scan = now + SCAN_EVERY;
             self.learn_cwds(&projects);
         }
-        let want = folder.to_string_lossy();
-        let found = self.dir_cwd.iter().find(|(_, cwd)| **cwd == want);
+        let want = slash(&folder.to_string_lossy());
+        let found = self.dir_cwd.iter().find(|(_, cwd)| slash(cwd) == want);
         found.map_or(encoded, |(name, _)| projects.join(name))
     }
 
