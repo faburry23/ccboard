@@ -773,7 +773,7 @@ Sizes: S = under half a day, M = one or two days, L = three to five days.
   `LICENSE` (MIT), a one-paragraph `README.md`.
   **Done when:** `make lint test` passes on the empty project; `pnpm -C app tauri dev`
   opens a window titled "ccboard".
-- [ ] **0.2 CI** (S)
+- [x] **0.2 CI** (S)
   **Do:** `.github/workflows/ci.yml` on push and pull request: matrix `ubuntu-latest`,
   `macos-latest`, `windows-latest`; steps: Rust toolchain, Node 22 + pnpm 9 with cache,
   Linux Tauri system packages (`libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`,
@@ -2362,6 +2362,13 @@ One line per decision the plan did not make: date, step, decision, why.
   merged pull request, already checked); a commit that only changes documents (outside
   docs/help/) or `.claude/` starts no run. 0.2's "a push is green on three OSes" is met by
   the pull requests' runs (#18, #19).
+- 2026-12-04 · 0.2 · Done: CI green on the three systems on the pull requests from `dev`;
+  the test tags `v0.1.0-test1` and `-test2` (draft releases, deleted after) built the four
+  packages with `tauri-action` v1: the `.dmg` for Apple silicon only (`macos-latest` is
+  arm64; an Intel build would add an `x86_64` runner to the matrix), `.AppImage` and
+  `.deb` on ubuntu-22.04, `.msi` on Windows. The first tag's macOS build failed because the
+  workflow set the Apple signing variables to "" when the secrets are absent, and Tauri
+  signs whenever `APPLE_CERTIFICATE` is set: the signing step is now gated on the secrets.
 
 ## Appendix A — events
 
