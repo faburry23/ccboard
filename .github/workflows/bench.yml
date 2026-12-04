@@ -19,6 +19,9 @@ on:
       - "crates/core/src/watch/**"
       - "crates/core/tests/replay_speed.rs"
 
+permissions:
+  contents: read
+
 jobs:
   bench:
     runs-on: macos-latest

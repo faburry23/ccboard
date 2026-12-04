@@ -268,7 +268,7 @@ fixes the review of 2026-11-26 asked for):
 | Markdown | `react-markdown` | 9 | Safe by default (no raw HTML). |
 | Code colours | `highlight.js` | 11 | Commands and file previews. |
 | Charts | uPlot | 1.6 | Tiny, built for live time series. |
-| Database | SQLite via `rusqlite` features `bundled`, `fts5` | 0.3x | One file, full-text search. |
+| Database | SQLite via `rusqlite` features `bundled`, `fts5` | 0.4x | One file, full-text search. |
 | File watching | `notify` | 7 | 0 % CPU when nothing changes. |
 | HTTP + WebSocket | `axum`, `tokio`, `tower-http` | current | Serves the board and the frames. |
 | Diffs | `similar` | 2 | Unified diffs. |
@@ -2275,6 +2275,10 @@ One line per decision the plan did not make: date, step, decision, why.
   same one so it measures what the programs see. An earlier comparison of mimalloc
   against a figure from the morning (a different machine state) wrongly read it as 70 %
   slower; only back-to-back runs count.
+- 2026-12-03 · deps · `rusqlite` 0.43 (was 0.37, section 4 says 0.3x): the bundled SQLite
+  before `libsqlite3-sys` 0.39 has RUSTSEC-2026-0459. Feature `fallible_uint` keeps `u64`
+  binding as 0.37 had it (an error above `i64::MAX`); `query_readonly` takes `&mut
+  Connection` because the progress handler now needs it.
 
 ## Appendix A — events
 

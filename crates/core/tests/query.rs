@@ -30,25 +30,25 @@ fn database() -> (TempDir, PathBuf) {
 #[test]
 fn a_select_works_and_is_limited() {
     let (_tmp, path) = database();
-    let conn = open_readonly(&path).unwrap();
+    let mut conn = open_readonly(&path).unwrap();
     let sql = "SELECT turn, LENGTH(text) - LENGTH(REPLACE(text,'a','')) AS a_count FROM answers WHERE session_id = ? ORDER BY turn";
-    let rows = query_readonly(&conn, sql, &[MIXED.to_string()], None).unwrap();
+    let rows = query_readonly(&mut conn, sql, &[MIXED.to_string()], None).unwrap();
     assert_eq!(rows.columns, ["turn", "a_count"]);
     assert_eq!(
         rows.rows,
         [[serde_json::json!(1), serde_json::json!(1)]],
         "the answer \"Done: greeting fixed, tests pass.\" has one a"
     );
-    let many = query_readonly(&conn, "SELECT * FROM calls", &[], Some(2)).unwrap();
+    let many = query_readonly(&mut conn, "SELECT * FROM calls", &[], Some(2)).unwrap();
     assert_eq!(many.rows.len(), 2);
-    let capped = query_readonly(&conn, "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 5000) SELECT x FROM c;", &[], Some(1_000_000)).unwrap();
+    let capped = query_readonly(&mut conn, "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 5000) SELECT x FROM c;", &[], Some(1_000_000)).unwrap();
     assert_eq!(capped.rows.len(), 1000, "1000 rows at most");
 }
 
 #[test]
 fn writes_are_refused() {
     let (_tmp, path) = database();
-    let conn = open_readonly(&path).unwrap();
+    let mut conn = open_readonly(&path).unwrap();
     for sql in [
         "UPDATE sessions SET title = 'x'",
         "DELETE FROM calls",
@@ -57,14 +57,14 @@ fn writes_are_refused() {
     ] {
         assert!(
             matches!(
-                query_readonly(&conn, sql, &[], None),
+                query_readonly(&mut conn, sql, &[], None),
                 Err(QueryError::NotReadOnly)
             ),
             "{sql}"
         );
     }
     assert!(
-        query_readonly(&conn, "SELECT 1; DELETE FROM calls", &[], None).is_err(),
+        query_readonly(&mut conn, "SELECT 1; DELETE FROM calls", &[], None).is_err(),
         "one statement only"
     );
     // review STO-17: statements that pass readonly() on their own
@@ -73,15 +73,15 @@ fn writes_are_refused() {
         "PRAGMA table_info(calls)",
         "PRAGMA journal_mode = DELETE",
     ] {
-        assert!(query_readonly(&conn, sql, &[], None).is_err(), "{sql}");
+        assert!(query_readonly(&mut conn, sql, &[], None).is_err(), "{sql}");
     }
     // ...and read-only forms that must still work
     for sql in ["VALUES (1), (2)", "WITH t(x) AS (SELECT 1) SELECT x FROM t"] {
-        assert!(query_readonly(&conn, sql, &[], None).is_ok(), "{sql}");
+        assert!(query_readonly(&mut conn, sql, &[], None).is_ok(), "{sql}");
     }
-    let rw = db::open(&path).unwrap();
+    let mut rw = db::open(&path).unwrap();
     assert!(matches!(
-        query_readonly(&rw, "UPDATE sessions SET title = 'x'", &[], None),
+        query_readonly(&mut rw, "UPDATE sessions SET title = 'x'", &[], None),
         Err(QueryError::NotReadOnly)
     ));
 }
@@ -89,11 +89,11 @@ fn writes_are_refused() {
 #[test]
 fn a_query_that_never_ends_is_stopped_after_five_seconds() {
     let (_tmp, path) = database();
-    let conn = open_readonly(&path).unwrap();
+    let mut conn = open_readonly(&path).unwrap();
     let sql =
         "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT count(*) FROM c";
     let start = Instant::now();
-    let result = query_readonly(&conn, sql, &[], None);
+    let result = query_readonly(&mut conn, sql, &[], None);
     let took = start.elapsed();
     assert!(matches!(result, Err(QueryError::TooSlow)), "{result:?}");
     assert!(
@@ -101,7 +101,7 @@ fn a_query_that_never_ends_is_stopped_after_five_seconds() {
         "{took:?}"
     );
     assert!(
-        query_readonly(&conn, "SELECT 1", &[], None).is_ok(),
+        query_readonly(&mut conn, "SELECT 1", &[], None).is_ok(),
         "the connection still works"
     );
 }

@@ -421,8 +421,8 @@ pub(super) fn pane_answer(
 ) -> ServerFrame {
     let rows = crate::store::query::open_readonly(path)
         .map_err(|e| e.to_string())
-        .and_then(|conn| {
-            crate::store::query::query_readonly(&conn, sql, params, limit)
+        .and_then(|mut conn| {
+            crate::store::query::query_readonly(&mut conn, sql, params, limit)
                 .map_err(|e| e.to_string())
         });
     let (result, error) = match rows {

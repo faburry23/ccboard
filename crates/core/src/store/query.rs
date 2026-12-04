@@ -79,7 +79,7 @@ fn json(v: ValueRef) -> Value {
 /// statement must be read-only; it is stopped after [`TIME_LIMIT`]; `limit` is capped
 /// at [`MAX_LIMIT`].
 pub fn query_readonly(
-    conn: &Connection,
+    conn: &mut Connection,
     sql: &str,
     params: &[String],
     limit: Option<usize>,
@@ -93,9 +93,11 @@ pub fn query_readonly(
     }
     let wrapped = format!("SELECT * FROM ({inner}) LIMIT {limit}");
     let start = Instant::now();
-    conn.progress_handler(10_000, Some(move || start.elapsed() > TIME_LIMIT));
+    conn.progress_handler(10_000, Some(move || start.elapsed() > TIME_LIMIT))
+        .map_err(QueryError::Sql)?;
     let result = run(conn, &wrapped, params);
-    conn.progress_handler(10_000, None::<fn() -> bool>);
+    conn.progress_handler(10_000, None::<fn() -> bool>)
+        .map_err(QueryError::Sql)?;
     match result {
         Err(QueryError::Sql(e))
             if start.elapsed() > TIME_LIMIT
@@ -112,7 +114,7 @@ fn run(conn: &Connection, sql: &str, params: &[String]) -> Result<Rows, QueryErr
     if !stmt.readonly() {
         return Err(QueryError::NotReadOnly);
     }
-    let columns: Vec<String> = stmt.column_names().iter().map(|c| c.to_string()).collect();
+    let columns: Vec<String> = stmt.column_names().map(|c| c.to_string()).collect();
     let n = columns.len();
     let mut rows = Vec::new();
     let mut found = stmt

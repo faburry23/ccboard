@@ -482,8 +482,8 @@ pub fn query(a: &QueryArgs) -> anyhow::Result<u8> {
     let dirs = Dirs::from_env();
     let path = db_path(&dirs.app);
     anyhow::ensure!(path.exists(), "no database yet at {}", path.display());
-    let conn = ccboard_core::store::query::open_readonly(&path)?;
-    let rows = ccboard_core::store::query::query_readonly(&conn, &a.sql, &a.params, a.limit)?;
+    let mut conn = ccboard_core::store::query::open_readonly(&path)?;
+    let rows = ccboard_core::store::query::query_readonly(&mut conn, &a.sql, &a.params, a.limit)?;
     if a.json {
         let objects: Vec<serde_json::Value> = rows
             .rows
