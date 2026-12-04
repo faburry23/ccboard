@@ -71,6 +71,28 @@ pub fn put(conn: &Connection, values: &BTreeMap<String, Value>) -> rusqlite::Res
     tx.commit()
 }
 
+/// Remove the board's "seen" lists of a session (`ack:<pane>:<session>`, the entries
+/// cleared in the errors and tasks panes): the session is gone, and every `settings` frame
+/// carries them (review BRD-21). Returns how many were removed.
+pub fn drop_acks(conn: &Connection, session_id: &str) -> rusqlite::Result<usize> {
+    let suffix = format!(":{session_id}");
+    let keys: Vec<String> = conn
+        .prepare("SELECT key FROM settings WHERE key LIKE 'ack:%'")?
+        .query_map([], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut removed = 0;
+    for key in keys {
+        // `ack:` + a pane's id (no colon) + `:<session>`
+        let pane = key
+            .strip_prefix("ack:")
+            .and_then(|rest| rest.strip_suffix(suffix.as_str()));
+        if pane.is_some_and(|p| !p.contains(':')) {
+            removed += conn.execute("DELETE FROM settings WHERE key = ?1", [&key])?;
+        }
+    }
+    Ok(removed)
+}
+
 /// First words whose second word is the real command (git push, npm test, uv run ...).
 const SUBCOMMANDS: [&str; 21] = [
     "git",

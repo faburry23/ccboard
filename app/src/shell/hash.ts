@@ -6,7 +6,7 @@
 //   #theme/<system|dark|light>, #density/<comfortable|compact>
 //   #menu/<save_layout|load_layout>            the pane menu, open at that step
 // `#sessions` (the tray's, before the grammar) still works. Anything else is ignored.
-import { PRESETS } from "../layout/tree";
+import { isPreset } from "../layout/tree";
 import { DEFAULT_KEYS } from "../lib/keys";
 import type { Screen } from "../store/ui";
 
@@ -42,7 +42,7 @@ export function parseHash(hash: string): HashAction | null {
         ? { kind, id: value }
         : null;
     case "layout":
-      return value in PRESETS && !more ? { kind, preset: value } : null;
+      return isPreset(value) && !more ? { kind, preset: value } : null;
     case "theme":
       return (THEMES as readonly string[]).includes(value) && !more
         ? { kind, value: value as (typeof THEMES)[number] }

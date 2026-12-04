@@ -28,6 +28,10 @@ import { PaneMenu } from "./PaneMenu";
 import { ReplayBar, Screens, applySettings, clampScale } from "./Screens";
 import { Strip } from "./Strip";
 
+/** How long the board waits at startup for the saved layout before it draws the
+ * default one (no server yet, or a slow one). */
+export const LAYOUT_WAIT_MS = 2000;
+
 function moveTurn(step: number, send: (f: ClientFrame) => void): void {
   const last = lastTurn();
   if (!last) return;
@@ -307,11 +311,21 @@ export function Shell({
     if (connection !== "open") return;
     setLayoutRead(false);
     const dev = devPane();
-    if (dev) useUi.setState({ tree: { view: dev }, focused: "" });
+    if (dev)
+      useUi.setState({ tree: { view: dev }, focused: "", layoutWait: false });
     else api.send({ type: "layout_get", name: "last" });
     api.send({ type: "settings_get" });
-    // a new connection subscribes to the live session again
-    useBoard.setState({ replaying: null, pinned: null });
+    // a new connection subscribes to the live session again; the running sessions come
+    // again too, and none when none runs (the hub then sends no `live`; review BRD-12)
+    // and the layout read is this connection's answer, not the frame kept from the last
+    // save's echo, applied at once (review BRD-13: the focus moved, a change made in
+    // another window was lost)
+    useBoard.setState({
+      replaying: null,
+      pinned: null,
+      live: [],
+      layout: null,
+    });
   }, [api, connection]);
   const settings = useBoard((s) => s.settings);
   useEffect(() => applySettings(settings), [settings]);
@@ -346,8 +360,25 @@ export function Shell({
     if (layoutRead || layout?.name !== "last") return;
     setLayoutRead(true);
     const saved = parse(layout.tree);
-    if (saved) useUi.setState({ tree: saved, focused: leaves(saved)[0].path });
+    // the board draws now: the saved layout, or the default when there is none
+    if (saved)
+      useUi.setState({
+        tree: saved,
+        focused: leaves(saved)[0].path,
+        layoutWait: false,
+      });
+    else useUi.setState({ layoutWait: false });
   }, [layout, layoutRead]);
+  // no answer (no server yet, a slow one): the default after a while
+  const layoutWait = useUi((s) => s.layoutWait);
+  useEffect(() => {
+    if (!layoutWait) return;
+    const t = setTimeout(
+      () => useUi.setState({ layoutWait: false }),
+      LAYOUT_WAIT_MS,
+    );
+    return () => clearTimeout(t);
+  }, [layoutWait]);
   useEffect(() => {
     // a saved layout picked in the pane menu, now here
     const pending = useUi.getState().pendingLayout;
@@ -438,23 +469,35 @@ export function Shell({
     };
   }, [api]);
   // a search hit opened: once its replay's session is on the board, select the turn so
-  // every pane lands there (phase 9.3a)
+  // every pane lands there (phase 9.3a); its own session frame, not the session the
+  // board already showed (review BRD-6)
   const jump = useUi((s) => s.jumpTo);
   const onBoard = useBoard((s) => s.session?.id);
   const replayed = useBoard((s) => s.replaying?.session);
+  const generation = useBoard((s) => s.generation);
   useEffect(() => {
-    if (!jump || onBoard !== jump.session || replayed !== jump.session) return;
+    if (
+      !jump ||
+      generation <= jump.after ||
+      onBoard !== jump.session ||
+      replayed !== jump.session
+    )
+      return;
     useBoard.setState({
       selection: { turn: jump.turn, src: "search", origin: "here" },
     });
     api.send({ type: "select", sub: "main", turn: jump.turn, src: "search" });
     useUi.setState({ jumpTo: null });
-  }, [jump, onBoard, replayed, api]);
+  }, [jump, onBoard, replayed, generation, api]);
   return (
     <div className="shell">
       <Strip />
       <ReplayBar />
-      <Board sizes={sizes} />
+      {layoutWait ? (
+        <div className="board" data-testid="board" aria-busy="true" />
+      ) : (
+        <Board sizes={sizes} />
+      )}
       <Screens />
       <PaneMenu />
     </div>

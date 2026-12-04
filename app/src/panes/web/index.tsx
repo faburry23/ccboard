@@ -7,10 +7,9 @@ import { useCallback, useMemo, useState } from "react";
 import { Marked, useFindCount } from "../../lib/find";
 import { duration, size } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
-import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { currentOf, useJump } from "../../lib/jump";
-import { linkProps } from "../../lib/links";
+import { linkProps, webLink } from "../../lib/links";
 import { useEntries } from "../../lib/slice";
 import { VirtualList } from "../../lib/VirtualList";
 import { useBoardApi } from "../../shell/context";
@@ -41,7 +40,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["web"],
   tile: false,
-  keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
 };
 
 const useWeb = () => useEntries<WebEntry>("web");
@@ -101,9 +99,13 @@ function Block({
       <div>
         <strong>{w.tool === "WebFetch" ? "fetch " : "search "}</strong>
         {w.tool === "WebFetch" ? (
-          <a href={w.target} {...linkProps(api, w.target)}>
+          webLink(w.target) ? (
+            <a href={w.target} {...linkProps(api, w.target)}>
+              <Marked text={w.target} />
+            </a>
+          ) : (
             <Marked text={w.target} />
-          </a>
+          )
         ) : (
           <em>
             “<Marked text={w.target} />”
@@ -115,9 +117,13 @@ function Block({
         // a search can list one address twice: the key is the position too
         <div key={`${i}:${url}`} className="web-hit">
           ·{" "}
-          <a href={url} {...linkProps(api, url)}>
+          {webLink(url) ? (
+            <a href={url} {...linkProps(api, url)}>
+              <Marked text={title} />
+            </a>
+          ) : (
             <Marked text={title} />
-          </a>
+          )}
         </div>
       ))}
       {!open && w.hits.length > SHOW_RESULTS ? (
@@ -196,6 +202,7 @@ function Full(props: PaneProps) {
         following={props.following}
         dividerAt={divider}
         reveal={reveal}
+        revealKey={props.selection}
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}

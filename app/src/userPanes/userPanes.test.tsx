@@ -16,6 +16,7 @@ import "../panes";
 afterEach(() => {
   reset();
   delete PANES["letters"];
+  delete PANES["clock"];
   vi.restoreAllMocks();
 });
 
@@ -205,4 +206,119 @@ test("ccboard pane dev: the board shows that pane alone and reloads it on a chan
   } finally {
     window.history.replaceState(null, "", "/");
   }
+});
+
+test("a session switch starts the pane again from the new session (PAN-3, PAN-7)", () => {
+  const { t, got, say } = board(info());
+  say({ type: "hello" });
+  const first = last(got, "init") as { session: { id: string } };
+  expect(first.session.id).toBe("mixed");
+  // another session, whose log lines start low again, below the old session's last seq
+  act(() =>
+    t.push({
+      type: "session",
+      sub: "main",
+      switched: true,
+      session: { id: "other", path: "other.jsonl", cwd: "/Users/dev/api" },
+      meta: {},
+    } as unknown as ServerFrame),
+  );
+  // every pane starts afresh (PAN-7): a new iframe, which says hello again
+  const frame = document.querySelector<HTMLIFrameElement>(".user-pane iframe")!;
+  const now: Record<string, unknown>[] = [];
+  vi.spyOn(frame.contentWindow!, "postMessage").mockImplementation(
+    (m: unknown) => void now.push(m as Record<string, unknown>),
+  );
+  act(() => {
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        data: { ccboard: 1, type: "hello" },
+        source: frame.contentWindow,
+      }),
+    );
+  });
+  const again = last(now, "init") as {
+    session: { id: string };
+    events: unknown[];
+  };
+  expect(again.session.id).toBe("other");
+  expect(again.events).toEqual([]);
+  act(() =>
+    t.push({
+      type: "events",
+      sub: "main",
+      replay: false,
+      history: false,
+      events: [
+        { kind: "UserPrompt", turn: 1, seq: 2, text: "hi", queued: false },
+      ],
+    } as unknown as ServerFrame),
+  );
+  const fresh = last(now, "events") as { events: { seq: number }[] };
+  expect(fresh.events.map((e) => e.seq)).toEqual([2]);
+});
+
+test("the clock (an active pane) hidden for 15 s is not failed when it shows again (PAN-4)", () => {
+  vi.useFakeTimers();
+  try {
+    const clock: UserPaneInfo = {
+      manifest: { ...info().manifest, id: "clock", kind: "active" },
+      accepted: { query: false, network: [] },
+    };
+    const t = new FakeTransport(frames as ServerFrame[]);
+    attach(t);
+    t.connect();
+    act(() => t.push({ type: "panes", panes: [clock] }));
+    useUi.setState({
+      tree: {
+        split: "right",
+        size: 0.5,
+        first: { view: "clock" },
+        second: { view: "commands" },
+      },
+      focused: "s",
+    });
+    render(
+      <BoardContext.Provider
+        value={{ send: () => {}, copy: () => {}, history: async () => [] }}
+      >
+        <Shell sizes={{ f: { w: 400, h: 500 }, s: { w: 400, h: 500 } }} />
+      </BoardContext.Provider>,
+    );
+    expect(document.querySelector(".user-pane iframe")).not.toBeNull();
+    // commands zoomed: the clock is hidden, its iframe gone, for 15 s
+    act(() => useUi.setState({ zoomed: "s" }));
+    expect(document.querySelector(".user-pane iframe")).toBeNull();
+    act(() => void vi.advanceTimersByTime(15_000));
+    act(() => useUi.setState({ zoomed: null }));
+    expect(document.querySelector(".user-pane iframe")).not.toBeNull();
+    expect(document.querySelector(".user-pane-failed")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a failed pane that answers again is not failed (PAN-4)", () => {
+  vi.useFakeTimers();
+  try {
+    const { say } = board(info());
+    act(() => void vi.advanceTimersByTime(16_000));
+    expect(document.querySelector(".user-pane-failed")).not.toBeNull();
+    say({ type: "pong" });
+    expect(document.querySelector(".user-pane-failed")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a user pane's found message is the filter box's count (PAN-25)", () => {
+  const { say } = board(info());
+  say({ type: "hello" });
+  act(() => useUi.setState({ filters: { "": "x" }, filterOpen: "" }));
+  say({ type: "found", found: { index: -1, total: 3 } });
+  expect(document.querySelector('[aria-label="matches"]')?.textContent).toBe(
+    "3 matches",
+  );
+  say({ type: "found", found: null }); // no count
+  expect(document.querySelector('[aria-label="matches"]')).toBeNull();
 });

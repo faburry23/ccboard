@@ -1,6 +1,9 @@
 // The commands pane's view of the calls slice (crates/core/src/state/calls.rs).
+import { useCallback, useRef, useState } from "react";
+
 import { entries } from "../../store/slices";
 import { useBoard } from "../../store/store";
+import type { PaneProps } from "../types";
 
 export interface Call {
   id: string;
@@ -87,4 +90,43 @@ export function drawnText(c: Call, fetched?: string): string {
     fetched ??
     [...c.output_head, ...c.output_tail].join("\n");
   return `${c.command ?? c.summary}\n${output}`;
+}
+
+/** The full outputs of calls older than the board's events (the first page is the newest
+ * 2,000, 9.7b), read from the log through history once per call. `fetch` asks (nothing
+ * when the board has the result); `fetched` holds what came. Shared by the panes that
+ * open an old call's output (review PAN-8, PAN-9, PAN-10). */
+export function useOldOutputs(requestHistory: PaneProps["requestHistory"]): {
+  fetched: Map<string, string>;
+  fetch(call: { id: string; turn: number }): void;
+} {
+  const [fetched, setFetched] = useState<Map<string, string>>(new Map());
+  const asked = useRef(new Set<string>());
+  const history = useRef(requestHistory);
+  history.current = requestHistory;
+  const fetch = useCallback((call: { id: string; turn: number }) => {
+    if (fullOutput(call.id) != null || asked.current.has(call.id)) return;
+    asked.current.add(call.id);
+    void history.current(call.turn).then((events) => {
+      const e = events.find(
+        (x) => x.kind === "ToolResult" && x.tool_use_id === call.id,
+      );
+      if (e)
+        setFetched((m) => new Map(m).set(call.id, String(e.content ?? "")));
+    });
+  }, []);
+  return { fetched, fetch };
+}
+
+/** An open call's output when neither the board nor the log has given it whole yet: the
+ * kept first and last lines, with what is missing between them said, so 8 lines never
+ * read as the whole output (review PAN-8). */
+export function keptOutput(c: Call): string[] {
+  if (everyLine(c)) return [...c.output_head, ...c.output_tail];
+  const missing = c.output_lines - c.output_head.length - c.output_tail.length;
+  return [
+    ...c.output_head,
+    `… ${missing} lines not loaded …`,
+    ...c.output_tail,
+  ];
 }

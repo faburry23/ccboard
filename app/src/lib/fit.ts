@@ -14,20 +14,39 @@ export interface Block {
   min?: number;
 }
 
-/** The keys of the blocks (in priority order) that fit in the pane from the top: each
- * while what is left holds it, the first always, none after the first that does not. */
-export function fit(size: { w: number; h: number }, blocks: Block[]): string[] {
+/** The blocks (in priority order) that fit in the pane from the top, with the height
+ * each gets: each while what is left holds what it needs (its `min`, else its height),
+ * the first always, none after the first that does not; then what is left goes to the
+ * blocks shown, in order, up to their height. A list with a `min` thus shows a few rows
+ * and scrolls, and the blocks after it still fit (review PAN-11: a long list took the
+ * whole pane, or was left out with everything after it). */
+export function fitHeights(
+  size: { w: number; h: number },
+  blocks: Block[],
+): Map<string, number> {
   let left = size.h - TITLE_ROW;
-  const out: string[] = [];
+  const chosen: { key: string; h: number; got: number }[] = [];
   for (const [i, b] of blocks.entries()) {
     const h = typeof b.h === "function" ? b.h(size.w) : b.h;
     const need = Math.min(h, b.min ?? h);
     if (i > 0 && need > left) break;
-    out.push(b.key);
-    left -= Math.min(h, Math.max(need, left));
+    chosen.push({ key: b.key, h, got: need });
+    left -= need;
   }
-  return out;
+  for (const c of chosen) {
+    if (left <= 0) break;
+    const more = Math.min(c.h - c.got, left);
+    c.got += more;
+    left -= more;
+  }
+  return new Map(chosen.map((c) => [c.key, c.got]));
 }
+
+/** The keys of the blocks that fit (`fitHeights`), in priority order. */
+export const fit = (
+  size: { w: number; h: number },
+  blocks: Block[],
+): string[] => [...fitHeights(size, blocks).keys()];
 
 /** The pane frame's "…" (9.8c): a pane says whether it left something out. */
 export const More = createContext<(more: boolean) => void>(() => {});

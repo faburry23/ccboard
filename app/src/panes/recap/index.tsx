@@ -52,7 +52,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["turns", "findings", "session"],
   tile: false,
-  keys: [],
 };
 
 export const tokens = (n: number) =>
@@ -232,6 +231,7 @@ function Full(props: PaneProps) {
         following={props.following}
         dividerAt={divider}
         reveal={reveal}
+        revealKey={props.selection}
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}

@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { Marked, useFindCount } from "../../lib/find";
-import { DEFAULT_KEYS, hint } from "../../lib/keys";
+import { hint } from "../../lib/keys";
 import { openInEditor } from "../../lib/editor";
 import { usePaneKey } from "../../lib/paneKeys";
 import { VirtualList } from "../../lib/VirtualList";
@@ -46,9 +46,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["files", "diffs", "session"],
   tile: false,
-  keys: DEFAULT_KEYS.filter((k) =>
-    ["files_touched", "files_history"].includes(k.id),
-  ),
 };
 
 const useFiles = () => useEntries<Touched>("files");
@@ -291,6 +288,20 @@ function Full(props: PaneProps) {
     [...touchedList].sort((a, b) => b.last_seq - a.last_seq)[0]?.path ?? null;
   const current = picked ?? newest;
   const currentTouch = current ? touched.get(current) : undefined;
+  // the other panes show a file's last change (diffs: every change of it): a click, or g
+  // on the file the pane is on (additions 1.3; review PAN-20)
+  const showChange = (path: string) => {
+    const touch = touched.get(path);
+    const last = touch?.versions[touch.versions.length - 1];
+    if (touch)
+      props.select({
+        turn: last?.turn ?? touch.last_turn,
+        file: path,
+        call: last?.call_id ?? null,
+      });
+    props.pause();
+  };
+  usePaneKey("sync", () => current && showChange(current));
   // phase 9.4b: the file at its first line
   const api = useBoardApi();
   usePaneKey("open_editor", () => current && openInEditor(api, current, 1));
@@ -344,15 +355,7 @@ function Full(props: PaneProps) {
                   style={{ paddingLeft: r.depth * 12 }}
                   onClick={() => {
                     setPicked(r.path);
-                    // the other panes show this file's last change (diffs: every change of it)
-                    const last = r.touch?.versions[r.touch.versions.length - 1];
-                    if (r.touch)
-                      props.select({
-                        turn: last?.turn ?? r.touch.last_turn,
-                        file: r.path,
-                        call: last?.call_id ?? null,
-                      });
-                    props.pause();
+                    showChange(r.path);
                   }}
                   onDoubleClick={() => {
                     props.copy(r.path);

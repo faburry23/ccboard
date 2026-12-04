@@ -2,7 +2,6 @@
 import type { ComponentType } from "react";
 
 import type { Found } from "../lib/find";
-import type { KeyDef } from "../lib/keys";
 import type { BoardState, Selection } from "../store/store";
 import type { BoardEvent, SliceName } from "../store/types";
 
@@ -17,8 +16,6 @@ export interface PaneManifest {
   /** False for a list pane: it shows its full view at every size and has no tile
    * (additions.md 9.1). */
   tile?: false;
-  keys: KeyDef[];
-  maxEntries?: number;
   /** False for a pane that shows one current state (cost, to-dos, questions...): a selection
    * made elsewhere never pauses it (the reference's TIMELINE = False). Default true. */
   timeline?: boolean;

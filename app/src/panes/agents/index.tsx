@@ -6,13 +6,19 @@
 // says how many calls ran inside it. A background agent (run_in_background) gets its
 // call's result at once; it runs until the background slice says its notification came
 // (review LEAD-1). A list pane: no tile.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { duration, parseTs } from "../../lib/format";
-import { DEFAULT_KEYS } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useEntries } from "../../lib/slice";
-import { useCalls, type Call } from "../commands/data";
+import {
+  fullOutput,
+  keptOutput,
+  useCalls,
+  useOldOutputs,
+  wholeOutput,
+  type Call,
+} from "../commands/data";
 import { definePane } from "../definePane";
 import type { Task } from "../tasks";
 import type { PaneManifest, PaneProps } from "../types";
@@ -24,7 +30,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["calls", "background"],
   tile: false,
-  keys: DEFAULT_KEYS.filter((k) => k.id === "expand" || k.id === "sync"),
 };
 
 const AGENTS = ["Agent", "Task"];
@@ -127,6 +132,13 @@ function Full(props: PaneProps) {
     });
   });
   usePaneKey("sync", () => current && pick(current));
+  // an agent opened shows its whole report: from the board's events, else read from the
+  // log once (review PAN-10: Enter showed the 8 kept lines, which read as all of it)
+  const { fetched, fetch: fetchOutput } = useOldOutputs(props.requestHistory);
+  useEffect(() => {
+    for (const a of agents)
+      if (open.has(a.call.id) && !wholeOutput(a.call)) fetchOutput(a.call);
+  }, [open, agents, fetchOutput]);
   if (agents.length === 0)
     return <div className="dim">No subagents in this session yet</div>;
   return (
@@ -134,7 +146,8 @@ function Full(props: PaneProps) {
       {agents.map((a) => {
         const c = a.call;
         const lines = open.has(c.id)
-          ? [...c.output_head, ...c.output_tail]
+          ? ((fullOutput(c.id) ?? fetched.get(c.id))?.split("\n") ??
+            keptOutput(c))
           : [c.output_head[0], c.output_tail[c.output_tail.length - 1]].filter(
               (l, i, all) => l != null && all.indexOf(l) === i,
             );

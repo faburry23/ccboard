@@ -419,7 +419,8 @@ export function keyName(e: {
   return [...mods, key].join("+");
 }
 
-/** The action a key triggers in a scope (the board's first, then the pane's). */
+/** The action a key triggers: the focused pane's own key when that pane handles it, else
+ * the board's, else an entries key. */
 export function actionFor(
   key: string,
   changes: Changes,

@@ -8,6 +8,7 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import frames from "../../../tests/fixtures/frames/mixed.json";
+import { localTime } from "../lib/format";
 import { useBoard } from "../store/store";
 import type { ClientFrame, ServerFrame } from "../store/types";
 import { useUi } from "../store/ui";
@@ -15,6 +16,7 @@ import { reset } from "../test/board";
 import { attach } from "../transport/connect";
 import { FakeTransport } from "../transport/fake";
 import { BoardContext } from "./context";
+import { EXPORT_WAIT_MS } from "./Screens";
 import { Shell } from "./Shell";
 
 afterEach(() => {
@@ -132,7 +134,8 @@ test("sessions: the table filters through the server; a row opens a replay", () 
   );
   const row = document.querySelector('[data-session="abc123456"]')!;
   expect(row.textContent).toBe(
-    "2026-11-24 10:00demoFix the greeting3$0.5020.0KB",
+    // the local day and time (review BRD-8), whatever zone the test runs in
+    `${localTime(Date.parse("2026-11-24T10:00:01Z"))}demoFix the greeting3$0.5020.0KB`,
   );
   fireEvent.click(row);
   expect(sent.filter((f) => f.type === "replay").pop()).toEqual({
@@ -466,6 +469,39 @@ test("settings: Export… gathers the settings and every layout into one file", 
   expect(saved.length).toBe(1);
 });
 
+test("settings: Export… does not wait for ever for a layout that never comes (BRD-22)", () => {
+  vi.useFakeTimers();
+  try {
+    const { t } = board();
+    const saved: Blob[] = [];
+    URL.createObjectURL = (b: Blob) => (saved.push(b), "blob:x");
+    URL.revokeObjectURL = () => {};
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    key(",");
+    fireEvent.click(screen.getByRole("button", { name: "Export…" }));
+    act(() =>
+      t.push({ type: "layouts", names: ["last", "work"] } as ServerFrame),
+    );
+    act(() =>
+      t.push({
+        type: "layout",
+        name: "last",
+        tree: { view: "diffs" },
+      } as ServerFrame),
+    );
+    // "work" never comes (an error for it, a lost connection)
+    act(() => void vi.advanceTimersByTime(EXPORT_WAIT_MS - 1));
+    expect(saved.length).toBe(0);
+    act(() => void vi.advanceTimersByTime(1));
+    expect(saved.length).toBe(1);
+    expect(
+      screen.getByRole("button", { name: "Export…" }).hasAttribute("disabled"),
+    ).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("settings: a font applies at once as a CSS variable and is saved", () => {
   const { sent } = board();
   key(",");
@@ -510,4 +546,37 @@ test("settings: why recording stopped for the session is shown by its toggle", (
   key(",");
   const dialog = screen.getByRole("dialog", { name: "Settings" });
   expect(dialog.textContent).toContain("the log no longer matches the archive");
+});
+
+test("settings: a number is saved when the field is left with a whole number (BRD-20)", () => {
+  const { sent } = board();
+  key(",");
+  const days = screen.getByLabelText("archive_days") as HTMLInputElement;
+  const puts = () => sent.filter((f) => f.type === "settings_put");
+  // emptied to type a new one: nothing saved while typing, nor when left empty
+  fireEvent.change(days, { target: { value: "" } });
+  fireEvent.change(days, { target: { value: "3" } });
+  expect(puts()).toEqual([]);
+  fireEvent.change(days, { target: { value: "" } });
+  fireEvent.blur(days);
+  expect(puts()).toEqual([]);
+  expect(days.value).toBe("90"); // back to what it was
+  // a negative number is refused too
+  fireEvent.change(days, { target: { value: "-5" } });
+  fireEvent.blur(days);
+  expect(puts()).toEqual([]);
+  // a whole number, then Enter: saved once
+  fireEvent.change(days, { target: { value: "30" } });
+  fireEvent.keyDown(days, { key: "Enter" });
+  fireEvent.blur(days);
+  expect(puts()).toEqual([
+    { type: "settings_put", values: { archive_days: 30 } },
+  ]);
+  // follow-again takes 1 second at least: 0 is put back
+  const follow = screen.getByLabelText(
+    "follow_again_seconds",
+  ) as HTMLInputElement;
+  fireEvent.change(follow, { target: { value: "0" } });
+  fireEvent.blur(follow);
+  expect(puts()).toHaveLength(1);
 });

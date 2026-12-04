@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { BoardContext } from "../../shell/context";
@@ -143,4 +144,61 @@ test("the tile: name, best, and an invitation while Claude works", () => {
   expect(document.querySelector(".game-tile")?.textContent).toContain(
     "Claude is working, play while you wait",
   );
+});
+
+test("snake mounted hidden takes the grid it has room for once shown (PAN-21)", () => {
+  // a hidden leaf measures 0 × 0; shown, the field is 400 × 300
+  let shown = false;
+  for (const k of ["clientWidth", "clientHeight"] as const)
+    Object.defineProperty(HTMLElement.prototype, k, {
+      configurable: true,
+      get: () => (shown ? (k === "clientWidth" ? 400 : 300) : 0),
+    });
+  try {
+    useUi.setState({ zoomed: "s" }); // the snake's leaf is zoomed away at mount
+    board("snake");
+    const width = () =>
+      parseFloat(
+        document.querySelector<HTMLCanvasElement>(".game-field canvas")!.style
+          .width,
+      );
+    const small = width();
+    shown = true;
+    act(() => toggleZoom("s")); // back: every pane, the snake's too
+    expect(width()).toBeGreaterThan(small);
+  } finally {
+    for (const k of ["clientWidth", "clientHeight"] as const)
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>)[k];
+  }
+});
+
+test("a new best is sent once, even where updaters run twice (StrictMode; PAN-22)", () => {
+  const sent: ClientFrame[] = [];
+  useUi.setState({
+    tree: {
+      split: "right",
+      size: 0.5,
+      first: { view: "runner" },
+      second: { view: "cost" },
+    },
+    focused: "f",
+  });
+  render(
+    <StrictMode>
+      <BoardContext.Provider
+        value={{
+          send: (f) => void sent.push(f),
+          copy: () => {},
+          history: async () => [],
+        }}
+      >
+        <Shell sizes={{ f: FULL, s: FULL }} />
+      </BoardContext.Provider>
+    </StrictMode>,
+  );
+  play(4000);
+  expect(message()).toContain("crashed");
+  expect(sent.filter((f) => f.type === "settings_put")).toEqual([
+    { type: "settings_put", values: { "games.runner.best": score() } },
+  ]);
 });

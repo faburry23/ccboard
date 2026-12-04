@@ -44,6 +44,10 @@ test("the grammar: screens, keys, layouts, theme, density; anything else is igno
     "#key/expand", // an entries key, not the board's
     "#key/nope",
     "#layout/nope",
+    // an object's own keys only: these broke the board (review BRD-14)
+    "#layout/constructor",
+    "#layout/toString",
+    "#layout/__proto__",
     "#theme/pink",
     "#density/huge",
     "#key/zoom/x",

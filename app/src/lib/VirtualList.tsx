@@ -19,6 +19,9 @@ export interface VirtualListProps<T> {
   estimate?: number;
   /** Bring this row into view (a selection made in another pane). */
   reveal?: number | null;
+  /** What asked for the reveal (the selection): a new one scrolls again even to the same
+   * row, which the user may have scrolled away from (review BRD-4). */
+  revealKey?: unknown;
   /** This row flashes (the target of that selection). */
   flash?: number | null;
   /** Told the index of the first row on screen whenever it changes (a sticky turn head). */
@@ -38,6 +41,7 @@ export function VirtualList<T>({
   onBottom,
   estimate = 48,
   reveal = null,
+  revealKey,
   flash = null,
   onTop,
   revealAlign = "start",
@@ -57,7 +61,7 @@ export function VirtualList<T>({
   useEffect(() => {
     if (reveal != null && reveal >= 0)
       v.scrollToIndex(reveal, { align: revealAlign });
-  }, [reveal, revealAlign, v]);
+  }, [reveal, revealKey, revealAlign, v]);
   const onScroll = () => {
     const el = parent.current;
     if (!el) return;

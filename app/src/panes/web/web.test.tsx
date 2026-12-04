@@ -80,3 +80,49 @@ test("the counter counts the marks: the query and the results listed (PAN-6)", (
   expect(c.box).toBe("3 matches");
   expect(c.box).toBe(c.marks);
 });
+
+test("only http(s) addresses from the log are links; others are plain text (PAN-12)", () => {
+  const entry = (id: string, extra: Record<string, unknown>): ServerFrame =>
+    ({
+      type: "state",
+      sub: "main",
+      slice: "web",
+      delta: {
+        op: "upsert",
+        key: id,
+        value: {
+          call_id: id,
+          turn: 9,
+          seq: 900,
+          host: null,
+          status: "ok",
+          duration_ms: 10,
+          code: null,
+          bytes: null,
+          hits: [],
+          ...extra,
+        },
+      },
+    }) as ServerFrame;
+  showPane("web", FULL, [
+    entry("toolu_f", { tool: "WebFetch", target: "javascript:alert(1)" }),
+    entry("toolu_s", {
+      tool: "WebSearch",
+      target: "a query",
+      hits: [
+        ["bad result", "javascript:alert(2)"],
+        ["good result", "https://example.com/a"],
+      ],
+    }),
+  ]);
+  const hrefs = Array.from(document.querySelectorAll(".pane a")).map((a) =>
+    a.getAttribute("href"),
+  );
+  expect(hrefs).toEqual(["https://example.com/a"]);
+  expect(
+    document.querySelector('[data-call="toolu_f"]')?.textContent,
+  ).toContain("javascript:alert(1)");
+  expect(
+    document.querySelector('[data-call="toolu_s"]')?.textContent,
+  ).toContain("bad result");
+});

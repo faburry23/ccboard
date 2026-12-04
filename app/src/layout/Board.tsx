@@ -86,6 +86,9 @@ function Leaf({
   const zoomed = useUi((s) => s.zoomed === path);
   const hidden = useUi((s) => s.zoomed != null && s.zoomed !== path);
   const windowVisible = useUi((s) => s.windowVisible);
+  // a session switch starts every pane afresh, as the reference does (additions 6
+  // "Session switch"; review PAN-7): no entry stays open by a seq of the old session
+  const generation = useBoard((s) => s.generation);
   const filterOpen = useUi((s) => s.filterOpen === path);
   const seconds = useUi((s) => s.followAgainSeconds);
   const keys = useUi((s) => s.keys);
@@ -170,6 +173,7 @@ function Leaf({
         <LeafArgs.Provider value={args}>
           <Needle.Provider value={filter}>
             <PaneFrame
+              key={generation}
               view={view}
               size={size}
               edge={edge}

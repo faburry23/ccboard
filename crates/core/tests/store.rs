@@ -925,6 +925,34 @@ fn a_project_filter_is_a_folder_not_a_like_pattern() {
 const LATER: f64 = 1_800_000_000.0;
 
 #[test]
+fn retention_drops_the_seen_lists_of_the_sessions_it_removes() {
+    // review BRD-21: `ack:<pane>:<session>` (the errors and tasks panes' cleared entries)
+    // were never removed, and every `settings` frame carries them all
+    let s = store();
+    let now = 2_000_000_000.0;
+    let tasks = s.add("tasks.jsonl", TASKS);
+    let mixed = s.add("mixed.jsonl", MIXED);
+    set_mtime(&tasks, now - 40.0 * 86400.0);
+    set_mtime(&mixed, now - 3600.0);
+    let list = |ids: &[&str]| serde_json::json!(ids);
+    settings::put(
+        &s.conn,
+        &[
+            (format!("ack:errors:{TASKS}"), list(&["1", "2"])),
+            (format!("ack:tasks:{TASKS}"), list(&["b1"])),
+            (format!("ack:errors:{MIXED}"), list(&["3"])),
+            ("theme".to_string(), serde_json::json!("dark")),
+        ]
+        .into(),
+    )
+    .unwrap();
+    let gone = clean_archive(&s.archive, Some(&s.conn), Some(30.0), None, false, now);
+    assert_eq!(gone.len(), 1);
+    let keys: Vec<String> = settings::get_all(&s.conn).unwrap().into_keys().collect();
+    assert_eq!(keys, [format!("ack:errors:{MIXED}"), "theme".to_string()]);
+}
+
+#[test]
 fn retention_never_removes_a_session_a_recorder_holds() {
     // review STO-17: clean_archive's "never one a recorder holds" had no test
     let s = store();

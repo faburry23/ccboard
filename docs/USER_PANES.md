@@ -259,7 +259,7 @@ From the board:
 
 | type | fields | |
 |---|---|---|
-| `init` | `pane`, `props`, `slices`, `events`, `status`, `session` | the answer to `hello` |
+| `init` | `pane`, `props`, `slices`, `events`, `status`, `session` | the answer to `hello`, and again when the board shows another session: start over from it (the SDK does, and calls your listeners) |
 | `props` | `props: {mode, size: {w, h}, visible, focused, zoomed, selection, filter, following}` | when any changes (`size`: the pane's CSS px, title row included) |
 | `slice` | `name`, `value` | a slice whenever it changes: a list slice as `{entries: [...], ...its other fields}`, the others as they are |
 | `events` | `events` | new events (when `slices` has `events`) |
@@ -267,19 +267,28 @@ From the board:
 | `reply` | `req`, `value?`, `error?` | the answer to `history`, `query`, `settings.*` |
 | `ping` | | answer with `pong` |
 
-A minimal page:
+A minimal pane, without the SDK: a folder with this `manifest.json`
+
+```json
+{"id": "turn-count", "title": "Turn count", "kind": "passive", "slices": ["turns"],
+ "version": "1.0.0", "tileThreshold": {"w": 200, "h": 100},
+ "permissions": {"query": false, "network": []}}
+```
+
+and this `index.html` (a slice the board has nothing of yet is `null`, as `turns` is
+right after the board connects):
 
 ```html
 <!doctype html><meta charset="utf-8">
 <div id="out">waiting</div>
 <script>
+const count = (turns) => `${turns?.entries.length ?? 0} turns`;
 addEventListener("message", (e) => {
   const m = e.data;
   if (!m || m.ccboard !== 1) return;
   if (m.type === "ping") parent.postMessage({ccboard: 1, type: "pong"}, "*");
-  if (m.type === "init") out.textContent = `${m.slices.turns.entries.length} turns`;
-  if (m.type === "slice" && m.name === "turns")
-    out.textContent = `${m.value.entries.length} turns`;
+  if (m.type === "init") out.textContent = count(m.slices.turns);
+  if (m.type === "slice" && m.name === "turns") out.textContent = count(m.value);
 });
 parent.postMessage({ccboard: 1, type: "hello"}, "*");
 </script>

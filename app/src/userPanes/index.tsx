@@ -89,6 +89,24 @@ export function useBridge(
   postRef.current = post;
   const propsRef = useRef(props);
   propsRef.current = props;
+  // everything the pane starts from: on hello, and again on a session switch (review
+  // PAN-3: `sentSeq` kept the old session's last seq, so the new one's events, starting
+  // low again, were dropped, and the pane never learned of the switch)
+  const init = () => {
+    const s = useBoard.getState();
+    sentSeq.current = s.events.length ? s.events[s.events.length - 1].seq : 0;
+    postRef.current({
+      type: "init",
+      pane: id,
+      props: propsData(propsRef.current),
+      slices: readSlices(s, slices),
+      events: slices.includes("events") ? s.events : [],
+      status: s.status,
+      session: s.session,
+    });
+  };
+  const initRef = useRef(init);
+  initRef.current = init;
 
   // pane → board
   useEffect(() => {
@@ -99,23 +117,12 @@ export function useBridge(
       const m = e.data as Msg;
       if (!m || m.ccboard !== 1) return;
       lastPong.current = Date.now();
+      setFailed(false); // it answers: not failed, whatever a hidden spell said (PAN-4)
       const s = useBoard.getState();
       switch (m.type) {
         case "hello": {
           ready.current = true;
-          const events = slices.includes("events") ? s.events : [];
-          sentSeq.current = s.events.length
-            ? s.events[s.events.length - 1].seq
-            : 0;
-          postRef.current({
-            type: "init",
-            pane: id,
-            props: propsData(propsRef.current),
-            slices: readSlices(s, slices),
-            events,
-            status: s.status,
-            session: s.session,
-          });
+          initRef.current();
           break;
         }
         case "select":
@@ -250,6 +257,11 @@ export function useBridge(
     () =>
       useBoard.subscribe((s, before) => {
         if (!ready.current) return;
+        // another session: the pane starts again from it (the SDK resets on an init)
+        if (s.generation !== before.generation) {
+          initRef.current();
+          return;
+        }
         for (const n of slices) {
           if (n === "events") {
             if (s.events !== before.events) {
@@ -276,15 +288,21 @@ export function useBridge(
   );
 
   // ping; no answer for DEAD_MS: failed
+  const active = info.manifest.kind === "active";
   useEffect(() => {
     lastPong.current = Date.now();
     setFailed(false);
     const t = setInterval(() => {
+      // a hidden active pane has no iframe to answer (review PAN-4): not dead
+      if (!propsRef.current.visible && active) {
+        lastPong.current = Date.now();
+        return;
+      }
       postRef.current({ type: "ping" });
       if (Date.now() - lastPong.current > DEAD_MS) setFailed(true);
     }, PING_MS);
     return () => clearInterval(t);
-  }, [key]);
+  }, [key, active]);
 
   return {
     failed,
@@ -350,7 +368,6 @@ export function registerUserPanes(list: UserPaneInfo[]): string[] {
         // what it reads: its edge lights up and its unread dot shows like a built-in's
         slices: m.slices as PaneModule["manifest"]["slices"],
         tileThreshold: m.tileThreshold ?? { w: 0, h: 0 },
-        keys: [],
         timeline: false,
       },
       Tile: View,

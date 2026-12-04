@@ -30,6 +30,14 @@ export function localDay(ms: number): string {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
 
+/** The local day and time of a time to the minute, "YYYY-MM-DD HH:MM" (the sessions
+ * screen's dates: its day filter is local, review BRD-8). */
+export function localTime(ms: number): string {
+  const d = new Date(ms);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${localDay(ms)} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
 /** Milliseconds since 1970 of an ISO time, or null. */
 export function parseTs(ts: string | null | undefined): number | null {
   if (!ts) return null;

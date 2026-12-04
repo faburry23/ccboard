@@ -39,7 +39,6 @@ const manifest: PaneManifest = {
   kind: "active",
   slices: ["status"],
   tileThreshold: { w: 300, h: 200 },
-  keys: [],
 };
 
 function Tile() {
@@ -71,17 +70,25 @@ function Full(props: PaneProps) {
     const { w, h } = grid();
     return newSnake(w, h);
   };
+  // the grid the pane has room for, measured again until the game has started: a pane
+  // mounted hidden (zoomed away) measures 0 and got the smallest grid (review PAN-21)
+  const started = useRef(false);
   useEffect(() => {
-    setGame(fresh()); // the grid the pane has room for
+    if (!props.visible || started.current) return;
+    setGame(fresh());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [props.visible, props.size.w, props.size.h]);
   const tick = useCallback(() => {
+    started.current = true;
     setGame((g) => {
       const next = step(g);
-      if (next.dead && !g.dead) record(next.score);
       return next;
     });
-  }, [record]);
+  }, []);
+  // a game over records its score, once, outside the state updater (review PAN-22)
+  useEffect(() => {
+    if (game.dead) record(game.score);
+  }, [game.dead, game.score, record]);
   useFixedStep(props, TICK_MS, tick);
   const state = useClaudeStops(() =>
     setGame((g) => (g.dead ? g : { ...g, paused: true })),
@@ -90,7 +97,10 @@ function Full(props: PaneProps) {
   const onKey = (key: string) => {
     if (game.paused) return setGame((g) => ({ ...g, paused: false }));
     if (game.dead) {
-      if (key === " " || key === "Enter") setGame(fresh());
+      if (key === " " || key === "Enter") {
+        started.current = false;
+        setGame(fresh());
+      }
       return;
     }
     const dir = KEYS[key] ?? KEYS[key.toLowerCase()];

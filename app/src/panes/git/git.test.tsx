@@ -80,3 +80,29 @@ test("a capped list counts every uncommitted file (review STA-2)", () => {
     document.querySelector('[data-block="dirty"] > :last-child')?.textContent,
   ).toBe("… 1498 more");
 });
+
+test("26 uncommitted files: the list scrolls and the commits still show (PAN-11)", () => {
+  const value = (repo as { delta: { value: Record<string, unknown> } }).delta
+    .value;
+  const many: ServerFrame = {
+    ...repo,
+    delta: {
+      op: "set",
+      value: {
+        ...value,
+        dirty: Array.from({ length: 26 }, (_, i) => ({
+          status: " M",
+          path: `/Users/dev/demo/f${i}.py`,
+          claude: false,
+        })),
+      },
+    },
+  } as ServerFrame;
+  showPane("git", { w: 900, h: 600 }, [many]);
+  const dirty = document.querySelector<HTMLElement>('[data-block="dirty"]')!;
+  expect(dirty).not.toBeNull();
+  expect(document.querySelector('[data-block="commits"]')).not.toBeNull();
+  // the list keeps its height and scrolls in it
+  expect(dirty.style.overflowY).toBe("auto");
+  expect(parseFloat(dirty.style.maxHeight)).toBeLessThan(26 * 20);
+});

@@ -6,7 +6,11 @@ import { connect, render } from "./pane-sdk.js";
 export const SERIES = {
   tokens: ["output tokens per turn", (s) => perTurn(s.cost?.per_turn, (u) => u.output)],
   cost: ["cost per turn", (s) => fromTurns(s.turns, (t) => t.cost_usd)],
-  duration: ["duration per turn (s)", (s) => fromTurns(s.turns, (t) => t.duration_ms / 1000)],
+  // a running turn has no duration yet: left out, not plotted at 0 (review PAN-17)
+  duration: [
+    "duration per turn (s)",
+    (s) => fromTurns(s.turns, (t) => (t.duration_ms == null ? null : t.duration_ms / 1000)),
+  ],
 };
 
 function perTurn(map, value) {
@@ -76,7 +80,9 @@ function full(el, pane) {
 
 export async function start(root, channel) {
   const pane = await connect(channel);
-  pick = (await pane.settings.get("series").catch(() => null)) ?? pick;
+  // a saved pick this version does not have (an old one) keeps the default (PAN-17)
+  const saved = await pane.settings.get("series").catch(() => null);
+  if (Object.prototype.hasOwnProperty.call(SERIES, saved)) pick = saved;
   return render(pane, { tile, full }, root);
 }
 

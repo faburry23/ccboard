@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { Shell } from "../../shell/Shell";
 import { BoardContext } from "../../shell/context";
@@ -76,4 +76,29 @@ test("asks again at most once every 5 s when an answer comes", async () => {
     })),
   );
   expect(asks()).toBe(1); // not before 5 s
+});
+
+test("a re-ask waiting when the connection drops is not sent; the note names the keys (PAN-18)", () => {
+  vi.useFakeTimers();
+  try {
+    // a rebound key, as the settings bring it (the Shell applies them on mount)
+    useBoard.setState({ settings: { keys: { copy: "u" } } });
+    const { sent } = board();
+    const asks = () => sent.filter((f) => f.type === "approvals").length;
+    expect(asks()).toBe(1);
+    // an answer changes the questions: a re-ask waits its 5 s
+    act(() =>
+      useBoard.setState((s) => ({
+        slices: { ...s.slices, questions: { open: [], answered: [] } },
+      })),
+    );
+    act(() => useBoard.setState({ connection: "closed" }));
+    act(() => void vi.advanceTimersByTime(6000));
+    expect(asks()).toBe(1); // the waiting one went with the connection
+    expect(document.querySelector(".approvals-note")?.textContent).toContain(
+      "u copies the rule",
+    );
+  } finally {
+    vi.useRealTimers();
+  }
 });

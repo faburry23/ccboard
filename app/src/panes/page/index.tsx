@@ -21,7 +21,6 @@ const manifest: PaneManifest = {
   kind: "active",
   slices: [],
   tileThreshold: { w: 260, h: 160 },
-  keys: [],
 };
 
 /** What the address field holds, as an address to load: `https://` added when there is

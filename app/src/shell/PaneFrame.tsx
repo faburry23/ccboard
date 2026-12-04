@@ -13,7 +13,12 @@ import { useUi } from "../store/ui";
 import type { PaneProps } from "../panes/types";
 
 class Boundary extends Component<
-  { children: ReactNode; name: string },
+  {
+    children: ReactNode;
+    name: string;
+    /** What shows instead when it failed (the pane's body: "failed · reload"). */
+    fallback?: ReactNode;
+  },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -24,6 +29,8 @@ class Boundary extends Component<
     console.error(`[ccboard] pane ${this.props.name} failed`, error);
   }
   render() {
+    if (this.state.failed && this.props.fallback !== undefined)
+      return this.props.fallback;
     if (this.state.failed) {
       return (
         <div className="pane-failed">
@@ -136,7 +143,21 @@ export function PaneFrame({
           ) : null}
         </span>
         <span className="pane-counters">
-          {module?.Counters ? <module.Counters /> : null}
+          {module?.Counters ? (
+            // a counter that throws is the title's own failure, not the board's
+            // (review BRD-17)
+            <Boundary
+              key={view}
+              name={`${view} counters`}
+              fallback={
+                <span className="status-error" title="the counters failed">
+                  !
+                </span>
+              }
+            >
+              <module.Counters />
+            </Boundary>
+          ) : null}
           {more ? (
             <span className="more" title="a bigger pane shows more">
               …
@@ -147,7 +168,9 @@ export function PaneFrame({
       </header>
       <div className="pane-body">
         {View ? (
-          <Boundary name={view}>
+          // keyed by view: Change pane to… starts the new view without the old
+          // one's failure (review BRD-17)
+          <Boundary key={view} name={view}>
             <More.Provider value={setMore}>
               <View {...pane} mode={mode} />
             </More.Provider>

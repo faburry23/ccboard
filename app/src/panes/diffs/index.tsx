@@ -14,7 +14,6 @@ import {
 } from "../../lib/find";
 import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
-import { DEFAULT_KEYS } from "../../lib/keys";
 import { firstChanged, openInEditor } from "../../lib/editor";
 import { LeafArgs, usePaneKey } from "../../lib/paneKeys";
 import { sideBySide, type Side, type SideRow } from "./side";
@@ -75,14 +74,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["diffs", "calls", "turns"],
   tile: false,
-  keys: DEFAULT_KEYS.filter(
-    (k) =>
-      k.id === "expand" ||
-      k.id === "sync" ||
-      k.id === "diff_side" ||
-      k.id === "find_next" ||
-      k.id === "find_prev",
-  ),
 };
 
 /** "…/src/app/page.tsx": the last `keep` parts of a path. */
@@ -558,6 +549,7 @@ function Full(props: PaneProps) {
         following={props.following}
         dividerAt={divider}
         reveal={find.reveal ?? reveal ?? goto}
+        revealKey={props.selection}
         revealAlign={find.reveal == null && reveal != null ? "start" : "auto"}
         flash={flash}
         onScrollUp={props.pause}

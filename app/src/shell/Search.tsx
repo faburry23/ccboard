@@ -4,6 +4,7 @@
 // kind it lists the newest entries of that kind: "prompts" is the prompt library.
 import { useEffect, useMemo, useState } from "react";
 
+import { localDay, parseTs } from "../lib/format";
 import { notify } from "../lib/notice";
 import { useBoard } from "../store/store";
 import type { ClientFrame } from "../store/types";
@@ -41,17 +42,29 @@ function marked(line: string, query: string) {
   return parts.map((p, i) => (i % 2 ? <mark key={i}>{p}</mark> : p));
 }
 
+/** The local day a session started (review BRD-8: the UTC day is off by one in the
+ * evening). */
+const dayOf = (started: string | null): string => {
+  const t = parseTs(started);
+  return t == null ? "" : localDay(t);
+};
+
 const folder = (p: string | null) =>
   (p ?? "").split(/[\\/]/).filter(Boolean).pop() ?? "";
 
 /** Open a hit: replay its session from the start, then select its turn (Shell does it
- * once the replay's session frame has arrived). */
+ * once the replay's own session frame has arrived, which clears the selection: when the
+ * board already shows that session, waiting for the session alone selected too early). */
 export function openHit(hit: Hit, send: (f: ClientFrame) => void): void {
   send({ type: "replay", sub: "main", session: hit.session_id, speed: 0 });
   useBoard.setState({ replaying: { session: hit.session_id, speed: 0 } });
   useUi.setState({
     screen: null,
-    jumpTo: { session: hit.session_id, turn: hit.turn },
+    jumpTo: {
+      session: hit.session_id,
+      turn: hit.turn,
+      after: useBoard.getState().generation,
+    },
   });
 }
 
@@ -143,7 +156,7 @@ export function Search() {
                 onFocus={() => setAt(i)}
                 onClick={() => openHit(h, api.send)}
               >
-                <td>{(h.started ?? "").slice(0, 10)}</td>
+                <td>{dayOf(h.started)}</td>
                 <td>{folder(h.project)}</td>
                 <td>
                   <code>{h.session_id.slice(0, 8)}</code>

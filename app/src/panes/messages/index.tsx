@@ -19,7 +19,7 @@ import {
   useNeedle,
 } from "../../lib/find";
 import { useNewDivider } from "../../lib/follow";
-import { DEFAULT_KEYS, hint } from "../../lib/keys";
+import { hint } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { TurnHead, usePreview } from "../../lib/TurnBar";
 import { landing, useJump } from "../../lib/jump";
@@ -38,14 +38,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["events"],
   tile: false,
-  keys: DEFAULT_KEYS.filter(
-    (k) =>
-      k.id === "notes_toggle" ||
-      k.id === "expand" ||
-      k.id === "sync" ||
-      k.id === "find_next" ||
-      k.id === "find_prev",
-  ),
 };
 
 /** Long prompts (pastes) collapse to this many lines; Enter or a double-click expands. */
@@ -81,6 +73,9 @@ export interface Row {
   event: BoardEvent;
   /** A slash command's output. */
   output?: string;
+  /** Its own key: `kind:seq`, and `:1`, `:2`… for another row of the same kind from the
+   * same log line (one row per text block; review PAN-19). */
+  key: string;
 }
 
 const squeeze = (t: unknown) =>
@@ -101,6 +96,7 @@ export function rows(events: BoardEvent[], notes: boolean): Row[] {
       turn: e.turn,
       text,
       event: e,
+      key: `${kind}:${e.seq}`,
     });
     if (e.kind === "UserPrompt") out.push(row("prompt", String(e.text ?? "")));
     else if (e.kind === "AssistantText") {
@@ -122,6 +118,13 @@ export function rows(events: BoardEvent[], notes: boolean): Row[] {
       out.push(
         row("compaction", `conversation compacted (${e.trigger || "manual"})`),
       );
+  }
+  // two rows of one kind from one line (two text blocks): each its own key
+  const seen = new Map<string, number>();
+  for (const r of out) {
+    const n = seen.get(r.key) ?? 0;
+    seen.set(r.key, n + 1);
+    if (n) r.key = `${r.key}:${n}`;
   }
   return out;
 }
@@ -188,21 +191,13 @@ function Message({
   const plugins = useMemo(() => (needle ? [rehypeMark(needle)] : []), [needle]);
   if (r.kind === "notice" || r.kind === "compaction")
     return (
-      <div
-        className={`message ${r.kind}`}
-        data-seq={r.seq}
-        data-row={`${r.kind}:${r.seq}`}
-      >
+      <div className={`message ${r.kind}`} data-seq={r.seq} data-row={r.key}>
         <Marked text={r.kind === "compaction" ? `── ${r.text} ──` : r.text} />
       </div>
     );
   if (r.kind === "slash")
     return (
-      <div
-        className="message slash"
-        data-seq={r.seq}
-        data-row={`${r.kind}:${r.seq}`}
-      >
+      <div className="message slash" data-seq={r.seq} data-row={r.key}>
         <div className="who">
           › <Marked text={r.text || "command output"} />
         </div>
@@ -240,7 +235,7 @@ function Message({
     <div
       className={`message ${you ? "you" : "claude"}${r.kind === "note" ? " note" : ""}${e.is_error === true ? " error" : ""}${selected ? " selected" : ""}`}
       data-seq={r.seq}
-      data-row={`${r.kind}:${r.seq}`}
+      data-row={r.key}
       onClick={onSelect}
       onDoubleClick={you ? onToggle : undefined}
     >
@@ -338,7 +333,7 @@ function Full(props: PaneProps) {
   // 9.9b: the filter's matches in turn; a match in a long prompt opens it
   const find = useFind({
     shown,
-    keyOf: (r) => `${r.kind}:${r.seq}`,
+    keyOf: (r) => r.key,
     textOf: drawnText,
     rowOf: (key) => `[data-row="${key}"]`,
     expand: (r) => setOpen((m) => new Map(m).set(r.seq, true)),
@@ -418,10 +413,11 @@ function Full(props: PaneProps) {
       />
       <VirtualList
         items={shown}
-        keyOf={(r) => `${r.kind}:${r.seq}`}
+        keyOf={(r) => r.key}
         following={props.following}
         dividerAt={divider}
         reveal={find.reveal ?? reveal ?? goto}
+        revealKey={props.selection}
         revealAlign={find.reveal == null && reveal != null ? "start" : "auto"}
         flash={flash}
         onScrollUp={props.pause}

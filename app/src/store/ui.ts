@@ -40,14 +40,21 @@ export interface UiState {
   screen: Screen | null;
   /** The help section to show when the help screen opens (a heading's slug). */
   helpAt: string | null;
-  /** A search hit opened: select its turn once its replay's session has arrived. */
-  jumpTo: { session: string; turn: number } | null;
+  /** A search hit opened: select its turn once its replay's session has arrived, which
+   * is a session frame after `after` (the board's generation when the hit was opened: the
+   * board may show that session already, review BRD-6). */
+  jumpTo: { session: string; turn: number; after: number } | null;
   /** The pane menu is open (additions.md 6). */
   menu: boolean;
   /** The step the pane menu opens at (the menu bar's Save layout as… / Load layout…). */
   menuStep: "name" | "layout" | null;
   /** A saved layout asked from the server, applied when its frame arrives. */
   pendingLayout: string | null;
+  /** At startup, the board draws no pane until the saved layout ("last") has come, the
+   * server said there is none, or LAYOUT_WAIT_MS passed: the default layout's panes
+   * subscribed and drew for nothing, then gave way (the owner, 2026-12-03). Set by the
+   * app's entry (main.tsx); off in tests unless they turn it on. */
+  layoutWait: boolean;
 }
 
 export const initialUi = (): UiState => ({
@@ -71,6 +78,7 @@ export const initialUi = (): UiState => ({
   menu: false,
   menuStep: null,
   pendingLayout: null,
+  layoutWait: false,
   paused: new Set(),
 });
 
@@ -94,8 +102,41 @@ export function toggleZoom(path?: Path): void {
   );
 }
 
+/** The filters and the open filter box of the layout `old`, placed on `tree`: each goes
+ * with its view, not its place (review BRD-3). A view on one leaf before and one after
+ * takes its filter along (Move pane, a split, a close, a loaded layout); a leaf that
+ * still shows the same view where it was keeps its own; any other is dropped, so a view
+ * changed with Change pane to… starts fresh (additions 6). */
+export function followViews(
+  old: LayoutNode,
+  tree: LayoutNode,
+  filters: Record<Path, string>,
+  filterOpen: Path | null,
+): { filters: Record<Path, string>; filterOpen: Path | null } {
+  const before = leaves(old);
+  const after = leaves(tree);
+  const count = (ls: typeof before, view: string) =>
+    ls.filter((l) => l.leaf.view === view).length;
+  const place = (p: Path): Path | null => {
+    const view = before.find((l) => l.path === p)?.leaf.view;
+    if (view == null) return null;
+    if (count(before, view) === 1 && count(after, view) === 1)
+      return after.find((l) => l.leaf.view === view)!.path;
+    return after.find((l) => l.path === p)?.leaf.view === view ? p : null;
+  };
+  const out: Record<Path, string> = {};
+  for (const [p, text] of Object.entries(filters)) {
+    const to = place(p);
+    if (to != null && text) out[to] = text;
+  }
+  return {
+    filters: out,
+    filterOpen: filterOpen == null ? null : place(filterOpen),
+  };
+}
+
 /** Show `tree` as the layout: the first pane focused, nothing zoomed (the reference's
- * `_rebuild`), `focus` focused when given. */
+ * `_rebuild`), `focus` focused when given; filters go with their views. */
 export function setLayout(tree: LayoutNode, name?: string, focus?: Path): void {
   const first = leaves(tree)[0].path;
   useUi.setState((s) => ({
@@ -106,6 +147,7 @@ export function setLayout(tree: LayoutNode, name?: string, focus?: Path): void {
       focus != null && leaves(tree).some((l) => l.path === focus)
         ? focus
         : first,
+    ...followViews(s.tree, tree, s.filters, s.filterOpen),
   }));
 }
 

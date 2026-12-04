@@ -5,7 +5,9 @@
 // a "── new ──" divider.
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useBoard } from "../store/store";
 import { useUi } from "../store/ui";
+import { useNeedle } from "./find";
 
 export const FOLLOW_AGAIN_SECONDS = 20;
 
@@ -44,16 +46,28 @@ export function useFollowState(
   return { following, left, pause, follow };
 }
 
-/** Where the "── new ──" divider goes: the first entry that arrived while paused. */
+/** Where the "── new ──" divider goes: the first entry that arrived while paused. Not
+ * during a replay, and a filter that changes the list is not new entries (additions 4;
+ * review BRD-11). */
 export function useNewDivider(
   count: number,
   following: boolean,
 ): number | null {
   // entries that arrive while the window is in the background are new too (the reference)
   const away = useUi((s) => !s.windowVisible);
-  const looking = following && !away;
+  const replaying = useBoard((s) => s.replaying != null);
+  const needle = useNeedle();
+  const looking = (following && !away) || replaying;
   const atPause = useRef<number | null>(null);
   const [from, setFrom] = useState<number | null>(null);
+  // the filter changed: the count is of another list now, counted from here
+  const lastNeedle = useRef(needle);
+  useEffect(() => {
+    if (lastNeedle.current === needle) return;
+    lastNeedle.current = needle;
+    if (atPause.current != null) atPause.current = count;
+    setFrom(null);
+  }, [needle, count]);
   useEffect(() => {
     if (looking) {
       atPause.current = null;

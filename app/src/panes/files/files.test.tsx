@@ -160,3 +160,16 @@ test("the counter counts the marks: the tree's names, not the folder above (PAN-
   expect(c.box).toBe("1 match");
   expect(c.box).toBe(c.marks);
 });
+
+test("g on the file the pane is on shows its last change, as a click does (PAN-20)", () => {
+  const { t } = board();
+  act(() => t.push(project));
+  // the pane is on the newest touched file without a click: hello.py
+  expect(useBoard.getState().selection).toBeNull();
+  act(() => paneAction("sync", ""));
+  expect(useBoard.getState().selection).toMatchObject({
+    turn: 3,
+    file: `${D}/hello.py`,
+    call: "toolu_sed",
+  });
+});

@@ -6,10 +6,11 @@
 import { useEffect, useRef, useState } from "react";
 
 import { localDay } from "../../lib/format";
-import { DEFAULT_KEYS } from "../../lib/keys";
+import { hint } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useBoardApi } from "../../shell/context";
 import { useBoard } from "../../store/store";
+import { useUi } from "../../store/ui";
 import { definePane } from "../definePane";
 import type { PaneManifest, PaneProps } from "../types";
 
@@ -31,7 +32,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["questions"],
   tile: false,
-  keys: DEFAULT_KEYS.filter((k) => k.id === "copy" || k.id === "copy_more"),
 };
 
 /** The block to paste into Claude Code's settings.json. */
@@ -50,7 +50,12 @@ function useApprovals(visible: boolean): Approval[] | null {
   const last = useRef(0);
   const timer = useRef<number | null>(null);
   useEffect(() => {
-    if (!visible || !connected) return;
+    // hidden or offline: a request that was waiting is not sent (review PAN-18)
+    if (!visible || !connected) {
+      if (timer.current != null) window.clearTimeout(timer.current);
+      timer.current = null;
+      return;
+    }
     const ask = () => {
       timer.current = null;
       last.current = Date.now();
@@ -74,6 +79,7 @@ const day = (secs: number) => (secs ? localDay(secs * 1000) : "");
 
 function Full(props: PaneProps) {
   const rows = useApprovals(props.visible);
+  const keys = useUi((s) => s.keys);
   const [at, setAt] = useState(0);
   const picked = rows?.[Math.min(at, (rows?.length ?? 1) - 1)];
   usePaneKey("copy", () => picked && props.copy(picked.rule));
@@ -116,9 +122,9 @@ function Full(props: PaneProps) {
         </table>
       )}
       <div className="dim approvals-note">
-        y copies the rule, Y every rule as a "permissions" block for Claude
-        Code&apos;s settings.json. Only sessions ccboard was watching are
-        counted.
+        {hint("copy", keys)} copies the rule, {hint("copy_more", keys)} every
+        rule as a &quot;permissions&quot; block for Claude Code&apos;s
+        settings.json. Only sessions ccboard was watching are counted.
       </div>
     </div>
   );

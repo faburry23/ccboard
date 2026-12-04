@@ -49,7 +49,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["cost", "turns"],
   tileThreshold: { w: 380, h: 220 },
-  keys: [],
 };
 
 export const tokens = (n: number) =>

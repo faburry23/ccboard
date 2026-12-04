@@ -29,7 +29,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["timing", "turns"],
   tile: false,
-  keys: [],
 };
 
 const useTiming = () => useEntries<TurnTiming>("timing");
@@ -111,6 +110,7 @@ function Full(props: PaneProps) {
         following={props.following}
         dividerAt={divider}
         reveal={reveal}
+        revealKey={props.selection}
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}

@@ -7,7 +7,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Marked, useFindCount } from "../../lib/find";
 import { duration, parseTs } from "../../lib/format";
 import { FLASH_MS } from "../../lib/jump";
-import { DEFAULT_KEYS } from "../../lib/keys";
 import { useAck } from "../../lib/ack";
 import { usePaneKey } from "../../lib/paneKeys";
 import { useEntries } from "../../lib/slice";
@@ -48,9 +47,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["background", "status"],
   tile: false,
-  keys: DEFAULT_KEYS.filter(
-    (k) => k.id === "toggle_done" || k.id === "failures_only",
-  ),
 };
 
 /** running, completed, failed, or stopped (killed, timed out, no end seen). */

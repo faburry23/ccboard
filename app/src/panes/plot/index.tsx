@@ -55,7 +55,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["turns", "cost"],
   tileThreshold: { w: 340, h: 200 },
-  keys: [],
 };
 
 /** The points of a series: x is the turn, y the value. */

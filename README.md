@@ -25,8 +25,8 @@ You need Rust (stable), Node 22 with pnpm 9, and on macOS the Xcode command line
    ```
 3. **Open the board**, one of:
    - the desktop app: `make build`, then open `target/release/bundle/macos/ccboard.app`.
-     It lives in the menu bar, follows the Claude Code session that started most recently,
-     and notifies you when Claude needs approval, asks a question, finishes, or does
+     It lives in the menu bar, follows the newest Claude Code session (by its hook's
+     pointer, else its log; a session started later takes over), and notifies you when Claude needs approval, asks a question, finishes, or does
      something dangerous;
    - a browser tab: `ccboard serve` in your project folder, then open the address it
      prints. It follows that folder's session.

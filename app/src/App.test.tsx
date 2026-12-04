@@ -10,16 +10,22 @@ import { afterEach, expect, test, vi } from "vitest";
 import App from "./App";
 import { useNotice } from "./lib/notice";
 import frames from "../../tests/fixtures/frames/mixed.json";
-import { PRESETS, leaves, readingOrder, type SplitNode } from "./layout/tree";
+import {
+  PRESETS,
+  changeView,
+  leaves,
+  readingOrder,
+  type SplitNode,
+} from "./layout/tree";
 import { register } from "./panes/registry";
 import { PANES } from "./panes/registry";
 import { BoardContext } from "./shell/context";
-import { Shell } from "./shell/Shell";
+import { LAYOUT_WAIT_MS, Shell } from "./shell/Shell";
 import { modeFor } from "./shell/PaneFrame";
 import { applyFrame } from "./store/apply";
 import { resetBoard, useBoard, type BoardState } from "./store/store";
 import type { ClientFrame, ServerFrame } from "./store/types";
-import { resetUi, useUi } from "./store/ui";
+import { resetUi, setLayout, useUi } from "./store/ui";
 import { attach } from "./transport/connect";
 import { FakeTransport } from "./transport/fake";
 import type { PaneProps } from "./panes/types";
@@ -32,8 +38,10 @@ afterEach(() => {
   for (const k of Object.keys(PANES)) delete PANES[k];
 });
 
-const applyFrameTo = (s: BoardState, f: ServerFrame) =>
-  applyFrame(s, f, Date.now());
+/** A fixed "now": a test never reads the clock (CLAUDE.md; review BRD-23). */
+const NOW = 1_800_000_000_000;
+
+const applyFrameTo = (s: BoardState, f: ServerFrame) => applyFrame(s, f, NOW);
 
 function frameViews(): string[] {
   return Array.from(document.querySelectorAll("[data-view]")).map(
@@ -87,7 +95,6 @@ const quiet = (name: string, threshold = { w: 300, h: 200 }) => ({
     kind: "passive" as const,
     slices: [],
     tileThreshold: threshold,
-    keys: [],
   },
   Tile: (p: PaneProps) => (
     <p data-testid={`${name}-tile`}>
@@ -291,6 +298,41 @@ test("a pane that throws is isolated", () => {
   expect(screen.getByTestId("diffs-full")).toBeTruthy();
 });
 
+test("a failed pane recovers when its view changes; a counter that throws is isolated (BRD-17)", () => {
+  const spy = console.error;
+  console.error = () => {};
+  try {
+    register({
+      ...quiet("commands", { w: 0, h: 0 }),
+      Full: () => {
+        throw new Error("boom");
+      },
+    });
+    register({
+      ...quiet("diffs", { w: 0, h: 0 }),
+      Counters: () => {
+        throw new Error("counter boom");
+      },
+    });
+    register(quiet("turns", { w: 0, h: 0 }));
+    render(<Shell />);
+    // the board stands: diffs' body draws though its counter threw
+    expect(screen.getByTestId("diffs-full")).toBeTruthy();
+    expect(
+      document.querySelector('[data-view="commands"] .pane-failed'),
+    ).not.toBeNull();
+    // Change pane to… on the failed one: the new view draws, not "failed"
+    const at = leaves(useUi.getState().tree).find(
+      (l) => l.leaf.view === "commands",
+    )!.path;
+    act(() => setLayout(changeView(useUi.getState().tree, at, "turns")));
+    expect(screen.getByTestId("turns-full")).toBeTruthy();
+    expect(document.querySelector(".pane-failed")).toBeNull();
+  } finally {
+    console.error = spy;
+  }
+});
+
 test("the saved layout is loaded and changes are saved as last", async () => {
   const t = new FakeTransport();
   attach(t);
@@ -374,16 +416,27 @@ test("the edge: accent for 5 s after live data, red on alert, unread dot", () =>
 });
 
 test("disconnected: the strip says so with the last update", () => {
-  render(<Shell />);
-  act(() =>
-    useBoard.setState({ connection: "open", lastUpdate: Date.now() - 12_000 }),
-  );
-  act(() => useBoard.setState({ connection: "closed" }));
-  expect(screen.getByTestId("strip").textContent).toContain(
-    "disconnected · last update 12s ago",
-  );
-  act(() => useBoard.setState({ connection: "open" }));
-  expect(screen.getByTestId("strip").textContent).not.toContain("disconnected");
+  // the strip reads Date.now(): a fixed one, or a slow run says "13s" (review BRD-23)
+  vi.useFakeTimers({
+    now: NOW,
+    toFake: ["Date", "setInterval", "clearInterval"],
+  });
+  try {
+    render(<Shell />);
+    act(() =>
+      useBoard.setState({ connection: "open", lastUpdate: NOW - 12_000 }),
+    );
+    act(() => useBoard.setState({ connection: "closed" }));
+    expect(screen.getByTestId("strip").textContent).toContain(
+      "disconnected · last update 12s ago",
+    );
+    act(() => useBoard.setState({ connection: "open" }));
+    expect(screen.getByTestId("strip").textContent).not.toContain(
+      "disconnected",
+    );
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("[ and ] move the selection and tell the server", () => {
@@ -530,6 +583,85 @@ test("the saved layout is asked for once connected, and never overwritten before
     // the server's echo of a save does not move the focus back
     act(() => useBoard.setState({ layout: { name: "last", tree: saved } }));
     expect(useUi.getState().focused).toBe("s");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a reconnect waits for the saved layout; the old one is not applied again (BRD-13)", () => {
+  render(
+    <BoardContext.Provider
+      value={{ send: () => {}, copy: () => {}, history: async () => [] }}
+    >
+      <Shell />
+    </BoardContext.Provider>,
+  );
+  const saved = {
+    split: "right",
+    size: 0.5,
+    first: { view: "commands" },
+    second: { view: "cost" },
+  };
+  act(() => useBoard.setState({ connection: "open" }));
+  act(() => useBoard.setState({ layout: { name: "last", tree: saved } }));
+  act(() => useUi.setState({ focused: "s" }));
+  // the connection drops and comes back: the focus stays until the answer
+  act(() => useBoard.setState({ connection: "closed" }));
+  act(() => useBoard.setState({ connection: "open" }));
+  expect(useUi.getState().focused).toBe("s");
+  expect(useBoard.getState().layout).toBeNull();
+  // the answer, changed meanwhile in another window, is the one shown
+  const changed = { ...saved, second: { view: "turns" } };
+  act(() => useBoard.setState({ layout: { name: "last", tree: changed } }));
+  expect(frameViews()).toEqual(["commands", "turns"]);
+});
+
+/** The board at startup as the app starts it: waiting for the saved layout. */
+function waitingBoard() {
+  register(quiet("commands", { w: 0, h: 0 }));
+  register(quiet("cost", { w: 0, h: 0 }));
+  for (const l of leaves(PRESETS.default)) register(quiet(l.leaf.view));
+  useUi.setState({ layoutWait: true });
+  render(
+    <BoardContext.Provider
+      value={{ send: () => {}, copy: () => {}, history: async () => [] }}
+    >
+      <Shell />
+    </BoardContext.Provider>,
+  );
+  act(() => useBoard.setState({ connection: "open" }));
+}
+
+test("at startup no pane draws before the saved layout; then the saved one first (owner, 8b)", () => {
+  waitingBoard();
+  expect(frameViews()).toEqual([]); // no default pane drawn, none subscribed
+  expect(screen.getByTestId("strip")).toBeTruthy();
+  const saved = {
+    split: "right",
+    size: 0.5,
+    first: { view: "commands" },
+    second: { view: "cost" },
+  };
+  act(() => useBoard.setState({ layout: { name: "last", tree: saved } }));
+  expect(frameViews()).toEqual(["commands", "cost"]);
+});
+
+test("at startup the server's no saved layout draws the default at once (owner, 8b)", () => {
+  waitingBoard();
+  act(() => useBoard.setState({ layout: { name: "last", tree: null } }));
+  expect(frameViews()).toEqual(leaves(PRESETS.default).map((l) => l.leaf.view));
+});
+
+test("at startup with no answer the default draws after a while (owner, 8b)", () => {
+  vi.useFakeTimers();
+  try {
+    waitingBoard();
+    act(() => void vi.advanceTimersByTime(LAYOUT_WAIT_MS - 1));
+    expect(frameViews()).toEqual([]);
+    act(() => void vi.advanceTimersByTime(1));
+    expect(frameViews()).toEqual(
+      leaves(PRESETS.default).map((l) => l.leaf.view),
+    );
   } finally {
     vi.useRealTimers();
   }

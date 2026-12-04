@@ -104,3 +104,16 @@ test("plot: the series from the slices, the pick from the settings, a dot select
   });
   expect(plot.pointsOf({ turns: { entries: [{ turn: 3, duration_ms: 2000 }] } })).toEqual([[3, 2]]);
 });
+
+test("plot: a running turn is not plotted at 0; an unknown saved pick does not throw (PAN-17)", async () => {
+  const turns = { entries: [{ turn: 1, duration_ms: null }, { turn: 2, duration_ms: 3000 }] };
+  expect(plot.SERIES.duration[1]({ turns })).toEqual([[2, 3]]);
+  const board = fakeBoard();
+  const root = document.createElement("div");
+  const started = plot.start(root, board.channel);
+  board.init({ slices: { turns } });
+  await tick();
+  reply(board, "settings.get", "context"); // an old pick: no such series now
+  await started;
+  expect(Object.keys(plot.SERIES)).toContain(root.querySelector("select")?.value);
+});

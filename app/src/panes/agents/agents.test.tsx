@@ -1,10 +1,15 @@
-import { fireEvent } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import agents from "../../../../tests/fixtures/frames/agents.json";
+import { BoardContext } from "../../shell/context";
+import { Shell, paneAction } from "../../shell/Shell";
 import { entries } from "../../store/slices";
 import { useBoard } from "../../store/store";
 import type { ServerFrame } from "../../store/types";
+import { useUi } from "../../store/ui";
+import { attach } from "../../transport/connect";
+import { FakeTransport } from "../../transport/fake";
 import { FULL, reset, showPane } from "../../test/board";
 import type { Call } from "../commands/data";
 import type { Task } from "../tasks";
@@ -94,4 +99,68 @@ test("a background agent runs until its notification, and fails when it says so 
     ["toolu_agent3", "ok", "running"],
     ["toolu_agent4", "ok", "running"],
   ]);
+});
+
+test("Enter on an agent shows its whole report, read from the log when old (PAN-10)", async () => {
+  const asked: number[] = [];
+  const report = Array.from({ length: 60 }, (_, i) => `finding ${i + 1}`).join(
+    "\n",
+  );
+  const t = new FakeTransport(agents as ServerFrame[]);
+  attach(t);
+  t.connect();
+  useUi.setState({ tree: { view: "agents" }, focused: "" });
+  render(
+    <BoardContext.Provider
+      value={{
+        send: () => {},
+        copy: () => {},
+        history: async (turn) => {
+          asked.push(turn);
+          return [
+            {
+              kind: "ToolResult",
+              turn: 7,
+              seq: 701,
+              tool_use_id: "toolu_long",
+              content: report,
+            },
+          ];
+        },
+      }}
+    >
+      <Shell sizes={{ "": FULL }} />
+    </BoardContext.Provider>,
+  );
+  // the newest agent, with a 60-line report the board keeps 8 lines of
+  act(() =>
+    t.push({
+      type: "state",
+      sub: "main",
+      slice: "calls",
+      delta: {
+        op: "upsert",
+        key: "toolu_long",
+        value: {
+          id: "toolu_long",
+          turn: 7,
+          seq: 700,
+          name: "Agent",
+          summary: "Agent · Audit everything",
+          status: "ok",
+          output_head: ["finding 1", "finding 2", "finding 3"],
+          output_tail: [56, 57, 58, 59, 60].map((n) => `finding ${n}`),
+          output_lines: 60,
+          output_bytes: 600,
+          sidechain: false,
+          result_seq: 701,
+        },
+      },
+    } as ServerFrame),
+  );
+  act(() => paneAction("expand", ""));
+  const block = () => document.querySelector('[data-agent="toolu_long"]')!;
+  expect(block().textContent).toContain("52 lines not loaded");
+  await waitFor(() => expect(block().textContent).toContain("finding 30"));
+  expect(asked).toEqual([7]);
 });

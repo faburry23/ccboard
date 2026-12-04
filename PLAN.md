@@ -142,7 +142,9 @@ These behaviours come from the reference and must be kept the same:
   following again in 20 s · click or press f". It follows again after 20 s without
   interaction, on `End` or `f`, on a click on the marker, or when scrolled to the
   bottom. Entries that arrive while paused start under a thin "── new ──" divider.
-- **History.** A pane keeps the newest 2,000 entries. Selecting an older turn asks the
+- **History.** A list pane shows what its slice keeps, the newest 5,000 entries
+  (additions 9.2; the board's first page holds the newest 2,000 events, 9.7b). Selecting
+  an older turn asks the
   hub for that turn's events and rebuilds the pane from there, with a marker
   "⟲ history from turn N · End for live".
 - **Filter.** `/` opens a text box in the pane. Only entries containing the text stay
@@ -266,7 +268,7 @@ fixes the review of 2026-11-26 asked for):
 | Board state | Zustand | 5 | Small, simple store. |
 | Long lists | `@tanstack/react-virtual` | 3 | Renders only visible rows. |
 | Markdown | `react-markdown` | 9 | Safe by default (no raw HTML). |
-| Code colours | `highlight.js` | 11 | Commands and file previews. |
+| Code colours | `highlight.js` | 11 | Commands and file previews. Not built: plain text (Decisions log, 2026-12-04). |
 | Charts | uPlot | 1.6 | Tiny, built for live time series. |
 | Database | SQLite via `rusqlite` features `bundled`, `fts5` | 0.4x | One file, full-text search. |
 | File watching | `notify` | 7 | 0 % CPU when nothing changes. |
@@ -310,46 +312,66 @@ a browser download for saving).
 
 ```
 ccboard/
-  Cargo.toml                  Rust workspace
+  Cargo.toml  Cargo.lock      Rust workspace
+  rust-toolchain.toml         the Rust channel and components
+  deny.toml                   cargo deny: the core's network ban
   crates/
     core/                     ccboard-core (library). No network code.
       src/model.rs            events (Appendix A)
-      src/adapter/mod.rs      the Adapter trait and Skipped counters
-      src/adapter/claude/     the Claude Code adapter
+      src/adapter/            the Adapter trait and Skipped counters; claude/, the Claude Code adapter
       src/state/              derived state (one file per structure)
-      src/follow/             locator.rs, tailer.rs, status.rs, wake.rs, follower.rs
-      src/watch/              risk.rs, secrets.rs, claims.rs
-      src/store/              db.rs (schema), archive.rs, index.rs, search.rs, notes.rs, layouts.rs, settings.rs
-      src/export/             markdown.rs, html.rs, json.rs, review.rs, redact.rs
-      src/protocol/           frames.rs, hub.rs
+      src/follow/             locator.rs, tailer.rs, status.rs, wake.rs, watch.rs, follower.rs
+      src/watch/              risk.rs, secrets.rs, claims.rs, loops.rs, rules.rs (rules.toml), shell.rs
+      src/store/              db.rs (schema), archive.rs, index.rs, search.rs, notes.rs, layouts.rs,
+                              settings.rs, config.rs (the settings file), query.rs, change.rs
+      src/export/             markdown.rs, html.rs, json.rs, review.rs, redact.rs, transcript.rs
+      src/protocol/           frames.rs, hub.rs, requests.rs, notify.rs, system.rs
       src/shell.rs            the Shell trait
-      src/hook.rs             hook handler
-    serve/                    ccboard-serve (library): axum server, static board, token, Tailscale identity
-    cli/                      ccboard (binary): all commands, including `serve` and `hook`
+      src/hook_setup.rs       the hook's entry in Claude Code's settings.json (init, the app)
+      src/footprint.rs        the one table of what ccboard reads, writes and sends (section 11)
+      src/paths.rs, project.rs, panes.rs, taskout.rs
+                              folders and paths; the project's files; user panes; task output
+    serve/                    ccboard-serve (library): axum server, token, Tailscale identity,
+                              webhook; board/ is the placeholder page embedded without app/dist
+    cli/                      ccboard (binary): every command; hook.rs is the hook itself
   app/
-    src-tauri/                the Tauri app: starts the server, tray, window, notifications, Shell impl
+    src-tauri/                the Tauri app: starts the server, tray, menu bar, window,
+                              notifications, Shell impl
     src/                      the board (React)
       main.tsx, App.tsx
-      store/                  Zustand store, frame handling
-      transport/              WebSocket client with reconnect
-      layout/                 tree model, Split, Leaf, dividers, zoom
-      shell/                  Strip, PaneFrame, Settings, Sessions, Export, KeysEditor
-      panes/<name>/           manifest.ts, Tile.tsx, Full.tsx, <name>.test.tsx
-      lib/                    virtual list, keys, theme, formatting helpers
+      store/                  Zustand stores (board and ui), frame handling
+      transport/              WebSocket client with reconnect, history requests
+      layout/                 tree.ts (the model), Board.tsx (splits, leaves, dividers, zoom)
+      shell/                  Shell, Strip, PaneFrame, PaneMenu, Screens (settings with the keys
+                              editor, sessions, export), Search, Help, DayView, hash
+      panes/<name>/           index.tsx and <name>.test.tsx (commands: manifest.ts, Tile.tsx,
+                              Full.tsx); registry.ts, definePane.ts, types.ts
+      userPanes/              installed panes in their sandboxed iframes
+      lib/                    virtual list, keys, theme, find, fit, jump, follow, formatting
+      test/                   helpers the tests share
   sdk/pane-sdk/               @ccboard/pane-sdk: TypeScript types and helpers for user panes (phase 8)
   examples/panes/             example user panes, e.g. letter-count (phase 8)
   docs/
     SCHEMA.md                 the SQLite tables and columns, generated from the code (step 1.11)
     LOG_FORMAT.md             copied from ref:NOTES.md §1–10 and "Drift detection"; maintained here
     PANES.md                  how to write a pane (section 9 + an example)
+    USER_PANES.md             how to write and install your own pane (phase 8)
     PROTOCOL.md               Appendix B, kept current
     SECURITY.md               what is read, what is written, what listens, what never happens
+    EXPORT.md                 the export formats
     MEASURE.md                budgets and measured numbers (section 15)
+    PARITY.md                 the reference's panes and keys, and what is here
+    help/                     the help screen's pages (bundled into the board)
+    review/                   the trace review of 2026-12-02 and its fix plan
+  scripts/                    check-links.mjs (lint), tray-icons.py, tester/ (the tester kit)
   tests/fixtures/             copied from ref:tests/fixtures (scrubbed), new ones added here
-  .github/workflows/          ci.yml, release.yml
-  Makefile                    dev, test, lint, fmt, build, measure
+  .github/workflows/          ci.yml, bench.yml (pull requests to main), release.yml (tags)
+  Makefile                    dev, test, lint, fmt, build, measure, bench, examples, tester
   PLAN.md                     this file
+  additions.md                the owner's answers; binds like this file and wins
+  CLAUDE.md                   notes for Claude Code sessions here
   TODO.md                     open work, short
+  review.md, issues.md        the lead's review; problems seen in use, until confirmed gone
   CHANGELOG.md  LICENSE  README.md
 ```
 
@@ -561,8 +583,6 @@ export interface PaneManifest {
   slices: SliceName[];             // which store slices the pane reads, e.g. ["calls", "status"]
   tileThreshold?: { w: number; h: number }; // state panes: show the tile when the leaf is smaller (CSS px)
   tile?: false;                    // list panes: no tile, the full view at any size (additions 9.1)
-  keys: KeyDef[];                  // id, default, what, scope: "pane" | "entries"
-  maxEntries?: number;             // default 2000
 }
 
 export interface PaneProps {
@@ -666,7 +686,6 @@ ending in `_API_KEY`, and never runs `claude`. Git commands are read-only: `stat
 | `theme` | `system` | `dark`, `light` |
 | `density` | `comfortable` | `compact` |
 | `follow_again_seconds` | 20 | |
-| `max_entries` | 2000 | per pane |
 | `notify.approval`, `notify.question`, `notify.finished`, `notify.finding` | on, on, on, on | |
 | `launch_at_login` | off | desktop only |
 | `recording` | on | the archive and index |
@@ -678,6 +697,11 @@ ending in `_API_KEY`, and never runs `claude`. Git commands are read-only: `stat
 | `notify.task` | on | phase 9: a background task finished or failed |
 | `notify.quiet_from`, `notify.quiet_to` | empty (off) | phase 9: local `HH:MM`; notifications held between them, one summary after |
 | `editor_url` | empty (off) | phase 9: `vscode://file/{path}:{line}` and the like; only the schemes listed in step 9.4 |
+| `font_sans`, `font_mono` | empty (the bundled Inter, JetBrains Mono) | CSS font-family lists; a bare name is quoted and the bundled font follows it |
+| `ui_scale` | 1 | the board's text size (Cmd+ and Cmd- in the app) |
+| `games.<game>.best` | none | the game panes' best scores |
+| `ack:<pane>:<session>` | none | the entries cleared in errors and tasks; not in the settings file; removed with the session by retention |
+| `pane:<id>` | none | a user pane's own settings, 64 KB at most; not in the settings file |
 
 ---
 
@@ -1708,9 +1732,9 @@ On the owner's Mac (Apple silicon), averaged over 60 s unless stated:
 | Search over 100 sessions | under 100 ms |
 
 `make measure` runs `ccboard measure [--seconds N] [--find]` (port of
-`ref:tools/measure.py`): it samples every process whose command line contains
-`ccboard`, plus `claude`, once per second, and prints average and peak CPU and RSS per
-process. For the webview helper processes also note Activity Monitor's numbers. Write
+`ref:tools/measure.py`): with `--find` it samples every process whose program name
+contains `ccboard` (Decisions 1.5) and each live Claude Code session's process, once per
+second, and prints average and peak CPU and RSS per process. For the webview helper processes also note Activity Monitor's numbers. Write
 results in `docs/MEASURE.md` with date, commit, machine, layout, and what Claude was
 doing.
 
@@ -1986,7 +2010,10 @@ One line per decision the plan did not make: date, step, decision, why.
   close_all on every new connection), so the board still uses no Tauri IPC; its label is
   `page-<id>`, no capability names it and its pages are remote, so it gets no IPC. In a browser
   tab the page is an iframe (`allow-scripts allow-same-origin`, which is safe only because the
-  board's own origin is refused as an address). The address is kept in the leaf's `args`
+  board's own origin is refused as an address; with `allow-popups` for a page's links that
+  open a new tab, `allow-forms` for its search boxes and forms, `allow-presentation` for
+  its video in full screen; and no top navigation, so it cannot replace the board; review
+  DOC-18). The address is kept in the leaf's `args`
   (PaneProps gained `args` and `setArgs`), so it is saved with the layout. Back in a browser
   tab steps through the addresses typed (a framed page's history is out of reach).
 - 2026-11-30 · 5.1 · The games are two panes, `runner` and `snake` (`panes/games/`), with
@@ -2154,8 +2181,9 @@ One line per decision the plan did not make: date, step, decision, why.
 - 2026-12-01 · owner · List panes: the turn rule is no longer `position: sticky` inside a
   virtual row (it held for one row and the output ran over it); instead the pane shows a
   turn head above the list for the first row on screen when that row is not the first of its
-  turn (commands, diffs, messages). `j` / `k` (`next_entry`, `prev_entry`, entries scope)
-  select the next or previous entry in the focused pane like a click. A selection of a turn
+  turn (commands, diffs, messages). ↑ / ↓ (`next_entry`, `prev_entry`, entries scope; the
+  line above: `j` / `k` lasted a day) select the next or previous entry in the focused
+  pane like a click. A selection of a turn
   the pane has nothing of lands on the last entry before it; the diffs notice stays. `f` and
   `End` scroll every list to the newest even when the pane already followed. The errors pane
   drops its turn bars: each line says its turn, in log order (sorted by `seq`).
@@ -2296,6 +2324,44 @@ One line per decision the plan did not make: date, step, decision, why.
 - 2026-12-04 · 9.9a · Review BRD-5: `occurrences` no longer counts overlapping matches
   ("aaaa" holds "aa" twice, not three times). The marks never overlapped, so the counter
   said more than it showed and a step could land twice on the same mark.
+- 2026-12-04 · 9.9b · Review BRD-16: since 9.9b a key's name includes Shift with Ctrl
+  ("Ctrl+Shift+y"); before, Ctrl+Shift+Y was named "Ctrl+y". A key captured that way in
+  the keys editor no longer fires and has to be captured again. It is not converted on
+  load: a saved "Ctrl+y" may as well be Ctrl+y itself.
+- 2026-12-04 · 12 · Review BRD-25, DOC-11: `max_entries` (2,000 per pane) is withdrawn:
+  nothing read it. A list pane shows what its slice keeps (5,000 entries, additions 9.2)
+  and the board's first page is 2,000 events (9.7b); `maxEntries` left the pane manifest.
+  Section 12 lists the settings the code has: the fonts, `ui_scale`, the games' scores,
+  `ack:*` and `pane:*`.
+- 2026-12-04 · 9 · The board's fonts (e46566d) are two settings, `font_sans` and
+  `font_mono`: CSS font-family lists set as `--font-sans` and `--font-mono`, empty for the
+  bundled Inter and JetBrains Mono. A bare name (a font installed on the Mac) is quoted
+  and the bundled font follows it, so a name that is not installed falls back; they travel
+  in the settings file.
+- 2026-12-04 · 3.6 · At startup the board draws no pane until the saved layout ("last")
+  has come or the server said there is none; with no answer, the default after 2 s
+  (`LAYOUT_WAIT_MS`). Before, the default layout's panes subscribed and drew for nothing,
+  then gave way to the saved one (the owner, 2026-12-03). The wait is the app's
+  (main.tsx sets `layoutWait`); a dev pane does not wait.
+- 2026-12-04 · 4 · Review DOC-12: `highlight.js` (section 4, code colours for commands
+  and file previews) was never added. Commands, outputs and previews are plain text, and
+  diff lines are coloured by kind (added, removed, context), not by syntax. A later step
+  may add it; until then nothing loads it.
+- 2026-12-04 · additions 5 · Review DOC-15: the `marks` frames carry a bookmark's log
+  line as `line` (`[{turn, line, label}]`, `MarkWire` in frames.rs, PROTOCOL.md), not
+  `seq` as additions.md 5 writes it: the same number (Appendix A's `seq` is the log line),
+  named as the store keeps it. Plain turn numbers are still accepted.
+- 2026-12-04 · 9.2b · Review DOC-17: 9.2b's test runs `mixed.jsonl` (two tasks that
+  completed) and `web.jsonl` (one that failed) through the notifier
+  (`a_background_task_that_ends_notifies_once`), not `tasks.jsonl` as the step says: those
+  two hold a finished and a failed task. The step's text is left as written, this line
+  says what the test uses.
+- 2026-12-04 · 0.2 · Work happens on a `dev` branch; `main` changes only through a pull
+  request from it (the owner: a three-system run on every push was too many). `ci.yml`
+  and `bench.yml` run on pull requests to `main`, not on push (a push to `main` is a
+  merged pull request, already checked); a commit that only changes documents (outside
+  docs/help/) or `.claude/` starts no run. 0.2's "a push is green on three OSes" is met by
+  the pull requests' runs (#18, #19).
 
 ## Appendix A — events
 

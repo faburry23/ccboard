@@ -26,14 +26,22 @@ export function landing<T extends Jumpable>(
     for (let i = items.length - 1; i >= 0; i--)
       if (exact(items[i], sel)) return i;
   }
+  // by log line, not by place: a list grouped by kind (errors) is not in log order
+  // (review PAN-23); in a list that is, the same entries as before
+  const seqOf = (i: number) => items[i].seq ?? 0;
   let first: number | null = null;
   let best: number | null = null;
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     if (it.turn !== sel.turn) continue;
-    if (first == null) first = i;
-    if (sel.seq == null || sel.src === "turns") break;
-    if ((it.seq ?? 0) <= sel.seq && accepts(it, sel.src ?? null)) best = i;
+    if (first == null || seqOf(i) < seqOf(first)) first = i;
+    if (sel.seq == null || sel.src === "turns") continue;
+    if (
+      (it.seq ?? 0) <= sel.seq &&
+      accepts(it, sel.src ?? null) &&
+      (best == null || seqOf(i) >= seqOf(best))
+    )
+      best = i;
   }
   return best ?? first;
 }
@@ -55,10 +63,22 @@ export function useJump<T extends Jumpable>(
   accepts?: (item: T, src: string | null) => boolean,
   exact?: (item: T, sel: Selection) => boolean,
 ): Jump {
+  // what this pane is about to select (`mine`), and the selection that turned out to be
+  // it: a later selection with the same content, made elsewhere, is not this pane's own
+  // (review BRD-10: commands did not move to turn 5 picked in turns after its own click)
   const own = useRef<string | null>(null);
+  const ownSel = useRef<Selection | null>(null);
   const keyOf = (s: Omit<Selection, "origin"> | null) =>
     s ? `${s.turn}:${s.seq ?? ""}:${s.call ?? ""}:${s.file ?? ""}` : null;
-  const fromHere = selection != null && keyOf(selection) === own.current;
+  if (
+    selection != null &&
+    own.current != null &&
+    keyOf(selection) === own.current
+  ) {
+    ownSel.current = selection;
+    own.current = null;
+  }
+  const fromHere = selection != null && selection === ownSel.current;
   const strict =
     selection && !fromHere ? landing(items, selection, accepts, exact) : null;
   const index =
@@ -102,9 +122,17 @@ export function landingNear<T extends Jumpable>(
   items: T[],
   sel: Selection,
 ): number | null {
+  // the newest by turn and log line, wherever the list puts it (review PAN-23)
   let best: number | null = null;
   items.forEach((it, i) => {
-    if (it.turn < sel.turn) best = i;
+    if (it.turn >= sel.turn) return;
+    const b = best == null ? null : items[best];
+    if (
+      b == null ||
+      it.turn > b.turn ||
+      (it.turn === b.turn && (it.seq ?? 0) >= (b.seq ?? 0))
+    )
+      best = i;
   });
   return best;
 }

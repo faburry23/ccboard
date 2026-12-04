@@ -26,7 +26,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["system"],
   tileThreshold: { w: 360, h: 200 },
-  keys: [],
 };
 
 /** Claude's CPU as a share of the whole machine, like the gauge above it: the sample

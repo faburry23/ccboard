@@ -2,7 +2,7 @@
 // model, mode, MCP count, skills used. Full: model, mode and permissions, then MCP
 // servers, instruction files, skills used and available, agents, the environment (with
 // secrets seen and unknown log shapes).
-import { fit, ShowsMore } from "../../lib/fit";
+import { fitHeights, ShowsMore } from "../../lib/fit";
 import { useWhole } from "../../lib/slice";
 import { useBoard } from "../../store/store";
 import { definePane } from "../definePane";
@@ -34,7 +34,6 @@ const manifest: PaneManifest = {
   kind: "passive",
   slices: ["context"],
   tileThreshold: { w: 360, h: 200 },
-  keys: [],
 };
 
 const useContext = () => useWhole<Context>("context");
@@ -88,13 +87,22 @@ function Section({
   title,
   rows,
   block,
+  height,
 }: {
   title: string;
   rows: React.ReactNode[];
   block?: string;
+  /** The height it got (9.8c): a longer list scrolls in it (review PAN-11). */
+  height?: number;
 }) {
   return (
-    <div className="ctx-section" data-block={block}>
+    <div
+      className="ctx-section"
+      data-block={block}
+      style={
+        height != null ? { maxHeight: height, overflowY: "auto" } : undefined
+      }
+    >
       <strong>{title}</strong>
       {rows.length === 0 ? <div className="dim ctx-row">none</div> : null}
       {rows.map((r, i) => (
@@ -135,15 +143,22 @@ function Full(props: PaneProps) {
   // 9.8c: chosen by priority (model and mode; MCP servers; skills used; memory files;
   // agents and environment; skills available), drawn in the usual order
   const section = (rows: number) => SUB + ROW * Math.max(1, rows);
+  // a list shows 3 rows at least and scrolls in what it gets (review PAN-11)
+  const list = (key: string, rows: number) => ({
+    key,
+    h: section(rows),
+    min: section(Math.min(rows, 3)),
+  });
   const blocks = [
     { key: "head", h: ROW },
-    { key: "mcp", h: section(c.mcp.length) },
-    { key: "used", h: section(c.skills_used.length) },
-    { key: "memory", h: section(c.instructions.length) },
+    list("mcp", c.mcp.length),
+    list("used", c.skills_used.length),
+    list("memory", c.instructions.length),
     { key: "agents", h: section(c.agents.length) + section(env.length) },
-    { key: "skills", h: section(skills.length) },
+    list("skills", skills.length),
   ];
-  const shown = new Set(fit(props.size, blocks));
+  const heights = fitHeights(props.size, blocks);
+  const shown = new Set(heights.keys());
   return (
     <div className="context-full">
       <ShowsMore when={shown.size < blocks.length} />
@@ -151,23 +166,35 @@ function Full(props: PaneProps) {
         <Head c={c} />
       </div>
       {shown.has("mcp") ? (
-        <Section block="mcp" title="MCP servers" rows={c.mcp} />
+        <Section
+          block="mcp"
+          title="MCP servers"
+          rows={c.mcp}
+          height={heights.get("mcp")}
+        />
       ) : null}
       {shown.has("memory") ? (
         <Section
           block="memory"
           title="instructions loaded (CLAUDE.md, memory)"
           rows={c.instructions.map(tilde)}
+          height={heights.get("memory")}
         />
       ) : null}
       {shown.has("used") ? (
-        <Section block="used" title="skills used" rows={c.skills_used} />
+        <Section
+          block="used"
+          title="skills used"
+          rows={c.skills_used}
+          height={heights.get("used")}
+        />
       ) : null}
       {shown.has("skills") ? (
         <Section
           block="skills"
           title={`skills available (${c.skills.length})`}
           rows={skills}
+          height={heights.get("skills")}
         />
       ) : null}
       {shown.has("agents") ? (
