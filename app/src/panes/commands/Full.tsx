@@ -297,6 +297,7 @@ export function Full(props: PaneProps) {
         following={props.following}
         dividerAt={divider}
         reveal={find.reveal ?? reveal ?? goto}
+        revealKey={props.selection}
         revealAlign={find.reveal == null && reveal != null ? "start" : "auto"}
         flash={flash}
         onScrollUp={props.pause}

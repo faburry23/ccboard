@@ -196,6 +196,7 @@ function Full(props: PaneProps) {
         following={props.following}
         dividerAt={divider}
         reveal={reveal}
+        revealKey={props.selection}
         flash={flash}
         onScrollUp={props.pause}
         onBottom={props.follow}
