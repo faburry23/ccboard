@@ -244,3 +244,56 @@ test("a session switch starts the pane again from the new session (PAN-3)", () =
   const fresh = last(got, "events") as { events: { seq: number }[] };
   expect(fresh.events.map((e) => e.seq)).toEqual([2]);
 });
+
+test("the clock (an active pane) hidden for 15 s is not failed when it shows again (PAN-4)", () => {
+  vi.useFakeTimers();
+  try {
+    const clock: UserPaneInfo = {
+      manifest: { ...info().manifest, id: "clock", kind: "active" },
+      accepted: { query: false, network: [] },
+    };
+    const t = new FakeTransport(frames as ServerFrame[]);
+    attach(t);
+    t.connect();
+    act(() => t.push({ type: "panes", panes: [clock] }));
+    useUi.setState({
+      tree: {
+        split: "right",
+        size: 0.5,
+        first: { view: "clock" },
+        second: { view: "commands" },
+      },
+      focused: "s",
+    });
+    render(
+      <BoardContext.Provider
+        value={{ send: () => {}, copy: () => {}, history: async () => [] }}
+      >
+        <Shell sizes={{ f: { w: 400, h: 500 }, s: { w: 400, h: 500 } }} />
+      </BoardContext.Provider>,
+    );
+    expect(document.querySelector(".user-pane iframe")).not.toBeNull();
+    // commands zoomed: the clock is hidden, its iframe gone, for 15 s
+    act(() => useUi.setState({ zoomed: "s" }));
+    expect(document.querySelector(".user-pane iframe")).toBeNull();
+    act(() => void vi.advanceTimersByTime(15_000));
+    act(() => useUi.setState({ zoomed: null }));
+    expect(document.querySelector(".user-pane iframe")).not.toBeNull();
+    expect(document.querySelector(".user-pane-failed")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a failed pane that answers again is not failed (PAN-4)", () => {
+  vi.useFakeTimers();
+  try {
+    const { say } = board(info());
+    act(() => void vi.advanceTimersByTime(16_000));
+    expect(document.querySelector(".user-pane-failed")).not.toBeNull();
+    say({ type: "pong" });
+    expect(document.querySelector(".user-pane-failed")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});

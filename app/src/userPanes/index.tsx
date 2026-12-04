@@ -117,6 +117,7 @@ export function useBridge(
       const m = e.data as Msg;
       if (!m || m.ccboard !== 1) return;
       lastPong.current = Date.now();
+      setFailed(false); // it answers: not failed, whatever a hidden spell said (PAN-4)
       const s = useBoard.getState();
       switch (m.type) {
         case "hello": {
@@ -287,15 +288,21 @@ export function useBridge(
   );
 
   // ping; no answer for DEAD_MS: failed
+  const active = info.manifest.kind === "active";
   useEffect(() => {
     lastPong.current = Date.now();
     setFailed(false);
     const t = setInterval(() => {
+      // a hidden active pane has no iframe to answer (review PAN-4): not dead
+      if (!propsRef.current.visible && active) {
+        lastPong.current = Date.now();
+        return;
+      }
       postRef.current({ type: "ping" });
       if (Date.now() - lastPong.current > DEAD_MS) setFailed(true);
     }, PING_MS);
     return () => clearInterval(t);
-  }, [key]);
+  }, [key, active]);
 
   return {
     failed,
