@@ -94,8 +94,41 @@ export function toggleZoom(path?: Path): void {
   );
 }
 
+/** The filters and the open filter box of the layout `old`, placed on `tree`: each goes
+ * with its view, not its place (review BRD-3). A view on one leaf before and one after
+ * takes its filter along (Move pane, a split, a close, a loaded layout); a leaf that
+ * still shows the same view where it was keeps its own; any other is dropped, so a view
+ * changed with Change pane to… starts fresh (additions 6). */
+export function followViews(
+  old: LayoutNode,
+  tree: LayoutNode,
+  filters: Record<Path, string>,
+  filterOpen: Path | null,
+): { filters: Record<Path, string>; filterOpen: Path | null } {
+  const before = leaves(old);
+  const after = leaves(tree);
+  const count = (ls: typeof before, view: string) =>
+    ls.filter((l) => l.leaf.view === view).length;
+  const place = (p: Path): Path | null => {
+    const view = before.find((l) => l.path === p)?.leaf.view;
+    if (view == null) return null;
+    if (count(before, view) === 1 && count(after, view) === 1)
+      return after.find((l) => l.leaf.view === view)!.path;
+    return after.find((l) => l.path === p)?.leaf.view === view ? p : null;
+  };
+  const out: Record<Path, string> = {};
+  for (const [p, text] of Object.entries(filters)) {
+    const to = place(p);
+    if (to != null && text) out[to] = text;
+  }
+  return {
+    filters: out,
+    filterOpen: filterOpen == null ? null : place(filterOpen),
+  };
+}
+
 /** Show `tree` as the layout: the first pane focused, nothing zoomed (the reference's
- * `_rebuild`), `focus` focused when given. */
+ * `_rebuild`), `focus` focused when given; filters go with their views. */
 export function setLayout(tree: LayoutNode, name?: string, focus?: Path): void {
   const first = leaves(tree)[0].path;
   useUi.setState((s) => ({
@@ -106,6 +139,7 @@ export function setLayout(tree: LayoutNode, name?: string, focus?: Path): void {
       focus != null && leaves(tree).some((l) => l.path === focus)
         ? focus
         : first,
+    ...followViews(s.tree, tree, s.filters, s.filterOpen),
   }));
 }
 
