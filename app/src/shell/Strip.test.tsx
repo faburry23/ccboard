@@ -5,6 +5,7 @@ import frames from "../../../tests/fixtures/frames/mixed.json";
 import { BoardContext } from "./context";
 import { Shell } from "./Shell";
 import type { ClientFrame, ServerFrame } from "../store/types";
+import { useBoard } from "../store/store";
 import { useUi } from "../store/ui";
 import { attach } from "../transport/connect";
 import { FakeTransport } from "../transport/fake";
@@ -96,4 +97,29 @@ test("one running session: no rows; several: one row each, a click follows it (3
     project: null,
     history: "all",
   });
+});
+
+const two = live([
+  { id: "other", cwd: "/Users/dev/api", state: "working" },
+  { id: "mixed", cwd: "/Users/dev/demo", state: "your_turn" },
+]);
+
+test("a reconnect forgets the running sessions until the server lists them (BRD-12)", () => {
+  const { t } = board();
+  act(() => t.push(two));
+  expect(document.querySelectorAll(".strip-row").length).toBe(2);
+  // the server comes back with nothing running: it sends no `live` at all
+  act(() => useBoard.setState({ connection: "closed" }));
+  act(() => useBoard.setState({ connection: "open" }));
+  expect(useBoard.getState().live).toEqual([]);
+  expect(document.querySelectorAll(".strip-row").length).toBe(0);
+});
+
+test("a row clicked during a replay ends the replay (BRD-12)", () => {
+  const { t } = board();
+  act(() => t.push(two));
+  act(() => useBoard.setState({ replaying: { session: "mixed", speed: 1 } }));
+  fireEvent.click(document.querySelector('.strip-row[data-session="other"]')!);
+  expect(useBoard.getState().replaying).toBeNull();
+  expect(useBoard.getState().pinned).toBe("other");
 });

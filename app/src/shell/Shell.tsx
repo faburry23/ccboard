@@ -310,8 +310,9 @@ export function Shell({
     if (dev) useUi.setState({ tree: { view: dev }, focused: "" });
     else api.send({ type: "layout_get", name: "last" });
     api.send({ type: "settings_get" });
-    // a new connection subscribes to the live session again
-    useBoard.setState({ replaying: null, pinned: null });
+    // a new connection subscribes to the live session again; the running sessions come
+    // again too, and none when none runs (the hub then sends no `live`; review BRD-12)
+    useBoard.setState({ replaying: null, pinned: null, live: [] });
   }, [api, connection]);
   const settings = useBoard((s) => s.settings);
   useEffect(() => applySettings(settings), [settings]);

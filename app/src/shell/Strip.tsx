@@ -48,13 +48,15 @@ export function SessionRows({ now }: { now: number }) {
     pinned != null && !live.some((r) => r.id === pinned && live.length > 1);
   useEffect(() => {
     if (!back) return;
-    useBoard.setState({ pinned: null });
+    // following live again ends a replay too (review BRD-12)
+    useBoard.setState({ pinned: null, replaying: null });
     api.send(liveSubscribe());
   }, [back, api]);
   if (live.length < 2) return null;
   const show = (r: LiveSession) => {
     if (r.id === current) return;
-    useBoard.setState({ pinned: r.id });
+    // the board follows that session now, not a replay (review BRD-12)
+    useBoard.setState({ pinned: r.id, replaying: null });
     api.send({
       type: "subscribe",
       sub: "main",
