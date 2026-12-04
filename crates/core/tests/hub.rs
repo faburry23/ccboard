@@ -1797,6 +1797,47 @@ fn the_settings_screens_recording_acts_at_once() {
 }
 
 #[test]
+fn a_setting_changed_from_the_tray_reaches_every_board() {
+    // owner's check, 2026-12-03: Recording ticked in the tray left an open Settings screen
+    // showing the old value; every client now gets the settings as they are
+    let s = setup();
+    let hub = s.hub(true);
+    let (a, a_rx) = hub.connect();
+    let (_, b_rx) = hub.connect();
+    hub.receive(
+        a,
+        &json!({"type": "settings_put", "values": {"theme": "dark"}}).to_string(),
+    );
+    drain(&a_rx);
+    drain(&b_rx);
+    let settings_of = |frames: Vec<Value>| -> Vec<Value> {
+        frames
+            .into_iter()
+            .filter(|f| f["type"] == "settings")
+            .map(|f| f["values"].clone())
+            .collect()
+    };
+    hub.put_settings(&[("recording".to_string(), json!(false))].into());
+    for rx in [&a_rx, &b_rx] {
+        assert_eq!(
+            settings_of(drain(rx)),
+            [json!({"recording": false, "theme": "dark"})]
+        );
+    }
+    // Launch at login off is the default, which the table does not keep
+    hub.put_settings(&[("launch_at_login".to_string(), json!(true))].into());
+    assert_eq!(settings_of(drain(&b_rx))[0]["launch_at_login"], true);
+    hub.put_settings(&[("launch_at_login".to_string(), Value::Null)].into());
+    assert_eq!(
+        settings_of(drain(&a_rx))
+            .last()
+            .unwrap()
+            .get("launch_at_login"),
+        None
+    );
+}
+
+#[test]
 fn every_running_session_is_reported_for_the_strip() {
     // 3.2: one row per running Claude Code session; the list goes to every client when it
     // changes, and to a new client right after welcome

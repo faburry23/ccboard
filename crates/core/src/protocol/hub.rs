@@ -375,6 +375,31 @@ impl Hub {
         }
     }
 
+    /// Keep settings changed outside the board (the tray's Recording and Launch at login)
+    /// and send every board the settings as they are now, so an open Settings screen shows
+    /// the change (owner's check, 2026-12-03). The values only: what they do (recording,
+    /// the login item) the caller has done already.
+    pub fn put_settings(&self, values: &BTreeMap<String, Value>) {
+        let mut inner = self.lock();
+        let Some(db) = inner.db.as_ref() else {
+            return;
+        };
+        let now = crate::store::settings::put(db, values)
+            .and_then(|()| crate::store::settings::get_all(db));
+        let values = match now {
+            Ok(values) => values,
+            Err(e) => {
+                tracing::warn!(error = %e, "cannot keep a setting from the tray");
+                return;
+            }
+        };
+        let frame = ServerFrame::Settings { values };
+        let ids: Vec<u64> = inner.clients.keys().copied().collect();
+        for c in ids {
+            inner.send(c, &frame);
+        }
+    }
+
     /// Sweep the archive now with the retention settings (`archive_days`,
     /// `archive_max_mb`); the hub also does it once an hour. Returns the sessions removed.
     pub fn clean_now(&self) -> usize {
