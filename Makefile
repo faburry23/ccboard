@@ -14,7 +14,7 @@ app/dist:
 	pnpm -C app build
 
 test: app/dist
-	cargo test --workspace
+	cargo test --workspace --no-fail-fast
 	pnpm -C app test
 	pnpm -C sdk/pane-sdk test
 
