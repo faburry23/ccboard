@@ -13,18 +13,25 @@ afterEach(() => {
 });
 
 /** The hook in a leaf whose filter is `filter`, with `count` entries shown. */
-function divider() {
+function divider(top?: number) {
   return renderHook(
     ({
       count,
       following,
+      top,
     }: {
       count: number;
       following: boolean;
       filter: string;
-    }) => useNewDivider(count, following),
+      top?: number;
+    }) => useNewDivider(count, following, top),
     {
-      initialProps: { count: 10, following: true, filter: "" },
+      initialProps: {
+        count: 10,
+        following: true,
+        filter: "",
+        ...(top != null ? { top } : {}),
+      } as { count: number; following: boolean; filter: string; top?: number },
       wrapper: ({ children }: { children: ReactNode }) => (
         <Needle.Provider value={filterNow}>{children}</Needle.Provider>
       ),
@@ -58,4 +65,28 @@ test("clearing a filter is not new entries (BRD-11)", () => {
   h.rerender({ count: 11, following: false, filter: "" }); // then one really new
   expect(h.result.current).toBe(10);
   filterNow = "";
+});
+
+test("with the first row on screen known, the divider stays until it scrolls off the top (BRD-11)", () => {
+  const h = divider(0);
+  h.rerender({ count: 10, following: false, filter: "", top: 0 });
+  h.rerender({ count: 12, following: false, filter: "", top: 0 });
+  expect(h.result.current).toBe(10);
+  // following again, the divider still on screen: it stays
+  h.rerender({ count: 12, following: true, filter: "", top: 3 });
+  expect(h.result.current).toBe(10);
+  // scrolled past it: gone
+  h.rerender({ count: 12, following: true, filter: "", top: 11 });
+  expect(h.result.current).toBeNull();
+});
+
+test("a lingering divider gives way to the next pause's new entries (BRD-11)", () => {
+  const h = divider(0);
+  h.rerender({ count: 10, following: false, filter: "", top: 0 });
+  h.rerender({ count: 12, following: false, filter: "", top: 0 });
+  h.rerender({ count: 12, following: true, filter: "", top: 0 }); // lingers at 10
+  expect(h.result.current).toBe(10);
+  h.rerender({ count: 12, following: false, filter: "", top: 0 }); // paused again
+  h.rerender({ count: 15, following: false, filter: "", top: 0 });
+  expect(h.result.current).toBe(12);
 });

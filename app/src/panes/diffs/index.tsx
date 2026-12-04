@@ -404,7 +404,9 @@ function Full(props: PaneProps) {
     [diffs, calls, filter],
   );
   const preview = usePreview();
-  const divider = useNewDivider(shown.length, props.following);
+  const [top, setTop] = useState(0);
+  // the divider stays until it has scrolled off the top (additions 4; BRD-11)
+  const divider = useNewDivider(shown.length, props.following, top);
   // a file selected elsewhere (the files pane): its last change; else the general rule
   const { reveal, flash, mine, missing } = useJump(
     shown,
@@ -447,7 +449,6 @@ function Full(props: PaneProps) {
       reveal,
       shown.find((d) => d.call_id === cursor),
     );
-  const [top, setTop] = useState(0);
   const headTurn =
     top > 0 && shown[top] && shown[top - 1]?.turn === shown[top].turn
       ? shown[top].turn

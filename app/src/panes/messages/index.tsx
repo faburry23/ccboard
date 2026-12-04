@@ -327,7 +327,9 @@ function Full(props: PaneProps) {
         : all,
     [all, filter],
   );
-  const divider = useNewDivider(shown.length, props.following);
+  const [top, setTop] = useState(0);
+  // the divider stays until it has scrolled off the top (additions 4; BRD-11)
+  const divider = useNewDivider(shown.length, props.following, top);
   const { reveal, flash, mine } = useJump(shown, props.selection);
   const prompts = shown.filter((r) => r.kind === "prompt");
   // 9.9b: the filter's matches in turn; a match in a long prompt opens it
@@ -351,7 +353,6 @@ function Full(props: PaneProps) {
     prompts.find((r) => r.seq === cursor) ??
     prompts[prompts.length - 1];
   const preview = usePreview();
-  const [top, setTop] = useState(0);
   const headRow = shown[top];
   const headTurn =
     top > 0 && headRow && headRow.kind !== "prompt" ? headRow.turn : null;

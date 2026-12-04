@@ -81,5 +81,6 @@ test("entries that arrive while the window is in the background go under the div
   act(() => t.push(late("late1", 900)));
   expect(document.querySelector(".new-divider")).toBeTruthy();
   act(() => useUi.setState({ windowVisible: true }));
-  expect(document.querySelector(".new-divider")).toBeNull();
+  // back in front, the divider stays while its row is on screen (additions 4; BRD-11)
+  expect(document.querySelector(".new-divider")).not.toBeNull();
 });
