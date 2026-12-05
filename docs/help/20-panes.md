@@ -5,7 +5,7 @@ the pane has the focus. Every pane also takes the board's keys ([keys](30-keys.m
 The filter ({key:filter}) keeps the entries with the text and marks every place it is
 drawn. In commands, diffs, messages, errors and turns its box counts the matches and steps
 through them; in tasks, to-dos, files, recap, web and tests it counts them. Timeline and
-history have no filter ([find in a pane](10-start.md)).
+history have no filter ([find in a pane](10-start.md#find-in-a-pane)).
 
 ## Commands (`commands`)
 
