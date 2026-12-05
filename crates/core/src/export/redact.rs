@@ -388,12 +388,7 @@ pub fn redact_value(value: &mut serde_json::Value, report: &mut Report) {
     use serde_json::Value;
     match value {
         Value::String(s) => {
-            let mut found = Report::default();
-            let clean = redact_secrets(s, &mut found);
-            if !found.hits.is_empty() {
-                report
-                    .hits
-                    .extend(found.hits.into_iter().map(|(rule, _, p)| (rule, 0, p)));
+            if let Some(clean) = redact_in_log(s, report) {
                 *s = clean;
             }
         }
@@ -401,6 +396,21 @@ pub fn redact_value(value: &mut serde_json::Value, report: &mut Report) {
         Value::Object(map) => map.values_mut().for_each(|v| redact_value(v, report)),
         _ => {}
     }
+}
+
+/// A text read from the log with its secrets replaced, as [`redact_secrets`] does, or
+/// `None` when it holds none; each replacement is reported with line 0 (found in the
+/// log, before rendering).
+pub fn redact_in_log(text: &str, report: &mut Report) -> Option<String> {
+    let mut found = Report::default();
+    let clean = redact_secrets(text, &mut found);
+    if found.hits.is_empty() {
+        return None;
+    }
+    report
+        .hits
+        .extend(found.hits.into_iter().map(|(rule, _, p)| (rule, 0, p)));
+    Some(clean)
 }
 
 /// Secrets replaced by `[REDACTED:<rule>]` and random-looking tokens by

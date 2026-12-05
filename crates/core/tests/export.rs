@@ -332,6 +332,63 @@ fn a_planted_env_secret_is_redacted_in_every_format() {
 }
 
 #[test]
+fn a_secret_only_in_a_files_original_is_redacted_in_the_review() {
+    // review STO-18: the review rebuilds a file's content before its first change from the
+    // raw log's `originalFile` (the adapter drops it), so a secret only there skipped the
+    // redaction of the transcript's strings, and its removed line ("-API_KEY=…") was
+    // missed by the assignment rule's line-start anchor
+    let dir = common::TempDir::new();
+    let mut log = std::fs::read_to_string(fixtures().join("mixed.jsonl")).unwrap();
+    let line = |v: serde_json::Value| format!("{v}\n");
+    let file = "/Users/dev/demo/settings.env";
+    log += &line(
+        serde_json::json!({"type": "assistant", "timestamp": "2026-11-24T10:01:01.000Z",
+        "message": {"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "toolu_w",
+            "name": "Write", "input": {"file_path": file, "content": "DEBUG=0\n"}}]}}),
+    );
+    log += &line(
+        serde_json::json!({"type": "user", "timestamp": "2026-11-24T10:01:02.000Z",
+        "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_w",
+            "content": format!("The file {file} has been updated.")}]},
+        "toolUseResult": {"type": "update", "filePath": file, "content": "DEBUG=0\n",
+            "originalFile": "API_KEY=s3cretpass7\nDEBUG=1\n"}}),
+    );
+    let path = dir.join("mixed.jsonl");
+    std::fs::write(&path, log).unwrap();
+    let t = Transcript::load(&path).unwrap();
+    let plain = render(&t, "review", &Options::default()).unwrap();
+    assert!(
+        plain.contains("-API_KEY=s3cretpass7"),
+        "the original's line is in the review's diff:\n{plain}"
+    );
+    let mut report = Report::default();
+    let out = render_redacted(
+        &t,
+        "review",
+        &Options::default(),
+        &Identity::default(),
+        &mut report,
+    )
+    .unwrap();
+    assert!(!out.contains("s3cretpass7"), "the review keeps it:\n{out}");
+    assert!(
+        report
+            .hits
+            .iter()
+            .any(|(rule, _, _)| rule == "secret-assignment"),
+        "{report:?}"
+    );
+    // one turn of it, too
+    let turn = t.events.last().unwrap().turn;
+    let one = Options {
+        turn: Some(turn),
+        ..Options::default()
+    };
+    let out = render_redacted(&t, "review", &one, &Identity::default(), &mut report).unwrap();
+    assert!(!out.contains("s3cretpass7"), "one turn's review keeps it");
+}
+
+#[test]
 fn zero_lines_kept_is_one_and_never_a_panic() {
     // review STO-3: `--lines 0` made `limit - head` underflow in cut and html's diff
     let t = transcript("mixed");

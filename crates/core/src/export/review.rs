@@ -277,10 +277,18 @@ pub fn render(t: &Transcript, o: &Options) -> String {
             out.push(format!("{}. {first}", turn.number));
         }
     }
-    // one pass over the log for every file's first original (review STA-16)
-    let originals = first_originals_from_log(&t.path);
+    // one pass over the log for every file's first original (review STA-16), unless the
+    // caller already has them (a redacted export, review STO-18)
+    let read;
+    let originals = match &t.originals {
+        Some(given) => given,
+        None => {
+            read = first_originals_from_log(&t.path);
+            &read
+        }
+    };
     for path in changed_files(&t.events) {
-        file_section(t, &path, &originals, limit, o.home.as_deref(), &mut out);
+        file_section(t, &path, originals, limit, o.home.as_deref(), &mut out);
     }
     let cmds = commands(t);
     if !cmds.is_empty() {
