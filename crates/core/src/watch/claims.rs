@@ -260,6 +260,41 @@ impl ClaimsWatch {
         let keep = self.turn.saturating_sub(3); // a few turns, not the whole session
         self.evidence.retain(|t, _| *t >= keep);
         self.changed.retain(|t, _| *t >= keep);
+        // a call whose result never came (killed, a cut log) was kept for good; its
+        // evidence would go with its turn anyway (review FOL-20)
+        self.pending.retain(|_, (t, _, _)| *t >= keep);
+        self.reported.retain(|(t, _)| *t >= keep);
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::adapter::Adapter;
+    use crate::adapter::claude::ClaudeAdapter;
+
+    #[test]
+    fn a_test_run_that_never_ends_is_forgotten_with_its_turn() {
+        // review FOL-20: `pending` let a call go only when its result came
+        let mut adapter = ClaudeAdapter::new();
+        let mut watch = ClaimsWatch::default();
+        let mut feed = |v: serde_json::Value| {
+            let events = adapter.feed(format!("{v}\n").as_bytes());
+            watch.feed(&events);
+        };
+        let prompt = |n: u32| serde_json::json!({"type": "user", "message": {"content": format!("turn {n}")}});
+        let run = |id: &str| {
+            serde_json::json!({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "id": id, "name": "Bash", "input": {"command": "cargo test"}}]}})
+        };
+        feed(prompt(1));
+        feed(run("killed"));
+        for n in 2..=6 {
+            feed(prompt(n));
+        }
+        feed(run("running"));
+        let waiting: Vec<&str> = watch.pending.keys().map(String::as_str).collect();
+        assert_eq!(waiting, ["running"]);
     }
 }

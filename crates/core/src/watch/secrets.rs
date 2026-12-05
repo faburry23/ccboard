@@ -4,11 +4,12 @@
 //! prompt is now in Claude Code's log and in the archive. Say so as it happens, naming
 //! the kind and the place, never the value.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::adapter::claude::bounded::BoundedMap;
 use crate::export::redact::find;
 use crate::model::{Event, EventBody, Finding, FindingKind, FindingLevel, ToolCall};
 
@@ -76,7 +77,9 @@ fn written(c: &ToolCall) -> String {
 #[derive(Debug, Default)]
 pub struct SecretsWatch {
     seen: HashSet<(&'static str, u32, &'static str)>,
-    calls: HashMap<String, ToolCall>,
+    /// The name of each call still waiting for its result (bounded: the oldest go first;
+    /// it forgot them all at 5,000, review FOL-20).
+    calls: BoundedMap<String>,
 }
 
 impl SecretsWatch {
@@ -123,7 +126,7 @@ impl SecretsWatch {
                     out.extend(self.scan(e, &p.text, "prompt", e.uuid.clone(), true))
                 }
                 EventBody::ToolCall(c) => {
-                    self.calls.insert(c.id.clone(), c.clone());
+                    self.calls.insert(&c.id, c.name.clone());
                     let s = |k: &str| {
                         c.input
                             .get(k)
@@ -151,7 +154,7 @@ impl SecretsWatch {
                     let text = &r.content[..end];
                     let call = self.calls.remove(&r.tool_use_id);
                     // Read output is the file; Write and Edit echo what the call already had
-                    let where_ = match call.as_ref().map(|c| c.name.as_str()) {
+                    let where_ = match call.as_deref() {
                         Some("Read") => "file",
                         Some(name) if EDITS.contains(&name) => continue,
                         _ => "output",
@@ -161,9 +164,6 @@ impl SecretsWatch {
                 }
                 _ => {}
             }
-        }
-        if self.calls.len() > 5000 {
-            self.calls.clear();
         }
         out
     }
