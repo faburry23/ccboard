@@ -197,7 +197,8 @@ fn an_open_prompt_on_a_risky_call_is_announced_once() {
     );
     let wake = s.dirs.app.join("wake");
     std::fs::write(&wake, b"").unwrap();
-    common::set_mtime(&wake, ccboard_core::paths::now_secs() + 5.0);
+    // a touch: a time other than the one seen (none yet), never the clock's (review FOL-19)
+    common::set_mtime(&wake, 1_800_000_000.0);
     assert!(
         findings(&f.poll().events, FindingKind::Danger).is_empty(),
         "not again"

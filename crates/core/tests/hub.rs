@@ -1206,6 +1206,8 @@ fn notifications_once_per_event_with_no_session_content() {
         forced_off: false,
         shell: notes.clone(),
     });
+    // each touch of the wake file a time of its own, set: never the clock's (review FOL-19)
+    let touches = std::cell::Cell::new(0.0);
     let live = |status: &str, waiting: Option<&str>| {
         let mut v = json!({"pid": std::process::id(), "sessionId": "s1", "status": status});
         if let Some(w) = waiting {
@@ -1215,7 +1217,8 @@ fn notifications_once_per_event_with_no_session_content() {
         // the follower reads Claude Code's state at most once a second unless woken
         let wake = s.dirs.app.join("wake");
         std::fs::write(&wake, b"").unwrap();
-        common::set_mtime(&wake, ccboard_core::paths::now_secs() + 5.0);
+        touches.set(touches.get() + 1.0);
+        common::set_mtime(&wake, 1_800_000_000.0 + touches.get());
     };
     let (id, rx) = hub.connect();
     // a webhook too (step 6.2): the same events, the state only
