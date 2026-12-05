@@ -36,6 +36,8 @@ afterEach(() => {
   resetBoard();
   resetUi();
   for (const k of Object.keys(PANES)) delete PANES[k];
+  // a test that set `?app=1` and then failed would leave it for the next ones
+  window.history.replaceState(null, "", "/");
 });
 
 /** A fixed "now": a test never reads the clock (CLAUDE.md; review BRD-23). */
@@ -230,7 +232,6 @@ test("in the app, Cmd+ and Cmd- scale the board and save it; Cmd+0 resets", () =
   act(() => void fireEvent.keyDown(window, { key: "0", metaKey: true }));
   expect(useUi.getState().scale).toBe(1);
   expect(document.documentElement.style.zoom).toBe("");
-  window.history.replaceState(null, "", "/");
 });
 
 test("keys typed in an editable element stay there (review B.14)", () => {
