@@ -98,6 +98,15 @@ Not planned yet; each note says where, what was seen and what is wanted.
 9. Install hook… from outside /Applications points at a path that can vanish.
 10. More than one window (two monitors, two projects).
 11. Ctrl+O in diffs: show the changes in VS Code (this turn's, or the session's).
+12. Ask before following a new session (switch / stay / new window), and lock a window
+    onto a session.
+13. Bug: a session picked in Sessions is replayed instead of followed live, and "back to
+    live" goes to a session that ended (`any` does not look at whether it still runs).
+14. `/exit` finishes the session in ccboard (the hook does not listen to `SessionEnd`).
+15. Replay controls: go to the end, go to a turn, step, change the speed.
+16. Sessions: delete one, keep one (retention skips it), a project's default; database
+    size.
+17. Windows like Word or Excel: a session per window, and split views of two sessions.
 
 ## Left open by the reviews' fix plans (docs/review/, 2026-12-02 and 2026-12-05), by id
 

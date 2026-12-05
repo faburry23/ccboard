@@ -364,3 +364,92 @@ seen, and what is wanted.
   session's), since the board does not hold the files' contents; the choice as a small
   menu on Ctrl+O in diffs (and in files, for the session's diff); tests for the diff's
   content from a fixture; the help's keys table.
+
+## 12. Following: ask before switching to a new session, and lock onto one
+
+- **Seen (2026-12-05):** a new Claude Code session in another folder; at its first message
+  the board moved to it by itself.
+- **Today:** the app's window opens with `follow=any` (`app/src-tauri/src/lib.rs`,
+  `board_url`), and the locator follows the newest session, without asking. A strip row
+  pins another session, but the strip shows rows only while two or more sessions run,
+  and the pin ends with that session.
+- **Wanted (owner):**
+  1. With one window: ask first, "ccboard detected a new session (<project>): switch,
+     stay, or open it in a new window?"
+  2. More than one window (note 10).
+  3. A lock: a window stays on the session the user chose until the user changes it.
+- **For the fixer:** the hub knows when following `any` would switch (the locator returns
+  another session); instead of switching, tell the board, which asks. A setting: "When a
+  new session starts: switch / ask / stay", with "ask" as the default. The lock is the
+  window's follow target of note 10, item 3.
+
+## 13. Bug: a session picked in Sessions is replayed, and "back to live" goes to a session that ended
+
+- **Seen (2026-12-05):** the board had moved to a new session in another folder (note 12).
+  The owner opened this session from the Sessions screen: it replayed at 10× instead of
+  following live. Then the other session was ended with `/exit`, and "back to live"
+  went to that ended session, not to the one the owner had chosen.
+- **Why, three parts:**
+  1. The Sessions screen always opens a *replay* at the picked speed
+     (`app/src/shell/Screens.tsx`, `Sessions`' `open`), even for a session still
+     running; nothing there follows a session live.
+  2. "Back to live" subscribes to `any` again (`app/src/transport/live.ts`,
+     `liveSubscribe`), and `any` follows the newest session's pointer or log
+     (`crates/core/src/follow/locator.rs`, `poll_any`) without asking whether it still
+     runs: the ended session was the newest.
+  3. Nothing keeps the owner's choice as the window's session.
+- **Wanted:** picking a running session follows it live, and the window stays on it
+  (note 12's lock); "back to live" returns to that session; `any` prefers a running
+  session, and takes an ended one only when none runs.
+
+## 14. `/exit` should finish the session in ccboard
+
+- **Today:** the hook is registered for `SessionStart`, `Notification` and `Stop` only
+  (`crates/core/src/hook_setup.rs`, `EVENTS`). Claude Code's `SessionEnd` (sent on
+  `/exit`, `/clear`, logout) is not, so ccboard learns that a session ended only when
+  its live status file goes away, and treats it as any idle session.
+- **Wanted (owner):** an `/exit` finishes the session in ccboard. If the board follows it:
+  "this session ended: go to <another running session>, or stay to read it". The strip
+  and the Sessions screen show it as ended. Replaying it later stays possible.
+- **For the fixer:** register `SessionEnd` (the hook writes an "ended" mark next to the
+  session's pointer and touches `wake`; Update hook… adds it to existing installs; a
+  LOG_FORMAT/SECURITY row); the locator then never prefers an ended session (note 13).
+
+## 15. Replay: jump to a turn or to the end, not only play at a speed
+
+- **Seen:** opening this session from Sessions replays it at 10×; there is no way to go
+  straight to a turn, or to the end and then live.
+- **Today:** the speed is picked before opening (Sessions), space pauses, and a search hit
+  (S) replays at full speed and selects its turn.
+- **Wanted:** replay controls: go to the end (the whole session at once, then live if it
+  still runs), go to turn N (a list or a slider of turns), step a turn at a time, change
+  the speed while it plays.
+
+## 16. Sessions: delete one, keep one, and the database's size
+
+- **Today:** a row of the Sessions screen only opens a replay. Retention (Settings, "Keep
+  the archive": days and MB; `ccboard clean`) removes old archived sessions, keeping
+  their notes and bookmarks; nothing acts on one session.
+- **Wanted (owner):** a right-click on a session: delete it (its archive and its search
+  index rows; its notes and bookmarks after a question), and keep it (a "keep" toggle
+  that retention skips), perhaps a project's default ("keep this project's sessions").
+  Several at once, too.
+- **The database's size, for the fixer:** what grows is the archive (a copy of each log)
+  and its search index in SQLite. A delete must remove both; the SQLite file only
+  shrinks after a `VACUUM` (or with `auto_vacuum = incremental`). The Sessions screen
+  already shows each session's size; a total (archive plus database) would help the
+  owner judge.
+- **Owner's view, recorded:** an advanced user's tool should let the user decide what is
+  kept and for how long; retention stays the default for the rest.
+
+## 17. Windows like Word or Excel: a session per window, and split views
+
+- **Wanted (owner):** open an old session's replay in a new window while the live one goes
+  on (as a second document), and, in one window, two views side by side: two sessions
+  (live or replayed) or two places of one session (as Excel's New Window and Split).
+- **Today:** a window's board holds one session (`app/src/store/store.ts`: one `session`,
+  its `events`, its `slices`); the layout splits panes, but every pane shows that
+  session. Note 10 is about the windows.
+- **For the fixer:** windows first (note 10). A split by session needs the board's store
+  kept per subscription (the protocol already names one, `sub`, always `"main"` today)
+  and each pane bound to a subscription: a deeper change, a phase of its own.
