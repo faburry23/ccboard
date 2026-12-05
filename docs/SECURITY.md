@@ -36,7 +36,8 @@ If `CLAUDE_CONFIG_DIR` is set, ccboard reads under that folder instead of `~/.cl
 | `<app dir>/archive/<session-id>.meta.json` | while recording is on, after each copy | the session's id, folder, title, Claude Code version, times, turns, the original log's path and the archived size |
 | `<app dir>/archive/<session-id>.lock` | while recording is on | an empty file one process holds locked, so only one records a session (`ccboard clean` removes one nobody holds) |
 | `<app dir>/archive/<session-id>/tasks/` | while recording is on, every 5 s | copies of the background tasks' `.output` files the log names, when they grew |
-| `<app dir>/sessions/<session-id>.json` | when the hook runs; the app removes one whose log is gone once it is a day old | which log belongs to the live session |
+| `<app dir>/sessions/<session-id>.json` | when the hook runs at a session's start, or at its next turn when it has none (a session started before the hook; never rewritten then); the app removes one whose log is gone once it is a day old | which log belongs to the live session |
+| `<app dir>/sessions/<session-id>.ended` | when the hook runs at a session's end (`/exit`, `/clear`, logout); removed when that session resumes | the time the session ended, nothing else |
 | `<app dir>/wake` | when the hook runs | touched so the board refreshes at once |
 | `<app dir>/debug.log` | only when `CCBOARD_DEBUG=1`, or Help → Debug log is ticked | debug messages: ids, paths, counts and errors, never session content |
 | `<app dir>/debug-log.on` | when you tick the app's Help → Debug log (removed when you untick it) | turns the debug log on at the next start |

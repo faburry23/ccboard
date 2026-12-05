@@ -326,6 +326,26 @@ JSON on stdin:
 ]}]}}
 ```
 
+### SessionEnd hook input (from Claude Code's docs, not yet seen in a real run)
+
+Registered by ccboard since the follow plan's FLW-1 (2026-12-05). Sent on `/exit`, `/clear`
+(for the session being left; the new one gets a SessionStart with `source: "clear"`),
+logout and other ends. The common fields, plus `reason`:
+
+```json
+{"session_id": "…", "transcript_path": "/Users/…/.claude/projects/…/<id>.jsonl",
+ "cwd": "…", "hook_event_name": "SessionEnd",
+ "reason": "clear|logout|prompt_input_exit|other"}
+```
+
+- It cannot block the end; its stdout is not added to anything. ccboard writes
+  `<app dir>/sessions/<id>.ended` (the time) and touches `wake`; the pointer is left as it is.
+- `Notification` and `Stop` carry the same common fields (`session_id`,
+  `transcript_path`, `cwd`): the hook writes a pointer (`"late": true`) from them for a
+  session that has none.
+- To check it against a real run: point the `SessionEnd` hook at `tee /tmp/end.json` for
+  one `/exit`, then paste the input here with the private paths cut.
+
 ## 10. Differences from the brief (summary)
 
 1. Assistant messages are split one block per line (same `message.id`).

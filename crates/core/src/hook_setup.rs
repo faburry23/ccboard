@@ -7,7 +7,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 /// The Claude Code events the hook is registered for.
-pub const EVENTS: [&str; 3] = ["SessionStart", "Notification", "Stop"];
+pub const EVENTS: [&str; 4] = ["SessionStart", "Notification", "Stop", "SessionEnd"];
 
 /// One of our hooks as registered.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,6 +16,9 @@ pub struct Hook {
     pub command: String,
     /// SessionStart also runs `--carry-over` (the open to-dos into a new session).
     pub carry_over: bool,
+    /// The [`EVENTS`] with none of ours (an install from before one was added): Update
+    /// hook… adds them.
+    pub missing: Vec<String>,
 }
 
 /// Characters a shell reads in a word (`$`, quotes, a backtick, `\`…): a path with any
@@ -37,7 +40,7 @@ pub fn command_for(program: &str) -> String {
 }
 
 /// The `settings.json` fragment that registers `command` (from [`command_for`]) for the
-/// three events; `carry_over` adds `--carry-over` on SessionStart.
+/// events in [`EVENTS`]; `carry_over` adds `--carry-over` on SessionStart.
 pub fn snippet(command: &str, carry_over: bool) -> Value {
     let entry = |cmd: &str| json!([{"hooks": [{"type": "command", "command": cmd, "timeout": 5}]}]);
     let start = if carry_over {
@@ -49,6 +52,7 @@ pub fn snippet(command: &str, carry_over: bool) -> Value {
         "SessionStart": entry(&start),
         "Notification": entry(command),
         "Stop": entry(command),
+        "SessionEnd": entry(command),
     }})
 }
 
@@ -79,6 +83,7 @@ pub fn parse(command: &str) -> Option<Hook> {
     (name == "ccboard" || name == "ccboard.exe").then(|| Hook {
         command: program.clone(),
         carry_over,
+        missing: Vec::new(),
     })
 }
 
@@ -144,18 +149,20 @@ pub fn merge(settings: Value, snippet: &Value) -> (Value, bool) {
 }
 
 /// Our hook as registered, if any: its program (from the first of our entries found, in
-/// the order of [`EVENTS`]) and whether SessionStart carries the to-dos over.
+/// the order of [`EVENTS`]), whether SessionStart carries the to-dos over, and the events
+/// that have none of ours.
 pub fn registered(settings: &Value) -> Option<Hook> {
     let hooks = settings.get("hooks")?.as_object()?;
     let mut found: Option<Hook> = None;
     let mut carry_over = false;
+    let mut missing = Vec::new();
     for event in EVENTS {
-        let Some(list) = hooks.get(event).and_then(Value::as_array) else {
-            continue;
-        };
-        for entry in list {
+        let mut ours = false;
+        let list = hooks.get(event).and_then(Value::as_array);
+        for entry in list.into_iter().flatten() {
             for cmd in commands(entry) {
                 if let Some(h) = parse(cmd) {
+                    ours = true;
                     carry_over |= h.carry_over;
                     if found.is_none() {
                         found = Some(h);
@@ -163,10 +170,14 @@ pub fn registered(settings: &Value) -> Option<Hook> {
                 }
             }
         }
+        if !ours {
+            missing.push(event.to_string());
+        }
     }
     found.map(|h| Hook {
         command: h.command,
         carry_over,
+        missing,
     })
 }
 

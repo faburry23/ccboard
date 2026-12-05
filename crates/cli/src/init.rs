@@ -37,7 +37,23 @@ pub fn run(args: &Args) -> anyhow::Result<u8> {
     if args.print {
         return Ok(0);
     }
-    print!("Add it now? [y/N] ");
+    // read before asking, so an install missing an event is asked about by name; an
+    // error is reported after the answer, as before, and leaves the file alone
+    let current = read_settings(&path);
+    let missing = current
+        .as_ref()
+        .ok()
+        .and_then(hook_setup::registered)
+        .map(|h| h.missing)
+        .unwrap_or_default();
+    if missing.is_empty() {
+        print!("Add it now? [y/N] ");
+    } else {
+        print!(
+            "The hook is registered, but without {}: add it? [y/N] ",
+            missing.join(", ")
+        );
+    }
     std::io::stdout().flush()?;
     let mut answer = String::new();
     std::io::stdin().lock().read_line(&mut answer)?;
@@ -45,21 +61,7 @@ pub fn run(args: &Args) -> anyhow::Result<u8> {
         println!("Nothing changed.");
         return Ok(0);
     }
-    let current: Value = match std::fs::read(&path) {
-        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| {
-            anyhow::anyhow!(
-                "{} is not valid JSON ({e}); nothing changed",
-                path.display()
-            )
-        })?,
-        // only a missing file is an empty one: any other error leaves the file alone
-        // (review SYS-4 = FOL-5)
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
-        Err(e) => anyhow::bail!(
-            "{} could not be read ({e}); nothing changed",
-            path.display()
-        ),
-    };
+    let current = current?;
     // ours under another path (a moved binary) or without the carry-over asked for is
     // replaced, as the app's Update hook… does (review SYS-10)
     let wanted = hook_setup::parse(&hook_command()).map(|h| hook_setup::Hook {
@@ -86,4 +88,24 @@ pub fn run(args: &Args) -> anyhow::Result<u8> {
     };
     println!("{done} {}. Start (or restart) Claude Code.", path.display());
     Ok(0)
+}
+
+/// Claude Code's settings file: an empty object when there is none; an error when it
+/// cannot be read or is not JSON (then nothing is written).
+fn read_settings(path: &std::path::Path) -> anyhow::Result<Value> {
+    match std::fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| {
+            anyhow::anyhow!(
+                "{} is not valid JSON ({e}); nothing changed",
+                path.display()
+            )
+        }),
+        // only a missing file is an empty one: any other error leaves the file alone
+        // (review SYS-4 = FOL-5)
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(json!({})),
+        Err(e) => anyhow::bail!(
+            "{} could not be read ({e}); nothing changed",
+            path.display()
+        ),
+    }
 }

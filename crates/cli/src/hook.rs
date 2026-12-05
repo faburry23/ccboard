@@ -1,9 +1,12 @@
-//! `ccboard hook`: what Claude Code runs on SessionStart, Notification and Stop (PLAN
-//! 7.8). It reads JSON on stdin and always exits 0. On SessionStart it writes a pointer
-//! file (which log the new session uses); on Notification and Stop it touches the wake
-//! file. It prints nothing, except, with the opt-in `--carry-over`, the previous
-//! session's open to-dos on a fresh start or `/clear`: Claude Code adds that text to
-//! Claude's context, and it is the only thing ccboard ever hands to Claude.
+//! `ccboard hook`: what Claude Code runs on SessionStart, Notification, Stop and SessionEnd
+//! (PLAN 7.8). It reads JSON on stdin and always exits 0. On SessionStart it writes a
+//! pointer file (which log the new session uses). On Notification and Stop it touches the
+//! wake file, and writes a pointer marked `late` when the session has none (it started
+//! before the hook); an existing pointer is never rewritten there, as its mtime is read as
+//! the session's start. On SessionEnd it writes `sessions/<id>.ended` and touches the wake
+//! file. It prints nothing, except, with the opt-in `--carry-over`, the previous session's
+//! open to-dos on a fresh start or `/clear`: Claude Code adds that text to Claude's
+//! context, and it is the only thing ccboard ever hands to Claude.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -14,7 +17,7 @@ use ccboard_core::store::archive::write_atomic;
 use ccboard_core::store::{archive_dir, db, db_path, notes};
 use serde_json::{Value, json};
 
-/// The events that only wake the board.
+/// The events that wake the board (and give a session started before the hook a pointer).
 pub const WAKE_EVENTS: [&str; 2] = ["Notification", "Stop"];
 
 #[derive(clap::Args)]
@@ -39,11 +42,13 @@ pub fn run(args: &Args) -> u8 {
         .and_then(Value::as_str)
         .unwrap_or("");
     if WAKE_EVENTS.contains(&event) {
-        let _ = std::fs::create_dir_all(&dirs.app);
-        let _ = write_atomic(
-            &dirs.app.join("wake"),
-            format!("{}\n", now_secs()).as_bytes(),
-        );
+        wake(&dirs);
+        record_late(&dirs, &payload);
+        return 0;
+    }
+    if event == "SessionEnd" {
+        mark_ended(&dirs, &payload);
+        wake(&dirs);
         return 0;
     }
     if record(&dirs, &payload) {
@@ -55,36 +60,90 @@ pub fn run(args: &Args) -> u8 {
     0
 }
 
-/// Write the pointer file for a starting session; false for a subagent or bad input.
-pub fn record(dirs: &Dirs, payload: &Value) -> bool {
-    let s = |k: &str| {
-        payload
-            .get(k)
-            .and_then(Value::as_str)
-            .filter(|v| !v.is_empty())
-    };
-    let (Some(transcript), Some(cwd)) = (s("transcript_path"), s("cwd")) else {
-        return false;
-    };
-    if s("agent_id").is_some() {
-        return false; // a subagent's own start: keep following the main session
+fn wake(dirs: &Dirs) {
+    let _ = std::fs::create_dir_all(&dirs.app);
+    let _ = write_atomic(
+        &dirs.app.join("wake"),
+        format!("{}\n", now_secs()).as_bytes(),
+    );
+}
+
+/// A payload's text field, when present and not empty.
+fn text<'a>(payload: &'a Value, key: &str) -> Option<&'a str> {
+    payload
+        .get(key)
+        .and_then(Value::as_str)
+        .filter(|v| !v.is_empty())
+}
+
+/// The main session a payload names: its id (`session_id`, else the log's name), never a
+/// subagent's, and never an id that is a path out of the sessions folder (review SYS-16).
+fn session_id(payload: &Value) -> Option<String> {
+    if text(payload, "agent_id").is_some() {
+        return None; // a subagent's event: keep following the main session
     }
-    let id = s("session_id")
+    let id = text(payload, "session_id")
         .map(str::to_string)
-        .unwrap_or_else(|| stem(Path::new(transcript)));
-    // the id names the pointer file: never a path out of the sessions folder (review
-    // SYS-16)
-    if id.is_empty() || id.contains(['/', '\\']) || id.contains("..") {
+        .or_else(|| text(payload, "transcript_path").map(|t| stem(Path::new(t))))?;
+    (!id.is_empty() && !id.contains(['/', '\\']) && !id.contains("..")).then_some(id)
+}
+
+/// The pointer a payload gives: its id and the file's JSON; None without a log and a
+/// folder, for a subagent or for a bad id.
+fn pointer(payload: &Value) -> Option<(String, Value)> {
+    let (transcript, cwd) = (text(payload, "transcript_path")?, text(payload, "cwd")?);
+    let id = session_id(payload)?;
+    let pointer = json!({"transcript_path": transcript, "session_id": id, "cwd": cwd, "source": text(payload, "source"), "time": now_secs()});
+    Some((id, pointer))
+}
+
+/// Write the pointer file for a starting session, and take away an ended mark for it (a
+/// resume); false for a subagent or bad input.
+pub fn record(dirs: &Dirs, payload: &Value) -> bool {
+    let Some((id, pointer)) = pointer(payload) else {
         return false;
-    }
-    let pointer = json!({"transcript_path": transcript, "session_id": id, "cwd": cwd, "source": s("source"), "time": now_secs()});
+    };
     let dir = dirs.app.join("sessions");
+    let _ = std::fs::remove_file(dir.join(format!("{id}.ended")));
     std::fs::create_dir_all(&dir).is_ok()
         && write_atomic(
             &dir.join(format!("{id}.json")),
             pointer.to_string().as_bytes(),
         )
         .is_ok()
+}
+
+/// On Notification and Stop: a pointer marked `late` for a session that has none (it
+/// started before the hook was installed). An existing pointer is left as it is: its mtime
+/// is the session's start, and a rewrite at every turn would make it look new.
+fn record_late(dirs: &Dirs, payload: &Value) {
+    let Some((id, mut pointer)) = pointer(payload) else {
+        return;
+    };
+    let dir = dirs.app.join("sessions");
+    let path = dir.join(format!("{id}.json"));
+    if path.exists() {
+        return;
+    }
+    pointer["late"] = json!(true);
+    if let Some(p) = pointer.as_object_mut() {
+        p.shift_remove("source");
+    }
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = write_atomic(&path, pointer.to_string().as_bytes());
+}
+
+/// On SessionEnd: `sessions/<id>.ended`, holding the time. The pointer is not touched.
+fn mark_ended(dirs: &Dirs, payload: &Value) {
+    let Some(id) = session_id(payload) else {
+        return;
+    };
+    let dir = dirs.app.join("sessions");
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = write_atomic(
+        &dir.join(format!("{id}.ended")),
+        format!("{}\n", now_secs()).as_bytes(),
+    );
 }
 
 fn stem(path: &Path) -> String {
