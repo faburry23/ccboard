@@ -261,8 +261,11 @@ impl Locator {
                     p
                 }
             };
-            let gone = pointer.transcript.as_ref().is_some_and(|t| !t.exists());
-            if sweep && gone && written < now - POINTER_KEEP && std::fs::remove_file(file).is_ok() {
+            // whether its log is gone: a stat, so only in the hourly sweep and for a pointer
+            // old enough to go (it was asked of every pointer on every poll; review FOL-18)
+            let gone = || pointer.transcript.as_ref().is_some_and(|t| !t.exists());
+            if sweep && written < now - POINTER_KEEP && gone() && std::fs::remove_file(file).is_ok()
+            {
                 self.pointer_cache.remove(file);
                 continue;
             }
