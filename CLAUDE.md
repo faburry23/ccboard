@@ -66,8 +66,9 @@ coding the first unticked step.
 - Xcode command line tools present.
 - `make dev | test | lint | fmt | build | measure` are the only commands you need
   once step 0.1 creates the Makefile. Before 0.1 exists, there is nothing to run.
-- Tools you may not have: `gh` (GitHub CLI) is not installed; CI runs on pull requests to
-  `main`.
+- `gh` (GitHub CLI) is installed and logged in (checked 2026-12-05). CI runs only on pull
+  requests to `main`, so a push to `dev` starts nothing; `gh pr create --base main --head
+  dev` does.
 
 ## Layout
 `PLAN.md` section 5 is the map. Short version: `crates/core` (library, no network),
