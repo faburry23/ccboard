@@ -146,14 +146,17 @@ pub fn mtime(path: &std::path::Path) -> f64 {
     std::fs::metadata(path).map_or(0.0, |m| secs(m.modified()))
 }
 
-/// A file's creation time (its modification time where the system has none).
-pub fn birth(path: &std::path::Path) -> f64 {
+/// A file's creation and modification times in seconds, from one `stat` (review FOL-17:
+/// two per log, every second): creation is the modification time where the system has
+/// none; (0, 0) when the file cannot be read.
+pub fn times(path: &std::path::Path) -> (f64, f64) {
     match std::fs::metadata(path) {
-        Ok(m) => match m.created() {
-            Ok(t) => secs(Ok(t)),
-            Err(_) => secs(m.modified()),
-        },
-        Err(_) => 0.0,
+        Ok(m) => {
+            let written = secs(m.modified());
+            let born = m.created().map_or(written, |t| secs(Ok(t)));
+            (born, written)
+        }
+        Err(_) => (0.0, 0.0),
     }
 }
 
@@ -190,6 +193,28 @@ mod tests {
         );
         std::fs::write(dir.join(super::DEBUG_FLAG), b"on\n").unwrap();
         assert!(super::debug_wanted(&dir));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_files_two_times_come_from_one_read() {
+        // review FOL-17: the locator read a log's birth and its mtime with two stats
+        let dir = std::env::temp_dir().join(format!("ccboard-times-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("s.jsonl");
+        std::fs::write(&file, b"{}\n").unwrap();
+        let set = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_800_000_000);
+        std::fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(set)
+            .unwrap();
+        let (born, written) = times(&file);
+        assert_eq!(written, 1_800_000_000.0);
+        assert_eq!(written, mtime(&file));
+        assert!(born > 0.0, "a birth (or the mtime where there is none)");
+        assert_eq!(times(&dir.join("missing")), (0.0, 0.0));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

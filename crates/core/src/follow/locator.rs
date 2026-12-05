@@ -21,7 +21,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::status::pid_alive;
-use crate::paths::{Dirs, birth, mtime, now_secs, slash};
+use crate::paths::{Dirs, mtime, now_secs, slash, times};
 
 /// Seconds between looks for a project's log folder under another name.
 const SCAN_EVERY: f64 = 30.0;
@@ -109,12 +109,15 @@ pub fn encode_project(path: &Path) -> String {
         .collect()
 }
 
+/// A file's (creation, modification) times, from one stat.
+type Times = Box<dyn Fn(&Path) -> (f64, f64) + Send>;
+
 /// Picks the session to follow, and notices when a newer one starts.
 pub struct Locator {
     dirs: Dirs,
     target: Target,
     clock: Box<dyn Fn() -> f64 + Send>,
-    birth: Box<dyn Fn(&Path) -> f64 + Send>,
+    times: Times,
     current: Option<Session>,
     locked_at: f64,
     level: Option<PathBuf>,
@@ -141,7 +144,7 @@ impl Locator {
             dirs,
             target,
             clock,
-            birth: Box::new(birth),
+            times: Box::new(times),
             current: None,
             locked_at: 0.0,
             level: None,
@@ -155,7 +158,7 @@ impl Locator {
     /// The same locator with `birth` as a file's creation time (tests: a file's birth
     /// cannot be set on every system, its modification time can).
     pub fn with_birth(mut self, birth: Box<dyn Fn(&Path) -> f64 + Send>) -> Self {
-        self.birth = birth;
+        self.times = Box::new(move |p| (birth(p), mtime(p)));
         self
     }
 
@@ -224,9 +227,10 @@ impl Locator {
         out.extend(self.live(folder, &logs_dir));
         for path in jsonl_files(&logs_dir) {
             let session_id = stem(&path);
+            let (started, active) = (self.times)(&path);
             out.push(Session {
-                started: (self.birth)(&path),
-                active: mtime(&path),
+                started,
+                active,
                 session_id,
                 source: Source::File,
                 path,
@@ -380,11 +384,12 @@ impl Locator {
                 path = hit;
             }
         }
+        let (started, active) = (self.times)(&path);
         Session {
             session_id: stem(&path),
             source: Source::Explicit,
-            started: (self.birth)(&path),
-            active: mtime(&path),
+            started,
+            active,
             path,
         }
     }
@@ -428,8 +433,10 @@ impl Locator {
         let logs: Vec<(PathBuf, f64, f64)> = subdirs(&self.dirs.claude.join("projects"))
             .into_iter()
             .flat_map(|d| jsonl_files(&d))
-            .map(|l| ((self.birth)(&l), mtime(&l), l))
-            .map(|(born, written, l)| (l, born, written))
+            .map(|l| {
+                let (born, written) = (self.times)(&l);
+                (l, born, written)
+            })
             .collect();
         let newest_written = |logs: &mut dyn Iterator<Item = &(PathBuf, f64, f64)>| {
             logs.max_by(|a, b| a.2.total_cmp(&b.2))
