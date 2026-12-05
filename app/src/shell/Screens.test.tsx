@@ -272,6 +272,30 @@ test("search: the prompt library is a kind with no words", () => {
   });
 });
 
+test("search: a regular expression is marked as the server matched it, C++ as typed", () => {
+  // a note of the 2026-12-05 review: every metacharacter was escaped, so `colou?r` found
+  // its hits and marked nothing on them
+  const { t } = board();
+  key("S");
+  const marks = (query: string, line: string) => {
+    fireEvent.change(screen.getByLabelText("search words"), {
+      target: { value: query },
+    });
+    act(() => t.push({ type: "search", hits: [{ ...HIT, line }] }));
+    return Array.from(document.querySelectorAll(".search-hits mark")).map(
+      (m) => m.textContent,
+    );
+  };
+  expect(marks("colou?r", "the color and the colour")).toEqual([
+    "color",
+    "colour",
+  ]);
+  // a stacked quantifier is no regex on the server either: the words, as typed
+  expect(marks("C++", "C and C++ code")).toEqual(["C++"]);
+  // one that matches nothing visible marks nothing
+  expect(marks("x*", "abc")).toEqual([]);
+});
+
 test("search: Enter on a hit replays its session, then selects its turn once the session arrives", () => {
   const { t, sent } = board();
   key("S");
