@@ -21,7 +21,7 @@ The findings' full text is in `docs/review/2026-12-05-trace.md`. One commit per 
   clears `pinned`; two Settings inputs save on blur; one help anchor. Blocker (BRD-28). With
   the trace's three notes: the Export screen stops waiting on an error, search marks a
   regex's matches, tests that change the address reset it in `afterEach`.
-- [ ] **Phase 5 · BRD-11** (the rest) and PAN-28 hardening: the "new" divider in errors, turns,
+- [x] **Phase 5 · BRD-11** (the rest) and PAN-28 hardening: the "new" divider in errors, turns,
   timeline, recap, web and tests; `top` becomes required.
 - [ ] **Phase 6 · SYS-29 to SYS-35, DOC-22**: 6a settings.json's tmp file (mode from creation,
   `create_new`) and the webhook log's userinfo; 6b `panes dev` on Ctrl+C, the tailscale stop,
