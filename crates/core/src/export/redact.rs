@@ -51,10 +51,11 @@ pub static SECRET_RULES: LazyLock<Vec<(&'static str, Regex, usize)>> = LazyLock:
             r"\b[a-z][a-z0-9+.\-]*://[^\s/:@'\x22<>]+:([^\s/@'\x22<>]+)@",
             1,
         ),
-        // KEY=value / KEY: value where the name says it is secret (.env files, configs)
+        // KEY=value / KEY: value where the name says it is secret (.env files, configs),
+        // also on a diff's added or removed line (review STO-18)
         rule(
             "secret-assignment",
-            r"(?im)^[ \t]*(?:export[ \t]+)?[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_KEY|CREDENTIALS?)[A-Z0-9_]*[ \t]*[=:][ \t]*['\x22]?([^\s'\x22#]{4,})",
+            r"(?im)^[ \t]*(?:[+\-][ \t]*)?(?:export[ \t]+)?[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_KEY|CREDENTIALS?)[A-Z0-9_]*[ \t]*[=:][ \t]*['\x22]?([^\s'\x22#]{4,})",
             1,
         ),
         // "password": "value" in JSON / dict output (also HTML-escaped quotes)
@@ -256,6 +257,20 @@ mod tests {
             find("DB_CREDENTIALS: abcd", false)[0].rule,
             "secret-assignment"
         );
+    }
+
+    #[test]
+    fn an_assignment_on_a_diff_line_is_found() {
+        // review STO-18: a removed or added line of a rendered diff starts with - or +
+        let diff =
+            "@@ -1,2 +1 @@\n-API_KEY=s3cretpass7\n+ export SMTP_PASSWORD=hunter22\n DEBUG=1\n";
+        let found: Vec<&str> = find(diff, false)
+            .iter()
+            .map(|s| &diff[s.start..s.end])
+            .collect();
+        assert_eq!(found, ["s3cretpass7", "hunter22"]);
+        // a flag is not a diff line
+        assert!(find("--api_key=s3cretpass7\n", false).is_empty());
     }
 }
 

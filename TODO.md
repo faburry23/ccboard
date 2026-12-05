@@ -14,7 +14,7 @@ Phases 1 to 4 block the v1.0 tag; 5 to 7 can follow in 1.0.x. The findings' full
   another session's bookmarks (the PAN-1 fix, ported); the board empties its bookmarks on a
   switch and `b` waits for the new session's. Blocker.
 - [x] **Phase 2 · PRO-21** (High): `search` and `export` frames run off the hub lock. Blocker.
-- [ ] **Phase 3 · STO-18** (Medium): a redacted `review` export redacts the originals read from
+- [x] **Phase 3 · STO-18** (Medium): a redacted `review` export redacts the originals read from
   the log, and the assignment rule matches after a diff prefix. Blocker.
 - [ ] **Phase 4 · BRD-28** (Medium), BRD-29, BRD-30: a replay started from Search or Sessions
   clears `pinned`; two Settings inputs save on blur; one help anchor. Blocker (BRD-28).

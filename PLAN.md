@@ -2376,6 +2376,12 @@ One line per decision the plan did not make: date, step, decision, why.
   session switch and `b` waits for the new session's `marks` answer ("bookmarks are still
   loading"), for the same reason. No compatibility default: the board and the server ship
   together.
+- 2026-12-05 · 6 · Review STO-18: the `secret-assignment` rule (a port of the reference's
+  `redact.py`) also matches after a single `+` or `-` and spaces at a line's start, so an
+  assignment on a rendered diff's added or removed line is redacted by the whole-text pass
+  too. The secrets watcher shares the rule: it now also names a secret on such a line in a
+  command's output (`git diff`). A difference from the reference, which kept the plain
+  line-start anchor.
 
 ## Appendix A — events
 
