@@ -22,10 +22,13 @@ lint: app/dist
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets -- -D warnings
 	cargo deny --manifest-path crates/core/Cargo.toml check bans
-	@if cargo tree -p ccboard-core -e normal | grep -wE "$(NETWORK_CRATES)"; then \
+	@# a failing cargo tree or grep is a failure, not "nothing found" (review SYS-34)
+	@tree=$$(cargo tree -p ccboard-core -e normal) || { echo "cargo tree failed"; exit 1; }; \
+	if printf '%s\n' "$$tree" | grep -wE "$(NETWORK_CRATES)"; then \
 		echo "ccboard-core depends on a network crate"; exit 1; fi
-	@if grep -rnE "std::net|TcpStream|TcpListener|UdpSocket" crates/core/src; then \
-		echo "ccboard-core has network code"; exit 1; fi
+	@grep -rnE "std::net|TcpStream|TcpListener|UdpSocket" crates/core/src; rc=$$?; \
+	if [ $$rc -eq 0 ]; then echo "ccboard-core has network code"; exit 1; fi; \
+	if [ $$rc -ne 1 ]; then echo "the network-code grep failed"; exit 1; fi
 	pnpm -C app lint
 	pnpm -C sdk/pane-sdk lint
 	node scripts/check-links.mjs
