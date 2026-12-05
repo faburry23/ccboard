@@ -559,3 +559,151 @@ fn ended_marks_are_swept_with_their_pointer_or_after_a_week() {
     assert!(!mark("old").exists(), "a week old");
     assert!(mark("recent").exists());
 }
+
+// ---- any: the running session (follow plan FLW-3) ---------------------------------------
+
+impl Setup {
+    /// Claude Code's live file for `id` with its status changed at `since`.
+    fn running_since(&self, id: &str, cwd: &Path, started: f64, since: f64) {
+        let live = json!({"pid": std::process::id(), "sessionId": id, "cwd": cwd,
+                          "startedAt": (started * 1000.0) as u64,
+                          "statusUpdatedAt": (since * 1000.0) as u64});
+        let file = self.dirs.claude.join("sessions").join(format!("{id}.json"));
+        std::fs::write(file, live.to_string()).unwrap();
+    }
+
+    /// A live file whose process is gone.
+    fn dead(&self, id: &str, cwd: &Path) {
+        let live = json!({"pid": 999_999_999u32, "sessionId": id, "cwd": cwd,
+                          "startedAt": 1_000});
+        let file = self.dirs.claude.join("sessions").join(format!("{id}.json"));
+        std::fs::write(file, live.to_string()).unwrap();
+    }
+}
+
+#[test]
+fn any_picks_the_running_session_over_an_ended_hooked_one() {
+    // note 13, the owner's case: this session started before the hook (no pointer, its
+    // log born hours ago) and is writing; another one started after the hook, so it has
+    // a pointer written later than this log was born, and it ended (`/exit`). FOL-1 picked
+    // the ended one, and a restart picked it again.
+    let s = setup();
+    let b_ = Births::default();
+    let (a, b) = (s.folder("A"), s.folder("B"));
+    let mine = s.log_at(&a, "mine", &b_, NOW - 7200.0, NOW - 5.0);
+    s.running("mine", &a, NOW - 7200.0);
+    let hooked = s.log_at(&b, "hooked", &b_, NOW - 600.0, NOW - 60.0);
+    s.pointer_at(&b, &hooked, NOW - 600.0);
+    s.ended("hooked", NOW - 50.0);
+    s.dead("hooked", &b);
+    let mut loc = s.locator_at(Target::Any, NOW, &b_);
+    assert_eq!(loc.poll().unwrap().path, mine);
+    set_mtime(&mine, NOW + 10.0);
+    assert_eq!(loc.poll().unwrap().path, mine);
+    // a restart: a fresh locator picks it too
+    let fresh = s.locator_at(Target::Any, NOW + 20.0, &b_).poll().unwrap();
+    assert_eq!((fresh.path, fresh.source), (mine, Source::Any));
+}
+
+#[test]
+fn any_takes_the_more_recently_active_of_two_running_sessions() {
+    let s = setup();
+    let b_ = Births::default();
+    let (a, b) = (s.folder("A"), s.folder("B"));
+    let la = s.log_at(&a, "a1", &b_, NOW - 900.0, NOW - 100.0);
+    s.pointer_at(&a, &la, NOW - 10.0); // the newest pointer: not what decides
+    s.running_since("a1", &a, NOW - 900.0, NOW - 100.0);
+    let lb = s.log_at(&b, "b1", &b_, NOW - 3600.0, NOW - 5.0);
+    s.running_since("b1", &b, NOW - 3600.0, NOW - 3600.0);
+    assert_eq!(s.locator_at(Target::Any, NOW, &b_).poll().unwrap().path, lb);
+    // its status changed last (a prompt waiting): a counts as active then
+    s.running_since("a1", &a, NOW - 900.0, NOW - 1.0);
+    assert_eq!(s.locator_at(Target::Any, NOW, &b_).poll().unwrap().path, la);
+}
+
+#[test]
+fn a_running_session_is_found_by_its_pointer_when_it_has_one() {
+    // the pointer tells where a session's log is (a folder whose logs live elsewhere)
+    let s = setup();
+    let b_ = Births::default();
+    let a = s.folder("A");
+    let elsewhere = s.log_at(&s.folder("B"), "a1", &b_, NOW - 60.0, NOW - 5.0);
+    s.pointer_at(&a, &elsewhere, NOW - 60.0);
+    s.running("a1", &a, NOW - 60.0);
+    assert_eq!(
+        s.locator_at(Target::Any, NOW, &b_).poll().unwrap().path,
+        elsewhere
+    );
+}
+
+#[test]
+fn after_its_pick_any_stays_while_claude_code_writes_live_files() {
+    // moving to a new session is the window's choice (FLW-4, FLW-5)
+    let s = setup();
+    let b_ = Births::default();
+    let (a, b) = (s.folder("A"), s.folder("B"));
+    let la = s.log_at(&a, "a1", &b_, NOW - 900.0, NOW - 100.0);
+    s.running("a1", &a, NOW - 900.0);
+    let mut loc = s.locator_at(Target::Any, NOW, &b_);
+    assert_eq!(loc.poll().unwrap().path, la);
+    let lb = s.log_at(&b, "b1", &b_, NOW + 10.0, NOW + 20.0);
+    s.pointer_at(&b, &lb, NOW + 10.0);
+    s.running("b1", &b, NOW + 10.0);
+    assert_eq!(loc.poll().unwrap().path, la, "a new running session");
+    s.ended("a1", NOW + 30.0);
+    assert_eq!(loc.poll().unwrap().path, la, "its own end");
+}
+
+#[test]
+fn a_reused_pid_does_not_make_an_ended_session_run() {
+    let s = setup();
+    let b_ = Births::default();
+    let (a, b) = (s.folder("A"), s.folder("B"));
+    s.log_at(&a, "old", &b_, NOW - 900.0, NOW - 1.0);
+    s.running("old", &a, NOW - 900.0); // its pid is alive (reused)
+    s.ended("old", NOW - 100.0); // but it ended after that process started
+    let other = s.log_at(&b, "other", &b_, NOW - 900.0, NOW - 300.0);
+    assert_eq!(
+        s.locator_at(Target::Any, NOW, &b_).poll().unwrap().path,
+        other
+    );
+}
+
+#[test]
+fn with_none_running_any_takes_an_ended_session_only_when_it_is_the_only_kind() {
+    let s = setup();
+    let b_ = Births::default();
+    let (a, b) = (s.folder("A"), s.folder("B"));
+    let ended = s.log_at(&a, "ended", &b_, NOW - 600.0, NOW - 5.0);
+    s.pointer_at(&a, &ended, NOW - 600.0);
+    s.ended("ended", NOW - 4.0);
+    s.dead("ended", &a);
+    let quiet = s.log_at(&b, "quiet", &b_, NOW - 3600.0, NOW - 3000.0);
+    assert_eq!(
+        s.locator_at(Target::Any, NOW, &b_).poll().unwrap().path,
+        quiet
+    );
+    std::fs::remove_file(&quiet).unwrap();
+    assert_eq!(
+        s.locator_at(Target::Any, NOW, &b_).poll().unwrap().path,
+        ended
+    );
+}
+
+#[test]
+fn without_live_files_a_late_pointer_does_not_take_any_over() {
+    // FOL-1's rule after the pick, kept for a Claude Code without live files: a pointer
+    // written after the pick takes over, but not one the hook wrote at a later turn
+    let s = setup();
+    let b_ = Births::default();
+    let (a, b) = (s.folder("A"), s.folder("B"));
+    let early = s.log_at(&a, "early", &b_, NOW - 3600.0, NOW - 600.0);
+    let cur = s.log_at(&b, "cur", &b_, NOW - 120.0, NOW - 60.0);
+    let mut loc = s.locator_at(Target::Any, NOW - 60.0, &b_);
+    assert_eq!(loc.poll().unwrap().path, cur);
+    set_mtime(&early, NOW);
+    s.late_pointer(&a, &early, NOW);
+    assert_eq!(loc.poll().unwrap().path, cur);
+    s.pointer_at(&a, &early, NOW + 1.0); // a SessionStart (resume): it takes over
+    assert_eq!(loc.poll().unwrap().path, early);
+}

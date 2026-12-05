@@ -2392,6 +2392,21 @@ One line per decision the plan did not make: date, step, decision, why.
   measured, for one binary instead of two: the app binary starts in 10.5 ms, `ccboard`
   in 8.6 ms and the hook's own work is 0.6 ms, so the hook from the app binary would take
   about 11 ms of its 50 ms budget.
+- 2026-12-05 · follow FLW-1 · The hook is registered for `SessionEnd` too, which writes
+  `sessions/<id>.ended` (the time), never inside the pointer. Notification and Stop write
+  a pointer marked `"late": true` only when the session has none, and never rewrite one:
+  a pointer's mtime is read as its session's start. `registered()` names the events that
+  have none of ours, so an install from before is offered Update hook….
+- 2026-12-05 · follow FLW-3 · Replaces review FOL-1's "after that" when Claude Code writes
+  live files (`<claude dir>/sessions/` was seen with at least one): `any`'s first look
+  takes the running session most recently active (a live pid and no ended mark newer than
+  its start; its log's last write or its status change, whichever is later; its log from
+  its pointer when it has one, else its folder's `<id>.jsonl`), and after that `any`
+  stays on its pick: moving to another session is the window's choice (FLW-4, FLW-5).
+  With none running, FOL-1's first look, an ended session only when nothing else is
+  there. Without live files ever seen, FOL-1's rule after the pick holds unchanged, a
+  `late` pointer counting from its log's birth. 4.1's "the newest live session" now means
+  the running one.
 
 ## Appendix A — events
 

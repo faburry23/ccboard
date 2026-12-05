@@ -134,6 +134,18 @@ pub struct Locator {
     /// Pointer files by path: when written, and what they say (review FOL-4).
     pointer_cache: HashMap<PathBuf, (f64, Pointer)>,
     next_sweep: f64,
+    /// Claude Code's live files were seen (at least one): `any` then stays on its pick.
+    live_seen: bool,
+}
+
+/// A Claude Code live file whose process is alive and whose session has not ended.
+struct LiveEntry {
+    id: String,
+    cwd: Option<String>,
+    /// When the process started, in seconds since 1970 (0 when unknown).
+    started: f64,
+    /// When its status last changed, in seconds since 1970 (0 when unknown).
+    since: f64,
 }
 
 impl Locator {
@@ -160,6 +172,7 @@ impl Locator {
             next_scan: 0.0,
             pointer_cache: HashMap::new(),
             next_sweep: 0.0,
+            live_seen: false,
         }
     }
 
@@ -334,10 +347,13 @@ impl Locator {
         out
     }
 
-    /// Live Claude Code processes started in this folder.
-    fn live(&self, folder: &Path, logs_dir: &Path) -> Vec<Session> {
+    /// Claude Code's live files with a live process and no ended mark newer than its
+    /// start (a pid reused after `/exit` does not bring a session back), any folder.
+    fn live_entries(&mut self) -> Vec<LiveEntry> {
+        let files = json_files(&self.dirs.claude.join("sessions"));
+        self.live_seen |= !files.is_empty();
         let mut out = Vec::new();
-        for file in json_files(&self.dirs.claude.join("sessions")) {
+        for file in files {
             let Some(d) = read_json(&file) else { continue };
             let Some(id) = d
                 .get("sessionId")
@@ -346,10 +362,6 @@ impl Locator {
             else {
                 continue;
             };
-            let cwd = d.get("cwd").and_then(Value::as_str).map(slash);
-            if cwd.as_deref() != Some(&*slash(&folder.to_string_lossy())) {
-                continue;
-            }
             let pid = d
                 .get("pid")
                 .and_then(Value::as_u64)
@@ -357,19 +369,73 @@ impl Locator {
             if !pid.is_some_and(pid_alive) {
                 continue;
             }
-            let started = d.get("startedAt").and_then(Value::as_f64).unwrap_or(0.0) / 1000.0;
+            let ms = |k: &str| d.get(k).and_then(Value::as_f64).map(|ms| ms / 1000.0);
+            let started = ms("startedAt").unwrap_or(0.0);
             // ended after this process started: `/exit`ed (a pid reused later started after)
             if ended_at(&self.dirs.app, id).is_some_and(|t| t > started) {
                 continue;
             }
-            let path = logs_dir.join(format!("{id}.jsonl"));
-            out.push(Session {
-                session_id: id.to_string(),
-                source: Source::Live,
-                active: started.max(mtime(&path)),
+            out.push(LiveEntry {
+                id: id.to_string(),
+                cwd: d.get("cwd").and_then(Value::as_str).map(str::to_string),
                 started,
-                path,
+                since: ms("statusUpdatedAt")
+                    .or_else(|| ms("updatedAt"))
+                    .unwrap_or(0.0),
             });
+        }
+        out
+    }
+
+    /// Live Claude Code processes started in this folder.
+    fn live(&mut self, folder: &Path, logs_dir: &Path) -> Vec<Session> {
+        let folder = slash(&folder.to_string_lossy());
+        let entries = self.live_entries();
+        let here = entries
+            .into_iter()
+            .filter(|e| e.cwd.as_deref().map(slash).as_deref() == Some(&*folder));
+        here.map(|e| {
+            let path = logs_dir.join(format!("{}.jsonl", e.id));
+            Session {
+                active: e.started.max(mtime(&path)),
+                started: e.started,
+                session_id: e.id,
+                source: Source::Live,
+                path,
+            }
+        })
+        .collect()
+    }
+
+    /// The sessions running now, any folder: each one's log is its pointer's when there
+    /// is one, else its folder's `<id>.jsonl`; active when its log was written or its
+    /// status changed, whichever is later.
+    fn running(&mut self, pointers: &[(f64, Pointer)]) -> Vec<Session> {
+        let mut out: Vec<Session> = Vec::new();
+        for e in self.live_entries() {
+            let pointed = pointers
+                .iter()
+                .find(|(_, p)| p.session_id.as_deref() == Some(&*e.id))
+                .and_then(|(_, p)| p.transcript.clone());
+            let path = match (pointed, &e.cwd) {
+                (Some(path), _) => path,
+                (None, Some(cwd)) => self
+                    .project_dir(Path::new(cwd))
+                    .join(format!("{}.jsonl", e.id)),
+                (None, None) => continue,
+            };
+            let session = Session {
+                active: mtime(&path).max(e.since),
+                started: e.started,
+                session_id: e.id,
+                source: Source::Any,
+                path,
+            };
+            match out.iter_mut().find(|s| s.session_id == session.session_id) {
+                Some(seen) if by_activity(&session, seen).is_gt() => *seen = session,
+                Some(_) => {}
+                None => out.push(session),
+            }
         }
         out
     }
@@ -457,37 +523,75 @@ impl Locator {
         }
     }
 
-    /// The newest session anywhere. The first look takes the newest pointer, unless a log
-    /// was born after that pointer and written after its session (a pointer outlives its
-    /// session: the hook removed, a session started without it); with no pointer, the
-    /// newest log. After that the choice is sticky as in `poll_project`: only a pointer
-    /// written, or a log born, after the current session was picked takes over, so
-    /// sessions writing at once never make it flap (review FOL-1).
+    /// The session the user most likely means (follow plan FLW-3): the first look takes
+    /// the running session most recently active (Claude Code's live files). With none
+    /// running, the newest pointer, unless a log was born after that pointer and written
+    /// after its session (a pointer outlives its session: the hook removed, a session
+    /// started without it); with no pointer, the newest log; an ended session (the hook's
+    /// mark) only when nothing else is there.
+    ///
+    /// After that, when Claude Code writes live files, `any` stays on its pick: moving to
+    /// another session is the window's choice (FLW-4, FLW-5). Without live files (an older
+    /// Claude Code) it is sticky as in `poll_project`: only a pointer written, or a log
+    /// born, after the current session was picked takes over, so sessions writing at once
+    /// never make it flap (review FOL-1).
     fn poll_any(&mut self) {
-        let pointer = self
-            .read_pointers()
+        let pointers = self.read_pointers();
+        let first = self.current.is_none();
+        if first {
+            let running = self.running(&pointers);
+            if let Some(best) = running.into_iter().max_by(by_activity) {
+                self.pick_any(best.path, best.started);
+                return;
+            }
+        } else {
+            // after the pick only whether live files exist matters, asked until seen
+            if !self.live_seen {
+                self.live_seen = !json_files(&self.dirs.claude.join("sessions")).is_empty();
+            }
+            if self.live_seen {
+                return;
+            }
+        }
+        let app = self.dirs.app.clone();
+        let ended = |id: &str| first && ended_at(&app, id).is_some();
+        // every pointer: (path, written, active, ended); a late one was written at a later
+        // turn, so its session started when its log was born
+        let mut pointers: Vec<(PathBuf, f64, f64, bool)> = pointers
             .into_iter()
-            .max_by(|a, b| a.0.total_cmp(&b.0))
-            .and_then(|(written, p)| {
+            .filter_map(|(written, p)| {
                 let path = p.transcript?;
+                let id = p.session_id.unwrap_or_else(|| stem(&path));
+                let (born, last) = (self.times)(&path);
+                let written = if p.late { born } else { written };
                 // when the hook wrote it, or when its session last wrote: whichever is later
-                let active = written.max(mtime(&path));
-                Some((path, written, active))
-            });
-        // every log: (path, born, written)
-        let logs: Vec<(PathBuf, f64, f64)> = subdirs(&self.dirs.claude.join("projects"))
+                Some((path, written, written.max(last), ended(&id)))
+            })
+            .collect();
+        // every log: (path, born, written, ended)
+        let mut logs: Vec<(PathBuf, f64, f64, bool)> = subdirs(&self.dirs.claude.join("projects"))
             .into_iter()
             .flat_map(|d| jsonl_files(&d))
             .map(|l| {
                 let (born, written) = (self.times)(&l);
-                (l, born, written)
+                let gone = ended(&stem(&l));
+                (l, born, written, gone)
             })
             .collect();
-        let newest_written = |logs: &mut dyn Iterator<Item = &(PathBuf, f64, f64)>| {
+        // an ended session only when it is the only kind
+        if pointers.iter().chain(&logs).any(|x| !x.3) {
+            pointers.retain(|x| !x.3);
+            logs.retain(|x| !x.3);
+        }
+        let pointer = pointers
+            .into_iter()
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(path, written, active, _)| (path, written, active));
+        let newest_written = |logs: &mut dyn Iterator<Item = &(PathBuf, f64, f64, bool)>| {
             logs.max_by(|a, b| a.2.total_cmp(&b.2))
-                .map(|(l, born, _)| (l.clone(), *born))
+                .map(|(l, born, _, _)| (l.clone(), *born))
         };
-        let found = if self.current.is_none() {
+        let found = if first {
             match pointer {
                 Some((path, written, active)) => {
                     let mut later = logs.iter().filter(|l| l.1 > written && l.2 > active);
@@ -504,13 +608,18 @@ impl Locator {
                 .iter()
                 .filter(|l| l.1 > locked)
                 .max_by(|a, b| a.1.total_cmp(&b.1))
-                .map(|(l, born, _)| (l.clone(), *born));
+                .map(|(l, born, _, _)| (l.clone(), *born));
             [pointer, log]
                 .into_iter()
                 .flatten()
                 .max_by(|a, b| a.1.total_cmp(&b.1))
         };
-        let Some((path, started)) = found else { return };
+        if let Some((path, started)) = found {
+            self.pick_any(path, started);
+        }
+    }
+
+    fn pick_any(&mut self, path: PathBuf, started: f64) {
         if self.current.as_ref().is_none_or(|c| c.path != path) {
             self.locked_at = (self.clock)().max(started);
             self.current = Some(Session {

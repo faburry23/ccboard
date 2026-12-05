@@ -197,6 +197,41 @@ fn status_reads_the_live_file_and_the_end_of_the_log() {
 }
 
 #[test]
+fn status_any_names_the_running_session_not_an_ended_hooked_one() {
+    // follow plan FLW-3, note 13's case: this session started before the hook (no
+    // pointer) and runs; another, hooked and later, ended and wrote last
+    let env = Env::new();
+    let mine = env.log("tasks.jsonl", "mine");
+    set_mtime(&mine, 1_000_000.0);
+    let live = json!({"pid": std::process::id(), "sessionId": "mine", "cwd": env.work(),
+                      "status": "idle", "startedAt": 900_000_000});
+    std::fs::write(env.claude().join("sessions/1.json"), live.to_string()).unwrap();
+    let other = env.work().join("other");
+    let dir = env.claude().join("projects").join(encode(&other));
+    std::fs::create_dir_all(&dir).unwrap();
+    let hooked = dir.join("hooked.jsonl");
+    std::fs::copy(fixtures().join("tasks.jsonl"), &hooked).unwrap();
+    set_mtime(&hooked, 1_000_100.0);
+    let start = json!({"session_id": "hooked", "transcript_path": hooked, "cwd": other,
+                       "hook_event_name": "SessionStart", "source": "startup"});
+    hook(&env, &start);
+    let end = json!({"session_id": "hooked", "transcript_path": hooked, "cwd": other,
+                     "hook_event_name": "SessionEnd", "reason": "prompt_input_exit"});
+    hook(&env, &end);
+    let (out, _) = stdout(env.cmd().args(["status", "--any", "--json"]));
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["session"], "mine", "{out}");
+    // named explicitly, the ended session is not running, whatever its log says
+    let (out, code) = stdout(env.cmd().args(["status", "--session", "hooked", "--json"]));
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        (v["state"].clone(), v["inferred"].clone(), code),
+        (json!("not_running"), json!(false), 4),
+        "{out}"
+    );
+}
+
+#[test]
 fn status_is_inferred_without_a_live_file() {
     let env = Env::new();
     env.log("tasks.jsonl", "done");
