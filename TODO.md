@@ -23,7 +23,7 @@ The findings' full text is in `docs/review/2026-12-05-trace.md`. One commit per 
   regex's matches, tests that change the address reset it in `afterEach`.
 - [x] **Phase 5 · BRD-11** (the rest) and PAN-28 hardening: the "new" divider in errors, turns,
   timeline, recap, web and tests; `top` becomes required.
-- [ ] **Phase 6 · SYS-29 to SYS-35, DOC-22**: 6a settings.json's tmp file (mode from creation,
+- [x] **Phase 6 · SYS-29 to SYS-35, DOC-22**: 6a settings.json's tmp file (mode from creation,
   `create_new`) and the webhook log's userinfo; 6b `panes dev` on Ctrl+C, the tailscale stop,
   the network-crate check's own failure, the footprint's listen rows, the signing gate.
 - [ ] **Phase 7 · ADP-13, FOL-17 to FOL-20**: rereads two turns back, one stat per log, the

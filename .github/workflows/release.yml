@@ -61,14 +61,33 @@ jobs:
       # Signing runs only when the secrets exist (PLAN 4.4). The signing variables must be
       # absent, not empty, when they do not: Tauri signs whenever APPLE_CERTIFICATE is set,
       # and an empty one failed the macOS bundle ("failed to import the signing
-      # certificate", the test tag of 2026-12-04). So two steps, one of them runs.
+      # certificate", the test tag of 2026-12-04). So two steps, one of them runs. Signing
+      # needs all six: with only some, it builds unsigned and says which are missing,
+      # rather than failing the macOS job half-way (review DOC-22).
       - name: Signing secrets present?
         id: signing
         shell: bash
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          if [ -n "$APPLE_CERTIFICATE" ]; then echo "on=true" >> "$GITHUB_OUTPUT"; else echo "on=false" >> "$GITHUB_OUTPUT"; fi
+          names="APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID"
+          missing=""
+          for name in $names; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -z "$missing" ]; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=false" >> "$GITHUB_OUTPUT"
+            if [ "$(echo $missing | wc -w)" -lt 6 ]; then
+              echo "::warning::signing secrets missing:$missing; this build is unsigned"
+            fi
+          fi
 
       - name: Build and upload (signed)
         if: steps.signing.outputs.on == 'true'
