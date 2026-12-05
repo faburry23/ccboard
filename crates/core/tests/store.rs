@@ -1072,3 +1072,36 @@ fn an_atomic_write_keeps_a_link_and_the_files_mode_and_leaves_no_temp_file() {
         .collect();
     assert!(left.is_empty(), "temp files left: {left:?}");
 }
+
+#[cfg(unix)]
+#[test]
+fn an_atomic_write_never_follows_a_link_put_at_its_temp_name() {
+    // review SYS-30: the temp file was created with `File::create`, which follows a link
+    // at its (predictable) name, writing into the link's target; the rename then put the
+    // link itself in place of settings.json
+    use ccboard_core::store::archive::write_atomic;
+    let tmp = TempDir::new();
+    let dir = tmp.join("claude");
+    std::fs::create_dir_all(&dir).unwrap();
+    let settings = dir.join("settings.json");
+    std::fs::write(&settings, "{}").unwrap();
+    let elsewhere = tmp.join("elsewhere.txt");
+    std::fs::write(&elsewhere, "not yours").unwrap();
+    let planted = dir.join(format!(".settings.json.{}.tmp", std::process::id()));
+    std::os::unix::fs::symlink(&elsewhere, &planted).unwrap();
+    write_atomic(&settings, b"{\"hooks\": {}}\n").unwrap();
+    assert_eq!(std::fs::read_to_string(&elsewhere).unwrap(), "not yours");
+    let meta = std::fs::symlink_metadata(&settings).unwrap();
+    assert!(meta.file_type().is_file(), "settings.json is a plain file");
+    assert_eq!(
+        std::fs::read_to_string(&settings).unwrap(),
+        "{\"hooks\": {}}\n"
+    );
+    // what was at the temp name is left as it was
+    assert!(
+        std::fs::symlink_metadata(&planted)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+}
