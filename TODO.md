@@ -84,6 +84,21 @@ changes through a pull request (CLAUDE.md).
 - [ ] Delete the local branch `backup-before-email-rewrite` once happy with the pushed history
   (it holds the pre-rewrite commits with the personal address; never push it).
 
+## From the owner's test of the 2026-12-05 build (docs/review/2026-12-05-owner-notes.md)
+
+Not planned yet; each note says where, what was seen and what is wanted.
+1. The main JS file over 500 kB: load the games separately (measure the bundle first).
+2. `make build` builds the board twice (Tauri's `beforeBuildCommand`).
+3. Tests that depend on time or memory: count the work; the live heap, not RSS.
+4. Background agents launched without `run_in_background` still show "done" (LEAD-1's gap).
+5. `server_tool_use` and `advisor_tool_result` blocks unknown to the adapter.
+6. A dangerous command behind a prompt is announced only after it ran.
+7. The risk rules: an Advanced settings section to turn them off, change levels, add more.
+8. `secret-assignment` reports code declarations (`tokens: bool,`) as secrets.
+9. Install hook… from outside /Applications points at a path that can vanish.
+10. More than one window (two monitors, two projects).
+11. Ctrl+O in diffs: show the changes in VS Code (this turn's, or the session's).
+
 ## Left open by the reviews' fix plans (docs/review/, 2026-12-02 and 2026-12-05), by id
 
 - ADP-14 (2026-12-05, 7): `MAP_HOLDERS` hides the keys of the data-keyed maps known today;
