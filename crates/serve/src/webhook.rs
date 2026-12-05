@@ -38,8 +38,7 @@ impl WebhookShell {
                     .header("Content-Type", "application/json")
                     .header("User-Agent", "ccboard")
                     .send(body);
-                // the address only up to its host: a webhook URL often carries a secret
-                let host = url.split('/').take(3).collect::<Vec<_>>().join("/");
+                let host = shown_host(&url);
                 match sent {
                     Ok(r) => {
                         tracing::debug!(to = %host, status = r.status().as_u16(), "webhook posted")
@@ -49,6 +48,22 @@ impl WebhookShell {
             }
         });
         Self { inner, queue }
+    }
+}
+
+/// A webhook address as the debug log shows it: the scheme and host only. A webhook URL
+/// often carries a secret, in its path or query, or as `user:password@` before the host
+/// (review SYS-31: that part was logged).
+fn shown_host(url: &str) -> String {
+    let (scheme, rest) = url.split_once("://").unwrap_or(("", url));
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    if scheme.is_empty() {
+        host.to_string()
+    } else {
+        format!("{scheme}://{host}")
     }
 }
 
@@ -85,5 +100,30 @@ impl Shell for WebhookShell {
     }
     fn launch_at_login(&self, on: bool) {
         self.inner.launch_at_login(on);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shown_host;
+
+    #[test]
+    fn the_log_shows_the_host_and_no_secret() {
+        let cases = [
+            (
+                "https://hooks.slack.com/services/T0/B0/s3cret",
+                "https://hooks.slack.com",
+            ),
+            ("https://bot:s3cret@example.org/hook", "https://example.org"),
+            ("https://example.org?token=s3cret", "https://example.org"),
+            (
+                "https://example.org:8443/x#s3cret",
+                "https://example.org:8443",
+            ),
+            ("http://[::1]:9000/x", "http://[::1]:9000"),
+        ];
+        for (url, shown) in cases {
+            assert_eq!(shown_host(url), shown, "{url}");
+        }
     }
 }
