@@ -521,6 +521,7 @@ test("settings: a font applies at once as a CSS variable and is saved", () => {
   fireEvent.change(screen.getByLabelText("font_sans_custom"), {
     target: { value: "Avenir" },
   });
+  fireEvent.blur(screen.getByLabelText("font_sans_custom"));
   expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(
     '"Avenir", "Inter", system-ui, -apple-system, sans-serif',
   );
@@ -530,6 +531,41 @@ test("settings: a font applies at once as a CSS variable and is saved", () => {
   expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(
     "",
   );
+});
+
+test("settings: a custom font or editor is saved when its field is left, not per key (BRD-29)", () => {
+  const { sent } = board();
+  key(",");
+  const puts = () => sent.filter((f) => f.type === "settings_put");
+  fireEvent.change(screen.getByLabelText("font_mono"), {
+    target: { value: "custom" },
+  });
+  fireEvent.change(screen.getByLabelText("editor"), {
+    target: { value: "custom" },
+  });
+  const before = puts().length;
+  const font = screen.getByLabelText("font_mono_custom");
+  for (const typed of ["F", "Fi", "Fira", "Fira Code "]) {
+    fireEvent.change(font, { target: { value: typed } });
+  }
+  const editor = screen.getByLabelText("editor_url");
+  for (const typed of ["v", "vscode://", "vscode://file/{path}:{line}"]) {
+    fireEvent.change(editor, { target: { value: typed } });
+  }
+  expect(puts().length).toBe(before);
+  fireEvent.blur(font);
+  fireEvent.keyDown(editor, { key: "Enter" });
+  fireEvent.blur(editor); // Enter blurs in the browser; jsdom needs it said
+  expect(puts().slice(before)).toEqual([
+    { type: "settings_put", values: { font_mono: "Fira Code" } },
+    {
+      type: "settings_put",
+      values: { editor_url: "vscode://file/{path}:{line}" },
+    },
+  ]);
+  // left again unchanged: nothing more
+  fireEvent.blur(screen.getByLabelText("font_mono_custom"));
+  expect(puts().length).toBe(before + 2);
 });
 
 test("settings: why recording stopped for the session is shown by its toggle", () => {
