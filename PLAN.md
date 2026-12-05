@@ -2369,6 +2369,13 @@ One line per decision the plan did not make: date, step, decision, why.
   `.deb` on ubuntu-22.04, `.msi` on Windows. The first tag's macOS build failed because the
   workflow set the Apple signing variables to "" when the secrets are absent, and Tauri
   signs whenever `APPLE_CERTIFICATE` is set: the signing step is now gated on the secrets.
+- 2026-12-05 · additions 5 · Review PAN-27: `marks_set` carries `session`, the session the
+  bookmarks were made in, as `notes_set` does since PAN-1; unless `sub` follows it, the
+  reply is `error` `wrong_session` and nothing is saved (the list replaces every bookmark,
+  so a stale one would wipe the session's own). The board empties its bookmarks on a
+  session switch and `b` waits for the new session's `marks` answer ("bookmarks are still
+  loading"), for the same reason. No compatibility default: the board and the server ship
+  together.
 
 ## Appendix A — events
 

@@ -509,6 +509,8 @@ test("b bookmarks the selected entry with a label, B lands on the next one", () 
     </BoardContext.Provider>,
   );
   expect(sent.map((f) => f.type)).toContain("marks_get");
+  // the server's answer: no bookmarks yet
+  act(() => t.push({ type: "marks", sub: "main", turns: [], marks: [] }));
   // the sed command (line 42) selected, then turn 1 with no entry
   act(() =>
     useBoard.setState({ selection: { turn: 3, seq: 42, origin: "here" } }),
@@ -520,6 +522,7 @@ test("b bookmarks the selected entry with a label, B lands on the next one", () 
   expect(sent.filter((f) => f.type === "marks_set").pop()).toEqual({
     type: "marks_set",
     sub: "main",
+    session: "mixed",
     turns: [1, 3],
     marks: [
       { turn: 1, line: null, label: "" },
@@ -538,6 +541,57 @@ test("b bookmarks the selected entry with a label, B lands on the next one", () 
   });
   act(() => void fireEvent.keyDown(window, { key: "b" }));
   expect(useBoard.getState().marks).toEqual([1]);
+});
+
+test("after a session switch, b waits for that session's bookmarks (review PAN-27)", () => {
+  const t = new FakeTransport(frames as ServerFrame[]);
+  attach(t);
+  t.connect();
+  const sent: ClientFrame[] = [];
+  render(
+    <BoardContext.Provider
+      value={{
+        send: (f) => void sent.push(f),
+        copy: () => {},
+        history: async () => [],
+      }}
+    >
+      <Shell />
+    </BoardContext.Provider>,
+  );
+  const marks = (turn: number) => ({
+    type: "marks" as const,
+    sub: "main",
+    turns: [turn],
+    marks: [{ turn, line: null, label: "" }],
+  });
+  act(() => t.push(marks(2)));
+  const first = frames.find((f) => f.type === "session") as {
+    session: Record<string, unknown>;
+  };
+  // the board follows another session; its bookmarks are not here yet
+  act(() =>
+    t.push({
+      ...first,
+      session: { ...first.session, id: "other" },
+      switched: true,
+    } as unknown as ServerFrame),
+  );
+  expect(useBoard.getState().marks).toEqual([]);
+  act(() => useBoard.setState({ selection: { turn: 1, origin: "here" } }));
+  act(() => void fireEvent.keyDown(window, { key: "b" }));
+  expect(sent.filter((f) => f.type === "marks_set")).toEqual([]);
+  expect(screen.getByTestId("strip").textContent).toContain(
+    "bookmarks are still loading",
+  );
+  // they arrive: b adds to them, for that session, never with the old session's turn 2
+  act(() => t.push(marks(3)));
+  act(() => useBoard.setState({ selection: { turn: 1, origin: "here" } }));
+  act(() => void fireEvent.keyDown(window, { key: "b" }));
+  expect(sent.filter((f) => f.type === "marks_set").pop()).toMatchObject({
+    session: "other",
+    turns: [1, 3],
+  });
 });
 
 test("the saved layout is asked for once connected, and never overwritten before", () => {

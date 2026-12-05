@@ -10,8 +10,9 @@ through a pull request (CLAUDE.md).
 
 Phases 1 to 4 block the v1.0 tag; 5 to 7 can follow in 1.0.x. The findings' full text is in
 `docs/review/2026-12-05-trace.md`. One commit per finding, `Review: <id> <what>`.
-- [ ] **Phase 1 · PAN-27** (High): `marks_set` carries the session id and the server refuses
-  another session's bookmarks (the PAN-1 fix, ported). Blocker.
+- [x] **Phase 1 · PAN-27** (High): `marks_set` carries the session id and the server refuses
+  another session's bookmarks (the PAN-1 fix, ported); the board empties its bookmarks on a
+  switch and `b` waits for the new session's. Blocker.
 - [ ] **Phase 2 · PRO-21** (High): `search` and `export` frames run off the hub lock. Blocker.
 - [ ] **Phase 3 · STO-18** (Medium): a redacted `review` export redacts the originals read from
   the log, and the assignment rule matches after a diff prefix. Blocker.

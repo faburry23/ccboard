@@ -79,8 +79,22 @@ impl Inner {
                 let sid = sub_session(self, &sub)?;
                 self.marks_frame(sub, &sid)?
             }
-            ClientFrame::MarksSet { sub, turns, marks } => {
+            ClientFrame::MarksSet {
+                sub,
+                session,
+                turns,
+                marks,
+            } => {
                 let sid = sub_session(self, &sub)?;
+                if session != sid {
+                    // the list replaces every bookmark: made in a session `sub` no longer
+                    // follows, it would wipe this one's (review PAN-27, as PAN-1 for notes)
+                    return Some(error(
+                        "wrong_session",
+                        "these bookmarks are for another session",
+                        Some(&sub),
+                    ));
+                }
                 let db = self.db.as_ref()?;
                 match marks {
                     Some(marks) => {
