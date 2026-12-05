@@ -772,6 +772,13 @@ fn audit_lists_the_real_paths() {
         out.contains("tailscale serve") && out.contains("webhook"),
         "{out}"
     );
+    // review SYS-35: what the local server serves without a token, as SECURITY.md says
+    assert!(
+        out.contains("/api/health (the version)")
+            && out.contains("/panes/<id>/… (your installed panes")
+            && out.contains("Access-Control-Allow-Origin: *"),
+        "{out}"
+    );
     assert_eq!(
         out.lines()
             .filter(|l| !l.starts_with(' ') && !l.is_empty())
