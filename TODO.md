@@ -86,7 +86,9 @@ changes through a pull request (CLAUDE.md).
 
 ## From the owner's test of the 2026-12-05 build (docs/review/2026-12-05-owner-notes.md)
 
-Not planned yet; each note says where, what was seen and what is wanted.
+Each note says where, what was seen and what is wanted. Notes 12, 13 and 14 are planned in
+docs/review/2026-12-05-follow-plan.md (steps FLW-1 to FLW-5, the owner's answers in its
+section 5); the others are not planned yet.
 1. The main JS file over 500 kB: load the games separately (measure the bundle first).
 2. `make build` builds the board twice (Tauri's `beforeBuildCommand`).
 3. Tests that depend on time or memory: count the work; the live heap, not RSS.
