@@ -12,7 +12,8 @@ afterEach(() => {
   resetUi();
 });
 
-/** The hook in a leaf whose filter is `filter`, with `count` entries shown. */
+/** The hook in a leaf whose filter is `filter`, with `count` entries shown and `top` the
+ * first row on screen (0 when a step does not say). */
 function divider(top?: number) {
   return renderHook(
     ({
@@ -24,7 +25,7 @@ function divider(top?: number) {
       following: boolean;
       filter: string;
       top?: number;
-    }) => useNewDivider(count, following, top),
+    }) => useNewDivider(count, following, top ?? 0),
     {
       initialProps: {
         count: 10,

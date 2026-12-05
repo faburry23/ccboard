@@ -2,7 +2,7 @@
 // (additions 9.1): one card per turn, newest at the bottom: the prompt, start time and
 // duration, commands and failures, files touched with +/−, the last test run, output
 // tokens and cost, questions, and the watchers' flags. A click selects the turn.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { Marked, useFindCount } from "../../lib/find";
 import { duration, parseTs } from "../../lib/format";
@@ -220,7 +220,9 @@ function Full(props: PaneProps) {
     [shown, root],
   );
   useFindCount(findTexts, props);
-  const divider = useNewDivider(shown.length, props.following);
+  // the divider stays until it has scrolled off the top (additions 4; BRD-11)
+  const [top, setTop] = useState(0);
+  const divider = useNewDivider(shown.length, props.following, top);
   const { reveal, flash, mine } = useJump(shown, props.selection);
   if (turns.length === 0) return <div className="dim">No turns yet</div>;
   return (
@@ -230,6 +232,7 @@ function Full(props: PaneProps) {
         keyOf={(t) => String(t.turn)}
         following={props.following}
         dividerAt={divider}
+        onTop={setTop}
         reveal={reveal}
         revealKey={props.selection}
         flash={flash}

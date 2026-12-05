@@ -109,9 +109,6 @@ The findings' full text is in `docs/review/2026-12-05-trace.md`. One commit per 
 
 ## Left open by the review's fix plan (docs/review/2026-12-02-phases.md), by id
 
-- BRD-11 (8b): the hook takes the first row on screen (`top`, f8398d0), but only commands,
-  diffs and messages pass it; errors, turns, timeline, recap, web and tests still drop the
-  "── new ──" divider as soon as they follow again. Phase 5 of the 2026-12-05 plan.
 - STO-13 (6): the day view uses one UTC offset for the year (Decisions log).
 - Phase 5, unverified: `<bash-stderr>` alone and `<local-command-stderr>` were not in the
   owner's logs (LOG_FORMAT §4 says so); sidechain prompts are tested with made-up lines only.
