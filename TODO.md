@@ -2,8 +2,28 @@
 
 `PLAN.md` is the roadmap and its Decisions log (section 18) the record; this file is the short
 list of what is open now, in priority order. What was done and how is in git and in
-`docs/review/` (the review of 2026-12-02 and its fix plan, finished 2026-12-04). Work happens
-on `dev`; `main` changes through a pull request (CLAUDE.md).
+`docs/review/` (the review of 2026-12-02 and its fix plan, finished 2026-12-04; the pre-v1.0
+review of 2026-12-05 and its fix plan, open below). Work happens on `dev`; `main` changes
+through a pull request (CLAUDE.md).
+
+## First: the 2026-12-05 review's fix plan (docs/review/2026-12-05-phases.md)
+
+Phases 1 to 4 block the v1.0 tag; 5 to 7 can follow in 1.0.x. The findings' full text is in
+`docs/review/2026-12-05-trace.md`. One commit per finding, `Review: <id> <what>`.
+- [ ] **Phase 1 · PAN-27** (High): `marks_set` carries the session id and the server refuses
+  another session's bookmarks (the PAN-1 fix, ported). Blocker.
+- [ ] **Phase 2 · PRO-21** (High): `search` and `export` frames run off the hub lock. Blocker.
+- [ ] **Phase 3 · STO-18** (Medium): a redacted `review` export redacts the originals read from
+  the log, and the assignment rule matches after a diff prefix. Blocker.
+- [ ] **Phase 4 · BRD-28** (Medium), BRD-29, BRD-30: a replay started from Search or Sessions
+  clears `pinned`; two Settings inputs save on blur; one help anchor. Blocker (BRD-28).
+- [ ] **Phase 5 · BRD-11** (the rest) and PAN-28 hardening: the "new" divider in errors, turns,
+  timeline, recap, web and tests; `top` becomes required.
+- [ ] **Phase 6 · SYS-29 to SYS-35, DOC-22**: 6a settings.json's tmp file (mode from creation,
+  `create_new`) and the webhook log's userinfo; 6b `panes dev` on Ctrl+C, the tailscale stop,
+  the network-crate check's own failure, the footprint's listen rows, the signing gate.
+- [ ] **Phase 7 · ADP-13, FOL-17 to FOL-20**: rereads two turns back, one stat per log, the
+  pointer sweep, the secrets/claims watchers' eviction, one clock-reading test.
 
 ## Next: PLAN section 14, in order
 
@@ -85,17 +105,15 @@ on `dev`; `main` changes through a pull request (CLAUDE.md).
 
 ## Left open by the review's fix plan (docs/review/2026-12-02-phases.md), by id
 
-- BRD-11 (8b): the "── new ──" divider goes as soon as a pane follows again, not once it has
-  also scrolled off the top (additions 4): the hook has no scroll position.
-- STO-15 (6): the sessions screen's filter (`sessions()`, `LIKE '%query%'`) takes `_` and `%`
-  as wildcards.
+- BRD-11 (8b): the hook takes the first row on screen (`top`, f8398d0), but only commands,
+  diffs and messages pass it; errors, turns, timeline, recap, web and tests still drop the
+  "── new ──" divider as soon as they follow again. Phase 5 of the 2026-12-05 plan.
 - STO-13 (6): the day view uses one UTC offset for the year (Decisions log).
 - Phase 5, unverified: `<bash-stderr>` alone and `<local-command-stderr>` were not in the
   owner's logs (LOG_FORMAT §4 says so); sidechain prompts are tested with made-up lines only.
 - Phase 10's second "Done when" (every ticked step's text matches the code) was not re-read
-  step by step: every mismatch the review found is fixed, plus those met on the way.
-- 9's clock example: the 15 s hide is tested on the board's side with an active pane; the
-  SDK's own clock test toggles visibility without the 15 s.
+  step by step: every mismatch the review found is fixed, plus those met on the way. The
+  2026-12-05 review did not do it either; the owner decides whether it comes before v1.0.
 
 ## Major upgrades waiting (from Dependabot's first run, 2026-12-03)
 
