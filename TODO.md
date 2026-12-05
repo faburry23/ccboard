@@ -3,31 +3,8 @@
 `PLAN.md` is the roadmap and its Decisions log (section 18) the record; this file is the short
 list of what is open now, in priority order. What was done and how is in git and in
 `docs/review/` (the review of 2026-12-02 and its fix plan, finished 2026-12-04; the pre-v1.0
-review of 2026-12-05 and its fix plan, open below). Work happens on `dev`; `main` changes
-through a pull request (CLAUDE.md).
-
-## First: the 2026-12-05 review's fix plan (docs/review/2026-12-05-phases.md)
-
-Phases 1 to 4 blocked the v1.0 tag and are done (2026-12-05); 5 to 7 can follow in 1.0.x.
-The findings' full text is in `docs/review/2026-12-05-trace.md`. One commit per finding,
-`Review: <id> <what>`.
-- [x] **Phase 1 · PAN-27** (High): `marks_set` carries the session id and the server refuses
-  another session's bookmarks (the PAN-1 fix, ported); the board empties its bookmarks on a
-  switch and `b` waits for the new session's. Blocker.
-- [x] **Phase 2 · PRO-21** (High): `search` and `export` frames run off the hub lock. Blocker.
-- [x] **Phase 3 · STO-18** (Medium): a redacted `review` export redacts the originals read from
-  the log, and the assignment rule matches after a diff prefix. Blocker.
-- [x] **Phase 4 · BRD-28** (Medium), BRD-29, BRD-30: a replay started from Search or Sessions
-  clears `pinned`; two Settings inputs save on blur; one help anchor. Blocker (BRD-28). With
-  the trace's three notes: the Export screen stops waiting on an error, search marks a
-  regex's matches, tests that change the address reset it in `afterEach`.
-- [x] **Phase 5 · BRD-11** (the rest) and PAN-28 hardening: the "new" divider in errors, turns,
-  timeline, recap, web and tests; `top` becomes required.
-- [x] **Phase 6 · SYS-29 to SYS-35, DOC-22**: 6a settings.json's tmp file (mode from creation,
-  `create_new`) and the webhook log's userinfo; 6b `panes dev` on Ctrl+C, the tailscale stop,
-  the network-crate check's own failure, the footprint's listen rows, the signing gate.
-- [ ] **Phase 7 · ADP-13, FOL-17 to FOL-20**: rereads two turns back, one stat per log, the
-  pointer sweep, the secrets/claims watchers' eviction, one clock-reading test.
+review of 2026-12-05 and its fix plan, finished 2026-12-05). Work happens on `dev`; `main`
+changes through a pull request (CLAUDE.md).
 
 ## Next: PLAN section 14, in order
 
@@ -107,8 +84,10 @@ The findings' full text is in `docs/review/2026-12-05-trace.md`. One commit per 
 - [ ] Delete the local branch `backup-before-email-rewrite` once happy with the pushed history
   (it holds the pre-rewrite commits with the personal address; never push it).
 
-## Left open by the review's fix plan (docs/review/2026-12-02-phases.md), by id
+## Left open by the reviews' fix plans (docs/review/, 2026-12-02 and 2026-12-05), by id
 
+- ADP-14 (2026-12-05, 7): `MAP_HOLDERS` hides the keys of the data-keyed maps known today;
+  a drift survey that finds another adds it there.
 - STO-13 (6): the day view uses one UTC offset for the year (Decisions log).
 - Phase 5, unverified: `<bash-stderr>` alone and `<local-command-stderr>` were not in the
   owner's logs (LOG_FORMAT §4 says so); sidechain prompts are tested with made-up lines only.
