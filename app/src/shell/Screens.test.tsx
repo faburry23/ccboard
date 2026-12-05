@@ -370,6 +370,34 @@ test("sessions: the day view shows a year of days; a click filters the table to 
   vi.useRealTimers();
 });
 
+test("export: an error answer or a lost connection ends the wait", () => {
+  // the review's note beside BRD-22: the button stayed on "exporting…" for good
+  const { t } = board();
+  key("e");
+  const button = () => screen.getByRole("button", { name: /Export|exporting/ });
+  fireEvent.click(button());
+  expect(button().textContent).toBe("exporting…");
+  // an error about something else does not end it
+  act(() =>
+    t.push({ type: "error", code: "bad_frame", message: "x" } as ServerFrame),
+  );
+  expect(button().textContent).toBe("exporting…");
+  act(() =>
+    t.push({
+      type: "error",
+      code: "no_session",
+      message: 'no archived session "mixed"',
+    } as ServerFrame),
+  );
+  expect(button().textContent).toBe("Export");
+  expect(screen.getByTestId("strip").textContent).toContain(
+    'export failed: no archived session "mixed"',
+  );
+  fireEvent.click(button());
+  act(() => useBoard.setState({ connection: "closed" }));
+  expect(button().textContent).toBe("Export");
+});
+
 test("export: only the selected turn when ticked (phase 9.3d)", () => {
   const { sent } = board();
   act(() =>

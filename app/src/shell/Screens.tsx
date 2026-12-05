@@ -784,6 +784,9 @@ export function download(name: string, content: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** The error codes the server answers an `export` with (crates/core requests.rs). */
+const EXPORT_ERRORS = ["no_session", "bad_format", "no_store"];
+
 function Export() {
   const api = useBoardApi();
   const session = useBoard((s) => s.session?.id ?? null);
@@ -809,6 +812,25 @@ function Export() {
     useBoard.setState({ exported: null });
     setAsked(false);
   }, [api, asked, exported, session]);
+  // an error answer or a lost connection ends the wait (it said "exporting…" for good);
+  // errors come with no request id: only the export's own codes, after the ask, count
+  const errors = useBoard((s) => s.errors);
+  const connection = useBoard((s) => s.connection);
+  const newestBefore = useRef<(typeof errors)[number] | null>(null);
+  useEffect(() => {
+    if (!asked) return;
+    if (connection !== "open") {
+      setAsked(false);
+      return;
+    }
+    const failed = errors
+      .slice(errors.indexOf(newestBefore.current!) + 1)
+      .find((e) => EXPORT_ERRORS.includes(e.code));
+    if (failed) {
+      setAsked(false);
+      notify(`export failed: ${failed.message}`);
+    }
+  }, [asked, errors, connection]);
   if (!session)
     return <div className="screen-body dim">No session to export.</div>;
   return (
@@ -874,6 +896,8 @@ function Export() {
       <button
         type="button"
         onClick={() => {
+          const known = useBoard.getState().errors;
+          newestBefore.current = known[known.length - 1] ?? null;
           setAsked(true);
           api.send(
             oneTurn && selected != null
