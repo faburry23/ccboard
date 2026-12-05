@@ -679,7 +679,8 @@ function Sessions() {
   }, [api]);
   const open = (id: string) => {
     api.send({ type: "replay", sub: "main", session: id, speed });
-    useBoard.setState({ replaying: { session: id, speed } });
+    // as in openHit: the strip's pinned session is not this replay's (review BRD-28)
+    useBoard.setState({ replaying: { session: id, speed }, pinned: null });
     useUi.setState({ screen: null });
   };
   return (
@@ -930,7 +931,7 @@ export function ReplayBar() {
         type="button"
         onClick={() => {
           api.send(liveSubscribe());
-          useBoard.setState({ replaying: null });
+          useBoard.setState({ replaying: null, pinned: null });
         }}
       >
         back to live
