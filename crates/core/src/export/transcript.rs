@@ -1,6 +1,7 @@
 //! A whole session grouped into turns, each tool call paired with its result; shared
 //! by every export format (port of the reference's `export/transcript.py`).
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::adapter::Adapter;
@@ -58,6 +59,10 @@ pub struct Transcript {
     pub notes: String,
     /// The session's bookmarks.
     pub marks: Vec<Mark>,
+    /// Each changed file's content before its first change, by `tool_use_id`, when the
+    /// caller has it (a redacted export gives it redacted); `None`: the review reads it
+    /// from the log.
+    pub originals: Option<HashMap<String, Option<String>>>,
 }
 
 impl Transcript {
@@ -83,6 +88,7 @@ impl Transcript {
             .collect();
         let mut one = Self::build(&self.path, self.meta.clone(), events);
         one.notes = self.notes.clone();
+        one.originals = self.originals.clone();
         one.marks = self
             .marks
             .iter()
@@ -144,6 +150,7 @@ impl Transcript {
             events,
             notes: String::new(),
             marks: Vec::new(),
+            originals: None,
         }
     }
 }

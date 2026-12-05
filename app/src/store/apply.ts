@@ -49,6 +49,10 @@ export function applyFrame(
           skipped: {},
           skippedShapes: {},
           recording: null,
+          // the old session's bookmarks, sent as this one's, would replace them (PAN-27)
+          marks: [],
+          markList: [],
+          marksLoaded: false,
           generation: s.generation + 1,
         };
       }
@@ -152,6 +156,7 @@ export function applyFrame(
         ...touched,
         marks: f.turns,
         markList: f.marks ?? f.turns.map((turn) => ({ turn })),
+        marksLoaded: true,
       };
     case "settings":
       return { ...touched, settings: f.values };

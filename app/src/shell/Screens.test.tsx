@@ -272,6 +272,30 @@ test("search: the prompt library is a kind with no words", () => {
   });
 });
 
+test("search: a regular expression is marked as the server matched it, C++ as typed", () => {
+  // a note of the 2026-12-05 review: every metacharacter was escaped, so `colou?r` found
+  // its hits and marked nothing on them
+  const { t } = board();
+  key("S");
+  const marks = (query: string, line: string) => {
+    fireEvent.change(screen.getByLabelText("search words"), {
+      target: { value: query },
+    });
+    act(() => t.push({ type: "search", hits: [{ ...HIT, line }] }));
+    return Array.from(document.querySelectorAll(".search-hits mark")).map(
+      (m) => m.textContent,
+    );
+  };
+  expect(marks("colou?r", "the color and the colour")).toEqual([
+    "color",
+    "colour",
+  ]);
+  // a stacked quantifier is no regex on the server either: the words, as typed
+  expect(marks("C++", "C and C++ code")).toEqual(["C++"]);
+  // one that matches nothing visible marks nothing
+  expect(marks("x*", "abc")).toEqual([]);
+});
+
 test("search: Enter on a hit replays its session, then selects its turn once the session arrives", () => {
   const { t, sent } = board();
   key("S");
@@ -368,6 +392,34 @@ test("sessions: the day view shows a year of days; a click filters the table to 
     query: null,
   });
   vi.useRealTimers();
+});
+
+test("export: an error answer or a lost connection ends the wait", () => {
+  // the review's note beside BRD-22: the button stayed on "exporting…" for good
+  const { t } = board();
+  key("e");
+  const button = () => screen.getByRole("button", { name: /Export|exporting/ });
+  fireEvent.click(button());
+  expect(button().textContent).toBe("exporting…");
+  // an error about something else does not end it
+  act(() =>
+    t.push({ type: "error", code: "bad_frame", message: "x" } as ServerFrame),
+  );
+  expect(button().textContent).toBe("exporting…");
+  act(() =>
+    t.push({
+      type: "error",
+      code: "no_session",
+      message: 'no archived session "mixed"',
+    } as ServerFrame),
+  );
+  expect(button().textContent).toBe("Export");
+  expect(screen.getByTestId("strip").textContent).toContain(
+    'export failed: no archived session "mixed"',
+  );
+  fireEvent.click(button());
+  act(() => useBoard.setState({ connection: "closed" }));
+  expect(button().textContent).toBe("Export");
 });
 
 test("export: only the selected turn when ticked (phase 9.3d)", () => {
@@ -521,6 +573,7 @@ test("settings: a font applies at once as a CSS variable and is saved", () => {
   fireEvent.change(screen.getByLabelText("font_sans_custom"), {
     target: { value: "Avenir" },
   });
+  fireEvent.blur(screen.getByLabelText("font_sans_custom"));
   expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(
     '"Avenir", "Inter", system-ui, -apple-system, sans-serif',
   );
@@ -530,6 +583,41 @@ test("settings: a font applies at once as a CSS variable and is saved", () => {
   expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(
     "",
   );
+});
+
+test("settings: a custom font or editor is saved when its field is left, not per key (BRD-29)", () => {
+  const { sent } = board();
+  key(",");
+  const puts = () => sent.filter((f) => f.type === "settings_put");
+  fireEvent.change(screen.getByLabelText("font_mono"), {
+    target: { value: "custom" },
+  });
+  fireEvent.change(screen.getByLabelText("editor"), {
+    target: { value: "custom" },
+  });
+  const before = puts().length;
+  const font = screen.getByLabelText("font_mono_custom");
+  for (const typed of ["F", "Fi", "Fira", "Fira Code "]) {
+    fireEvent.change(font, { target: { value: typed } });
+  }
+  const editor = screen.getByLabelText("editor_url");
+  for (const typed of ["v", "vscode://", "vscode://file/{path}:{line}"]) {
+    fireEvent.change(editor, { target: { value: typed } });
+  }
+  expect(puts().length).toBe(before);
+  fireEvent.blur(font);
+  fireEvent.keyDown(editor, { key: "Enter" });
+  fireEvent.blur(editor); // Enter blurs in the browser; jsdom needs it said
+  expect(puts().slice(before)).toEqual([
+    { type: "settings_put", values: { font_mono: "Fira Code" } },
+    {
+      type: "settings_put",
+      values: { editor_url: "vscode://file/{path}:{line}" },
+    },
+  ]);
+  // left again unchanged: nothing more
+  fireEvent.blur(screen.getByLabelText("font_mono_custom"));
+  expect(puts().length).toBe(before + 2);
 });
 
 test("settings: why recording stopped for the session is shown by its toggle", () => {

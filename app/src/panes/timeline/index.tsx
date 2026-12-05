@@ -2,7 +2,7 @@
 // any size (additions 9.1): the totals (Claude, you, turns, time per kind) and one bar
 // per turn, scaled to the longest: Claude thinking and writing, tools by kind, then the
 // gap until your next prompt; a click selects the turn.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { duration } from "../../lib/format";
 import { useNewDivider } from "../../lib/follow";
@@ -89,7 +89,9 @@ function Full(props: PaneProps) {
     [turns],
   );
   const scale = Math.max(1, ...timing.map(span));
-  const divider = useNewDivider(timing.length, props.following);
+  // the divider stays until it has scrolled off the top (additions 4; BRD-11)
+  const [top, setTop] = useState(0);
+  const divider = useNewDivider(timing.length, props.following, top);
   const { reveal, flash, mine } = useJump(timing, props.selection);
   if (timing.length === 0) return <div className="dim">No turns yet</div>;
   const work = timing.reduce((n, t) => n + span(t), 0);
@@ -109,6 +111,7 @@ function Full(props: PaneProps) {
         keyOf={(t) => String(t.turn)}
         following={props.following}
         dividerAt={divider}
+        onTop={setTop}
         reveal={reveal}
         revealKey={props.selection}
         flash={flash}

@@ -76,6 +76,8 @@ export interface BoardState {
   marks: number[];
   /** The bookmarks with the entry (log line) and what it was about (additions.md 5). */
   markList: Mark[];
+  /** The session's bookmarks have arrived: `b` waits for them after a switch (review PAN-27). */
+  marksLoaded: boolean;
   settings: Record<string, unknown>;
   layouts: string[];
   /** The archived sessions (reply to `sessions`). */
@@ -152,6 +154,7 @@ export const initialState = (): BoardState => ({
   notes: "",
   marks: [],
   markList: [],
+  marksLoaded: false,
   settings: {},
   layouts: [],
   fileHistory: null,

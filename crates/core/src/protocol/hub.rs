@@ -306,6 +306,21 @@ impl Hub {
             }
             return;
         }
+        // a search can scan the whole index and an export reads a whole archived log: only
+        // the app folder is taken under the lock (review PRO-21). Without a database they
+        // go on to `request`, which answers `no_store`
+        if matches!(
+            frame,
+            ClientFrame::Search { .. } | ClientFrame::Export { .. }
+        ) && inner.db.is_some()
+        {
+            let app = inner.cfg.dirs.app.clone();
+            drop(inner);
+            if let Some(answer) = super::requests::off_lock(&app, frame) {
+                self.lock().send(id, &answer);
+            }
+            return;
+        }
         // a new subscription's session is read to its end off the lock: the other clients
         // and the ticks go on meanwhile (review PRO-6)
         if let Some(build) = inner.prepare(id, &frame) {

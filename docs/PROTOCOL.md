@@ -65,7 +65,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `state_get` | `sub`, `slice` | full snapshot of one slice |
 | `notes_get` | `sub` | |
 | `notes_set` | `sub`, `session`, `text?` | `session` is the one the notes were typed for: unless `sub` follows it, the reply is `error` `wrong_session` and nothing is saved |
-| `marks_get` / `marks_set` | `sub`, `turns: number[]`, `marks?: [{turn, line?, label?}]` (replaces every bookmark when given) | bookmarks |
+| `marks_get` / `marks_set` | `sub`; `marks_set` also `session`, `turns: number[]`, `marks?: [{turn, line?, label?}]` (replaces every bookmark when given) | bookmarks; `session` is the one the bookmarks were made in: unless `sub` follows it, the reply is `error` `wrong_session` and nothing is saved |
 | `layouts_list` / `layout_get` / `layout_put` / `layout_delete` | `name?`, `tree?` | `layout_put` without `tree` saves none (`null`) |
 | `settings_get` / `settings_put` | `values?` | includes changed keys |
 | `sessions` | `query?`, `day?` | archived sessions |

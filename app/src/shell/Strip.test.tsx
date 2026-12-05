@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import frames from "../../../tests/fixtures/frames/mixed.json";
 import { BoardContext } from "./context";
+import { type Hit, openHit } from "./Search";
 import { Shell } from "./Shell";
 import type { ClientFrame, ServerFrame } from "../store/types";
 import { useBoard } from "../store/store";
@@ -113,6 +114,70 @@ test("a reconnect forgets the running sessions until the server lists them (BRD-
   act(() => useBoard.setState({ connection: "open" }));
   expect(useBoard.getState().live).toEqual([]);
   expect(document.querySelectorAll(".strip-row").length).toBe(0);
+});
+
+const archived = {
+  id: "archived1",
+  started: "2026-11-24T10:00:01Z",
+  last_update: null,
+  project: "/Users/dev/old",
+  title: "An old session",
+  turns: 2,
+  cost: 0,
+  size: 1024,
+};
+
+for (const from of ["search", "sessions"] as const) {
+  test(`a replay opened from ${from} is not ended when a session pinned before it ends (BRD-28)`, () => {
+    const { t, sent } = board();
+    act(() => t.push(two));
+    fireEvent.click(
+      document.querySelector('.strip-row[data-session="other"]')!,
+    );
+    expect(useBoard.getState().pinned).toBe("other");
+    if (from === "search") {
+      const hit: Hit = {
+        started: archived.started,
+        session_id: archived.id,
+        project: archived.project,
+        turn: 1,
+        kind: "prompt",
+        line: "x",
+      };
+      act(() => openHit(hit, (f) => void sent.push(f)));
+    } else {
+      act(() => void fireEvent.keyDown(window, { key: "s" }));
+      act(() => t.push({ type: "sessions", rows: [archived] } as ServerFrame));
+      fireEvent.click(document.querySelector('[data-session="archived1"]')!);
+    }
+    expect(useBoard.getState().pinned).toBeNull();
+    const before = sent.length;
+    // the session pinned before the replay ends: nothing to do with the replay
+    act(() =>
+      t.push(
+        live([{ id: "mixed", cwd: "/Users/dev/demo", state: "your_turn" }]),
+      ),
+    );
+    expect(useBoard.getState().replaying).toMatchObject({
+      session: "archived1",
+    });
+    expect(sent.slice(before).filter((f) => f.type === "subscribe")).toEqual(
+      [],
+    );
+  });
+}
+
+test("back to live forgets a pinned session (BRD-28)", () => {
+  const { t } = board();
+  act(() => t.push(two));
+  act(() =>
+    useBoard.setState({
+      pinned: "other",
+      replaying: { session: "archived1", speed: 1 },
+    }),
+  );
+  fireEvent.click(screen.getByText("back to live"));
+  expect(useBoard.getState()).toMatchObject({ pinned: null, replaying: null });
 });
 
 test("a row clicked during a replay ends the replay (BRD-12)", () => {

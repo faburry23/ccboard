@@ -76,11 +76,21 @@ jobs:
       - name: cargo deny check bans (core only)
         run: cargo deny --manifest-path crates/core/Cargo.toml check bans
 
+      # a failing cargo tree or grep fails the step; before, it read as "nothing found"
+      # (review SYS-34)
       - name: No network crate in ccboard-core
-        run: cargo tree -p ccboard-core -e normal | grep -wE "reqwest|hyper|hyper-util|h2|h3|axum|ureq|tungstenite|tokio-tungstenite|async-tungstenite|websocket|ws|curl|isahc|attohttpc|minreq|surf|actix-web|warp|tide|tiny_http|rouille|quinn|socket2" && exit 1 || true
+        run: |
+          tree=$(cargo tree -p ccboard-core -e normal)
+          if printf '%s\n' "$tree" | grep -wE "reqwest|hyper|hyper-util|h2|h3|axum|ureq|tungstenite|tokio-tungstenite|async-tungstenite|websocket|ws|curl|isahc|attohttpc|minreq|surf|actix-web|warp|tide|tiny_http|rouille|quinn|socket2"; then
+            echo "ccboard-core depends on a network crate"; exit 1
+          fi
 
       - name: No network code in ccboard-core (review SYS-22)
-        run: grep -rnE "std::net|TcpStream|TcpListener|UdpSocket" crates/core/src && exit 1 || true
+        run: |
+          rc=0
+          grep -rnE "std::net|TcpStream|TcpListener|UdpSocket" crates/core/src || rc=$?
+          if [ "$rc" -eq 0 ]; then echo "ccboard-core has network code"; exit 1; fi
+          if [ "$rc" -ne 1 ]; then echo "the network-code grep failed"; exit 1; fi
 
       - name: make lint
         run: make lint

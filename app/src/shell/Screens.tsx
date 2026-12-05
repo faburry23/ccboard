@@ -201,15 +201,15 @@ function FontPicker({
         ))}
       </select>
       {shown === "custom" ? (
-        <input
-          aria-label={`font_${kind}_custom`}
+        <TextField
+          name={`font_${kind}_custom`}
           placeholder={
             kind === "sans"
               ? "a font installed here, e.g. Avenir"
               : "e.g. Fira Code"
           }
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onSave={onChange}
         />
       ) : null}
     </>
@@ -247,14 +247,44 @@ function EditorPicker({
         ))}
       </select>
       {shown === "custom" ? (
-        <input
-          aria-label="editor_url"
+        <TextField
+          name="editor_url"
           placeholder="vscode://file/{path}:{line}"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onSave={onChange}
         />
       ) : null}
     </>
+  );
+}
+
+/** A text setting, saved when the field is left (or Enter) and changed, trimmed: as
+ * `NumberField`, not a `settings_put` per keystroke (review BRD-29). */
+function TextField({
+  name,
+  value,
+  placeholder,
+  onSave,
+}: {
+  name: string;
+  value: string;
+  placeholder: string;
+  onSave(v: string): void;
+}) {
+  return (
+    <input
+      key={value} // a value changed elsewhere shows
+      aria-label={name}
+      placeholder={placeholder}
+      defaultValue={value}
+      onBlur={(e) => {
+        const v = e.target.value.trim();
+        if (v !== value) onSave(v);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
+    />
   );
 }
 
@@ -679,7 +709,8 @@ function Sessions() {
   }, [api]);
   const open = (id: string) => {
     api.send({ type: "replay", sub: "main", session: id, speed });
-    useBoard.setState({ replaying: { session: id, speed } });
+    // as in openHit: the strip's pinned session is not this replay's (review BRD-28)
+    useBoard.setState({ replaying: { session: id, speed }, pinned: null });
     useUi.setState({ screen: null });
   };
   return (
@@ -753,6 +784,9 @@ export function download(name: string, content: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** The error codes the server answers an `export` with (crates/core requests.rs). */
+const EXPORT_ERRORS = ["no_session", "bad_format", "no_store"];
+
 function Export() {
   const api = useBoardApi();
   const session = useBoard((s) => s.session?.id ?? null);
@@ -778,6 +812,25 @@ function Export() {
     useBoard.setState({ exported: null });
     setAsked(false);
   }, [api, asked, exported, session]);
+  // an error answer or a lost connection ends the wait (it said "exporting…" for good);
+  // errors come with no request id: only the export's own codes, after the ask, count
+  const errors = useBoard((s) => s.errors);
+  const connection = useBoard((s) => s.connection);
+  const newestBefore = useRef<(typeof errors)[number] | null>(null);
+  useEffect(() => {
+    if (!asked) return;
+    if (connection !== "open") {
+      setAsked(false);
+      return;
+    }
+    const failed = errors
+      .slice(errors.indexOf(newestBefore.current!) + 1)
+      .find((e) => EXPORT_ERRORS.includes(e.code));
+    if (failed) {
+      setAsked(false);
+      notify(`export failed: ${failed.message}`);
+    }
+  }, [asked, errors, connection]);
   if (!session)
     return <div className="screen-body dim">No session to export.</div>;
   return (
@@ -843,6 +896,8 @@ function Export() {
       <button
         type="button"
         onClick={() => {
+          const known = useBoard.getState().errors;
+          newestBefore.current = known[known.length - 1] ?? null;
           setAsked(true);
           api.send(
             oneTurn && selected != null
@@ -930,7 +985,7 @@ export function ReplayBar() {
         type="button"
         onClick={() => {
           api.send(liveSubscribe());
-          useBoard.setState({ replaying: null });
+          useBoard.setState({ replaying: null, pinned: null });
         }}
       >
         back to live

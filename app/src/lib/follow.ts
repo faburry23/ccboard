@@ -48,13 +48,14 @@ export function useFollowState(
 
 /** Where the "── new ──" divider goes: the first entry that arrived while paused. Not
  * during a replay, and a filter that changes the list is not new entries (additions 4;
- * review BRD-11). With `top`, the index of the first row on screen (VirtualList's
- * `onTop`), the divider stays once the pane follows again until it has scrolled off the
- * top (additions 4); without it, following removes it at once. */
+ * review BRD-11). `top` is the index of the first row on screen (VirtualList's `onTop`,
+ * 0 until it reports): once the pane follows again, the divider stays until it has
+ * scrolled off the top (additions 4). Required, so a pane cannot leave it out (six did;
+ * review 2026-12-05). */
 export function useNewDivider(
   count: number,
   following: boolean,
-  top?: number,
+  top: number,
 ): number | null {
   // entries that arrive while the window is in the background are new too (the reference)
   const away = useUi((s) => !s.windowVisible);
@@ -78,7 +79,7 @@ export function useNewDivider(
       atPause.current = null;
       if (from == null) return;
       // the row the divider sits before is above the first row on screen: it is gone
-      if (top == null || top > from) {
+      if (top > from) {
         lingering.current = false;
         setFrom(null);
       } else lingering.current = true;

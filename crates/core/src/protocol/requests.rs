@@ -1,11 +1,14 @@
 //! The hub's answers to requests that read or write the store: notes, bookmarks,
 //! layouts, settings, sessions, search, statistics, export, native actions.
 
+use std::path::Path;
+
 use super::frames::{ClientFrame, MarkWire, ServerFrame};
 use super::hub::{Inner, error, safe_id, value};
 use crate::export::redact::{Identity, Report};
 use crate::export::{Options, Transcript, export_name, render, render_redacted};
 use crate::paths::now_secs;
+use crate::store::db::Connection;
 use crate::store::search::{SearchOptions, days, history, search, sessions, stats};
 use crate::store::{archive_dir, layouts, notes, settings};
 
@@ -79,8 +82,22 @@ impl Inner {
                 let sid = sub_session(self, &sub)?;
                 self.marks_frame(sub, &sid)?
             }
-            ClientFrame::MarksSet { sub, turns, marks } => {
+            ClientFrame::MarksSet {
+                sub,
+                session,
+                turns,
+                marks,
+            } => {
                 let sid = sub_session(self, &sub)?;
+                if session != sid {
+                    // the list replaces every bookmark: made in a session `sub` no longer
+                    // follows, it would wipe this one's (review PAN-27, as PAN-1 for notes)
+                    return Some(error(
+                        "wrong_session",
+                        "these bookmarks are for another session",
+                        Some(&sub),
+                    ));
+                }
                 let db = self.db.as_ref()?;
                 match marks {
                     Some(marks) => {
@@ -162,19 +179,6 @@ impl Inner {
                     .logged()?,
                 ),
             },
-            ClientFrame::Search { query, kind, limit } => {
-                let mut opts = SearchOptions {
-                    limit: limit.unwrap_or(50).min(500),
-                    ..SearchOptions::default()
-                };
-                if let Some(kind) = kind {
-                    // an unknown kind finds nothing rather than everything
-                    opts.kinds = vec![kind];
-                }
-                ServerFrame::Search {
-                    hits: value(&search(self.db.as_ref()?, &query, &opts).logged()?),
-                }
-            }
             ClientFrame::FileHistory { sub, path, limit } => {
                 let own = sub_session(self, &sub);
                 let rows = history(
@@ -215,13 +219,7 @@ impl Inner {
                     &stats(self.db.as_ref()?, since, project.as_deref(), now_secs()).logged()?,
                 ),
             },
-            ClientFrame::Export {
-                session,
-                format,
-                redact,
-                full,
-                turn,
-            } => self.export(&session, &format, redact, full, turn),
+            // `search` and `export` are answered in `Hub::receive`, off the lock (off_lock)
             ClientFrame::Shell { action, args } => self.shell(&action, &args),
             _ => return None,
         })
@@ -241,53 +239,6 @@ impl Inner {
             })
             .collect();
         Some(ServerFrame::Marks { sub, turns, marks })
-    }
-
-    fn export(
-        &self,
-        session: &str,
-        format: &str,
-        redacted: bool,
-        full: bool,
-        turn: Option<u32>,
-    ) -> ServerFrame {
-        // an id names a file inside the archive, as for `replay` (review PRO-7 = STO-9)
-        let path = archive_dir(&self.cfg.dirs.app).join(format!("{session}.jsonl"));
-        let loaded = safe_id(session)
-            .then(|| Transcript::load(&path).ok())
-            .flatten();
-        let Some(mut t) = loaded else {
-            return error(
-                "no_session",
-                &format!("no archived session {session:?}"),
-                None,
-            );
-        };
-        if let Some(db) = self.db.as_ref() {
-            t.notes = notes::notes_get(db, session).unwrap_or_default();
-            t.marks = notes::marks(db, session).unwrap_or_default();
-        }
-        let options = Options {
-            full,
-            turn,
-            home: std::env::var("HOME").ok(),
-            ..Options::default()
-        };
-        let content = if redacted {
-            let who = Identity::of_this_machine();
-            render_redacted(&t, format, &options, &who, &mut Report::default())
-        } else {
-            render(&t, format, &options)
-        };
-        let Some(content) = content else {
-            return error("bad_format", &format!("unknown format {format:?}"), None);
-        };
-        ServerFrame::Export {
-            session: session.into(),
-            format: format.into(),
-            name: export_name(session, format, turn),
-            content,
-        }
     }
 
     fn shell(&self, action: &str, args: &serde_json::Value) -> ServerFrame {
@@ -437,6 +388,99 @@ pub(super) fn pane_answer(
         req,
         result,
         error,
+    }
+}
+
+/// The answer to `search` or `export`, `None` for any other frame. A search can scan the
+/// whole index and an export reads and renders a whole archived log, so `Hub::receive`
+/// calls this after dropping the lock, and it reads the store through a read-only
+/// connection of its own (review PRO-21, as `pane_answer` for STO-6).
+pub(super) fn off_lock(app: &Path, frame: ClientFrame) -> Option<ServerFrame> {
+    if !matches!(
+        frame,
+        ClientFrame::Search { .. } | ClientFrame::Export { .. }
+    ) {
+        return None;
+    }
+    let conn = match crate::store::query::open_readonly(&crate::store::db_path(app)) {
+        Ok(conn) => conn,
+        Err(e) => {
+            tracing::warn!(error = %e, "cannot open the database to read");
+            return Some(error(
+                "no_store",
+                "the database could not be opened (see the debug log)",
+                None,
+            ));
+        }
+    };
+    match frame {
+        ClientFrame::Search { query, kind, limit } => {
+            let mut opts = SearchOptions {
+                limit: limit.unwrap_or(50).min(500),
+                ..SearchOptions::default()
+            };
+            if let Some(kind) = kind {
+                // an unknown kind finds nothing rather than everything
+                opts.kinds = vec![kind];
+            }
+            Some(ServerFrame::Search {
+                hits: value(&search(&conn, &query, &opts).logged()?),
+            })
+        }
+        ClientFrame::Export {
+            session,
+            format,
+            redact,
+            full,
+            turn,
+        } => Some(export(app, &conn, &session, &format, redact, full, turn)),
+        _ => None,
+    }
+}
+
+fn export(
+    app: &Path,
+    db: &Connection,
+    session: &str,
+    format: &str,
+    redacted: bool,
+    full: bool,
+    turn: Option<u32>,
+) -> ServerFrame {
+    // an id names a file inside the archive, as for `replay` (review PRO-7 = STO-9)
+    let path = archive_dir(app).join(format!("{session}.jsonl"));
+    let loaded = safe_id(session)
+        .then(|| Transcript::load(&path).ok())
+        .flatten();
+    let Some(mut t) = loaded else {
+        return error(
+            "no_session",
+            &format!("no archived session {session:?}"),
+            None,
+        );
+    };
+    t.notes = notes::notes_get(db, session).unwrap_or_default();
+    t.marks = notes::marks(db, session).unwrap_or_default();
+    let options = Options {
+        full,
+        turn,
+        home: std::env::var("HOME").ok(),
+        ..Options::default()
+    };
+    let content = if redacted {
+        let who = Identity::of_this_machine();
+        render_redacted(&t, format, &options, &who, &mut Report::default())
+    } else {
+        render(&t, format, &options)
+    };
+    let Some(content) = content else {
+        return error("bad_format", &format!("unknown format {format:?}"), None);
+    };
+    ServerFrame::Export {
+        session: session.into(),
+        format: format.into(),
+        name: export_name(session, format, turn),
+        content,
     }
 }
 

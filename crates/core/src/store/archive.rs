@@ -372,14 +372,9 @@ fn write_replacing(path: &Path, data: &[u8], sync: bool) -> std::io::Result<()> 
     // settings.json kept in a dotfiles folder); the file keeps its mode (review SYS-3)
     let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let mode = std::fs::metadata(&target).ok().map(|m| m.permissions());
-    let name = target.file_name().unwrap_or_default().to_string_lossy();
-    let tmp = target.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
+    let (tmp, mut file) = temp_next_to(&target, mode.as_ref())?;
     let written = (|| {
-        let mut file = File::create(&tmp)?;
         file.write_all(data)?;
-        if let Some(mode) = mode {
-            file.set_permissions(mode)?;
-        }
         if sync {
             file.sync_all()?;
         }
@@ -389,6 +384,47 @@ fn write_replacing(path: &Path, data: &[u8], sync: bool) -> std::io::Result<()> 
         let _ = std::fs::remove_file(&tmp);
     }
     written
+}
+
+/// A new, empty temporary file next to `target`, with `target`'s mode before anything is
+/// written to it: the data (settings.json may hold a secret) is never on the disk under
+/// the umask's wider mode (review SYS-29). Created only if nothing is at its name, a link
+/// least of all, which would be followed, then renamed over `target` (review SYS-30): on
+/// a name in use, the next one.
+fn temp_next_to(
+    target: &Path,
+    mode: Option<&std::fs::Permissions>,
+) -> std::io::Result<(PathBuf, File)> {
+    let name = target.file_name().unwrap_or_default().to_string_lossy();
+    let pid = std::process::id();
+    let mut tries = 0;
+    loop {
+        let tmp = target.with_file_name(match tries {
+            0 => format!(".{name}.{pid}.tmp"),
+            n => format!(".{name}.{pid}.{n}.tmp"),
+        });
+        let mut open = OpenOptions::new();
+        open.write(true).create_new(true);
+        #[cfg(unix)]
+        if let Some(mode) = mode {
+            use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+            open.mode(mode.mode() & 0o7777); // the umask may only narrow it
+        }
+        match open.open(&tmp) {
+            Ok(file) => {
+                // the exact mode, the umask's narrowing undone, while the file is empty
+                if let Some(mode) = mode
+                    && let Err(e) = file.set_permissions(mode.clone())
+                {
+                    let _ = std::fs::remove_file(&tmp);
+                    return Err(e);
+                }
+                return Ok((tmp, file));
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && tries < 16 => tries += 1,
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 fn copy_if_grown(src: &Path, dst: &Path) {
@@ -574,4 +610,28 @@ pub fn clean_archive(
         }
     }
     gone
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn the_temp_file_has_the_targets_mode_before_any_data() {
+        // review SYS-29: the data was written under the umask's mode (0644), and the
+        // target's 0600 set only after
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("ccboard-temp-mode-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("settings.json");
+        std::fs::write(&target, "{}").unwrap();
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let mode = std::fs::metadata(&target).unwrap().permissions();
+        let (tmp, file) = temp_next_to(&target, Some(&mode)).unwrap();
+        let meta = file.metadata().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(meta.len(), 0, "nothing written yet");
+        assert_eq!(meta.permissions().mode() & 0o777, 0o600, "{tmp:?}");
+    }
 }
