@@ -45,7 +45,8 @@ fmt:
 # sidecar is named in tauri.sidecar.json, merged here only, so `cargo clippy` and `make
 # dev` never need the file.
 # The board is built first: the command's server embeds app/dist when it is compiled, and
-# Tauri's own board build runs only after it (review SYS-23).
+# Tauri's own board build runs only after it (review SYS-23). tauri.sidecar.json also
+# empties Tauri's `beforeBuildCommand`, so the board is built once (owner's note 2).
 SIDECAR = app/src-tauri/binaries/ccboard-$(shell rustc -vV | sed -n 's/host: //p')
 build:
 	pnpm -C app build

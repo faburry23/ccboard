@@ -2407,6 +2407,15 @@ One line per decision the plan did not make: date, step, decision, why.
   there. Without live files ever seen, FOL-1's rule after the pick holds unchanged, a
   `late` pointer counting from its log's birth. 4.1's "the newest live session" now means
   the running one.
+- 2026-12-05 · 4.4 · `make build` builds the board once (owner's note 2): tauri.sidecar.json,
+  which only `make build` and release.yml merge in, empties Tauri's `beforeBuildCommand`;
+  both build the board themselves first. A new `.cargo/config.toml` sets
+  `MACOSX_DEPLOYMENT_TARGET` to tauri.conf.json's `minimumSystemVersion` (10.13, now
+  written there) for every cargo run: Tauri passes it, `cargo build -p ccboard` did not,
+  and the C build scripts of ring, libsqlite3-sys, libmimalloc-sys and objc2 rerun when it
+  changes, so each of the two cargo runs rebuilt what the other had built. Measured on the
+  owner's Mac, no source change: 7 min before, 4 min 50 s after, the rest being the two
+  fat-LTO links.
 
 ## Appendix A — events
 

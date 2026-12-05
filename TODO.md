@@ -90,7 +90,8 @@ Each note says where, what was seen and what is wanted. Notes 12, 13 and 14 are 
 docs/review/2026-12-05-follow-plan.md (steps FLW-1 to FLW-5, the owner's answers in its
 section 5); the others are not planned yet.
 1. The main JS file over 500 kB: load the games separately (measure the bundle first).
-2. `make build` builds the board twice (Tauri's `beforeBuildCommand`).
+2. Done 2026-12-05: `make build` builds the board once, and its two cargo runs no longer
+   rebuild each other's C dependencies (Decisions log, 4.4).
 3. Tests that depend on time or memory: count the work; the live heap, not RSS.
 4. Background agents launched without `run_in_background` still show "done" (LEAD-1's gap).
 5. `server_tool_use` and `advisor_tool_result` blocks unknown to the adapter.

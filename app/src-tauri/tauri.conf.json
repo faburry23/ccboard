@@ -17,6 +17,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "macOS": {
+      "minimumSystemVersion": "10.13"
+    },
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper" }
     },
