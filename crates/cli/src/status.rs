@@ -156,7 +156,7 @@ pub fn run(args: &Args) -> anyhow::Result<u8> {
         return Ok(5);
     };
     let (doing, facts) = tail(&session.path);
-    let live = StatusReader::new(&dirs.claude, &session.session_id).read(facts);
+    let live = StatusReader::new(&dirs, &session.session_id).read(facts);
     let shown = if matches!(live.state, LiveState::Working | LiveState::NeedsApproval) {
         doing
     } else {

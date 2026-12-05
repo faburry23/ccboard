@@ -124,7 +124,7 @@ in [the event model](../PLAN.md#appendix-a--events).
 | `export` | `session`, `format`, `name`, `content` | reply to `export` |
 | `error` | `code`, `message`, `sub?` | non-fatal |
 | `pong` | | |
-| `live` | `sessions[{id, cwd, state, since?, started?}]` | every Claude Code session running now, newest first (3.2); on change, and on connecting when there are any; the strip shows a row per session when there are several |
+| `live` | `sessions[{id, cwd, state, since?, started?, pid?}]` | every Claude Code session running now, newest first (3.2): a live process and no ended mark from the hook newer than its start; `pid` is the process (a `/clear` keeps it, with a new `id`); on change, and on connecting when there are any; the strip shows a row per session when there are several |
 
 ## HTTP
 

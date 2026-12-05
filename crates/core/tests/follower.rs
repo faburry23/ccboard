@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use ccboard_core::adapter::Adapter;
-use ccboard_core::follow::status::{LogFacts, StatusReader, infer};
+use ccboard_core::follow::status::{LogFacts, StatusReader, infer, live_sessions};
 use ccboard_core::follow::tailer::Tailer;
 use ccboard_core::follow::watch::Watch;
 use ccboard_core::follow::{Follower, LiveState, Options, Session, Source};
@@ -41,6 +41,15 @@ impl Setup {
 
     fn live_file(&self, body: serde_json::Value) {
         std::fs::write(self.dirs.claude.join("sessions/1.json"), body.to_string()).unwrap();
+    }
+
+    /// What the hook writes on SessionEnd for `id`, at `t`.
+    fn ended(&self, id: &str, t: f64) {
+        let dir = self.dirs.app.join("sessions");
+        std::fs::create_dir_all(&dir).unwrap();
+        let mark = dir.join(format!("{id}.ended"));
+        std::fs::write(&mark, format!("{t}\n")).unwrap();
+        set_mtime(&mark, t);
     }
 }
 
@@ -214,7 +223,7 @@ fn live_status_states() {
     let s = setup();
     let me = std::process::id();
     let now: i64 = 1_764_000_000_000;
-    let mut reader = StatusReader::new(&s.dirs.claude, "s");
+    let mut reader = StatusReader::new(&s.dirs, "s");
     let read = |reader: &mut StatusReader| reader.read(LogFacts::default());
     s.live_file(json!({"pid": me, "sessionId": "s", "status": "busy", "statusUpdatedAt": now}));
     assert_eq!(read(&mut reader).state, LiveState::Working);
@@ -253,12 +262,66 @@ fn other_sessions_and_dead_processes() {
         open_call: true,
         ..LogFacts::default()
     };
-    let st = StatusReader::new(&s.dirs.claude, "s").read(busy_log);
+    let st = StatusReader::new(&s.dirs, "s").read(busy_log);
     assert_eq!(
         (st.state, st.inferred),
         (LiveState::NotRunning, false),
         "its process is gone"
     );
+}
+
+#[test]
+fn an_ended_session_is_not_running_never_inferred() {
+    // follow plan FLW-2: an `/exit`ed session whose last event is an answer showed "your
+    // turn" for ever (note 14)
+    let s = setup();
+    let answered = LogFacts {
+        answered: true,
+        ..LogFacts::default()
+    };
+    let read = || StatusReader::new(&s.dirs, "s").read(answered);
+    assert_eq!(
+        read().state,
+        LiveState::YourTurn,
+        "inferred before the mark"
+    );
+    s.ended("s", 1_000.0);
+    let st = read();
+    assert_eq!((st.state, st.inferred), (LiveState::NotRunning, false));
+    // its process still alive (or its pid reused), started before the mark: ended
+    let me = std::process::id();
+    s.live_file(json!({"pid": me, "sessionId": "s", "status": "idle", "startedAt": 900_000}));
+    let st = read();
+    assert_eq!((st.state, st.inferred), (LiveState::NotRunning, false));
+    // a process started after the mark (a resume) runs
+    s.live_file(json!({"pid": me, "sessionId": "s", "status": "busy", "startedAt": 1_100_000}));
+    assert_eq!(read().state, LiveState::Working);
+}
+
+#[test]
+fn live_sessions_leave_out_an_ended_one_and_carry_the_pid() {
+    // follow plan FLW-2: the strip and the tray show an `/exit`ed session as ended while
+    // its process is still there; a pid reused after it cannot bring it back
+    let s = setup();
+    let me = std::process::id();
+    s.live_file(
+        json!({"pid": me, "sessionId": "s", "cwd": "/p", "status": "idle",
+                       "startedAt": 900_000}),
+    );
+    let live = live_sessions(&s.dirs);
+    assert_eq!(
+        live.iter()
+            .map(|l| (l.id.as_str(), l.pid))
+            .collect::<Vec<_>>(),
+        [("s", Some(me))]
+    );
+    s.ended("s", 1_000.0);
+    assert!(live_sessions(&s.dirs).is_empty(), "ended after it started");
+    s.live_file(
+        json!({"pid": me, "sessionId": "s", "cwd": "/p", "status": "idle",
+                       "startedAt": 1_100_000}),
+    );
+    assert_eq!(live_sessions(&s.dirs).len(), 1, "started after the mark");
 }
 
 #[test]
@@ -512,7 +575,7 @@ fn a_resumed_session_is_found_after_its_process_died() {
             json!({"pid": pid, "sessionId": "s", "status": status, "statusUpdatedAt": 1_000});
         std::fs::write(sessions.join(name), body.to_string()).unwrap();
     };
-    let mut reader = StatusReader::new(&s.dirs.claude, "s");
+    let mut reader = StatusReader::new(&s.dirs, "s");
     write("1.json", me, "idle");
     assert_eq!(reader.read(LogFacts::default()).state, LiveState::YourTurn);
     write("1.json", 999_999_999, "idle"); // the process is gone, its file stays
@@ -616,7 +679,7 @@ fn the_newest_live_file_wins_by_updated_at_too() {
         };
         write(newer, "busy", 2_000);
         write(older, "idle", 1_000);
-        let st = StatusReader::new(&s.dirs.claude, "s").read(LogFacts::default());
+        let st = StatusReader::new(&s.dirs, "s").read(LogFacts::default());
         assert_eq!(st.state, LiveState::Working, "newest in {newer}");
     }
 }

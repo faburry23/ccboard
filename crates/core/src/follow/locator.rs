@@ -11,7 +11,9 @@
 //! is sticky: it switches only to a session that started (or resumed) after the
 //! current one was picked, so two sessions writing at once do not make it flap, and
 //! sessions in other projects never take over. When P has no sessions, the parent
-//! folders are tried (started in `P/src`, it still finds P).
+//! folders are tried (started in `P/src`, it still finds P). A session the hook saw end
+//! (`<app dir>/sessions/<id>.ended`) is picked only when nothing else is there, and never
+//! switched to.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
@@ -20,7 +22,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::status::pid_alive;
+use super::status::{ended_at, pid_alive};
 use crate::paths::{Dirs, mtime, now_secs, slash, times};
 
 /// Seconds between looks for a project's log folder under another name.
@@ -30,6 +32,8 @@ const SWEEP_EVERY: f64 = 3600.0;
 /// A pointer whose log is gone is removed once it is this old (a new session's log
 /// appears only at its first prompt).
 const POINTER_KEEP: f64 = 86_400.0;
+/// An ended mark is removed once it is this old (or with its pointer).
+const MARK_KEEP: f64 = 7.0 * 86_400.0;
 
 /// What a pointer file says, parsed once per write.
 #[derive(Debug, Clone, Default)]
@@ -37,6 +41,9 @@ struct Pointer {
     cwd: Option<String>,
     transcript: Option<PathBuf>,
     session_id: Option<String>,
+    /// Written at a later turn of a session started before the hook (`"late": true`):
+    /// its mtime is not the session's start.
+    late: bool,
 }
 
 impl Pointer {
@@ -49,6 +56,7 @@ impl Pointer {
             cwd: text("cwd"),
             transcript: text("transcript_path").map(PathBuf::from),
             session_id: text("session_id"),
+            late: d.get("late").and_then(Value::as_bool).unwrap_or(false),
         }
     }
 }
@@ -196,12 +204,26 @@ impl Locator {
             if candidates.is_empty() {
                 continue;
             }
+            // an ended session (its mark, and no live process started after it) is taken
+            // only when nothing else is there, and never switched to (follow plan FLW-2)
+            let running: Vec<String> = candidates
+                .iter()
+                .filter(|s| s.source == Source::Live)
+                .map(|s| s.session_id.clone())
+                .collect();
+            let ended = |s: &Session| {
+                !running.contains(&s.session_id)
+                    && ended_at(&self.dirs.app, &s.session_id).is_some()
+            };
+            let (ended, open): (Vec<Session>, Vec<Session>) =
+                candidates.into_iter().partition(|s| ended(s));
             let Some(current) = self.current.clone() else {
-                let best = candidates.into_iter().max_by(by_activity).unwrap();
-                self.lock(best, level);
+                let best = open.into_iter().max_by(by_activity);
+                let best = best.or_else(|| ended.into_iter().max_by(by_activity));
+                self.lock(best.unwrap(), level);
                 return;
             };
-            let newer = candidates
+            let newer = open
                 .into_iter()
                 .filter(|s| s.started > self.locked_at && s.path != current.path)
                 .max_by(|a, b| a.started.total_cmp(&b.started));
@@ -266,12 +288,21 @@ impl Locator {
             let gone = || pointer.transcript.as_ref().is_some_and(|t| !t.exists());
             if sweep && written < now - POINTER_KEEP && gone() && std::fs::remove_file(file).is_ok()
             {
+                // its ended mark goes with it
+                let _ = std::fs::remove_file(file.with_extension("ended"));
                 self.pointer_cache.remove(file);
                 continue;
             }
             out.push((written, pointer));
         }
         self.pointer_cache.retain(|k, _| files.contains(k));
+        if sweep {
+            for mark in files_with(&self.dirs.app.join("sessions"), "ended") {
+                if mtime(&mark) < now - MARK_KEEP {
+                    let _ = std::fs::remove_file(mark);
+                }
+            }
+        }
         out
     }
 
@@ -285,11 +316,18 @@ impl Locator {
                 continue;
             }
             let Some(path) = p.transcript else { continue };
+            // a late pointer was written at a later turn: the session started when its log
+            // was born, and was last active when the log was written
+            let (started, active) = if p.late {
+                (self.times)(&path)
+            } else {
+                (t, t.max(mtime(&path)))
+            };
             out.push(Session {
                 session_id: p.session_id.unwrap_or_else(|| stem(&path)),
                 source: Source::Pointer,
-                started: t,
-                active: t.max(mtime(&path)),
+                started,
+                active,
                 path,
             });
         }
@@ -319,8 +357,12 @@ impl Locator {
             if !pid.is_some_and(pid_alive) {
                 continue;
             }
-            let path = logs_dir.join(format!("{id}.jsonl"));
             let started = d.get("startedAt").and_then(Value::as_f64).unwrap_or(0.0) / 1000.0;
+            // ended after this process started: `/exit`ed (a pid reused later started after)
+            if ended_at(&self.dirs.app, id).is_some_and(|t| t > started) {
+                continue;
+            }
+            let path = logs_dir.join(format!("{id}.jsonl"));
             out.push(Session {
                 session_id: id.to_string(),
                 source: Source::Live,

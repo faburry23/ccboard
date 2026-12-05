@@ -111,6 +111,31 @@ impl Setup {
         p
     }
 
+    /// What the hook writes on SessionEnd for `id`, at `t`.
+    fn ended(&self, id: &str, t: f64) {
+        let mark = self.dirs.app.join("sessions").join(format!("{id}.ended"));
+        std::fs::write(&mark, format!("{t}\n")).unwrap();
+        set_mtime(&mark, t);
+    }
+
+    /// What the hook writes on Notification or Stop for a session that has no pointer
+    /// (`"late": true`), at `t`.
+    fn late_pointer(&self, project: &Path, log: &Path, t: f64) {
+        let id = log.file_stem().unwrap().to_string_lossy();
+        let body = json!({"transcript_path": log, "session_id": id, "cwd": project, "time": t, "late": true});
+        let p = self.dirs.app.join("sessions").join(format!("{id}.json"));
+        std::fs::write(&p, body.to_string()).unwrap();
+        set_mtime(&p, t);
+    }
+
+    /// Claude Code's live file for `id` in `cwd`, run by this test's own process.
+    fn running(&self, id: &str, cwd: &Path, started: f64) {
+        let live = json!({"pid": std::process::id(), "sessionId": id, "cwd": cwd,
+                          "startedAt": (started * 1000.0) as u64});
+        let file = self.dirs.claude.join("sessions").join(format!("{id}.json"));
+        std::fs::write(file, live.to_string()).unwrap();
+    }
+
     /// What the hook writes on SessionStart, written at `t`.
     fn pointer_at(&self, project: &Path, log: &Path, t: f64) {
         self.pointer(project, log);
@@ -458,4 +483,79 @@ fn pointers_are_parsed_again_only_when_written() {
     // written again: read again, and a pointer newer than the pick takes over
     set_mtime(&p, 250.0);
     assert_eq!(loc.poll().unwrap().path, other);
+}
+
+#[test]
+fn an_ended_session_is_not_picked_while_its_process_lives() {
+    // follow plan FLW-2: `/exit`ed (the hook's mark), its pid still alive (or reused): the
+    // other session of the folder is picked, though the ended one wrote last
+    let s = setup();
+    let b_ = Births::default();
+    let a = s.folder("A");
+    s.log_at(&a, "e", &b_, NOW - 200.0, NOW - 10.0);
+    let other = s.log_at(&a, "r", &b_, NOW - 300.0, NOW - 50.0);
+    s.running("e", &a, NOW - 100.0);
+    let pick = |s: &Setup| s.locator_at(project(&a), NOW, &b_).poll().unwrap();
+    assert_eq!(pick(&s).session_id, "e", "without the mark");
+    s.ended("e", NOW - 5.0);
+    assert_eq!(pick(&s).path, other);
+    // a mark older than the process's start (a resume in a new process) does not count
+    s.ended("e", NOW - 150.0);
+    assert_eq!(pick(&s).session_id, "e");
+    // with nothing else there, the ended one is still followed
+    s.ended("e", NOW - 5.0);
+    std::fs::remove_file(&other).unwrap();
+    assert_eq!(pick(&s).session_id, "e");
+}
+
+#[test]
+fn an_ended_session_never_takes_over() {
+    // follow plan FLW-2: a pointer written after the pick, for a session that has ended
+    let s = setup();
+    let b_ = Births::default();
+    let a = s.folder("A");
+    let cur = s.log_at(&a, "cur", &b_, NOW - 120.0, NOW - 60.0);
+    let mut loc = s.locator_at(project(&a), NOW - 60.0, &b_);
+    assert_eq!(loc.poll().unwrap().path, cur);
+    let gone = s.log_at(&a, "gone", &b_, NOW - 30.0, NOW - 20.0);
+    s.pointer_at(&a, &gone, NOW - 30.0);
+    s.ended("gone", NOW - 10.0);
+    assert_eq!(loc.poll().unwrap().path, cur);
+}
+
+#[test]
+fn a_late_pointer_does_not_look_like_a_new_session() {
+    // follow plan FLW-2: the hook writes a pointer at a later turn of a session started
+    // before it; its mtime is not the session's start, so `poll_project` stays
+    let s = setup();
+    let b_ = Births::default();
+    let a = s.folder("A");
+    let early = s.log_at(&a, "early", &b_, NOW - 3600.0, NOW - 600.0);
+    let cur = s.log_at(&a, "cur", &b_, NOW - 120.0, NOW - 60.0);
+    let mut loc = s.locator_at(project(&a), NOW - 60.0, &b_);
+    assert_eq!(loc.poll().unwrap().path, cur);
+    set_mtime(&early, NOW); // the early session's next turn
+    s.late_pointer(&a, &early, NOW); // and the hook's Stop
+    assert_eq!(loc.poll().unwrap().path, cur);
+    // a pointer written at a SessionStart (a resume) is a new session: it takes over
+    s.pointer_at(&a, &early, NOW + 1.0);
+    assert_eq!(loc.poll().unwrap().path, early);
+}
+
+#[test]
+fn ended_marks_are_swept_with_their_pointer_or_after_a_week() {
+    let s = setup();
+    let b_ = Births::default();
+    let a = s.folder("A");
+    let now = 1_000_000.0;
+    let gone = s.dirs.claude.join("projects").join("gone.jsonl");
+    s.pointer_at(&a, &gone, 1_000.0); // its log is gone, long ago
+    s.ended("gone", 2_000.0);
+    s.ended("old", now - 8.0 * 86_400.0); // a week old, no pointer
+    s.ended("recent", now - 86_400.0);
+    let mark = |id: &str| s.dirs.app.join("sessions").join(format!("{id}.ended"));
+    s.locator_at(Target::Any, now, &b_).poll();
+    assert!(!mark("gone").exists(), "goes with its pointer");
+    assert!(!mark("old").exists(), "a week old");
+    assert!(mark("recent").exists());
 }

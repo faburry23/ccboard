@@ -92,6 +92,12 @@ pub const ROWS: &[Row] = &[
     ),
     row(
         Read,
+        "`<app dir>/sessions/<session-id>.ended`",
+        "",
+        "only whether it exists and its modification time: the hook saw that session end, so it is not running",
+    ),
+    row(
+        Read,
         "`<app dir>/debug-log.on`",
         "",
         "at every start: only whether it exists",
@@ -189,7 +195,7 @@ pub const ROWS: &[Row] = &[
     row(
         Write,
         "`<app dir>/sessions/<session-id>.ended`",
-        "when the hook runs at a session's end (`/exit`, `/clear`, logout); removed when that session resumes",
+        "when the hook runs at a session's end (`/exit`, `/clear`, logout); removed when that session resumes, with its pointer, or once it is a week old",
         "the time the session ended, nothing else",
     ),
     row(

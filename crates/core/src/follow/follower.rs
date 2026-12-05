@@ -181,7 +181,7 @@ impl Follower {
         let mut follower = Self {
             adapter: ClaudeAdapter::new(),
             tailer: make(&session.path, 0),
-            status: StatusReader::new(&dirs.claude, &session.session_id),
+            status: StatusReader::new(dirs, &session.session_id),
             wake: Wake::new(&dirs.app),
             live: None,
             clock: {

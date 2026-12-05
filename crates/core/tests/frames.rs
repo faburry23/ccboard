@@ -342,6 +342,7 @@ fn every_server_frame() -> Vec<ServerFrame> {
                 state: LiveState::Working,
                 since: Some(1),
                 started: Some(0),
+                pid: Some(42),
             }],
         },
     ]
@@ -641,4 +642,15 @@ fn a_layout_put_without_a_tree_is_read() {
             tree: Value::Null,
         })
     );
+}
+
+#[test]
+fn the_live_frame_carries_the_pid() {
+    // follow plan FLW-2: the board tells a `/clear` (same process, a new id) by the pid
+    let live = every_server_frame()
+        .into_iter()
+        .find(|f| type_of(f) == "live")
+        .unwrap();
+    let v = serde_json::to_value(&live).unwrap();
+    assert_eq!(v["sessions"][0]["pid"], 42);
 }
