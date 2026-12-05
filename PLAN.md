@@ -2382,6 +2382,16 @@ One line per decision the plan did not make: date, step, decision, why.
   too. The secrets watcher shares the rule: it now also names a secret on such a line in a
   command's output (`git diff`). A difference from the reference, which kept the plain
   line-start anchor.
+- 2026-12-05 · 4.4 · Smaller packages (owner): the board ships its fonts as woff2 only
+  (a Vite plugin drops Fontsource's `.woff` fallbacks, which no engine the board runs in
+  reads), and Tauri's `frontendDist` is the server's one-page placeholder
+  (`crates/serve/board`): the window loads the board from the local server, so the copy
+  Tauri embedded was never shown. Measured on release builds: `ccboard` 9.94 → 9.64 MB,
+  `ccboard-app` 15.69 → 14.68 MB. Not done: `rust-embed`'s compression (17 more crates,
+  `zstd-sys` among them, and it needs a relative folder where build.rs picks one). Also
+  measured, for one binary instead of two: the app binary starts in 10.5 ms, `ccboard`
+  in 8.6 ms and the hook's own work is 0.6 ms, so the hook from the app binary would take
+  about 11 ms of its 50 ms budget.
 
 ## Appendix A — events
 

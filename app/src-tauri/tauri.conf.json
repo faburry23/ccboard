@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "pnpm build",
     "beforeBuildCommand": "pnpm build",
-    "frontendDist": "../dist"
+    "frontendDist": "../../crates/serve/board"
   },
   "app": {
     "windows": [],

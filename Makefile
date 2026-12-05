@@ -7,9 +7,10 @@ NETWORK_CRATES := reqwest|hyper|hyper-util|h2|h3|axum|ureq|tungstenite|tokio-tun
 dev:
 	pnpm -C app tauri dev
 
-# The desktop app's crate needs the built board to compile (tauri's generate_context!
-# checks `frontendDist`), and app/dist is not in git: a fresh checkout (CI) has none. Built
-# once when missing; `make build` and `make dev` build it again each time.
+# The server embeds the built board when it is compiled (crates/serve/build.rs; without
+# it, a placeholder page), and app/dist is not in git: a fresh checkout (CI) has none.
+# Built once when missing; `make build` and `make dev` build it again each time. Tauri's
+# own `frontendDist` is that placeholder: the window loads the board from the server.
 app/dist:
 	pnpm -C app build
 
