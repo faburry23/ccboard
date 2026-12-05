@@ -4,7 +4,7 @@
 
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The macOS app's command-line binary.
 pub const TAILSCALE_APP: &str = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
@@ -78,8 +78,8 @@ fn stop(child: &mut Child, grace: Duration) -> std::io::Result<ExitStatus> {
             .status()
             .is_ok_and(|s| s.success());
         if asked {
-            let deadline = Instant::now() + grace;
-            while Instant::now() < deadline {
+            let deadline = std::time::Instant::now() + grace;
+            while std::time::Instant::now() < deadline {
                 if let Some(status) = child.try_wait()? {
                     return Ok(status);
                 }

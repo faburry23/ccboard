@@ -612,11 +612,12 @@ pub fn clean_archive(
     gone
 }
 
-#[cfg(test)]
+// Unix only: the one test is about Unix file modes (on Windows the module was empty and
+// its import unused, which `-D warnings` refuses)
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 
-    #[cfg(unix)]
     #[test]
     fn the_temp_file_has_the_targets_mode_before_any_data() {
         // review SYS-29: the data was written under the umask's mode (0644), and the
