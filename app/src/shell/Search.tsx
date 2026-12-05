@@ -30,8 +30,35 @@ export const KINDS = [
 ];
 const PAGE = 50;
 
-/** The line with the query's words marked. */
+/** The query as the server reads it (crates/core store/search.rs): a regular expression
+ * when it has regex characters, stacks no quantifier ("C++") and builds, matched with
+ * case; otherwise `null`, the words as typed. */
+function asRegex(query: string): RegExp | null {
+  const q = query.trim();
+  if (!/[.^$*+?{}[\]\\|()]/.test(q) || /[*+?]\s*[*+]/.test(q)) return null;
+  try {
+    return new RegExp(q, "g");
+  } catch {
+    return null;
+  }
+}
+
+/** The line with what the query matched marked: the regular expression's matches, or
+ * the query's words (a note of the 2026-12-05 review: a regex marked nothing). */
 function marked(line: string, query: string) {
+  const rx = asRegex(query);
+  if (rx) {
+    const parts: (string | JSX.Element)[] = [];
+    let last = 0;
+    for (const m of line.matchAll(rx)) {
+      if (m[0] === "" || m.index == null) continue;
+      parts.push(line.slice(last, m.index));
+      parts.push(<mark key={m.index}>{m[0]}</mark>);
+      last = m.index + m[0].length;
+    }
+    parts.push(line.slice(last));
+    return parts;
+  }
   const words = query
     .trim()
     .split(/\s+/)
@@ -57,7 +84,12 @@ const folder = (p: string | null) =>
  * board already shows that session, waiting for the session alone selected too early). */
 export function openHit(hit: Hit, send: (f: ClientFrame) => void): void {
   send({ type: "replay", sub: "main", session: hit.session_id, speed: 0 });
-  useBoard.setState({ replaying: { session: hit.session_id, speed: 0 } });
+  // a session pinned in the strip is no longer on the board: when it ends, the strip
+  // must not end this replay (review BRD-28)
+  useBoard.setState({
+    replaying: { session: hit.session_id, speed: 0 },
+    pinned: null,
+  });
   useUi.setState({
     screen: null,
     jumpTo: {

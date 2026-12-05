@@ -1,7 +1,13 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 
 import type { ServerFrame } from "../store/types";
 import { BACKOFF, WsTransport, takeToken } from "./ws";
+
+// the token test changes the address and the session's storage
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+  window.sessionStorage.clear();
+});
 
 /** A WebSocket stand-in the test drives by hand. */
 class FakeSocket {

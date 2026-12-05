@@ -57,8 +57,15 @@ function labelOf(seq: number | null | undefined): string {
  * nothing is selected), or remove the turn's bookmark (additions.md 5). */
 function toggleMark(send: (f: ClientFrame) => void): void {
   const s = useBoard.getState();
+  const session = s.session?.id;
   const turn = s.selection?.turn ?? lastTurn();
-  if (!turn) return;
+  if (!session || !turn) return;
+  // the list sent replaces every bookmark: made before this session's arrive, it would
+  // wipe them (review PAN-27)
+  if (!s.marksLoaded) {
+    notify("bookmarks are still loading");
+    return;
+  }
   const had = s.markList.some((m) => m.turn === turn);
   const seq = s.selection?.turn === turn ? s.selection.seq : null;
   const markList = had
@@ -71,6 +78,7 @@ function toggleMark(send: (f: ClientFrame) => void): void {
   send({
     type: "marks_set",
     sub: "main",
+    session,
     turns: marks,
     marks: markList.map((m) => ({
       turn: m.turn,

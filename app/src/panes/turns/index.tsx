@@ -106,7 +106,9 @@ function Full(props: PaneProps) {
         : turns,
     [turns, filter],
   );
-  const divider = useNewDivider(shown.length, props.following);
+  // the divider stays until it has scrolled off the top (additions 4; BRD-11)
+  const [top, setTop] = useState(0);
+  const divider = useNewDivider(shown.length, props.following, top);
   const { reveal, flash, mine } = useJump(shown, props.selection);
   // ↑ ↓: the next or previous turn, selected like a click and kept in view
   const [goto, setGoto] = useState<number | null>(null);
@@ -141,6 +143,7 @@ function Full(props: PaneProps) {
         keyOf={(t) => String(t.turn)}
         following={props.following}
         dividerAt={divider}
+        onTop={setTop}
         reveal={find.reveal ?? reveal ?? goto}
         revealKey={props.selection}
         revealAlign={find.reveal == null && reveal != null ? "start" : "auto"}

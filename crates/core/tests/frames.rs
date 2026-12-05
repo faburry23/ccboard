@@ -49,6 +49,7 @@ fn every_client_frame() -> Vec<ClientFrame> {
         ClientFrame::MarksGet { sub: sub() },
         ClientFrame::MarksSet {
             sub: sub(),
+            session: "s1".into(),
             turns: vec![1, 4],
             marks: Some(vec![MarkWire {
                 turn: 4,

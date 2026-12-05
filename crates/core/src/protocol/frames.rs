@@ -125,6 +125,8 @@ pub enum ClientFrame {
     MarksSet {
         /// The subscription.
         sub: String,
+        /// The session the bookmarks were made in: refused unless `sub` follows it.
+        session: String,
         /// The turns (bookmarks without a line).
         #[serde(default)]
         turns: Vec<i64>,

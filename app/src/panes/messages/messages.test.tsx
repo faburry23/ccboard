@@ -142,6 +142,33 @@ test("the counter counts the marks: the text Markdown draws, not its syntax (PAN
   expect(c.box).toBe(c.marks);
 });
 
+test("only http and https links are drawn as links; others are their text (PAN-28)", () => {
+  // react-markdown drops `javascript:` already; mailto: and a relative address got through,
+  // and a browser tab would follow them (the web pane draws http(s) only, PAN-12)
+  showPane("messages", FULL, [
+    {
+      type: "events",
+      sub: "main",
+      replay: false,
+      history: false,
+      events: [
+        {
+          kind: "AssistantText",
+          turn: 9,
+          seq: 901,
+          text: "[web](https://zork.example) [mail](mailto:a@zork.example) [here](/api/x) [js](javascript:alert(1))",
+          final: true,
+        },
+      ],
+    } as ServerFrame,
+  ]);
+  const row = document.querySelector('[data-seq="901"]')!;
+  expect(
+    Array.from(row.querySelectorAll("a")).map((a) => a.getAttribute("href")),
+  ).toEqual(["https://zork.example"]);
+  expect(row.textContent).toContain("web mail here js");
+});
+
 test("two text blocks of one log line are two rows with their own keys (PAN-19)", () => {
   const block = (text: string) =>
     ({

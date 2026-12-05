@@ -2,8 +2,9 @@
 
 `PLAN.md` is the roadmap and its Decisions log (section 18) the record; this file is the short
 list of what is open now, in priority order. What was done and how is in git and in
-`docs/review/` (the review of 2026-12-02 and its fix plan, finished 2026-12-04). Work happens
-on `dev`; `main` changes through a pull request (CLAUDE.md).
+`docs/review/` (the review of 2026-12-02 and its fix plan, finished 2026-12-04; the pre-v1.0
+review of 2026-12-05 and its fix plan, finished 2026-12-05). Work happens on `dev`; `main`
+changes through a pull request (CLAUDE.md).
 
 ## Next: PLAN section 14, in order
 
@@ -83,19 +84,31 @@ on `dev`; `main` changes through a pull request (CLAUDE.md).
 - [ ] Delete the local branch `backup-before-email-rewrite` once happy with the pushed history
   (it holds the pre-rewrite commits with the personal address; never push it).
 
-## Left open by the review's fix plan (docs/review/2026-12-02-phases.md), by id
+## From the owner's test of the 2026-12-05 build (docs/review/2026-12-05-owner-notes.md)
 
-- BRD-11 (8b): the "── new ──" divider goes as soon as a pane follows again, not once it has
-  also scrolled off the top (additions 4): the hook has no scroll position.
-- STO-15 (6): the sessions screen's filter (`sessions()`, `LIKE '%query%'`) takes `_` and `%`
-  as wildcards.
+Not planned yet; each note says where, what was seen and what is wanted.
+1. The main JS file over 500 kB: load the games separately (measure the bundle first).
+2. `make build` builds the board twice (Tauri's `beforeBuildCommand`).
+3. Tests that depend on time or memory: count the work; the live heap, not RSS.
+4. Background agents launched without `run_in_background` still show "done" (LEAD-1's gap).
+5. `server_tool_use` and `advisor_tool_result` blocks unknown to the adapter.
+6. A dangerous command behind a prompt is announced only after it ran.
+7. The risk rules: an Advanced settings section to turn them off, change levels, add more.
+8. `secret-assignment` reports code declarations (`tokens: bool,`) as secrets.
+9. Install hook… from outside /Applications points at a path that can vanish.
+10. More than one window (two monitors, two projects).
+11. Ctrl+O in diffs: show the changes in VS Code (this turn's, or the session's).
+
+## Left open by the reviews' fix plans (docs/review/, 2026-12-02 and 2026-12-05), by id
+
+- ADP-14 (2026-12-05, 7): `MAP_HOLDERS` hides the keys of the data-keyed maps known today;
+  a drift survey that finds another adds it there.
 - STO-13 (6): the day view uses one UTC offset for the year (Decisions log).
 - Phase 5, unverified: `<bash-stderr>` alone and `<local-command-stderr>` were not in the
   owner's logs (LOG_FORMAT §4 says so); sidechain prompts are tested with made-up lines only.
 - Phase 10's second "Done when" (every ticked step's text matches the code) was not re-read
-  step by step: every mismatch the review found is fixed, plus those met on the way.
-- 9's clock example: the 15 s hide is tested on the board's side with an active pane; the
-  SDK's own clock test toggles visibility without the 15 s.
+  step by step: every mismatch the review found is fixed, plus those met on the way. The
+  2026-12-05 review did not do it either; the owner decides whether it comes before v1.0.
 
 ## Major upgrades waiting (from Dependabot's first run, 2026-12-03)
 

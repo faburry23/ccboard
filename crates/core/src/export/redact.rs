@@ -51,10 +51,11 @@ pub static SECRET_RULES: LazyLock<Vec<(&'static str, Regex, usize)>> = LazyLock:
             r"\b[a-z][a-z0-9+.\-]*://[^\s/:@'\x22<>]+:([^\s/@'\x22<>]+)@",
             1,
         ),
-        // KEY=value / KEY: value where the name says it is secret (.env files, configs)
+        // KEY=value / KEY: value where the name says it is secret (.env files, configs),
+        // also on a diff's added or removed line (review STO-18)
         rule(
             "secret-assignment",
-            r"(?im)^[ \t]*(?:export[ \t]+)?[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_KEY|CREDENTIALS?)[A-Z0-9_]*[ \t]*[=:][ \t]*['\x22]?([^\s'\x22#]{4,})",
+            r"(?im)^[ \t]*(?:[+\-][ \t]*)?(?:export[ \t]+)?[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_KEY|CREDENTIALS?)[A-Z0-9_]*[ \t]*[=:][ \t]*['\x22]?([^\s'\x22#]{4,})",
             1,
         ),
         // "password": "value" in JSON / dict output (also HTML-escaped quotes)
@@ -257,6 +258,20 @@ mod tests {
             "secret-assignment"
         );
     }
+
+    #[test]
+    fn an_assignment_on_a_diff_line_is_found() {
+        // review STO-18: a removed or added line of a rendered diff starts with - or +
+        let diff =
+            "@@ -1,2 +1 @@\n-API_KEY=s3cretpass7\n+ export SMTP_PASSWORD=hunter22\n DEBUG=1\n";
+        let found: Vec<&str> = find(diff, false)
+            .iter()
+            .map(|s| &diff[s.start..s.end])
+            .collect();
+        assert_eq!(found, ["s3cretpass7", "hunter22"]);
+        // a flag is not a diff line
+        assert!(find("--api_key=s3cretpass7\n", false).is_empty());
+    }
 }
 
 /// What `redact` replaced: (rule, line, a masked preview).
@@ -388,12 +403,7 @@ pub fn redact_value(value: &mut serde_json::Value, report: &mut Report) {
     use serde_json::Value;
     match value {
         Value::String(s) => {
-            let mut found = Report::default();
-            let clean = redact_secrets(s, &mut found);
-            if !found.hits.is_empty() {
-                report
-                    .hits
-                    .extend(found.hits.into_iter().map(|(rule, _, p)| (rule, 0, p)));
+            if let Some(clean) = redact_in_log(s, report) {
                 *s = clean;
             }
         }
@@ -401,6 +411,21 @@ pub fn redact_value(value: &mut serde_json::Value, report: &mut Report) {
         Value::Object(map) => map.values_mut().for_each(|v| redact_value(v, report)),
         _ => {}
     }
+}
+
+/// A text read from the log with its secrets replaced, as [`redact_secrets`] does, or
+/// `None` when it holds none; each replacement is reported with line 0 (found in the
+/// log, before rendering).
+pub fn redact_in_log(text: &str, report: &mut Report) -> Option<String> {
+    let mut found = Report::default();
+    let clean = redact_secrets(text, &mut found);
+    if found.hits.is_empty() {
+        return None;
+    }
+    report
+        .hits
+        .extend(found.hits.into_iter().map(|(rule, _, p)| (rule, 0, p)));
+    Some(clean)
 }
 
 /// Secrets replaced by `[REDACTED:<rule>]` and random-looking tokens by

@@ -250,7 +250,9 @@ function Full(props: PaneProps) {
   const cleared = entries.length - unseen.length;
   usePaneKey("toggle_done", () => setShowSeen((v) => !v));
   usePaneKey("ack", () => ack(shown.map((x) => String(x.id))));
-  const divider = useNewDivider(shown.length, props.following);
+  // the divider stays until it has scrolled off the top (additions 4; BRD-11)
+  const [top, setTop] = useState(0);
+  const divider = useNewDivider(shown.length, props.following, top);
   const { reveal, flash, mine } = useJump(shown, props.selection);
   // 9.9b: the filter's matches in turn
   const find = useFind({
@@ -364,6 +366,7 @@ function Full(props: PaneProps) {
         keyOf={(x) => String(x.id)}
         following={props.following}
         dividerAt={divider}
+        onTop={setTop}
         reveal={find.reveal ?? reveal ?? goto}
         revealKey={props.selection}
         revealAlign={find.reveal == null && reveal != null ? "start" : "auto"}

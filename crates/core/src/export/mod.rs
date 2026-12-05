@@ -80,7 +80,19 @@ pub fn render_redacted(
     who: &redact::Identity,
     report: &mut redact::Report,
 ) -> Option<String> {
-    let clean = secrets_out(t, report);
+    let mut clean = secrets_out(t, report);
+    if format == "review" {
+        // the review's files before their first change come from the raw log, not from
+        // the events cleaned above (review STO-18)
+        let originals = crate::state::versions::first_originals_from_log(&t.path)
+            .into_iter()
+            .map(|(id, text)| {
+                let text = text.map(|s| redact::redact_in_log(&s, report).unwrap_or(s));
+                (id, text)
+            })
+            .collect();
+        clean.originals = Some(originals);
+    }
     let text = render(&clean, format, o)?;
     Some(redact::redact(&text, who, report))
 }

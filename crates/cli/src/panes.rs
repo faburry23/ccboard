@@ -94,21 +94,34 @@ fn dev(folder: &std::path::Path, port: u16, no_open: bool) -> anyhow::Result<u8>
         };
         let _ = std::process::Command::new(opener).arg(&url).spawn();
     }
-    let mut seen = stamp(&folder);
-    loop {
-        std::thread::sleep(std::time::Duration::from_millis(400));
-        let now = stamp(&folder);
-        if now != seen {
-            seen = now;
-            match panes::read_manifest(&folder) {
-                Ok(_) => {
-                    running.hub.pane_changed(&m.id);
-                    println!("reloaded {}", m.id);
+    // the folder is watched on a thread; Ctrl+C or SIGTERM stops it, then the server is
+    // dropped, which removes server.json (review SYS-32, as `serve` since SYS-21)
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let watcher = {
+        let (stop, hub, id) = (stop.clone(), running.hub.clone(), m.id.clone());
+        std::thread::spawn(move || {
+            let mut seen = stamp(&folder);
+            while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                let now = stamp(&folder);
+                if now != seen {
+                    seen = now;
+                    match panes::read_manifest(&folder) {
+                        Ok(_) => {
+                            hub.pane_changed(&id);
+                            println!("reloaded {id}");
+                        }
+                        Err(e) => eprintln!("{e}"),
+                    }
                 }
-                Err(e) => eprintln!("{e}"),
             }
-        }
-    }
+        })
+    };
+    ccboard_serve::until_stopped()?;
+    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    let _ = watcher.join();
+    drop(running);
+    Ok(0)
 }
 
 fn ask(question: &str) -> bool {

@@ -197,7 +197,8 @@ fn an_open_prompt_on_a_risky_call_is_announced_once() {
     );
     let wake = s.dirs.app.join("wake");
     std::fs::write(&wake, b"").unwrap();
-    common::set_mtime(&wake, ccboard_core::paths::now_secs() + 5.0);
+    // a touch: a time other than the one seen (none yet), never the clock's (review FOL-19)
+    common::set_mtime(&wake, 1_800_000_000.0);
     assert!(
         findings(&f.poll().events, FindingKind::Danger).is_empty(),
         "not again"
@@ -299,6 +300,34 @@ fn a_secret_written_with_multiedit_or_notebookedit_is_found() {
             "GitHub token in a file Claude wrote (turn 1)",
             "AWS access key in a file Claude wrote (turn 1)"
         ]
+    );
+}
+
+#[test]
+fn past_its_bound_the_secrets_watcher_forgets_the_oldest_call_only() {
+    // review FOL-20: past 5,000 calls waiting for a result it forgot them all, so the
+    // result of a Write made just before was taken for command output, and its echo of
+    // the file was reported again
+    let mut adapter = ccboard_core::adapter::claude::ClaudeAdapter::new();
+    let mut calls = common::feed_json(
+        &mut adapter,
+        json!({"type": "user", "message": {"content": "go"}}),
+    );
+    for i in 0..5000 {
+        let id = format!("c{i}");
+        calls.extend(common::feed_json(&mut adapter, json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": id, "name": "Bash", "input": {"command": "sleep 1"}}]}})));
+    }
+    calls.extend(common::feed_json(&mut adapter, json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "w1", "name": "Write", "input": {"file_path": "/p/.env", "content": format!("T={}", gh())}}]}})));
+    let mut watch = SecretsWatch::default();
+    let written = watch.feed(&calls);
+    assert_eq!(written.len(), 1, "the Write's own content: {written:?}");
+    let echo = common::feed_json(
+        &mut adapter,
+        json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "w1", "content": format!("wrote T={}", gh())}]}}),
+    );
+    assert!(
+        watch.feed(&echo).is_empty(),
+        "the Write's echo is no output"
     );
 }
 

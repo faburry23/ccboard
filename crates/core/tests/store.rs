@@ -8,7 +8,6 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use ccboard_core::adapter::claude::time::parse_ms;
-use ccboard_core::paths::now_secs;
 use ccboard_core::store::archive::{Recorder, clean_archive};
 use ccboard_core::store::search::{SearchOptions, history, search, sessions, stats};
 use ccboard_core::store::{db, index, layouts, notes, settings};
@@ -41,8 +40,9 @@ impl Store {
     fn add(&self, fixture: &str, id: &str) -> PathBuf {
         let path = self.archive.join(format!("{id}.jsonl"));
         std::fs::copy(fixtures().join(fixture), &path).unwrap();
-        // fs::copy keeps the fixture's mtime on macOS; retention reads it as the age
-        set_mtime(&path, now_secs());
+        // fs::copy keeps the fixture's mtime on macOS; retention reads it as the age, so
+        // it is set: to the tests' fixed "now", never the clock's (review FOL-19)
+        set_mtime(&path, LATER);
         path
     }
 
@@ -560,7 +560,7 @@ fn layouts_and_settings() {
 #[test]
 fn approvals_become_allow_rules() {
     let s = store();
-    let now = now_secs();
+    let now = LATER;
     for (cmd, age) in [
         ("uv run pytest -q tests", 1.0),
         ("uv run pytest", 2.0),
@@ -598,15 +598,8 @@ fn retention_removes_only_what_it_should() {
     s.add("mixed.jsonl", MIXED);
     index::ensure(&s.conn, &s.archive).unwrap();
     notes::notes_set(&s.conn, TASKS, "keep me").unwrap();
-    set_mtime(&tasks, now_secs() - 40.0 * 86400.0); // no meta: the mtime is its age
-    let dry = clean_archive(
-        &s.archive,
-        Some(&s.conn),
-        Some(30.0),
-        None,
-        true,
-        now_secs(),
-    );
+    set_mtime(&tasks, LATER - 40.0 * 86400.0); // no meta: the mtime is its age
+    let dry = clean_archive(&s.archive, Some(&s.conn), Some(30.0), None, true, LATER);
     assert_eq!(
         dry.iter()
             .map(|a| a.session_id.as_str())
@@ -614,14 +607,7 @@ fn retention_removes_only_what_it_should() {
         [TASKS]
     );
     assert!(tasks.exists(), "a dry run removes nothing");
-    let gone = clean_archive(
-        &s.archive,
-        Some(&s.conn),
-        Some(30.0),
-        None,
-        false,
-        now_secs(),
-    );
+    let gone = clean_archive(&s.archive, Some(&s.conn), Some(30.0), None, false, LATER);
     assert_eq!(gone.len(), 1);
     assert!(
         !tasks.exists() && s.archive.join(format!("{MIXED}.jsonl")).exists(),
@@ -643,14 +629,7 @@ fn retention_removes_only_what_it_should() {
     index::reindex(&s.conn, &s.archive).unwrap();
     let keep = search(&s.conn, "keep", &opts()).unwrap();
     assert_eq!(keep.len(), 1, "reindex keeps them too");
-    let all = clean_archive(
-        &s.archive,
-        Some(&s.conn),
-        None,
-        Some(0.0),
-        false,
-        now_secs(),
-    );
+    let all = clean_archive(&s.archive, Some(&s.conn), None, Some(0.0), false, LATER);
     assert!(
         all.is_empty(),
         "nothing updated in the last 24 hours goes, even over the size limit"
@@ -925,7 +904,8 @@ fn a_project_filter_is_a_folder_not_a_like_pattern() {
     assert_eq!(changed, ["mine"], "files under /work/my_app");
 }
 
-/// A fixed "now" for retention: 2027-01-15, long after every fixture.
+/// A fixed "now" for these tests (retention, approvals, the archive's mtimes):
+/// 2027-01-15, long after every fixture.
 const LATER: f64 = 1_800_000_000.0;
 
 #[test]
@@ -1071,4 +1051,37 @@ fn an_atomic_write_keeps_a_link_and_the_files_mode_and_leaves_no_temp_file() {
         .filter(|n| n.ends_with(".tmp"))
         .collect();
     assert!(left.is_empty(), "temp files left: {left:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn an_atomic_write_never_follows_a_link_put_at_its_temp_name() {
+    // review SYS-30: the temp file was created with `File::create`, which follows a link
+    // at its (predictable) name, writing into the link's target; the rename then put the
+    // link itself in place of settings.json
+    use ccboard_core::store::archive::write_atomic;
+    let tmp = TempDir::new();
+    let dir = tmp.join("claude");
+    std::fs::create_dir_all(&dir).unwrap();
+    let settings = dir.join("settings.json");
+    std::fs::write(&settings, "{}").unwrap();
+    let elsewhere = tmp.join("elsewhere.txt");
+    std::fs::write(&elsewhere, "not yours").unwrap();
+    let planted = dir.join(format!(".settings.json.{}.tmp", std::process::id()));
+    std::os::unix::fs::symlink(&elsewhere, &planted).unwrap();
+    write_atomic(&settings, b"{\"hooks\": {}}\n").unwrap();
+    assert_eq!(std::fs::read_to_string(&elsewhere).unwrap(), "not yours");
+    let meta = std::fs::symlink_metadata(&settings).unwrap();
+    assert!(meta.file_type().is_file(), "settings.json is a plain file");
+    assert_eq!(
+        std::fs::read_to_string(&settings).unwrap(),
+        "{\"hooks\": {}}\n"
+    );
+    // what was at the temp name is left as it was
+    assert!(
+        std::fs::symlink_metadata(&planted)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
 }

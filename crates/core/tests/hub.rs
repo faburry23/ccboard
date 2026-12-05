@@ -519,6 +519,37 @@ fn notes_for_another_session_are_refused() {
 }
 
 #[test]
+fn bookmarks_for_another_session_are_refused() {
+    // review PAN-27: `marks_set` replaces every bookmark, so a list made in one session
+    // must never land in the one `sub` follows when it arrives
+    let s = setup();
+    s.log("mixed.jsonl", "s1");
+    let hub = s.hub(true);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    hub.tick();
+    drain(&rx);
+    let ask = |frame: Value| {
+        hub.receive(id, &frame.to_string());
+        drain(&rx)
+    };
+    ask(json!({"type": "marks_set", "sub": "main", "session": "s1", "turns": [1, 3]}));
+    let got = ask(json!({
+        "type": "marks_set", "sub": "main", "session": "other",
+        "marks": [{"turn": 2, "label": "made elsewhere"}]
+    }));
+    assert_eq!(
+        (got[0]["type"].clone(), got[0]["code"].clone()),
+        (json!("error"), json!("wrong_session")),
+        "{got:?}"
+    );
+    assert_eq!(
+        ask(json!({"type": "marks_get", "sub": "main"}))[0]["turns"],
+        json!([1, 3])
+    );
+}
+
+#[test]
 fn requests_read_and_write_the_store() {
     let s = setup();
     s.log("mixed.jsonl", "s1");
@@ -542,7 +573,7 @@ fn requests_read_and_write_the_store() {
         "remember this"
     );
     assert_eq!(
-        ask(json!({"type": "marks_set", "sub": "main", "turns": [3, 1]}))[0]["turns"],
+        ask(json!({"type": "marks_set", "sub": "main", "session": "s1", "turns": [3, 1]}))[0]["turns"],
         json!([1, 3])
     );
     let tree = json!({"split": "right", "size": 0.5, "first": {"view": "commands"}, "second": {"view": "diffs"}});
@@ -860,7 +891,7 @@ fn bookmarks_keep_their_line_and_label() {
     drain(&rx);
     hub.receive(
         id,
-        &json!({"type": "marks_set", "sub": "main", "marks": [
+        &json!({"type": "marks_set", "sub": "main", "session": "s1", "marks": [
             {"turn": 3, "line": 42, "label": "$ sed -i '' 's/hello/hi/' hello.py"},
             {"turn": 1}
         ]})
@@ -876,7 +907,10 @@ fn bookmarks_keep_their_line_and_label() {
         ])
     );
     // the plain turns form still works and replaces the turns without a line
-    hub.receive(id, r#"{"type": "marks_set", "sub": "main", "turns": [2]}"#);
+    hub.receive(
+        id,
+        r#"{"type": "marks_set", "sub": "main", "session": "s1", "turns": [2]}"#,
+    );
     assert_eq!(drain(&rx)[0]["turns"], json!([2, 3]));
 }
 
@@ -1172,6 +1206,8 @@ fn notifications_once_per_event_with_no_session_content() {
         forced_off: false,
         shell: notes.clone(),
     });
+    // each touch of the wake file a time of its own, set: never the clock's (review FOL-19)
+    let touches = std::cell::Cell::new(0.0);
     let live = |status: &str, waiting: Option<&str>| {
         let mut v = json!({"pid": std::process::id(), "sessionId": "s1", "status": status});
         if let Some(w) = waiting {
@@ -1181,7 +1217,8 @@ fn notifications_once_per_event_with_no_session_content() {
         // the follower reads Claude Code's state at most once a second unless woken
         let wake = s.dirs.app.join("wake");
         std::fs::write(&wake, b"").unwrap();
-        common::set_mtime(&wake, ccboard_core::paths::now_secs() + 5.0);
+        touches.set(touches.get() + 1.0);
+        common::set_mtime(&wake, 1_800_000_000.0 + touches.get());
     };
     let (id, rx) = hub.connect();
     // a webhook too (step 6.2): the same events, the state only

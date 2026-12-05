@@ -1,7 +1,7 @@
 //! Following one session: the tailer, the adapter, the history kept for jumps into old
 //! turns, and Claude's live status. The caller polls; the follower never blocks.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -77,6 +77,8 @@ pub struct Follower {
     announced: HashSet<String>,
     /// Where each turn's first line starts (review.md B.7), in turn order.
     turn_starts: Vec<TurnStart>,
+    /// The turn of each call still waiting for its result, by id.
+    call_turns: HashMap<String, u32>,
 }
 
 /// Where a turn starts in the log: its first line's byte offset and how many lines came
@@ -89,6 +91,9 @@ pub struct TurnStart {
     pub offset: u64,
     /// The lines before it.
     pub lines: u64,
+    /// The turn of the oldest call still waiting for its result when this turn started
+    /// (this turn when none was): a reread of this turn starts there (review ADP-13).
+    pub waiting_since: u32,
 }
 
 /// One turn read again from the log: its events and the bytes read to get them.
@@ -100,8 +105,9 @@ pub struct Reread {
     pub read: u64,
 }
 
-/// Where to read one turn again in a log: from the start of the turn before it (or its
-/// own) to the start of the next one.
+/// Where to read one turn again in a log: from the start of the turn before it, or of an
+/// earlier one with a call still waiting (or its own, for turn 1), to the start of the
+/// next one.
 #[derive(Debug, Clone)]
 pub struct RereadPlan {
     path: PathBuf,
@@ -193,6 +199,7 @@ impl Follower {
             watchers: Watchers::with_rules(&dirs.app),
             announced: HashSet::new(),
             turn_starts: Vec::new(),
+            call_turns: HashMap::new(),
             session,
         };
         if options.tail {
@@ -313,12 +320,30 @@ impl Follower {
     fn feed(&mut self, line: &[u8], at: u64) -> Vec<Event> {
         let (turns, lines) = (self.adapter.meta().turns, self.adapter.lines_seen());
         let events = self.adapter.feed(line);
+        for e in &events {
+            match &e.body {
+                EventBody::ToolCall(c) => {
+                    self.call_turns.insert(c.id.clone(), e.turn);
+                }
+                EventBody::ToolResult(r) => {
+                    self.call_turns.remove(&r.tool_use_id);
+                }
+                _ => {}
+            }
+        }
         let turn = self.adapter.meta().turns;
         if turn > turns {
+            // only the calls the adapter still waits for (it forgets the oldest past its
+            // bound; a call whose result never came is not waited for forever)
+            let pending: HashSet<&str> = self.adapter.pending_ids().into_iter().collect();
+            self.call_turns
+                .retain(|id, _| pending.contains(id.as_str()));
+            let waiting_since = self.call_turns.values().copied().min().unwrap_or(turn);
             self.turn_starts.push(TurnStart {
                 turn,
                 offset: at,
                 lines,
+                waiting_since: waiting_since.min(turn),
             });
         }
         events
@@ -331,6 +356,7 @@ impl Follower {
                 turn: 0,
                 offset: 0,
                 lines: 0,
+                waiting_since: 0,
             });
         }
         let i = self
@@ -353,11 +379,13 @@ impl Follower {
     /// off its lock; review PRO-6). None when the turn was never seen.
     pub fn reread_plan(&self, turn: u32) -> Option<RereadPlan> {
         let start = self.turn_start(turn)?;
-        // from the turn before: a call made there can have its result in this turn (a
-        // prompt queued while it ran), and the adapter must know it (review ADP-5)
-        let from = (turn >= 2)
-            .then(|| self.turn_start(turn - 1))
-            .flatten()
+        // from the turn before, or from the oldest call still waiting when this turn
+        // started if that is earlier: such a call can have its result in this turn (a
+        // prompt queued while it ran; two queued prompts put it two turns back), and the
+        // adapter must know it (review ADP-5, ADP-13)
+        let back = if turn >= 2 { turn - 1 } else { turn };
+        let from = self
+            .turn_start(back.min(start.waiting_since))
             .unwrap_or(start);
         Some(RereadPlan {
             path: self.session.path.clone(),
@@ -398,6 +426,7 @@ impl Follower {
     fn restart(&mut self) {
         self.adapter = ClaudeAdapter::new();
         self.turn_starts.clear();
+        self.call_turns.clear();
         self.history.clear();
         self.sizes.clear();
         self.bytes = 0;

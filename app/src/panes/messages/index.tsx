@@ -23,7 +23,7 @@ import { hint } from "../../lib/keys";
 import { usePaneKey } from "../../lib/paneKeys";
 import { TurnHead, usePreview } from "../../lib/TurnBar";
 import { landing, useJump } from "../../lib/jump";
-import { linkProps } from "../../lib/links";
+import { linkProps, webLink } from "../../lib/links";
 import { VirtualList } from "../../lib/VirtualList";
 import { EVENTS_MAX, useBoard } from "../../store/store";
 import { useUi } from "../../store/ui";
@@ -43,10 +43,12 @@ const manifest: PaneManifest = {
 /** Long prompts (pastes) collapse to this many lines; Enter or a double-click expands. */
 const PROMPT_LINES = 12;
 
-/** A link in a message opens outside the board (lib/links.ts), never in its place. */
+/** A link in a message opens outside the board (lib/links.ts), never in its place. Only
+ * an http(s) address is drawn as a link, as in the web pane: react-markdown keeps
+ * `mailto:` and relative addresses, which a browser tab would follow (review PAN-28). */
 function Link({ href, children }: { href?: string; children?: ReactNode }) {
   const api = useBoardApi();
-  if (!href) return <>{children}</>;
+  if (!href || !webLink(href)) return <>{children}</>;
   return (
     <a href={href} {...linkProps(api, href)}>
       {children}

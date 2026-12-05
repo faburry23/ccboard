@@ -268,7 +268,7 @@ pub const ROWS: &[Row] = &[
         Listen,
         "`127.0.0.1:<random port>`",
         "while the app or `ccboard serve` runs",
-        "the local server the board connects to (a token, and an Origin check)",
+        "the local server the board connects to: a token and an Origin check on every connection; `/api/health` (the version) and `/panes/<id>/…` (your installed panes' own files, with `Access-Control-Allow-Origin: *`) need no token, and nothing from a session is served there",
     ),
     row(
         Listen,

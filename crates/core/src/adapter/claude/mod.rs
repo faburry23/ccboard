@@ -5,7 +5,7 @@
 
 mod assistant;
 mod background;
-mod bounded;
+pub(crate) mod bounded;
 mod context;
 mod result;
 pub mod summary;

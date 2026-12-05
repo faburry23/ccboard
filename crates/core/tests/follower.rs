@@ -568,6 +568,41 @@ fn a_reread_turn_is_the_live_turn() {
 }
 
 #[test]
+fn a_reread_turn_knows_a_call_made_two_turns_before() {
+    // review ADP-13: ADP-5's reread starts one turn back; with two prompts queued while a
+    // call runs, its result lands two turns after the call, and the reread knew no call
+    use ccboard_core::model::EventBody;
+    let s = setup();
+    let path = s.tmp.join("queued_twice.jsonl");
+    let lines = [
+        json!({"type": "user", "message": {"role": "user", "content": "test it"}}),
+        json!({"type": "assistant", "timestamp": "2026-11-24T10:00:01.000Z", "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "b1", "name": "Bash", "input": {"command": "make test"}}]}}),
+        // typed while make runs: turns 2 and 3 start before the result
+        json!({"type": "attachment", "attachment": {"type": "queued_command", "prompt": "also the docs"}}),
+        json!({"type": "attachment", "attachment": {"type": "queued_command", "prompt": "and the changelog"}}),
+        json!({"type": "user", "timestamp": "2026-11-24T10:00:09.000Z", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "b1", "content": "ok"}]}}),
+        json!({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "text", "text": "done"}]}}),
+    ];
+    let data: String = lines.iter().map(|l| format!("{l}\n")).collect();
+    std::fs::write(&path, data).unwrap();
+    let mut f = Follower::new(session_at(path.clone()), &s.dirs, Options::default());
+    let live = drain(&mut f);
+    let want: Vec<Event> = live.iter().filter(|e| e.turn == 3).cloned().collect();
+    let result = want
+        .iter()
+        .find_map(|e| match &e.body {
+            EventBody::ToolResult(r) => Some(r),
+            _ => None,
+        })
+        .expect("the result is in turn 3");
+    assert_eq!(result.tool.as_deref(), Some("Bash"), "live: {want:?}");
+    assert_eq!(f.reread_turn(3).events, want);
+}
+
+#[test]
 fn the_newest_live_file_wins_by_updated_at_too() {
     // review FOL-15: files with `updatedAt` only (LOG_FORMAT's list) all ordered as 0, so
     // the reader kept whichever file the folder listed first

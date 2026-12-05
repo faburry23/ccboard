@@ -75,6 +75,98 @@ test("the strip counts paused panes; a click there follows them", () => {
   expect(strip.textContent).not.toContain("paused");
 });
 
+type Snap = Record<string, unknown> & {
+  entries: Record<string, unknown>[];
+  turns: Record<string, Record<string, unknown>>;
+  runs: Record<string, unknown>[];
+};
+/** A copy of the recorded snapshot of `slice`. */
+const recorded = (slice: string): Snap =>
+  JSON.parse(
+    JSON.stringify(
+      (frames as { type: string; slice?: string; snapshot?: unknown }[]).find(
+        (f) => f.type === "state" && f.slice === slice && f.snapshot,
+      )!.snapshot,
+    ),
+  );
+const webEntry = (seq: number) => ({
+  call_id: `w${seq}`,
+  tool: "WebFetch",
+  turn: 3,
+  seq,
+  target: `https://example.org/${seq}`,
+  host: "example.org",
+  status: "ok",
+  duration_ms: 100,
+  code: 200,
+  bytes: 10,
+  hits: [],
+});
+const oneMoreTurn = (slice: string) => () => {
+  const s = recorded(slice);
+  s.turns["9"] = { ...s.turns["1"], turn: 9 };
+  return s;
+};
+
+/** Each list pane with the divider: its slice, as recorded (or `before`), then with one
+ * entry more. */
+const GROWS: Record<
+  string,
+  { slice: string; before?: unknown; after: () => unknown }
+> = {
+  errors: {
+    slice: "errors",
+    after: () => {
+      const s = recorded("errors");
+      s.entries.push({ ...s.entries[0], id: 99, seq: 999 });
+      return s;
+    },
+  },
+  turns: { slice: "turns", after: oneMoreTurn("turns") },
+  timeline: { slice: "timing", after: oneMoreTurn("timing") },
+  recap: { slice: "turns", after: oneMoreTurn("turns") },
+  tests: {
+    slice: "tests",
+    after: () => {
+      const s = recorded("tests");
+      s.runs.push({ ...s.runs[0], call_id: "toolu_new", seq: 999 });
+      return s;
+    },
+  },
+  web: {
+    slice: "web",
+    before: { entries: [webEntry(900)] },
+    after: () => ({ entries: [webEntry(900), webEntry(901)] }),
+  },
+};
+
+for (const [view, grow] of Object.entries(GROWS)) {
+  test(`${view}: back in front, the divider stays while its row is on screen (BRD-11)`, () => {
+    const t = new FakeTransport(frames as ServerFrame[]);
+    attach(t);
+    t.connect();
+    useUi.setState({ tree: { view }, focused: "" });
+    render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
+    const push = (snapshot: unknown) =>
+      act(() =>
+        t.push({
+          type: "state",
+          sub: "main",
+          slice: grow.slice,
+          snapshot,
+        } as ServerFrame),
+      );
+    if (grow.before) push(grow.before);
+    act(() => useUi.setState({ windowVisible: false }));
+    push(grow.after());
+    expect(document.querySelector(".new-divider")).not.toBeNull();
+    // following again (additions 4): it goes once its row has scrolled off the top, which
+    // a test DOM never does; before, these six dropped it at once
+    act(() => useUi.setState({ windowVisible: true }));
+    expect(document.querySelector(".new-divider")).not.toBeNull();
+  });
+}
+
 test("entries that arrive while the window is in the background go under the divider", () => {
   const t = commands();
   act(() => useUi.setState({ windowVisible: false }));
