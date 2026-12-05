@@ -401,6 +401,31 @@ seen, and what is wanted.
 - **Wanted:** picking a running session follows it live, and the window stays on it
   (note 12's lock); "back to live" returns to that session; `any` prefers a running
   session, and takes an ended one only when none runs.
+- **Worse than it looked (2026-12-05, later):** the owner kept writing in this session,
+  restarted the app, and it still opened on the ended one, with no way back. The cause,
+  read in the code:
+  - The hook writes a session's pointer file on `SessionStart` only
+    (`crates/cli/src/hook.rs`; `Notification` and `Stop` only touch `wake`). This
+    session started before the hook was installed (earlier the same day), so it has
+    no pointer; the other one, started after, has one.
+  - `any` (`locator.rs`, `poll_any`, the FOL-1 rule) lets a log beat the newest pointer
+    only when the log was *born after* the pointer was written, and once locked, only a
+    log born after the lock takes over. This session's log was born hours before the
+    other's pointer, so it never wins, however much it writes, and a restart picks the
+    same way.
+  - Nothing tells `any` that the pointer's session ended.
+  So any session started without the hook (before installing it, or with the hook
+  failing) is stuck behind a hooked one, and an ended hooked session keeps the window.
+- **Fix direction:** base `any` on the sessions that run: Claude Code's live status files
+  (`~/.claude/sessions/<pid>.json`: the session id, the folder, the pid, which the
+  locator already reads per folder in `live`) give them; follow the most recently active
+  running one, pointers only telling which log a session writes. And the hook writes (or
+  refreshes) the pointer on `Notification` and `Stop` too, so a session started before
+  it gets one at its next turn. A locator test: a session without a pointer, running
+  and writing, beats an ended hooked one; a restart picks it too.
+- **Workaround meanwhile:** in the folder of the session wanted, `ccboard serve
+  --no-record` and its address in a browser: a server started there follows that
+  folder's newest session (`poll_project`, which reads the live files), not `any`.
 
 ## 14. `/exit` should finish the session in ccboard
 
