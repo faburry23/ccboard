@@ -296,6 +296,54 @@ fn serve_stops_cleanly_on_sigterm() {
     assert!(!info.exists(), "server.json is left behind");
 }
 
+#[cfg(unix)]
+#[test]
+fn panes_dev_stops_cleanly_on_sigterm() {
+    // review SYS-32: `ccboard panes dev` looped forever with no signal handling, so Ctrl+C
+    // or SIGTERM ended it without dropping its server, and server.json stayed
+    let env = Env::new();
+    let bin = assert_cmd::cargo::cargo_bin("ccboard");
+    let clock = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/panes/clock");
+    let mut dev = std::process::Command::new(bin)
+        .args(["panes", "dev", "--no-open"])
+        .arg(&clock)
+        .env("CLAUDE_CONFIG_DIR", env.claude())
+        .env("CCBOARD_DIR", env.app())
+        .env("HOME", &env.root)
+        .current_dir(env.work())
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let info = env.app().join("server.json");
+    let deadline = Instant::now() + std::time::Duration::from_secs(20);
+    while !info.exists() && Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(20)); // the poll interval
+    }
+    assert!(info.exists(), "panes dev never wrote server.json");
+    let sent = std::process::Command::new("kill")
+        .args(["-TERM", &dev.id().to_string()])
+        .status()
+        .unwrap();
+    assert!(sent.success());
+    let deadline = Instant::now() + std::time::Duration::from_secs(20);
+    let status = loop {
+        if let Some(status) = dev.try_wait().unwrap() {
+            break Some(status);
+        }
+        if Instant::now() > deadline {
+            let _ = dev.kill();
+            break None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20)); // the poll interval
+    };
+    assert_eq!(
+        status.and_then(|s| s.code()),
+        Some(0),
+        "panes dev ended by the signal"
+    );
+    assert!(!info.exists(), "server.json is left behind");
+}
+
 #[test]
 fn measure_refuses_durations_it_cannot_use() {
     // review SYS-13: a negative or NaN duration panicked in Duration::from_secs_f64, and
