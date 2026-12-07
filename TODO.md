@@ -10,7 +10,9 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 - [ ] **FLW-4 The window's lock** (owner's notes 12 and 13): [plans/follow.md](docs/plans/follow.md),
   FLW-4. FLW-1 to FLW-3 are done (commits b0e4516, 8611b64, 78e598a).
 - [ ] **FLW-5 The two settings: a new session starts, the session on the board ends** (notes
-  12, 14): [plans/follow.md](docs/plans/follow.md), FLW-5.
+  12, 14): [plans/follow.md](docs/plans/follow.md), FLW-5. **Before building it, apply notes
+  18 and 19 (2026-12-07):** `on_session_end` defaults to `ask`, not `switch`, and `stay`
+  keeps the ended session readable; the new-session question offers "new window" (note 10).
 - After these, ask the owner which backlog item comes next.
 
 ## Waiting on the owner (built; only the owner can finish these)
@@ -128,6 +130,12 @@ Not planned yet unless said. Each note's detail (where, what was seen, what is w
 16. Sessions: delete one, keep one (retention skips it), a project's default; database
     size.
 17. Windows like Word or Excel: a session per window, and split views of two sessions.
+
+From the test of the `dev` build, 2026-12-07 (same file, notes 18 and 19):
+18. A new session in another project became a strip row, not a question; the owner wants
+    it openable in its own window (with notes 10, 17; FLW-5's question offers it).
+19. `/exit` closed the session on the board at once; the owner wants to be asked, and on
+    "stay" to keep reading the ended conversation. Changes FLW-5's default to `ask`.
 
 ## Deferred by the owner
 

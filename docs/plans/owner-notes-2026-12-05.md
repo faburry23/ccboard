@@ -482,3 +482,37 @@ seen, and what is wanted.
 - **For the fixer:** windows first (note 10). A split by session needs the board's store
   kept per subscription (the protocol already names one, `sub`, always `"main"` today)
   and each pane bound to a subscription: a deeper change, a phase of its own.
+
+---
+
+# Notes from the owner's test of the `dev` build, 2026-12-07
+
+The build with FLW-1 to FLW-3 (commits b0e4516 to 78e598a), the hook from `cargo install`
+and `ccboard init` with `SessionEnd`. The late pointer and the `SessionEnd` registration
+checked out; these two are about what the board did next.
+
+## 18. A new session in another project became a strip row; the owner wants a window
+
+- **Seen (owner):** with the app following a session, a second Claude Code was started in
+  another project. The board did not ask whether to move; the new session appeared as a
+  second row in the strip (a "tab"), the board stayed where it was.
+- **Today:** `app/src/shell/Strip.tsx` `SessionRows`: one row per running session when
+  there are several, a click follows that one. Since FLW-3 `any` stays on its pick, so the
+  rows are the only way to another session. The question ("switch / stay") is FLW-5's
+  `on_new_session`; "open it in a new window" is written there as coming with note 10.
+- **Wanted (owner):** rows are acceptable for now, but not the final behaviour: a second
+  project should be able to open in its own window (notes 10 and 17). When FLW-5's question
+  is built, "new window" should be one of its answers, not a later addition.
+
+## 19. `/exit` closed the session on the board; the owner wants to ask, and to keep it readable
+
+- **Seen (owner):** `/exit` in the session made it go away at once. The conversation could
+  no longer be reviewed on the board.
+- **Today:** two things do it. `Strip.tsx` `SessionRows`: a pinned session that left `live`
+  (or is the only one left) sends `liveSubscribe()` and the board follows live again. And
+  FLW-2 leaves an ended session out of `live`, so its row goes with it.
+- **Wanted (owner):** never close an ended session by itself. Ask ("this session ended: go
+  to <other> / stay"), and on stay show the conversation as it was, marked ended or
+  disconnected, readable and scrollable like a replay. This changes FLW-5's plan: its
+  `on_session_end` default is `switch`; the owner's answer on 2026-12-07 makes the default
+  `ask`, with `stay` keeping the ended session on the board.
