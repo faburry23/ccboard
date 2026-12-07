@@ -13,6 +13,15 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   12, 14): [plans/follow.md](docs/plans/follow.md), FLW-5. **Before building it, apply notes
   18 and 19 (2026-12-07):** `on_session_end` defaults to `ask`, not `switch`, and `stay`
   keeps the ended session readable; the new-session question offers "new window" (note 10).
+- Then, in this order (the owner's, 2026-12-07; how: [plans/next.md](docs/plans/next.md)):
+- [ ] **Merge `dev` into `main`** (next.md §3): #23 ready, CI green, a merge commit.
+- [ ] **Note 6** a dangerous command behind a prompt is announced before the approval (§4).
+- [ ] **Note 5** `server_tool_use` and `advisor_tool_result` blocks known to the adapter (§5).
+- [ ] **Note 4** a background agent launched without `run_in_background` shows running (§6).
+- [ ] **Note 8** `secret-assignment` no longer reports code declarations (§7).
+- [ ] **Note 9** Install hook… from outside /Applications: owner decides refuse or ask (§8).
+- [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
+- [ ] **React 18 → 19, react-markdown 10** (§10; same as below). Owner checks the board after.
 - After these, ask the owner which backlog item comes next.
 
 ## Waiting on the owner (built; only the owner can finish these)
