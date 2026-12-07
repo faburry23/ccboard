@@ -2,16 +2,12 @@
 
 ## What this is
 A desktop monitor for Claude Code sessions: Rust core, Tauri 2 shell, React board.
-`PLAN.md` is the complete specification. It was written for you. Read it fully once
-before writing any code. Then read `additions.md`: the owner's answers and the behaviour
-for what the plan names without saying how (selection and zoom, notifications,
-history on demand, following, bookmarks, tiles). It binds like `PLAN.md` and wins when the
-two disagree. Then work the phases in order (section 14). `TODO.md` is the short list of
-what is open right now.
+`docs/SPEC.md` is the specification (once `PLAN.md`; its Appendix E was `additions.md` and
+wins where they disagree). `TODO.md` is what is open right now.
 
 ## The reference project
 `ccboard` was rebuilt from `ccview`, a Python tool. That project is gone (removed
-2026-12-07) and nothing here needs it: `PLAN.md`'s `ref:` paths are provenance only.
+2026-12-07) and nothing here needs it: `docs/SPEC.md`'s `ref:` paths are provenance only.
 `tests/fixtures/*.jsonl` (made-up, scrubbed) and `docs/LOG_FORMAT.md` (the verified log
 format) were copied from it; the code and its tests are the reference now.
 
@@ -24,13 +20,12 @@ coding the first unticked step.
 1. `git status` and `git log -3 --oneline`.
 2. Read `TODO.md`. While `review.md` has an unticked item in its section B, that item comes
    first, in the order written there (the lead's review of 2026-11-30; each item says where,
-   why, how, test and done when). Otherwise, find the first unticked step in `PLAN.md`
-   section 14.
+   why, how, test and done when). Otherwise, take the first open item in `TODO.md`.
 3. Say in one line which step you are starting. Do that step and only that step.
 
 ## Rules that are never broken
 - **One step = one commit**, subject starting with the step id, tests included, box
-  ticked in `PLAN.md` in the same commit. `make lint && make test` must exit 0 first.
+  ticked in `TODO.md` in the same commit. `make lint && make test` must exit 0 first.
 - **Work on `dev`.** Commit and push there; `main` changes only through a pull request
   from `dev`, which is where CI runs (Linux, macOS, Windows). Merge with a merge commit,
   never squash, so each step keeps its commit.
@@ -44,7 +39,7 @@ coding the first unticked step.
 - **Read-only toward Claude Code.** Nothing here sends input to Claude, runs `claude`,
   reads credentials, or writes under `~/.claude` (except `ccboard init`, with the
   user's permission). Git commands in the code are read-only.
-- **Do not redesign.** If `PLAN.md` does not say how, do the simplest thing that meets
+- **Do not redesign.** If `docs/SPEC.md` does not say how, do the simplest thing that meets
   the step's "Done when" list and add one line to the Decisions log (PLAN section 18).
 - **Stop and ask the owner** when a "Done when" item cannot be met, a test is flaky,
   a real log differs from `docs/LOG_FORMAT.md`, or you need something only the owner
@@ -53,7 +48,7 @@ coding the first unticked step.
 - **A test never depends on the clock or on a file's mtime.** Set every time explicitly
   (`set_mtime`, a `now` parameter). `fs::copy` keeps a fixture's mtime on macOS, and a test
   that read it as "recent" passed for a day and then failed for good (review.md, section A).
-- **No new dependencies** outside `PLAN.md` section 4 without a Decisions-log line.
+- **No new dependencies** outside `docs/SPEC.md` section 4 without a Decisions-log line.
 
 ## Environment (checked 2026-11-28 on the owner's Mac)
 - Rust 1.100 stable via rustup; `cargo-deny` installed (`cargo deny check bans`).
@@ -67,7 +62,7 @@ coding the first unticked step.
   dev` does.
 
 ## Layout
-`PLAN.md` section 5 is the map. Short version: `crates/core` (library, no network),
+`docs/SPEC.md` section 5 is the map. Short version: `crates/core` (library, no network),
 `crates/serve` (axum server), `crates/cli` (the `ccboard` binary), `app/src-tauri`
 (desktop shell), `app/src` (the React board, one folder per pane under `panes/`),
 `sdk/pane-sdk` (phase 8), `docs/`, `tests/fixtures/`.

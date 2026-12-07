@@ -9,7 +9,7 @@ A **state pane** (cost, to-dos, git) has two renderings. The **tile** is small: 
 lines, no scrolling, shown when the pane's rectangle is below the size its manifest
 declares. The **full view** is large: everything, with scrolling and controls. The board
 picks one by size; the user does not. A **list pane** (commands, diffs, messages) has no
-tile (`tile: false`): its full view shows at every size (additions.md 9.1).
+tile (`tile: false`): its full view shows at every size ([SPEC](SPEC.md) Appendix E.9.1).
 
 ## The manifest
 

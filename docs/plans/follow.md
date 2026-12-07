@@ -132,7 +132,7 @@ where `live_sessions` is tested).
 
 ### FLW-3 · `any` follows a running session (note 13's bug)
 Files: `crates/core/src/follow/locator.rs` (`poll_any`), `crates/cli/src/status.rs` (uses
-`Target::Any`), `crates/core/tests/locator.rs`, `crates/cli/tests/cli.rs`, `PLAN.md` (18).
+`Target::Any`), `crates/core/tests/locator.rs`, `crates/cli/tests/cli.rs`, `docs/DECISIONS.md`.
 1. **Running sessions**: the live files with a live pid and no ended mark (FLW-2), any
    folder. Each one's log: its pointer's `transcript_path` when there is one, else
    `project_dir(cwd)` joined with `<id>.jsonl`, as `live()` does today.

@@ -1,6 +1,6 @@
 # Open work
 
-`PLAN.md` is the roadmap and its Decisions log (section 18) the record; this file is the short
+`docs/SPEC.md` is the specification and `docs/DECISIONS.md` the record; this file is the short
 list of what is open now, in priority order. What was done and how is in git and in
 `docs/archive/` (the review of 2026-12-02 and its fix plan, finished 2026-12-04; the pre-v1.0
 review of 2026-12-05 and its fix plan, finished 2026-12-05). Work happens on `dev`; `main`

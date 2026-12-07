@@ -2,7 +2,7 @@
 
 The board and the core talk through JSON frames over one WebSocket to the local server.
 This is true in the desktop app and in a browser tab. Events inside frames are described
-in [the event model](../PLAN.md#appendix-a--events).
+in [the event model](SPEC.md#appendix-a--events).
 
 ## Connecting
 
