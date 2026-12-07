@@ -1,12 +1,22 @@
 # Open work
 
-`docs/SPEC.md` is the specification and `docs/DECISIONS.md` the record; this file is the short
-list of what is open now, in priority order. What was done and how is in git and in
-`docs/archive/` (the review of 2026-12-02 and its fix plan, finished 2026-12-04; the pre-v1.0
-review of 2026-12-05 and its fix plan, finished 2026-12-05). Work happens on `dev`; `main`
-changes through a pull request (CLAUDE.md).
+The one place where status lives: every open item is here, and only here, with a checkbox.
+Detail lives in the file an item links to; when an item is done, tick it (or delete it) in
+the same commit. What each document is for: CLAUDE.md, "The documents". Work happens on
+`dev`; `main` changes through a pull request.
 
-## Next: PLAN section 14, in order
+## Next for Claude, in order
+
+- [ ] **FLW-4 The window's lock** (owner's notes 12 and 13): [plans/follow.md](docs/plans/follow.md),
+  FLW-4. FLW-1 to FLW-3 are done (commits b0e4516, 8611b64, 78e598a).
+- [ ] **FLW-5 The two settings: a new session starts, the session on the board ends** (notes
+  12, 14): [plans/follow.md](docs/plans/follow.md), FLW-5.
+- After these, ask the owner which backlog item comes next.
+
+## Waiting on the owner (built; only the owner can finish these)
+
+Steps of the old PLAN section 14; each one's full text is in
+[docs/plans/steps.md](docs/plans/steps.md).
 
 - [ ] **3.7 Parity check and first measurement.** Parity is in docs/archive/PARITY.md; the server's
   numbers in docs/MEASURE.md. Left for the owner: the Chrome tab's CPU while Claude works
@@ -32,8 +42,6 @@ changes through a pull request (CLAUDE.md).
   session in an Ubuntu VM, the tray, WebKitGTK quirks. 7.1 was set aside by the owner.
 - [ ] **8.2 SDK and dev loop.** Built. Left for the owner: build a pane from the tutorial in
   docs/USER_PANES.md without reading the app's code.
-- [ ] **9.10, 9.11, 9.12** budget alerts, compaction warning, turn-cost outliers: written up,
-  deferred by the owner (2026-12-02); build only when scheduled.
 - [ ] **9.13 Tester kit.** `make tester` gives the zip (13 MB, checked 2026-12-04). After
   the owner checks below: Help →
   Debug log ticks and a restart writes debug.log; unzip the kit on a Mac without Rust (or a
@@ -83,12 +91,20 @@ changes through a pull request (CLAUDE.md).
 - [ ] **9.9** find in a pane: the Done-when on the Mac (zoomed messages and commands).
 - [ ] Delete the local branch `backup-before-email-rewrite` once happy with the pushed history
   (it holds the pre-rewrite commits with the personal address; never push it).
+- [ ] **FLW-1 to FLW-3** (following): the checks in [plans/follow.md](docs/plans/follow.md)
+  section 6 (Update hook… adds `SessionEnd`; a late pointer and an `.ended` mark; a restart
+  opens on the session you work in).
 
-## From the owner's test of the 2026-12-05 build (docs/plans/owner-notes-2026-12-05.md)
+## Known issues (detail in [docs/plans/issues.md](docs/plans/issues.md))
 
-Each note says where, what was seen and what is wanted. Notes 12, 13 and 14 are planned in
-docs/plans/follow.md (steps FLW-1 to FLW-5, the owner's answers in its
-section 5); the others are not planned yet.
+- [ ] **1. The app froze while quitting, and the Mac with it** (2026-11-29). Fixed in code
+  2026-11-30 (the server stops within 2 s); closes when the owner quits with Cmd+Q on a live
+  session and it closes within about 2 s. The whole-Mac freeze is not explained yet.
+
+## Backlog: the owner's notes of 2026-12-05
+
+Not planned yet unless said. Each note's detail (where, what was seen, what is wanted) is in
+[docs/plans/owner-notes-2026-12-05.md](docs/plans/owner-notes-2026-12-05.md).
 1. The main JS file over 500 kB: load the games separately (measure the bundle first).
 2. Done 2026-12-05: `make build` builds the board once, and its two cargo runs no longer
    rebuild each other's C dependencies (Decisions log, 4.4).
@@ -102,14 +118,21 @@ section 5); the others are not planned yet.
 10. More than one window (two monitors, two projects).
 11. Ctrl+O in diffs: show the changes in VS Code (this turn's, or the session's).
 12. Ask before following a new session (switch / stay / new window), and lock a window
-    onto a session.
+    onto a session. Planned: FLW-1 to FLW-5 (above).
 13. Bug: a session picked in Sessions is replayed instead of followed live, and "back to
     live" goes to a session that ended (`any` does not look at whether it still runs).
+    Planned: FLW-1 to FLW-5 (above).
 14. `/exit` finishes the session in ccboard (the hook does not listen to `SessionEnd`).
+    Planned: FLW-1 to FLW-5 (above).
 15. Replay controls: go to the end, go to a turn, step, change the speed.
 16. Sessions: delete one, keep one (retention skips it), a project's default; database
     size.
 17. Windows like Word or Excel: a session per window, and split views of two sessions.
+
+## Deferred by the owner
+
+- [ ] **9.10, 9.11, 9.12** budget alerts, compaction warning, turn-cost outliers: written up,
+  deferred by the owner (2026-12-02); build only when scheduled.
 
 ## Left open by the reviews' fix plans (docs/archive/, 2026-12-02 and 2026-12-05), by id
 

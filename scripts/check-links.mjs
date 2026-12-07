@@ -1,6 +1,7 @@
 // Checks that every relative link in the repository's Markdown files points to a file
 // that exists and, when it has a #anchor, to a heading that exists. External links are
 // not fetched: lint never touches the network.
+// It also checks that no project document but TODO.md carries a checkbox.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -73,7 +74,23 @@ function brokenLinks(file) {
   return broken;
 }
 
-const broken = markdownFiles(ROOT).flatMap(brokenLinks);
+// Status lives in TODO.md only (CLAUDE.md, "The documents"): a checkbox anywhere else in the
+// project's documents is status kept twice, which is how files drifted apart before. The
+// archive is frozen history and tests/ holds expected export output, so both may have them.
+function strayCheckboxes(file) {
+  const where = relative(ROOT, file);
+  if (where === "TODO.md" || /^(docs\/archive|tests|app|sdk|examples|scripts)\//.test(where))
+    return [];
+  const found = [];
+  proseLines(readFileSync(file, "utf8")).forEach((line, index) => {
+    if (/^\s*[-*] \[[ xX]\]/.test(line))
+      found.push(`${where}:${index + 1}: a checkbox outside TODO.md (status lives there only)`);
+  });
+  return found;
+}
+
+const files = markdownFiles(ROOT);
+const broken = [...files.flatMap(brokenLinks), ...files.flatMap(strayCheckboxes)];
 for (const line of broken) console.error(line);
 if (broken.length > 0) process.exit(1);
-console.log("markdown links ok");
+console.log("markdown links ok; checkboxes only in TODO.md");
