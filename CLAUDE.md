@@ -48,6 +48,10 @@ The stack is final: Rust core, Tauri 2 shell, React board, one WebSocket transpo
 3. Say in one line which item you are starting. Do that item and only that item.
 
 ## Rules that are never broken
+- **A question from the owner gets an answer, not work.** When the owner asks a question
+  ("is there a way to…?", "can it…?", "what do you think about…?"), answer it, propose what
+  you would do, and ask whether to start. Change nothing until the owner says yes. Only a
+  plain instruction ("do X", "fix Y") is permission to start.
 - **One step = one commit**, subject starting with the step id, tests included, its
   line ticked in `TODO.md` in the same commit. `make lint && make test` must exit 0 first.
 - **Work on `dev`.** Commit and push there; `main` changes only through a pull request
