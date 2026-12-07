@@ -1,5 +1,5 @@
 # The only commands you need. Run from the repository root.
-.PHONY: dev test lint fmt build tester measure bench clean examples
+.PHONY: dev test test-verbose lint fmt build tester measure bench clean examples
 
 # the network crates the core must never depend on, as in deny.toml (review SYS-22)
 NETWORK_CRATES := reqwest|hyper|hyper-util|h2|h3|axum|ureq|tungstenite|tokio-tungstenite|async-tungstenite|websocket|ws|curl|isahc|attohttpc|minreq|surf|actix-web|warp|tide|tiny_http|rouille|quinn|socket2
@@ -14,7 +14,12 @@ dev:
 app/dist:
 	pnpm -C app build
 
+# One line per test binary or file, then what was ignored or failed by name; the full
+# output is in target/test.log (scripts/test-summary.mjs). `make test-verbose` prints it all.
 test: app/dist
+	node scripts/test-summary.mjs
+
+test-verbose: app/dist
 	cargo test --workspace --no-fail-fast
 	pnpm -C app test
 	pnpm -C sdk/pane-sdk test

@@ -281,9 +281,19 @@ test("a selection reaches every pane", () => {
   expect(screen.getByTestId("diffs-full").textContent).toBe("turn 2");
 });
 
+// React rethrows a render error on the window, and jsdom prints every one nobody marked
+// handled, stack and all: in `make test` that reads like a failure. These panes throw on
+// purpose, so the test marks it handled.
+function quietWindowErrors() {
+  const hush = (e: ErrorEvent) => e.preventDefault();
+  window.addEventListener("error", hush);
+  return () => window.removeEventListener("error", hush);
+}
+
 test("a pane that throws is isolated", () => {
   const spy = console.error;
   console.error = () => {};
+  const unquiet = quietWindowErrors();
   register({
     ...quiet("commands", { w: 0, h: 0 }),
     Full: () => {
@@ -293,6 +303,7 @@ test("a pane that throws is isolated", () => {
   register(quiet("diffs", { w: 0, h: 0 }));
   render(<Shell />);
   console.error = spy;
+  unquiet();
   expect(
     document.querySelector('[data-view="commands"] .pane-failed')?.textContent,
   ).toContain("failed");
@@ -302,6 +313,7 @@ test("a pane that throws is isolated", () => {
 test("a failed pane recovers when its view changes; a counter that throws is isolated (BRD-17)", () => {
   const spy = console.error;
   console.error = () => {};
+  const unquiet = quietWindowErrors();
   try {
     register({
       ...quiet("commands", { w: 0, h: 0 }),
@@ -331,6 +343,7 @@ test("a failed pane recovers when its view changes; a counter that throws is iso
     expect(document.querySelector(".pane-failed")).toBeNull();
   } finally {
     console.error = spy;
+    unquiet();
   }
 });
 

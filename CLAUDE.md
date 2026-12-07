@@ -80,6 +80,8 @@ The stack is final: Rust core, Tauri 2 shell, React board, one WebSocket transpo
   `pnpm -C app tauri dev` / `pnpm -C app tauri build`, never a global install.
 - Xcode command line tools present.
 - `make dev | test | lint | fmt | build | measure` are the only commands you need.
+  `make test` prints a line per test binary or file and names what was ignored or failed;
+  the full output is in `target/test.log` (`make test-verbose` prints it as before).
 - `gh` (GitHub CLI) is installed and logged in (checked 2026-12-05). CI runs only on pull
   requests to `main`, so a push to `dev` starts nothing; `gh pr create --base main --head
   dev` does.

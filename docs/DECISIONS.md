@@ -656,3 +656,7 @@ One line per decision the plan did not make: date, step, decision, why.
   E, its numbers kept, still winning where they disagree. Status lives in TODO.md only (make
   lint checks it); finished reviews moved to docs/archive/. The reference project was removed,
   so SPEC's `ref:` paths are provenance only. SPEC rules 2 and 4 and section 5 changed with it.
+- 2026-12-07 · build · Owner: `make test` prints one line per test binary or file and the
+  ignored and failed tests by name (`scripts/test-summary.mjs`, Node, no new dependency); the
+  full output goes to `target/test.log`, `make test-verbose` is the old output. vitest's
+  results come from its JSON reporter, since it prints per-file lines only to a terminal.
