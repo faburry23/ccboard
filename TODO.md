@@ -2,13 +2,13 @@
 
 `PLAN.md` is the roadmap and its Decisions log (section 18) the record; this file is the short
 list of what is open now, in priority order. What was done and how is in git and in
-`docs/review/` (the review of 2026-12-02 and its fix plan, finished 2026-12-04; the pre-v1.0
+`docs/archive/` (the review of 2026-12-02 and its fix plan, finished 2026-12-04; the pre-v1.0
 review of 2026-12-05 and its fix plan, finished 2026-12-05). Work happens on `dev`; `main`
 changes through a pull request (CLAUDE.md).
 
 ## Next: PLAN section 14, in order
 
-- [ ] **3.7 Parity check and first measurement.** Parity is in docs/PARITY.md; the server's
+- [ ] **3.7 Parity check and first measurement.** Parity is in docs/archive/PARITY.md; the server's
   numbers in docs/MEASURE.md. Left for the owner: the Chrome tab's CPU while Claude works
   (Chrome's task manager), ten minutes of the `twelve` layout on a live session.
 - [ ] **4.3 Web panes.** Built (the child webview, B.15a–d). Done when, for the owner: a
@@ -84,10 +84,10 @@ changes through a pull request (CLAUDE.md).
 - [ ] Delete the local branch `backup-before-email-rewrite` once happy with the pushed history
   (it holds the pre-rewrite commits with the personal address; never push it).
 
-## From the owner's test of the 2026-12-05 build (docs/review/2026-12-05-owner-notes.md)
+## From the owner's test of the 2026-12-05 build (docs/plans/owner-notes-2026-12-05.md)
 
 Each note says where, what was seen and what is wanted. Notes 12, 13 and 14 are planned in
-docs/review/2026-12-05-follow-plan.md (steps FLW-1 to FLW-5, the owner's answers in its
+docs/plans/follow.md (steps FLW-1 to FLW-5, the owner's answers in its
 section 5); the others are not planned yet.
 1. The main JS file over 500 kB: load the games separately (measure the bundle first).
 2. Done 2026-12-05: `make build` builds the board once, and its two cargo runs no longer
@@ -111,7 +111,7 @@ section 5); the others are not planned yet.
     size.
 17. Windows like Word or Excel: a session per window, and split views of two sessions.
 
-## Left open by the reviews' fix plans (docs/review/, 2026-12-02 and 2026-12-05), by id
+## Left open by the reviews' fix plans (docs/archive/, 2026-12-02 and 2026-12-05), by id
 
 - ADP-14 (2026-12-05, 7): `MAP_HOLDERS` hides the keys of the data-keyed maps known today;
   a drift survey that finds another adds it there.

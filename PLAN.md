@@ -360,9 +360,9 @@ ccboard/
     SECURITY.md               what is read, what is written, what listens, what never happens
     EXPORT.md                 the export formats
     MEASURE.md                budgets and measured numbers (section 15)
-    PARITY.md                 the reference's panes and keys, and what is here
     help/                     the help screen's pages (bundled into the board)
-    review/                   the trace review of 2026-12-02 and its fix plan
+    plans/                    live plans for open work (status in TODO.md)
+    archive/                  finished reviews and records, frozen (review.md, PARITY.md, …)
   scripts/                    check-links.mjs (lint), tray-icons.py, tester/ (the tester kit)
   tests/fixtures/             copied from ref:tests/fixtures (scrubbed), new ones added here
   .github/workflows/          ci.yml, bench.yml (pull requests to main), release.yml (tags)
@@ -371,7 +371,7 @@ ccboard/
   additions.md                the owner's answers; binds like this file and wins
   CLAUDE.md                   notes for Claude Code sessions here
   TODO.md                     open work, short
-  review.md, issues.md        the lead's review; problems seen in use, until confirmed gone
+  issues.md                   problems seen in use, until confirmed gone
   CHANGELOG.md  LICENSE  README.md
 ```
 

@@ -1,5 +1,9 @@
 # Owner's notes from testing the build, 2026-12-05
 
+> **Live detail.** Each note is a backlog item in [TODO.md](../../TODO.md), which tracks its
+> status; this file keeps what was seen and what is wanted. Notes 12–14 are planned in
+> [follow.md](follow.md).
+
 Issues found while building and trying the app after the 2026-12-05 fix plan (commits
 720908e to 38b5bfd on `dev`). Nothing here is fixed yet; each note says where, what was
 seen, and what is wanted.

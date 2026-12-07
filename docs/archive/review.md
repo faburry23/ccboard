@@ -1,5 +1,9 @@
 # Review of 2026-11-30 (the lead)
 
+> **Archived 2026-12-07.** A finished record, kept for its history: do not edit it and do not
+> work from it. Open work is in [TODO.md](../../TODO.md). Paths in it are as they were then
+> (`review.md`, `docs/review/…` and `docs/PARITY.md` are now in `docs/archive/`).
+
 Scope: everything committed up to `a33d3af` (phases 0–8 as built), read against `PLAN.md`
 and `additions.md`. The owner's manual checks (4.1, 4.2, 4.3, 5.1, 8.2) are not repeated
 here. This file is for the engineer: section A says what the review changed in the code so

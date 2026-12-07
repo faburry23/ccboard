@@ -1,5 +1,8 @@
 # Fix plan for following (owner's notes 12, 13 and 14 of 2026-12-05)
 
+> **Live plan.** FLW-1 to FLW-3 are done; FLW-4 and FLW-5 are open and tracked in
+> [TODO.md](../../TODO.md), the only place with status. Update this file when the design changes.
+
 Companion to `2026-12-05-owner-notes.md`. Notes 12 (ask before switching, lock a window), 13
 (the bug: stuck on an ended session, Sessions replays a running one) and 14 (`/exit` finishes
 the session) are one problem: who decides which session a window shows, and how ccboard

@@ -113,7 +113,7 @@ fn every_local_log_parses_without_unknown_shapes() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// What the review's phase 5 asks the owner (docs/review/2026-12-02-phases.md): tag names,
+/// What the review's phase 5 asks the owner (docs/archive/2026-12-02-phases.md): tag names,
 /// key shapes and counts only, never a value. Printed with `--nocapture`.
 #[derive(Default)]
 struct Survey {

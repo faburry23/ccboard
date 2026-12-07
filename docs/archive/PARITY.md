@@ -1,5 +1,9 @@
 # Parity with the previous tool
 
+> **Archived 2026-12-07.** A finished record, kept for its history: do not edit it and do not
+> work from it. Open work is in [TODO.md](../../TODO.md). Paths in it are as they were then
+> (`review.md`, `docs/review/…` and `docs/PARITY.md` are now in `docs/archive/`).
+
 Step 3.7 of the plan: every row of the previous tool's "Single views" and "Keys" tables has a
 pane or a key here, or a reason why not. Checked 2026-11-28.
 
