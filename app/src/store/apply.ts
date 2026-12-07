@@ -4,6 +4,7 @@ import { applyDelta, fromSnapshot } from "./slices";
 import {
   SLICES,
   type BoardEvent,
+  type LiveSession,
   type ServerFrame,
   type SliceName,
 } from "./types";
@@ -54,6 +55,7 @@ export function applyFrame(
           markList: [],
           marksLoaded: false,
           generation: s.generation + 1,
+          ended: null, // another session: not the one that ended
         };
       }
       return {
@@ -249,8 +251,19 @@ export function applyFrame(
         errors: [...s.errors.slice(-19), { code: f.code, message: f.message }],
       };
     case "live":
-      return { ...touched, live: f.sessions };
+      return { ...touched, live: f.sessions, ended: endedNow(s, f.sessions) };
     default:
       return touched; // welcome, pong, replies a screen asked for, unknown types
   }
+}
+
+/** The session on the board ended when the list named it and this one does not (a
+ * replay is not live); it stops being ended when it runs again (a resume; FLW-4b). The
+ * list emptied on a reconnect is not a frame, so it never counts. */
+function endedNow(s: BoardState, now: LiveSession[]): string | null {
+  const id = s.session?.id ?? null;
+  const runs = (list: LiveSession[], x: string | null) =>
+    x != null && list.some((r) => r.id === x);
+  if (!s.replaying && runs(s.live, id) && !runs(now, id)) return id;
+  return runs(now, s.ended) ? null : s.ended;
 }

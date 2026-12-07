@@ -118,7 +118,9 @@ If a step seems to need one of these, stop and ask the owner.
   command, the file being edited, or "thinking"), the project name, the turn number.
   While a running session is not the one on the board, one row per running session;
   clicking a row locks the window onto that session: it stays there when the session ends
-  and after a restart while it runs, until "follow newest" (`F`) or another pick.
+  and after a restart while it runs, until "follow newest" (`F`) or another pick. When
+  the session on the board ends, the strip says "This session ended · go to <project> ·
+  stay" (the running session most recently active), or "This session ended" alone.
 - **The panes** fill the rest in a fixed layout of splits. Each pane has a frame: a
   3 px coloured edge on the left and a title row with the pane's name and its own
   counters. The edge is neutral when quiet, accent-coloured when something arrived in

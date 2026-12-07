@@ -335,6 +335,7 @@ export function Shell({
     useBoard.setState({
       replaying: null,
       pinned: null,
+      ended: null,
       live: [],
       layout: null,
     });

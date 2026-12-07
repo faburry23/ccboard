@@ -56,6 +56,9 @@ export interface BoardState {
    * session ends; cleared by "follow newest" or another pick. Null while following live.
    * Saved as the `follow.lock` setting (Strip.tsx). */
   pinned: string | null;
+  /** The session on the board, when a `live` list stopped naming it while the board
+   * showed it (FLW-4b): the strip's "This session ended" banner. */
+  ended: string | null;
   session: SessionInfo | null;
   meta: Record<string, unknown>;
   /** No session yet for the project (and recent folders that have one). */
@@ -140,6 +143,7 @@ export const initialState = (): BoardState => ({
   olderEvents: 0,
   live: [],
   pinned: null,
+  ended: null,
   session: null,
   meta: {},
   none: null,

@@ -276,3 +276,81 @@ test("a row clicked during a replay ends the replay (BRD-12)", () => {
   expect(useBoard.getState().replaying).toBeNull();
   expect(useBoard.getState().pinned).toBe("other");
 });
+
+const banner = () => document.querySelector(".strip-ended");
+
+test("the locked session on the board ends: the lock stays and the banner asks (FLW-4b)", () => {
+  const { t, sent } = board();
+  act(() => t.push(two));
+  act(() => useBoard.setState({ pinned: "mixed" }));
+  act(() =>
+    t.push(
+      live([
+        {
+          id: "old",
+          cwd: "/Users/dev/old",
+          state: "your_turn",
+          since: NOW - 9000,
+        },
+        {
+          id: "other",
+          cwd: "/Users/dev/api",
+          state: "working",
+          since: NOW - 10,
+        },
+      ]),
+    ),
+  );
+  expect(useBoard.getState().pinned).toBe("mixed");
+  // the one most recently active is offered
+  expect(banner()?.textContent).toBe("This session ended · go to api · stay");
+  fireEvent.click(screen.getByText("go to api"));
+  expect(subs(sent).pop()).toEqual({
+    type: "subscribe",
+    sub: "main",
+    project: null,
+    session: "other",
+    history: "all",
+  });
+  expect(useBoard.getState().pinned).toBe("other");
+  expect(banner()).toBeNull();
+});
+
+test("stay keeps the board on the ended session (FLW-4b)", () => {
+  const { t, sent } = board();
+  act(() => t.push(two));
+  act(() =>
+    t.push(live([{ id: "other", cwd: "/Users/dev/api", state: "working" }])),
+  );
+  fireEvent.click(screen.getByText("stay"));
+  expect(banner()).toBeNull();
+  expect(subs(sent)).toEqual([]);
+  expect(useBoard.getState().session?.id).toBe("mixed");
+});
+
+test("nothing else running: the words alone (FLW-4b)", () => {
+  const { t } = board();
+  act(() =>
+    t.push(live([{ id: "mixed", cwd: "/Users/dev/demo", state: "your_turn" }])),
+  );
+  act(() => t.push(live([])));
+  expect(banner()?.textContent).toBe("This session ended");
+  expect(banner()?.querySelector("button")).toBeNull();
+});
+
+test("a reconnect or a replay is not a session ending (FLW-4b)", () => {
+  const { t } = board();
+  act(() => t.push(two));
+  act(() => useBoard.setState({ connection: "closed" }));
+  act(() => useBoard.setState({ connection: "open" }));
+  act(() =>
+    t.push(live([{ id: "other", cwd: "/Users/dev/api", state: "working" }])),
+  );
+  expect(banner()).toBeNull();
+  act(() => t.push(two));
+  act(() => useBoard.setState({ replaying: { session: "mixed", speed: 1 } }));
+  act(() =>
+    t.push(live([{ id: "other", cwd: "/Users/dev/api", state: "working" }])),
+  );
+  expect(banner()).toBeNull();
+});

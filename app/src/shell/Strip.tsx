@@ -139,6 +139,61 @@ export function SessionRows({ now }: { now: number }) {
   );
 }
 
+/** The running session most recently active (its state's start), not `but`. */
+export function newestRunning(
+  live: LiveSession[],
+  but: string | null,
+): LiveSession | null {
+  const when = (r: LiveSession) => r.since ?? r.started ?? 0;
+  return live
+    .filter((r) => r.id !== but)
+    .reduce<LiveSession | null>(
+      (best, r) => (best == null || when(r) > when(best) ? r : best),
+      null,
+    );
+}
+
+/** "This session ended" when the session on the board stops running (FLW-4b): go to the
+ * running one most recently active (locking onto it), or stay. With none running, the
+ * words alone. FLW-5's setting decides later whether it asks or the window moves. */
+export function EndedBanner() {
+  const ended = useBoard((s) =>
+    s.ended != null && s.ended === s.session?.id && !s.replaying
+      ? s.ended
+      : null,
+  );
+  const live = useBoard((s) => s.live);
+  const api = useBoardApi();
+  if (ended == null) return null;
+  const next = newestRunning(live, ended);
+  return (
+    <div className="strip-ended" role="status">
+      This session ended
+      {next ? (
+        <>
+          {" · "}
+          <button
+            type="button"
+            onClick={() => {
+              useBoard.setState({ ended: null });
+              lockOn(next.id, api.send);
+            }}
+          >
+            go to {projectOf(next.cwd) || next.id.slice(0, 8)}
+          </button>
+          {" · "}
+          <button
+            type="button"
+            onClick={() => useBoard.setState({ ended: null })}
+          >
+            stay
+          </button>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export function Strip() {
   const status = useBoard((s) => s.status);
   const session = useBoard((s) => s.session);
@@ -229,6 +284,7 @@ export function Strip() {
               : ""}
         </span>
       </div>
+      <EndedBanner />
       <SessionRows now={now} />
     </>
   );
