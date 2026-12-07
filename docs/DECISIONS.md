@@ -650,3 +650,9 @@ One line per decision the plan did not make: date, step, decision, why.
   changes, so each of the two cargo runs rebuilt what the other had built. Measured on the
   owner's Mac, no source change: 7 min before, 4 min 50 s after, the rest being the two
   fat-LTO links.
+- 2026-12-07 · docs · Owner: the documents reorganised. PLAN.md split into docs/SPEC.md
+  (sections 1-17 and the appendices, numbers unchanged), this file (section 18), and the steps
+  (done: docs/archive/phases.md; open: docs/plans/steps.md); additions.md became SPEC Appendix
+  E, its numbers kept, still winning where they disagree. Status lives in TODO.md only (make
+  lint checks it); finished reviews moved to docs/archive/. The reference project was removed,
+  so SPEC's `ref:` paths are provenance only. SPEC rules 2 and 4 and section 5 changed with it.

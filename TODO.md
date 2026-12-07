@@ -82,13 +82,13 @@ Steps of the old PLAN section 14; each one's full text is in
   --nocapture`; `ccboard config export ~/Desktop/c.json`, then
   `CCBOARD_DIR=/tmp/fresh ccboard config import ~/Desktop/c.json` brings your settings and
   layouts.
-- [ ] **9.6** the hook from the app: the Done-when from `/Applications` (Install hook…,
+- [ ] **9.6** the hook from the app: the Done-when ([archive/phases.md](docs/archive/phases.md), 9.6) from `/Applications` (Install hook…,
   Update hook…, Remove hook…; a translocated copy is refused).
 - [ ] **9.7** the lighter first page: open the longest archived session; Activity Monitor's
   peak for `ccboard-app` under 250 MB above idle.
 - [ ] **9.8** panes that fit: cost smallest and zoomed, system zoomed, no pane spills on the
   iPad screen.
-- [ ] **9.9** find in a pane: the Done-when on the Mac (zoomed messages and commands).
+- [ ] **9.9** find in a pane: the Done-when ([archive/phases.md](docs/archive/phases.md), 9.9) on the Mac (zoomed messages and commands).
 - [ ] Delete the local branch `backup-before-email-rewrite` once happy with the pushed history
   (it holds the pre-rewrite commits with the personal address; never push it).
 - [ ] **FLW-1 to FLW-3** (following): the checks in [plans/follow.md](docs/plans/follow.md)

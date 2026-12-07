@@ -25,7 +25,7 @@ You need Rust (stable), Node 22 with pnpm 9, and on macOS the Xcode command line
    ```
 3. **Open the board**, one of:
    - the desktop app: `make build`, then open `target/release/bundle/macos/ccboard.app`
-     (or a package from the [releases](https://github.com/faburry23/ccboard/releases):
+     (or, once one is published, a package from the [releases](https://github.com/faburry23/ccboard/releases):
      `.dmg`, `.AppImage`, `.deb`, `.msi`; see "Opening a downloaded build" below).
      It lives in the menu bar, follows the newest Claude Code session (by its hook's
      pointer, else its log; a session started later takes over), and notifies you when Claude needs approval, asks a question, finishes, or does
