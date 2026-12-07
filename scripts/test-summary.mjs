@@ -4,7 +4,7 @@
 // Without this, 40 binaries' worth of per-test lines hid the few that matter.
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -15,6 +15,19 @@ const red = (t) => paint(31, t);
 const green = (t) => paint(32, t);
 const yellow = (t) => paint(33, t);
 const dim = (t) => paint(2, t);
+/** A path as the rows print it: from the repository, with `/` on every system. */
+const rel = (p) => relative(ROOT, p).replaceAll("\\", "/");
+
+// Windows: pnpm is `pnpm.cmd`, which only a shell finds, and Node runs no `.cmd` without
+// one; through the shell, one command line, an argument with a space in quotes
+const WIN = process.platform === "win32";
+const quoted = (a) => (/[\s"]/.test(a) ? `"${a}"` : a);
+function start(cmd, args) {
+  const options = { cwd: ROOT, env: { ...process.env } };
+  return WIN
+    ? spawn([cmd, ...args].map(quoted).join(" "), { ...options, shell: true })
+    : spawn(cmd, args, options);
+}
 
 const SUITES = [
   {
@@ -73,7 +86,10 @@ function cargo() {
   let unit = null;
   let group = null;
   return (line) => {
-    let m = /^\s+Running (?:unittests )?(\S+) \(.*?build\/([^/]+)\//.exec(line);
+    // Windows prints `\` in the paths
+    let m = /^\s+Running (?:unittests )?(\S+) \(.*?build[\\/]([^\\/]+)[\\/]/.exec(
+      line,
+    );
     if (m) return void ((unit = m[1]), (group = m[2]));
     m = /^\s+Doc-tests (\S+)/.exec(line);
     if (m)
@@ -117,14 +133,14 @@ function vitestReport(suite) {
     const ms = file.endTime - file.startTime;
     row(
       suite.name,
-      file.name.replace(ROOT + "/", ""),
+      rel(file.name),
       p,
       f,
       i,
       `${(ms / 1000).toFixed(2)}s`,
     );
     for (const t of tests) {
-      const where = `${suite.name} ${file.name.replace(ROOT + "/", "")}: ${t.fullName}`;
+      const where = `${suite.name} ${rel(file.name)}: ${t.fullName}`;
       if (t.status === "failed") failed.push(where);
       else if (t.status !== "passed") ignored.push(where);
     }
@@ -135,10 +151,7 @@ function run(suite) {
   return new Promise((done) => {
     console.log(dim(`${suite.cmd} ${suite.args.slice(0, 4).join(" ")}`));
     if (suite.json) rmSync(suite.json, { force: true });
-    const child = spawn(suite.cmd, suite.args, {
-      cwd: ROOT,
-      env: { ...process.env },
-    });
+    const child = start(suite.cmd, suite.args);
     const onLine = suite.parse(suite);
     let out = "";
     let rest = "";
@@ -189,5 +202,5 @@ if (failed.length) {
 }
 const summary = `${totals.passed} passed, ${totals.failed} failed, ${totals.ignored} ignored`;
 console.log(broken || totals.failed ? red(summary) : green(summary));
-console.log(dim(`full output: ${LOG.replace(ROOT + "/", "")}`));
+console.log(dim(`full output: ${rel(LOG)}`));
 process.exit(broken || totals.failed ? 1 : 0);
