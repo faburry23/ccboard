@@ -7,12 +7,12 @@ This document is the complete specification. It is written for an engineer who
 codes well but has not seen this project before. Read it top to bottom once
 before writing any code. Then work the phases in section 14 in order.
 
-The current product, `ccview`, lives in this repository (Python, Textual). It is the
-**reference**. We are not extending it. We are rebuilding it with a different user
-interface and a different language, and we reuse its knowledge: the log format, the
-parsing rules, the watchers, the tests and the fixtures. Paths written as `ref:` point
-into this repository, for example `ref:src/ccview/parser.py`. Keep this repository
-checked out next to the new one so the paths resolve as `../claude_visual/...`.
+The previous product, `ccview` (Python, Textual), was the **reference**: this one was
+rebuilt from it with a different user interface and a different language, reusing its
+knowledge (the log format, the parsing rules, the watchers, the tests and the fixtures).
+Paths written as `ref:` (for example `ref:src/ccview/parser.py`) name files of that
+project. It is no longer available (removed 2026-12-07): those paths are provenance only.
+What was needed from it is here: `docs/LOG_FORMAT.md`, `tests/fixtures/` and the code.
 
 The working name of the new product is `ccboard`. The owner may rename it later.
 
@@ -722,8 +722,8 @@ ending in `_API_KEY`, and never runs `claude`. Git commands are read-only: `stat
    when" list, and add one line to the Decisions log (section 18): date, step, what
    you chose, why. If you think a decision is wrong, finish the step as written, then
    say so in the commit body and in `TODO.md`.
-4. **Port, do not invent.** When a step names a reference file, open it, read all of
-   it, port its behaviour and its tests. Only then add what the step asks for.
+4. **Port, do not invent.** Where a behaviour was ported from the reference, the code
+   and its tests are now the reference: keep them, extend them, do not reinvent them.
 5. **Stop and ask the owner** when: a "Done when" item cannot be met after a real try;
    a real log differs from `docs/LOG_FORMAT.md`; a test fails sometimes (flaky); a spike
    fails; or you need something only the owner has (an account, a device, a name).
@@ -1744,7 +1744,7 @@ doing.
 
 | Risk | What to do |
 |---|---|
-| Claude Code changes the log format | The adapter counts `Skipped` and the errors pane and strip show it. After every Claude Code update run the real-logs test. Survey logs the way `ref:NOTES.md` describes, update `docs/LOG_FORMAT.md`, add a made-up fixture, fix the adapter. |
+| Claude Code changes the log format | The adapter counts `Skipped` and the errors pane and strip show it. After every Claude Code update run the real-logs test. Survey logs the way `docs/LOG_FORMAT.md` ("Drift detection") describes, update `docs/LOG_FORMAT.md`, add a made-up fixture, fix the adapter. |
 | The live status file changes or disappears | The inference rules in 7.2 take over. The hook's Notification and Stop events are a second source. |
 | Tauri's multi-webview is not usable | The spike in 4.3 decides early. The always-on-top window is an acceptable fallback. |
 | WebKitGTK on Linux is slower and lacks codecs | Keep the board free of heavy CSS effects. Document video as a limitation on Linux. |

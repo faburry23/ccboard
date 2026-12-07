@@ -3,21 +3,17 @@
 ## What this is
 A desktop monitor for Claude Code sessions: Rust core, Tauri 2 shell, React board.
 `PLAN.md` is the complete specification. It was written for you. Read it fully once
-before writing any code. Then read `additions.md`: the owner's answers and the reference's
-behaviour for what the plan names without saying how (selection and zoom, notifications,
+before writing any code. Then read `additions.md`: the owner's answers and the behaviour
+for what the plan names without saying how (selection and zoom, notifications,
 history on demand, following, bookmarks, tiles). It binds like `PLAN.md` and wins when the
 two disagree. Then work the phases in order (section 14). `TODO.md` is the short list of
 what is open right now.
 
 ## The reference project
-The previous version of this product, `ccview` (Python), is checked out next to this
-repository at `../claude_visual`. `PLAN.md` points into it with paths written as
-`ref:` (for example `ref:src/ccview/parser.py` means `../claude_visual/src/ccview/parser.py`).
-- **Read it, never change it.** No edits, no commits, no new files in `../claude_visual`.
-- When a step says "Look at" a reference file, open it and read all of it before coding.
-- Its tests are the acceptance criteria when a step gives no more specific ones.
-- Already copied here: `tests/fixtures/*.jsonl` (made-up, scrubbed) and
-  `docs/LOG_FORMAT.md` (the verified log format). Do not re-copy them.
+`ccboard` was rebuilt from `ccview`, a Python tool. That project is gone (removed
+2026-12-07) and nothing here needs it: `PLAN.md`'s `ref:` paths are provenance only.
+`tests/fixtures/*.jsonl` (made-up, scrubbed) and `docs/LOG_FORMAT.md` (the verified log
+format) were copied from it; the code and its tests are the reference now.
 
 ## The decisions are made
 The stack is final: Rust core, Tauri 2 shell, React board, one WebSocket transport

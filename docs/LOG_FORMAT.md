@@ -3,8 +3,8 @@
 Copied on 2026-11-28 from the reference project's NOTES.md (sections 1–10 and "Drift detection").
 This is the specification for the adapter in `crates/core/src/adapter/claude/`. Maintain it here:
 when a real log shows a new shape, describe the shape (keys and types, never content) and add
-a made-up fixture under `tests/fixtures/`. Paths like `parser.py` below refer to the reference
-implementation (`../claude_visual/src/ccview/parser.py`).
+a made-up fixture under `tests/fixtures/`. Names like `parser.py` below refer to the reference
+implementation (the former Python tool, no longer available); the adapter is the implementation now.
 
 Verified on 2026-11-24 against Claude Code **2.1.281** (a few lines from 2.1.286),
 by surveying all 41 session logs under `~/.claude/projects/` (~31k lines, 0
