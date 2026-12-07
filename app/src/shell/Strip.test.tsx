@@ -415,3 +415,101 @@ test("a reconnect or a replay is not a session ending (FLW-4b)", () => {
   );
   expect(banner()).toBeNull();
 });
+
+// ---- FLW-5b: continuations ----------------------------------------------------------
+
+const mixedAt = (pid: number) => ({
+  id: "mixed",
+  cwd: "/Users/dev/demo",
+  state: "your_turn",
+  pid,
+});
+
+for (const locked of [false, true])
+  test(`a /clear (same process, new id) is followed under stay${locked ? ", the lock moving" : ""} (FLW-5b)`, () => {
+    const { t, sent } = board();
+    act(() =>
+      t.push(
+        settings({
+          "follow.on_new_session": "stay",
+          "follow.on_session_end": "stay",
+          ...(locked ? { "follow.lock": "mixed" } : {}),
+        }),
+      ),
+    );
+    act(() => t.push(live([mixedAt(7)])));
+    const before = subs(sent).length; // the saved lock's own subscribe
+    act(() =>
+      t.push(
+        live([
+          { id: "next", cwd: "/Users/dev/demo", state: "your_turn", pid: 7 },
+        ]),
+      ),
+    );
+    expect(subs(sent).slice(before)).toEqual([
+      {
+        type: "subscribe",
+        sub: "main",
+        project: null,
+        session: "next",
+        history: "all",
+      },
+    ]);
+    expect(useBoard.getState().pinned).toBe(locked ? "next" : null);
+    if (locked) expect(puts(sent).pop()).toEqual({ "follow.lock": "next" });
+    // not an end: no banner
+    expect(banner()).toBeNull();
+  });
+
+test("claude again in the folder of the ended session is followed (FLW-5b)", () => {
+  const { t, sent } = board();
+  act(() => t.push(settings({ "follow.on_new_session": "stay" })));
+  act(() =>
+    t.push(
+      live([
+        mixedAt(7),
+        { id: "other", cwd: "/Users/dev/api", state: "working" },
+      ]),
+    ),
+  );
+  // /exit: the banner asks; then a new session in demo carries on
+  act(() =>
+    t.push(live([{ id: "other", cwd: "/Users/dev/api", state: "working" }])),
+  );
+  expect(banner()).not.toBeNull();
+  act(() =>
+    t.push(
+      live([
+        { id: "other", cwd: "/Users/dev/api", state: "working" },
+        { id: "again", cwd: "/Users/dev/demo", state: "your_turn", pid: 9 },
+      ]),
+    ),
+  );
+  expect(subs(sent).pop()).toMatchObject({ session: "again" });
+});
+
+test("a new session elsewhere, or the first list after a reconnect, is no continuation (FLW-5b)", () => {
+  const { t, sent } = board();
+  act(() => t.push(settings({ "follow.on_new_session": "stay" })));
+  act(() => t.push(live([mixedAt(7)])));
+  act(() =>
+    t.push(
+      live([
+        mixedAt(7),
+        { id: "else", cwd: "/Users/dev/api", state: "working", pid: 7 },
+      ]),
+    ),
+  );
+  expect(subs(sent)).toEqual([]);
+  // a reconnect: the first list is what runs, whatever it holds
+  act(() => useBoard.setState({ connection: "closed" }));
+  act(() => useBoard.setState({ connection: "open" }));
+  act(() =>
+    t.push(
+      live([
+        { id: "next", cwd: "/Users/dev/demo", state: "your_turn", pid: 7 },
+      ]),
+    ),
+  );
+  expect(subs(sent)).toEqual([]);
+});

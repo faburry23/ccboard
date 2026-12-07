@@ -666,3 +666,7 @@ One line per decision the plan did not make: date, step, decision, why.
   come back. A setting lives in the database; `ccboard config` carries it, and on another
   machine it names no running session, so it is forgotten there. "Follow newest" is a
   board key (`F`) so the menu item can reach it through `#key/`, the grammar it has.
+- 2026-12-07 · follow FLW-5b · The board compares each `live` list with the one before it
+  (apply.ts `liveChange`); the first list of a connection is only what runs, so a reconnect
+  never looks like sessions starting (a `/clear` made while disconnected is not followed).
+  A continuation during a replay moves only the lock: back to live finds it.

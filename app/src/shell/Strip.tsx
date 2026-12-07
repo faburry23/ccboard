@@ -90,6 +90,43 @@ export function lockOn(id: string, send: (f: ClientFrame) => void): void {
   });
 }
 
+/** Put a session on the board without locking (FLW-5: `switch`, a continuation of an
+ * unlocked window): the window still moves by itself. */
+export function follow(id: string, send: (f: ClientFrame) => void): void {
+  useBoard.setState({ replaying: null });
+  send({
+    type: "subscribe",
+    sub: "main",
+    project: null,
+    session: id,
+    history: "all",
+  });
+}
+
+/** A continuation of the window's session (FLW-5b) is followed whatever the settings,
+ * and a lock moves with it; during a replay only the lock moves (back to live finds it). */
+function carryOn(to: string, send: (f: ClientFrame) => void): void {
+  const { pinned, replaying } = useBoard.getState();
+  if (replaying) {
+    if (pinned != null) {
+      useBoard.setState({ pinned: to });
+      saveLock(to, send);
+    }
+    return;
+  }
+  if (pinned != null) lockOn(to, send);
+  else follow(to, send);
+}
+
+/** What the window does when the running sessions change (FLW-5). */
+export function useFollowPolicy(): void {
+  const change = useBoard((s) => s.liveChange);
+  const api = useBoardApi();
+  useEffect(() => {
+    if (change?.continued) carryOn(change.continued, api.send);
+  }, [change, api]);
+}
+
 /** "Follow newest": the lock is forgotten and the board follows live again. */
 export function followNewest(send: (f: ClientFrame) => void): void {
   useBoard.setState({ pinned: null, replaying: null });
@@ -213,6 +250,7 @@ export function EndedBanner() {
 }
 
 export function Strip() {
+  useFollowPolicy();
   const status = useBoard((s) => s.status);
   const session = useBoard((s) => s.session);
   const meta = useBoard((s) => s.meta);

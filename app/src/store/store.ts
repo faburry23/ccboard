@@ -40,6 +40,14 @@ export interface Mark {
 
 export type Connection = "connecting" | "open" | "closed" | "refused";
 
+/** What a `live` list changed against the one before it (FLW-5), for the strip to act
+ * on: the sessions that started, and the one that carries on the session the window
+ * shows (a `/clear` keeps its process; `claude` again in its folder after it ended). */
+export interface LiveChange {
+  added: string[];
+  continued: string | null;
+}
+
 export interface BoardState {
   slices: Partial<Record<SliceName, SliceValue>>;
   events: BoardEvent[];
@@ -59,6 +67,10 @@ export interface BoardState {
   /** The session on the board, when a `live` list stopped naming it while the board
    * showed it (FLW-4b): the strip's "This session ended" banner. */
   ended: string | null;
+  /** A `live` list arrived on this connection: the next one's new ids started now. */
+  liveKnown: boolean;
+  /** The newest `live` frame's change, when it changed something (FLW-5). */
+  liveChange: LiveChange | null;
   session: SessionInfo | null;
   meta: Record<string, unknown>;
   /** No session yet for the project (and recent folders that have one). */
@@ -144,6 +156,8 @@ export const initialState = (): BoardState => ({
   live: [],
   pinned: null,
   ended: null,
+  liveKnown: false,
+  liveChange: null,
   session: null,
   meta: {},
   none: null,
