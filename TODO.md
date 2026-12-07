@@ -93,9 +93,10 @@ Steps of the old PLAN section 14; each one's full text is in
 - [ ] **9.9** find in a pane: the Done-when ([archive/phases.md](docs/archive/phases.md), 9.9) on the Mac (zoomed messages and commands).
 - [ ] Delete the local branch `backup-before-email-rewrite` once happy with the pushed history
   (it holds the pre-rewrite commits with the personal address; never push it).
-- [ ] **FLW-1 to FLW-3** (following): the checks in [plans/follow.md](docs/plans/follow.md)
-  section 6 (Update hook… adds `SessionEnd`; a late pointer and an `.ended` mark; a restart
-  opens on the session you work in).
+- [x] **FLW-1 to FLW-3** (following): checked by the owner 2026-12-07 with the hook from
+  `cargo install` and `ccboard init` (it offered `SessionEnd`): the late pointer, the
+  `.ended` mark, a restart opens on the running session. Left: paste one real `SessionEnd`
+  input into LOG_FORMAT §9 (optional).
 
 ## Known issues (detail in [docs/plans/issues.md](docs/plans/issues.md))
 
@@ -106,7 +107,7 @@ Steps of the old PLAN section 14; each one's full text is in
 ## Backlog: the owner's notes of 2026-12-05
 
 Not planned yet unless said. Each note's detail (where, what was seen, what is wanted) is in
-[docs/plans/owner-notes-2026-12-05.md](docs/plans/owner-notes-2026-12-05.md).
+[docs/plans/owner-notes.md](docs/plans/owner-notes.md).
 1. The main JS file over 500 kB: load the games separately (measure the bundle first).
 2. Done 2026-12-05: `make build` builds the board once, and its two cargo runs no longer
    rebuild each other's C dependencies (Decisions log, 4.4).
@@ -132,8 +133,9 @@ Not planned yet unless said. Each note's detail (where, what was seen, what is w
 17. Windows like Word or Excel: a session per window, and split views of two sessions.
 
 From the test of the `dev` build, 2026-12-07 (same file, notes 18 and 19):
-18. A new session in another project became a strip row, not a question; the owner wants
-    it openable in its own window (with notes 10, 17; FLW-5's question offers it).
+18. A new session in another project became a strip row, not a question. Rows are fine
+    for one screen; the owner also wants windows, for two monitors, on the same project or
+    on two (with notes 10, 17; FLW-5's question offers it).
 19. `/exit` closed the session on the board at once; the owner wants to be asked, and on
     "stay" to keep reading the ended conversation. Changes FLW-5's default to `ask`.
 

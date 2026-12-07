@@ -197,8 +197,8 @@ listed), the help, tests.
    (owner, 2026-12-05: every behaviour offered, the user picks):
    - `on_new_session`, default **`ask`**: another session starts while this window shows
      one.
-   - `on_session_end`, default **`switch`**: the session this window shows ends while
-     another runs.
+   - `on_session_end`, default **`ask`** (owner, 2026-12-07, note 19; `switch` until then):
+     the session this window shows ends while another runs.
 2. **Continuations, followed at once whatever the settings, the lock moving with them:**
    a new id with the **same `pid`** as the session on the board, whose id left `live` at
    the same time (`/clear`, a resume); and a new session **in the same folder** as the one
@@ -215,20 +215,23 @@ listed), the help, tests.
    - `switch`: the window moves to the most recently active running one (auto; a lock
      moves with it, saying so in the strip for a few seconds: "<old> ended, now <new>");
    - `ask`: FLW-4's banner, "This session ended · go to <project> · stay";
-   - `stay`: the ended session stays, with a quiet "ended" in the strip; no question.
+   - `stay`: the ended session stays, with a quiet "ended" in the strip; no question. Its
+     conversation stays on the board, readable and scrollable as a replay is (note 19).
    With none running: every setting stays, "This session ended".
 - Tests (the store and `live` frames pushed by hand, no timers): each value of each
   setting; both continuations are followed under `stay` and with a lock; Stay clears the
   question and later new sessions still ask; a lock suppresses the new-session question but
-  not the end setting; the defaults are `ask` and `switch` with no setting saved.
+  not the end setting; the defaults are `ask` and `ask` (2026-12-07) with no setting saved.
 - Done when: the tests pass; with the defaults, the owner's note 12 sequence (a new session
   in another folder) asks and Stay keeps the board where it was, and an `/exit` of the
   session on the board moves the window to the other running one.
 
 ## 4. Not in this plan
 
-- **"Open it in a new window"** in the question: it needs note 10 (more than one window).
-  FLW-5 offers Switch and Stay; the third button comes with note 10.
+- **"Open it in a new window"** as an answer: the owner (2026-12-07, note 18) wants it in
+  the question from the start, not added later. FLW-5 designs the question with the three
+  answers; the third works once note 10 (more than one window) is built, and is not shown
+  before.
 - **Notifications for sessions not on the board**: still only the followed session notifies
   (`notifiers`). With a window that stays, a waiting Claude elsewhere shows in the strip and
   the tray, not as a notification. A note of its own if the owner wants it.
@@ -245,6 +248,10 @@ listed), the help, tests.
    session on the board ending `switch` by default; a same-folder restart and `/clear` are
    followed without asking (FLW-5).
 3. Browser tabs following a folder keep switching by themselves inside it (section 4).
+4. (2026-12-07, notes 18 and 19, after the `dev` build) The session on the board ending
+   defaults to `ask`, and `stay` keeps the ended conversation readable; the new-session
+   question is designed with "new window" as its third answer (note 10). Rows in the strip
+   stay as they are.
 
 ## 6. Owner checks after FLW-1 to FLW-3
 

@@ -1,8 +1,10 @@
-# Owner's notes from testing the build, 2026-12-05
+# Owner's notes from testing the builds
 
 > **Live detail.** Each note is a backlog item in [TODO.md](../../TODO.md), which tracks its
 > status; this file keeps what was seen and what is wanted. Notes 12–14 are planned in
 > [follow.md](follow.md).
+
+## Notes of 2026-12-05
 
 Issues found while building and trying the app after the 2026-12-05 fix plan (commits
 720908e to 38b5bfd on `dev`). Nothing here is fixed yet; each note says where, what was
@@ -485,7 +487,7 @@ seen, and what is wanted.
 
 ---
 
-# Notes from the owner's test of the `dev` build, 2026-12-07
+## Notes of 2026-12-07
 
 The build with FLW-1 to FLW-3 (commits b0e4516 to 78e598a), the hook from `cargo install`
 and `ccboard init` with `SessionEnd`. The late pointer and the `SessionEnd` registration
@@ -500,9 +502,10 @@ checked out; these two are about what the board did next.
   there are several, a click follows that one. Since FLW-3 `any` stays on its pick, so the
   rows are the only way to another session. The question ("switch / stay") is FLW-5's
   `on_new_session`; "open it in a new window" is written there as coming with note 10.
-- **Wanted (owner):** rows are acceptable for now, but not the final behaviour: a second
-  project should be able to open in its own window (notes 10 and 17). When FLW-5's question
-  is built, "new window" should be one of its answers, not a later addition.
+- **Wanted (owner):** the rows are fine on one screen, and for the owner's own use; windows
+  are wanted as well, for two monitors: two windows on the same project (two views of one
+  session) or on two projects (notes 10 and 17). When FLW-5's question is built, "new
+  window" should be one of its answers, not a later addition.
 
 ## 19. `/exit` closed the session on the board; the owner wants to ask, and to keep it readable
 

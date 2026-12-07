@@ -13,7 +13,7 @@ One question, one place. If you are about to write the same fact in two files, l
 | `TODO.md` | What is open, in what order, waiting on whom. **The only file with status (checkboxes).** | Every commit that finishes or adds work |
 | `docs/SPEC.md` | How the product works (sections 1–17, Appendices A–E) | A commit that changes behaviour the spec describes |
 | `docs/DECISIONS.md` | Why something differs from SPEC or was chosen when SPEC was silent | Append one line; never rewrite old ones |
-| `docs/plans/*.md` | The detail of open work: `steps.md` (open steps), `follow.md` (FLW), `owner-notes-2026-12-05.md` (backlog), `issues.md` | When the plan changes; delete a section when its work is done |
+| `docs/plans/*.md` | The detail of open work: `steps.md` (open steps), `follow.md` (FLW), `owner-notes.md` (backlog), `issues.md` | When the plan changes; delete a section when its work is done |
 | `docs/archive/*.md` | History: steps done (`phases.md`), finished reviews, `PARITY.md` | **Never.** Read for history and for a done step's "Done when"; never edit it |
 | `docs/help/` | The in-app help screen (bundled into the board) | A commit that changes what the user sees or presses (SPEC 13, rule 13) |
 | `docs/*.md` (others) | Reference for strangers: LOG_FORMAT, SCHEMA, PROTOCOL, SECURITY, EXPORT, MEASURE, PANES, USER_PANES | When the thing they describe changes |
