@@ -113,6 +113,23 @@
   font-size: 0.5em;
   color: var(--accent);
 }
+/* a new session started (FLW-5c) */
+.strip-question {
+  margin-left: auto;
+  font-size: 0.5em;
+  color: var(--accent);
+}
+.strip-question button {
+  font: inherit;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 6px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.strip-question + .strip-notice,
+.strip-question + .strip-where,
 .strip-notice + .strip-where {
   margin-left: 12px;
 }

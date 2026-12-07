@@ -61,6 +61,7 @@ export function applyFrame(
           marksLoaded: false,
           generation: s.generation + 1,
           ended: lockGone(s, f.session.id),
+          asking: s.asking === f.session.id ? null : s.asking,
         };
       }
       return {
@@ -262,6 +263,7 @@ export function applyFrame(
         live: f.sessions,
         liveKnown: true,
         liveChange: change,
+        asking: f.sessions.some((r) => r.id === s.asking) ? s.asking : null,
         // a continuation is not an end: the window moves on (FLW-5b)
         ended: change?.continued ? null : endedNow(s, f.sessions),
       };

@@ -339,6 +339,7 @@ export function Shell({
       live: [],
       liveKnown: false,
       liveChange: null,
+      asking: null,
       layout: null,
     });
   }, [api, connection]);

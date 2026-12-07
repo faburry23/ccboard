@@ -670,3 +670,7 @@ One line per decision the plan did not make: date, step, decision, why.
   (apply.ts `liveChange`); the first list of a connection is only what runs, so a reconnect
   never looks like sessions starting (a `/clear` made while disconnected is not followed).
   A continuation during a replay moves only the lock: back to live finds it.
+- 2026-12-07 · follow FLW-5c · A new session during a replay, or with no session on the
+  board, does nothing whatever `follow.on_new_session` says (as with a lock): a replay is
+  not cut short, and an empty board is the hub's `any` to fill. Several new sessions in one
+  list: the newest is the one asked about.

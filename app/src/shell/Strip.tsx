@@ -118,13 +118,74 @@ function carryOn(to: string, send: (f: ClientFrame) => void): void {
   else follow(to, send);
 }
 
+/** The question's third answer, "New window", waits for more than one window (owner's
+ * notes 10 and 18): the code path is here, the button is not shown until then. */
+export const NEW_WINDOW = false;
+
+export type NewAnswer = "switch" | "stay" | "window";
+
+/** The answer to "New session in <project>" (FLW-5c). */
+export function answerNew(
+  id: string,
+  answer: NewAnswer,
+  send: (f: ClientFrame) => void,
+): void {
+  useBoard.setState({ asking: null });
+  if (answer === "switch") lockOn(id, send);
+  // "window": a window of its own (note 10); until then the board stays, as on Stay
+}
+
+/** A session started that does not carry on this window's (FLW-5c): `on_new_session`
+ * says what to do. A locked window, a replay or an empty board does nothing: the user
+ * chose what is on it, and its strip row is there. The newest one asks, replacing an
+ * older question. */
+function started(added: string[], send: (f: ClientFrame) => void): void {
+  const s = useBoard.getState();
+  const id = added[added.length - 1];
+  if (id == null || s.pinned != null || s.replaying || !s.session) return;
+  const choice = followChoice(s.settings, ON_NEW_SESSION);
+  if (choice === "switch") follow(id, send);
+  else if (choice === "ask") useBoard.setState({ asking: id });
+}
+
 /** What the window does when the running sessions change (FLW-5). */
 export function useFollowPolicy(): void {
   const change = useBoard((s) => s.liveChange);
   const api = useBoardApi();
   useEffect(() => {
-    if (change?.continued) carryOn(change.continued, api.send);
+    if (!change) return;
+    if (change.continued) carryOn(change.continued, api.send);
+    started(change.added, api.send);
   }, [change, api]);
+}
+
+/** "New session in <project> · Switch · Stay" (FLW-5c), in the strip line. */
+function NewSessionQuestion() {
+  const asked = useBoard((s) => s.live.find((r) => r.id === s.asking) ?? null);
+  const api = useBoardApi();
+  if (!asked) return null;
+  const answer = (a: NewAnswer) => answerNew(asked.id, a, api.send);
+  return (
+    <span className="strip-question" role="status">
+      New session in {projectOf(asked.cwd) || asked.id.slice(0, 8)} ·{" "}
+      <button type="button" onClick={() => answer("switch")}>
+        Switch
+      </button>{" "}
+      ·{" "}
+      <button type="button" onClick={() => answer("stay")}>
+        Stay
+      </button>
+      {NEW_WINDOW ? (
+        <>
+          {" "}
+          ·{" "}
+          <button type="button" onClick={() => answer("window")}>
+            New window
+          </button>
+        </>
+      ) : null}
+    </span>
+  );
 }
 
 /** "Follow newest": the lock is forgotten and the board follows live again. */
@@ -331,6 +392,7 @@ export function Strip() {
             {hint("follow", keys)}
           </button>
         ) : null}
+        <NewSessionQuestion />
         {notice ? <span className="strip-notice">{notice}</span> : null}
         <span className="strip-where">
           {none

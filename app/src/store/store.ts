@@ -71,6 +71,9 @@ export interface BoardState {
   liveKnown: boolean;
   /** The newest `live` frame's change, when it changed something (FLW-5). */
   liveChange: LiveChange | null;
+  /** The new session the strip asks about (FLW-5c `ask`), until answered, it ends, or
+   * the board shows it. One at a time. */
+  asking: string | null;
   session: SessionInfo | null;
   meta: Record<string, unknown>;
   /** No session yet for the project (and recent folders that have one). */
@@ -158,6 +161,7 @@ export const initialState = (): BoardState => ({
   ended: null,
   liveKnown: false,
   liveChange: null,
+  asking: null,
   session: null,
   meta: {},
   none: null,

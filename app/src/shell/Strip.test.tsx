@@ -513,3 +513,85 @@ test("a new session elsewhere, or the first list after a reconnect, is no contin
   );
   expect(subs(sent)).toEqual([]);
 });
+
+// ---- FLW-5c: a new session ----------------------------------------------------------
+
+const demo = { id: "mixed", cwd: "/Users/dev/demo", state: "your_turn" };
+const api1 = { id: "api1", cwd: "/Users/dev/api", state: "working" };
+const web1 = { id: "web1", cwd: "/Users/dev/web", state: "working" };
+const question = () => document.querySelector(".strip-question");
+
+function started(values: Record<string, unknown>) {
+  const b = board();
+  act(() => b.t.push(settings(values)));
+  act(() => b.t.push(live([demo])));
+  act(() => b.t.push(live([demo, api1])));
+  return b;
+}
+
+test("ask, the default: one question, Switch locks onto it (FLW-5c)", () => {
+  const { sent } = started({});
+  expect(question()?.textContent).toBe("New session in api · Switch · Stay");
+  // "New window" waits for note 10
+  expect(screen.queryByText("New window")).toBeNull();
+  expect(subs(sent)).toEqual([]);
+  fireEvent.click(screen.getByText("Switch"));
+  expect(subs(sent)).toEqual([
+    {
+      type: "subscribe",
+      sub: "main",
+      project: null,
+      session: "api1",
+      history: "all",
+    },
+  ]);
+  expect(useBoard.getState().pinned).toBe("api1");
+  expect(question()).toBeNull();
+});
+
+test("Stay clears the question; a later new session asks again, replacing it (FLW-5c)", () => {
+  const { t, sent } = started({});
+  fireEvent.click(screen.getByText("Stay"));
+  expect(question()).toBeNull();
+  expect(subs(sent)).toEqual([]);
+  expect(useBoard.getState().session?.id).toBe("mixed");
+  act(() => t.push(live([demo, api1, web1])));
+  expect(question()?.textContent).toContain("New session in web");
+  const third = { id: "x1", cwd: "/Users/dev/x", state: "working" };
+  act(() => t.push(live([demo, api1, web1, third])));
+  expect(question()?.textContent).toContain("New session in x ");
+  // that session ends: the question goes
+  act(() => t.push(live([demo, api1, web1])));
+  expect(question()).toBeNull();
+});
+
+test("switch: the window follows it without a lock; stay: only its row (FLW-5c)", () => {
+  const a = started({ "follow.on_new_session": "switch" });
+  expect(subs(a.sent).pop()).toMatchObject({ session: "api1" });
+  expect(useBoard.getState().pinned).toBeNull();
+  expect(question()).toBeNull();
+  reset();
+  const b = started({ "follow.on_new_session": "stay" });
+  expect(subs(b.sent)).toEqual([]);
+  expect(question()).toBeNull();
+  expect(
+    document.querySelector('.strip-row[data-session="api1"]'),
+  ).not.toBeNull();
+});
+
+test("a locked window is not asked, whatever the setting (FLW-5c)", () => {
+  for (const choice of ["ask", "switch"]) {
+    const { t, sent } = board();
+    act(() =>
+      t.push(
+        settings({ "follow.on_new_session": choice, "follow.lock": "mixed" }),
+      ),
+    );
+    act(() => t.push(live([demo])));
+    const before = subs(sent).length;
+    act(() => t.push(live([demo, api1])));
+    expect(subs(sent).length).toBe(before);
+    expect(question()).toBeNull();
+    reset();
+  }
+});
