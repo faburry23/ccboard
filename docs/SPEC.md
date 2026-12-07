@@ -696,6 +696,8 @@ ending in `_API_KEY`, and never runs `claude`. Git commands are read-only: `stat
 | `theme` | `system` | `dark`, `light` |
 | `density` | `comfortable` | `compact` |
 | `follow_again_seconds` | 20 | |
+| `follow.on_new_session` | `ask` | `switch`, `ask`, `stay`: another session starts while the window shows one (FLW-5) |
+| `follow.on_session_end` | `ask` | `switch`, `ask`, `stay`: the session on the board ends while another runs (FLW-5) |
 | `notify.approval`, `notify.question`, `notify.finished`, `notify.finding` | on, on, on, on | |
 | `launch_at_login` | off | desktop only |
 | `recording` | on | the archive and index |

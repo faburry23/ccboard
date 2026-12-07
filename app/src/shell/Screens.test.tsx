@@ -86,6 +86,27 @@ test("settings: the theme applies at once and is saved", () => {
   });
 });
 
+test("settings: the two following choices are ask and ask with nothing saved, and are saved (FLW-5a)", () => {
+  const { sent } = board();
+  key(",");
+  const pick = (k: string) => screen.getByLabelText(k) as HTMLSelectElement;
+  for (const k of ["follow.on_new_session", "follow.on_session_end"]) {
+    expect(pick(k).value).toBe("ask");
+    expect(Array.from(pick(k).options).map((o) => o.value)).toEqual([
+      "switch",
+      "ask",
+      "stay",
+    ]);
+  }
+  fireEvent.change(pick("follow.on_session_end"), {
+    target: { value: "stay" },
+  });
+  expect(sent.filter((f) => f.type === "settings_put").pop()).toEqual({
+    type: "settings_put",
+    values: { "follow.on_session_end": "stay" },
+  });
+});
+
 test("settings: the webhook URL is saved when it is http or https (step 6.2)", () => {
   const { sent } = board();
   key(",");

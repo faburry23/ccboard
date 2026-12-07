@@ -1130,6 +1130,14 @@ fn config_export_then_import_into_a_fresh_data_folder() {
         let values = [
             ("theme".to_string(), json!("dark")),
             ("notify.idle_minutes".to_string(), json!(10)),
+            (
+                ccboard_core::follow::ON_NEW_SESSION.to_string(),
+                json!("stay"),
+            ),
+            (
+                ccboard_core::follow::ON_SESSION_END.to_string(),
+                json!("switch"),
+            ),
             ("pane:letter-count".to_string(), json!({"x": 1})),
             ("games.snake.best".to_string(), json!(42)),
         ]
@@ -1147,6 +1155,9 @@ fn config_export_then_import_into_a_fresh_data_folder() {
     let written: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     assert_eq!(written["ccboard"], 1);
     assert_eq!(written["settings"]["theme"], "dark");
+    // the two following settings travel (FLW-5a)
+    assert_eq!(written["settings"]["follow.on_new_session"], "stay");
+    assert_eq!(written["settings"]["follow.on_session_end"], "switch");
     assert!(
         written["settings"].get("pane:letter-count").is_none(),
         "a pane's own"
@@ -1178,6 +1189,7 @@ fn config_export_then_import_into_a_fresh_data_folder() {
     let got = settings::get_all(&conn).unwrap();
     assert_eq!(got["theme"], "dark");
     assert_eq!(got["notify.idle_minutes"], 10);
+    assert_eq!(got["follow.on_session_end"], "switch");
     assert!(!got.contains_key("games.snake.best"));
     assert_eq!(
         layouts::get(&conn, "last").unwrap(),

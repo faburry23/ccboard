@@ -36,6 +36,24 @@ export function elapsed(since: number | null | undefined, now: number): string {
 const projectOf = (cwd: string | null | undefined) =>
   (cwd ?? "").split("/").filter(Boolean).pop() ?? "";
 
+/** What the window does when a session starts or the one on the board ends (FLW-5;
+ * crates/core follow::ON_NEW_SESSION, ON_SESSION_END). Both default to `ask`. */
+export const ON_NEW_SESSION = "follow.on_new_session";
+export const ON_SESSION_END = "follow.on_session_end";
+export const FOLLOW_CHOICES = ["switch", "ask", "stay"] as const;
+export type FollowChoice = (typeof FOLLOW_CHOICES)[number];
+
+/** A follow setting's value, `ask` when unset or unknown. */
+export function followChoice(
+  settings: Record<string, unknown>,
+  key: string,
+): FollowChoice {
+  const v = settings[key];
+  return (FOLLOW_CHOICES as readonly unknown[]).includes(v)
+    ? (v as FollowChoice)
+    : "ask";
+}
+
 /** The setting that keeps the window's lock across restarts (FLW-4). A setting, not
  * `localStorage`: the app's server takes a free port at each start, so the page's origin,
  * and its storage, change every time (Decisions log). */

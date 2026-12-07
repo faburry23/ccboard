@@ -22,7 +22,12 @@ import { useBoardApi } from "./context";
 import { Help } from "./Help";
 import { EDITORS } from "../lib/editor";
 import { Search } from "./Search";
-import { lockOn } from "./Strip";
+import {
+  FOLLOW_CHOICES,
+  ON_NEW_SESSION,
+  ON_SESSION_END,
+  lockOn,
+} from "./Strip";
 import { DayView, type DayRow } from "./DayView";
 
 /** PLAN section 12: the settings and their defaults. */
@@ -33,6 +38,8 @@ export const DEFAULTS: Record<string, unknown> = {
   font_mono: "",
   ui_scale: 1,
   follow_again_seconds: 20,
+  [ON_NEW_SESSION]: "ask",
+  [ON_SESSION_END]: "ask",
   "notify.approval": true,
   "notify.question": true,
   "notify.finished": true,
@@ -577,6 +584,14 @@ function Settings() {
           <tr>
             <th>Follow again after (s)</th>
             <td>{number("follow_again_seconds", 1)}</td>
+          </tr>
+          <tr>
+            <th>When a new session starts</th>
+            <td>{choice(ON_NEW_SESSION, [...FOLLOW_CHOICES])}</td>
+          </tr>
+          <tr>
+            <th>When the session on the board ends</th>
+            <td>{choice(ON_SESSION_END, [...FOLLOW_CHOICES])}</td>
           </tr>
           <tr>
             <th>Notify: needs approval</th>
