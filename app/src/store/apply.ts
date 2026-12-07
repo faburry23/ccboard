@@ -258,14 +258,24 @@ export function applyFrame(
       };
     case "live": {
       const change = liveChange(s, f.sessions);
+      // a continuation is not an end: the window moves on (FLW-5b)
+      const ended = change?.continued ? null : endedNow(s, f.sessions);
+      // ended in this very list: `on_session_end` acts on it (FLW-5d)
+      const endedHere = ended != null && ended !== s.ended ? ended : null;
       return {
         ...touched,
         live: f.sessions,
         liveKnown: true,
-        liveChange: change,
+        liveChange:
+          change || endedHere
+            ? {
+                added: change?.added ?? [],
+                continued: change?.continued ?? null,
+                ended: endedHere,
+              }
+            : null,
         asking: f.sessions.some((r) => r.id === s.asking) ? s.asking : null,
-        // a continuation is not an end: the window moves on (FLW-5b)
-        ended: change?.continued ? null : endedNow(s, f.sessions),
+        ended,
       };
     }
     default:
@@ -313,5 +323,6 @@ function liveChange(s: BoardState, now: LiveSession[]): LiveChange | null {
   return {
     added: fresh.map((r) => r.id).filter((id) => id !== continued),
     continued,
+    ended: null,
   };
 }

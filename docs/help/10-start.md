@@ -64,10 +64,22 @@ it after a replay ("back to live"), and opens on it again at the next start whil
 runs. {key:follow_newest} (View → Follow newest session in the desktop app) lets go: the
 window follows the newest session again.
 
-When the session on the board ends, the strip says "This session ended · go to <project> ·
-stay": **go to** puts the running session most recently active on the board (and locks onto
-it), **stay** keeps the ended one. With nothing else running it says only "This session
-ended".
+Two settings say what the window does by itself (Settings, each **switch**, **ask** or
+**stay**; both **ask** unless you change them):
+
+- **When a new session starts** (in another folder, while the window shows one): *ask* puts
+  "New session in <project> · Switch · Stay" in the strip, and Switch locks onto it;
+  *switch* moves the window there; *stay* leaves only its row. A locked window is never
+  asked.
+- **When the session on the board ends** while another runs: *ask* says "This session
+  ended · go to <project> · stay" (the running session most recently active; go to locks
+  onto it); *switch* moves there and the strip says "<old> ended, now <new>" for a moment;
+  *stay* keeps the ended conversation on the board, to read and scroll, with "This session
+  ended". With nothing else running, every setting stays.
+
+A session that carries on the one on the board is followed at once, whatever the settings:
+after `/clear` (the same Claude Code, a new session), or `claude` started again in the same
+folder after `/exit`. A lock moves with it.
 
 ## Find in a pane
 

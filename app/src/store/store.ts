@@ -46,6 +46,8 @@ export type Connection = "connecting" | "open" | "closed" | "refused";
 export interface LiveChange {
   added: string[];
   continued: string | null;
+  /** The session on the board, ended in this list (FLW-5d). */
+  ended: string | null;
 }
 
 export interface BoardState {

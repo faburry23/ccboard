@@ -1,7 +1,11 @@
 # Fix plan for following (owner's notes 12, 13 and 14 of 2026-12-05)
 
-> **Live plan.** FLW-1 to FLW-3 are done; FLW-4 and FLW-5 are open and tracked in
-> [TODO.md](../../TODO.md), the only place with status. Update this file when the design changes.
+> **Archived 2026-12-07.** The plan for following (FLW-1 to FLW-5), all built: FLW-1 to
+> FLW-3 in b0e4516, 8611b64, 78e598a; FLW-4 in 3fff016 to 824efcc; FLW-5 in e3e4c61 to the
+> commit that moved this file. Kept for its history and for what each step's "Done when"
+> asked: do not edit it. Where the build departed from it (the lock as a setting, not
+> `localStorage`; FLW-5's defaults `ask` and `ask`), see [DECISIONS.md](../DECISIONS.md).
+> Open work is tracked in [TODO.md](../../TODO.md).
 
 Companion to `2026-12-05-owner-notes.md`. Notes 12 (ask before switching, lock a window), 13
 (the bug: stuck on an ended session, Sessions replays a running one) and 14 (`/exit` finishes

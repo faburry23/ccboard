@@ -120,7 +120,10 @@ If a step seems to need one of these, stop and ask the owner.
   clicking a row locks the window onto that session: it stays there when the session ends
   and after a restart while it runs, until "follow newest" (`F`) or another pick. When
   the session on the board ends, the strip says "This session ended · go to <project> ·
-  stay" (the running session most recently active), or "This session ended" alone.
+  stay" (the running session most recently active), or "This session ended" alone. What the
+  window does by itself on a new session or an end is two settings (section 12, FLW-5): a
+  new session asks "New session in <project> · Switch · Stay" by default; a `/clear` or
+  `claude` again in the same folder is followed at once.
 - **The panes** fill the rest in a fixed layout of splits. Each pane has a frame: a
   3 px coloured edge on the left and a title row with the pane's name and its own
   counters. The edge is neutral when quiet, accent-coloured when something arrived in
@@ -373,7 +376,7 @@ ccboard/
     SPEC.md                   this file: how the product works (with Appendix E, once additions.md)
     DECISIONS.md              the decisions log (section 18), append-only
     help/                     the help screen's pages (bundled into the board)
-    plans/                    live plans for open work: steps.md (open steps), follow.md, …
+    plans/                    live plans for open work: steps.md (open steps), next.md, …
     archive/                  finished records, frozen: phases.md (steps done), review.md,
                               PARITY.md, the reviews of 2026-12-02 and 2026-12-05
   scripts/                    check-links.mjs (lint), tray-icons.py, tester/ (the tester kit)

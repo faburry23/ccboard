@@ -12,8 +12,9 @@ carries its documents (CLAUDE.md, "Before each commit, the docs checklist").
 ## 0. How to work this plan (read first, every session)
 
 1. `git status` (clean, on `dev`), `git log -3 --oneline`, read `TODO.md` "Next for Claude".
-   The first unticked line names the phase; open its section here and, for FLW-4 and FLW-5,
-   its step in [follow.md](follow.md). Say in one line which step you start. Do that step only.
+   The first unticked line names the phase; open its section here (FLW-4 and FLW-5 are
+   done: [archive/follow.md](../archive/follow.md)). Say in one line which step you start.
+   Do that step only.
 2. Read every file a step names **before** changing it, whole. The line numbers given here
    are from 2026-12-07 and may have moved: search for the names, not the numbers.
 3. Write the test first when the step gives one, see it fail, then make it pass. A step's
@@ -38,43 +39,6 @@ carries its documents (CLAUDE.md, "Before each commit, the docs checklist").
 8. Do not redesign, do not refactor around a step, do not add dependencies outside
    `docs/SPEC.md` section 4 (a Decisions line if you must). Small, boring code; functions
    under 50 lines; comments say why.
-
-## 2. FLW-5 · The two settings
-
-The design is [follow.md](follow.md) **FLW-5**, as amended by the owner's notes 18 and 19
-([owner-notes.md](owner-notes.md)): defaults are **`ask` and `ask`**; `stay` on an ended
-session keeps its conversation on the board, readable like a replay; the new-session
-question is designed with a third answer, **New window**, not shown until note 10 (more than
-one window) exists.
-
-Where things are today:
-- Setting keys are string constants in the core, e.g. `crates/core/src/protocol/notify.rs`
-  ~97 `pub const IDLE_MINUTES: &str = "notify.idle_minutes"`. Add `follow.on_new_session`
-  and `follow.on_session_end` the same way (their module: `crates/core/src/follow/`, or
-  next to the other keys if they live in one place; look first).
-- The Settings screen is `app/src/shell/Screens.tsx`: defaults (~34, `follow_again_seconds:
-  20`), reading (~65), the row (~577 `Follow again after (s)`). Add two rows next to it,
-  each a three-way choice.
-- `LiveSession` carries `pid` since FLW-2 (`app/src/store/types.ts`): the `/clear`
-  continuation (same `pid`, new id) uses it.
-- Help: `docs/help/10-start.md` (following) and `50-notifications.md` (settings table).
-
-Commits:
-- **FLW-5a** the two settings: keys, defaults, Settings rows, `ccboard config export` carries
-  them (it carries every setting; a test that the two are in the export).
-- **FLW-5b** continuations (item 2): same `pid` new id, and same folder after an end:
-  followed at once whatever the settings, the lock moving with them.
-- **FLW-5c** a new session (item 3): `switch` / `ask` ("New session in <project> · Switch ·
-  Stay", one at a time) / `stay`; nothing when locked. The third answer exists in the code
-  path as "new window" and is hidden behind a constant until note 10.
-- **FLW-5d** the session on the board ends (item 4): `switch` / `ask` (FLW-4b's banner) /
-  `stay` (the ended conversation stays, "ended" in the strip). Help and CHANGELOG.
-- Tests: follow.md FLW-5's list; frames pushed by hand, no timers.
-- Done when: follow.md FLW-5's Done-when, with `ask` for both defaults: with no setting
-  saved, a new session in another folder asks and Stay keeps the board; an `/exit` of the
-  session on the board asks, and Stay keeps it readable.
-- After FLW-5d: delete FLW-4 and FLW-5 from `follow.md` (its sections 1–5 become history:
-  move the file to `docs/archive/follow.md` with the archive header), tick FLW-5 in TODO.md.
 
 ## 3. Merge `dev` into `main`
 

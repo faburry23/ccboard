@@ -7,13 +7,13 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 
 ## Next for Claude, in order
 
-- [x] **FLW-4 The window's lock** (owner's notes 12 and 13): [plans/follow.md](docs/plans/follow.md),
+- [x] **FLW-4 The window's lock** (owner's notes 12 and 13): [archive/follow.md](docs/archive/follow.md),
   FLW-4. Done 2026-12-07 in four commits (3fff016, e65759d, 3a15bd1, and FLW-4d); the lock
   is a setting, not localStorage (Decisions log).
-- [ ] **FLW-5 The two settings: a new session starts, the session on the board ends** (notes
-  12, 14): [plans/follow.md](docs/plans/follow.md), FLW-5. **Before building it, apply notes
-  18 and 19 (2026-12-07):** `on_session_end` defaults to `ask`, not `switch`, and `stay`
-  keeps the ended session readable; the new-session question offers "new window" (note 10).
+- [x] **FLW-5 The two settings: a new session starts, the session on the board ends** (notes
+  12, 14, 18, 19): [archive/follow.md](docs/archive/follow.md), FLW-5. Done 2026-12-07 in four
+  commits (e3e4c61, 17f88e7, b4bfbe8, FLW-5d); both default to `ask`; "New window" waits for
+  note 10.
 - Then, in this order (the owner's, 2026-12-07; how: [plans/next.md](docs/plans/next.md)):
 - [ ] **Merge `dev` into `main`** (next.md §3): #23 ready, CI green, a merge commit.
 - [ ] **Note 6** a dangerous command behind a prompt is announced before the approval (§4).
@@ -105,6 +105,10 @@ Steps of the old PLAN section 14; each one's full text is in
   session: the board stays and the strip says "This session ended · go to … · stay"; Sessions
   → Follow on a running session follows it live; replay another, "back to live" comes back to
   the locked one; quit and reopen while it runs: the app opens on it; `F` lets go.
+- [ ] **FLW-5** the two settings, with nothing changed in Settings: start Claude Code in
+  another folder: the strip asks "New session in … · Switch · Stay", and Stay keeps the
+  board; `/exit` the session on the board while another runs: "This session ended · go to …
+  · stay", and stay keeps it readable; `/clear` in the session on the board: followed at once.
 - [ ] Delete the local branch `backup-before-email-rewrite` once happy with the pushed history
   (it holds the pre-rewrite commits with the personal address; never push it).
 - [x] **FLW-1 to FLW-3** (following): checked by the owner 2026-12-07 with the hook from
@@ -134,13 +138,11 @@ Not planned yet unless said. Each note's detail (where, what was seen, what is w
 9. Install hook… from outside /Applications points at a path that can vanish.
 10. More than one window (two monitors, two projects).
 11. Ctrl+O in diffs: show the changes in VS Code (this turn's, or the session's).
-12. Ask before following a new session (switch / stay / new window), and lock a window
-    onto a session. Planned: FLW-1 to FLW-5 (above).
-13. Bug: a session picked in Sessions is replayed instead of followed live, and "back to
-    live" goes to a session that ended (`any` does not look at whether it still runs).
-    Planned: FLW-1 to FLW-5 (above).
-14. `/exit` finishes the session in ccboard (the hook does not listen to `SessionEnd`).
-    Planned: FLW-1 to FLW-5 (above).
+12. Done 2026-12-07 (FLW-4, FLW-5): the new-session question, the window's lock; its
+    "new window" answer waits for note 10.
+13. Done 2026-12-07 (FLW-3, FLW-4): Sessions follows a running session; back to live goes
+    to the lock.
+14. Done 2026-12-07 (FLW-1, FLW-2): `SessionEnd` marks the session ended.
 15. Replay controls: go to the end, go to a turn, step, change the speed.
 16. Sessions: delete one, keep one (retention skips it), a project's default; database
     size.
@@ -149,9 +151,9 @@ Not planned yet unless said. Each note's detail (where, what was seen, what is w
 From the test of the `dev` build, 2026-12-07 (same file, notes 18 and 19):
 18. A new session in another project became a strip row, not a question. Rows are fine
     for one screen; the owner also wants windows, for two monitors, on the same project or
-    on two (with notes 10, 17; FLW-5's question offers it).
-19. `/exit` closed the session on the board at once; the owner wants to be asked, and on
-    "stay" to keep reading the ended conversation. Changes FLW-5's default to `ask`.
+    on two (with notes 10, 17). FLW-5's question has "New window" in its code, shown once
+    note 10 is built.
+19. Done 2026-12-07 (FLW-5d): an end asks by default, and Stay keeps it readable.
 
 ## Deferred by the owner
 

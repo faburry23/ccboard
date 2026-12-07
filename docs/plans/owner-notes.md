@@ -1,8 +1,8 @@
 # Owner's notes from testing the builds
 
 > **Live detail.** Each note is a backlog item in [TODO.md](../../TODO.md), which tracks its
-> status; this file keeps what was seen and what is wanted. Notes 12–14 are planned in
-> [follow.md](follow.md).
+> status; this file keeps what was seen and what is wanted. Notes 12–14 and 19 were built
+> as FLW-1 to FLW-5 ([archive/follow.md](../archive/follow.md)) and are deleted here.
 
 ## Notes of 2026-12-05
 
@@ -371,81 +371,6 @@ seen, and what is wanted.
   menu on Ctrl+O in diffs (and in files, for the session's diff); tests for the diff's
   content from a fixture; the help's keys table.
 
-## 12. Following: ask before switching to a new session, and lock onto one
-
-- **Seen (2026-12-05):** a new Claude Code session in another folder; at its first message
-  the board moved to it by itself.
-- **Today:** the app's window opens with `follow=any` (`app/src-tauri/src/lib.rs`,
-  `board_url`), and the locator follows the newest session, without asking. A strip row
-  pins another session, but the strip shows rows only while two or more sessions run,
-  and the pin ends with that session.
-- **Wanted (owner):**
-  1. With one window: ask first, "ccboard detected a new session (<project>): switch,
-     stay, or open it in a new window?"
-  2. More than one window (note 10).
-  3. A lock: a window stays on the session the user chose until the user changes it.
-- **For the fixer:** the hub knows when following `any` would switch (the locator returns
-  another session); instead of switching, tell the board, which asks. A setting: "When a
-  new session starts: switch / ask / stay", with "ask" as the default. The lock is the
-  window's follow target of note 10, item 3.
-
-## 13. Bug: a session picked in Sessions is replayed, and "back to live" goes to a session that ended
-
-- **Seen (2026-12-05):** the board had moved to a new session in another folder (note 12).
-  The owner opened this session from the Sessions screen: it replayed at 10× instead of
-  following live. Then the other session was ended with `/exit`, and "back to live"
-  went to that ended session, not to the one the owner had chosen.
-- **Why, three parts:**
-  1. The Sessions screen always opens a *replay* at the picked speed
-     (`app/src/shell/Screens.tsx`, `Sessions`' `open`), even for a session still
-     running; nothing there follows a session live.
-  2. "Back to live" subscribes to `any` again (`app/src/transport/live.ts`,
-     `liveSubscribe`), and `any` follows the newest session's pointer or log
-     (`crates/core/src/follow/locator.rs`, `poll_any`) without asking whether it still
-     runs: the ended session was the newest.
-  3. Nothing keeps the owner's choice as the window's session.
-- **Wanted:** picking a running session follows it live, and the window stays on it
-  (note 12's lock); "back to live" returns to that session; `any` prefers a running
-  session, and takes an ended one only when none runs.
-- **Worse than it looked (2026-12-05, later):** the owner kept writing in this session,
-  restarted the app, and it still opened on the ended one, with no way back. The cause,
-  read in the code:
-  - The hook writes a session's pointer file on `SessionStart` only
-    (`crates/cli/src/hook.rs`; `Notification` and `Stop` only touch `wake`). This
-    session started before the hook was installed (earlier the same day), so it has
-    no pointer; the other one, started after, has one.
-  - `any` (`locator.rs`, `poll_any`, the FOL-1 rule) lets a log beat the newest pointer
-    only when the log was *born after* the pointer was written, and once locked, only a
-    log born after the lock takes over. This session's log was born hours before the
-    other's pointer, so it never wins, however much it writes, and a restart picks the
-    same way.
-  - Nothing tells `any` that the pointer's session ended.
-  So any session started without the hook (before installing it, or with the hook
-  failing) is stuck behind a hooked one, and an ended hooked session keeps the window.
-- **Fix direction:** base `any` on the sessions that run: Claude Code's live status files
-  (`~/.claude/sessions/<pid>.json`: the session id, the folder, the pid, which the
-  locator already reads per folder in `live`) give them; follow the most recently active
-  running one, pointers only telling which log a session writes. And the hook writes (or
-  refreshes) the pointer on `Notification` and `Stop` too, so a session started before
-  it gets one at its next turn. A locator test: a session without a pointer, running
-  and writing, beats an ended hooked one; a restart picks it too.
-- **Workaround meanwhile:** in the folder of the session wanted, `ccboard serve
-  --no-record` and its address in a browser: a server started there follows that
-  folder's newest session (`poll_project`, which reads the live files), not `any`.
-
-## 14. `/exit` should finish the session in ccboard
-
-- **Today:** the hook is registered for `SessionStart`, `Notification` and `Stop` only
-  (`crates/core/src/hook_setup.rs`, `EVENTS`). Claude Code's `SessionEnd` (sent on
-  `/exit`, `/clear`, logout) is not, so ccboard learns that a session ended only when
-  its live status file goes away, and treats it as any idle session.
-- **Wanted (owner):** an `/exit` finishes the session in ccboard. If the board follows it:
-  "this session ended: go to <another running session>, or stay to read it". The strip
-  and the Sessions screen show it as ended. Replaying it later stays possible.
-- **For the fixer:** register `SessionEnd` (the hook writes an "ended" mark next to the
-  session's pointer and touches `wake`; Update hook… adds it to existing installs; a
-  LOG_FORMAT/SECURITY row); the locator then never prefers an ended session (note 13).
-
 ## 15. Replay: jump to a turn or to the end, not only play at a speed
 
 - **Seen:** opening this session from Sessions replays it at 10×; there is no way to go
@@ -506,16 +431,3 @@ checked out; these two are about what the board did next.
   are wanted as well, for two monitors: two windows on the same project (two views of one
   session) or on two projects (notes 10 and 17). When FLW-5's question is built, "new
   window" should be one of its answers, not a later addition.
-
-## 19. `/exit` closed the session on the board; the owner wants to ask, and to keep it readable
-
-- **Seen (owner):** `/exit` in the session made it go away at once. The conversation could
-  no longer be reviewed on the board.
-- **Today:** two things do it. `Strip.tsx` `SessionRows`: a pinned session that left `live`
-  (or is the only one left) sends `liveSubscribe()` and the board follows live again. And
-  FLW-2 leaves an ended session out of `live`, so its row goes with it.
-- **Wanted (owner):** never close an ended session by itself. Ask ("this session ended: go
-  to <other> / stay"), and on stay show the conversation as it was, marked ended or
-  disconnected, readable and scrollable like a replay. This changes FLW-5's plan: its
-  `on_session_end` default is `switch`; the owner's answer on 2026-12-07 makes the default
-  `ask`, with `stay` keeping the ended session on the board.

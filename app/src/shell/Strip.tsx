@@ -148,6 +148,24 @@ function started(added: string[], send: (f: ClientFrame) => void): void {
   else if (choice === "ask") useBoard.setState({ asking: id });
 }
 
+/** The session on the board ended in a `live` list (FLW-5d). `switch` moves to the
+ * running one most recently active, a lock with it, saying so for a few seconds; `ask`
+ * and `stay` leave the board on it (the banner asks or only says so). Nothing else
+ * running: every setting stays. */
+function endedOnBoard(id: string, send: (f: ClientFrame) => void): boolean {
+  const s = useBoard.getState();
+  if (followChoice(s.settings, ON_SESSION_END) !== "switch") return false;
+  const next = newestRunning(s.live, id);
+  if (!next) return false;
+  useBoard.setState({ ended: null });
+  if (s.pinned != null) lockOn(next.id, send);
+  else follow(next.id, send);
+  const name = (cwd: string | null | undefined, x: string) =>
+    projectOf(cwd) || x.slice(0, 8);
+  notify(`${name(s.session?.cwd, id)} ended, now ${name(next.cwd, next.id)}`);
+  return true;
+}
+
 /** What the window does when the running sessions change (FLW-5). */
 export function useFollowPolicy(): void {
   const change = useBoard((s) => s.liveChange);
@@ -155,6 +173,8 @@ export function useFollowPolicy(): void {
   useEffect(() => {
     if (!change) return;
     if (change.continued) carryOn(change.continued, api.send);
+    // moved on: the sessions that started are not asked about in the same breath
+    if (change.ended && endedOnBoard(change.ended, api.send)) return;
     started(change.added, api.send);
   }, [change, api]);
 }
@@ -270,8 +290,8 @@ export function newestRunning(
 }
 
 /** "This session ended" when the session on the board stops running (FLW-4b): go to the
- * running one most recently active (locking onto it), or stay. With none running, the
- * words alone. FLW-5's setting decides later whether it asks or the window moves. */
+ * running one most recently active (locking onto it), or stay. With none running, or
+ * under `stay`, the words alone; under `switch` the window has moved (FLW-5d). */
 export function EndedBanner() {
   const ended = useBoard((s) =>
     s.ended != null && s.ended === s.session?.id && !s.replaying
@@ -279,9 +299,13 @@ export function EndedBanner() {
       : null,
   );
   const live = useBoard((s) => s.live);
+  // `stay` says so quietly, no question (FLW-5d, note 19); `switch` has moved already
+  const asks = useBoard(
+    (s) => followChoice(s.settings, ON_SESSION_END) !== "stay",
+  );
   const api = useBoardApi();
   if (ended == null) return null;
-  const next = newestRunning(live, ended);
+  const next = asks ? newestRunning(live, ended) : null;
   return (
     <div className="strip-ended" role="status">
       This session ended

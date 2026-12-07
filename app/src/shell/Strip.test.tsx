@@ -595,3 +595,73 @@ test("a locked window is not asked, whatever the setting (FLW-5c)", () => {
     reset();
   }
 });
+
+// ---- FLW-5d: the session on the board ends ------------------------------------------
+
+function ends(values: Record<string, unknown>, others = [api1]) {
+  const b = board();
+  act(() => b.t.push(settings(values)));
+  act(() =>
+    b.t.push(
+      live([
+        { ...demo, since: NOW - 1000 },
+        ...others.map((o, i) => ({ ...o, since: NOW - 100 * (i + 1) })),
+      ]),
+    ),
+  );
+  act(() => b.t.push(live(others)));
+  return b;
+}
+
+test("ask, the default: the banner asks and Stay keeps the ended session (FLW-5d)", () => {
+  const { sent } = ends({ "follow.on_new_session": "stay" });
+  expect(banner()?.textContent).toBe("This session ended · go to api · stay");
+  fireEvent.click(screen.getByText("stay"));
+  expect(subs(sent)).toEqual([]);
+  expect(useBoard.getState().session?.id).toBe("mixed");
+  // its conversation is still on the board
+  expect(useBoard.getState().events.length).toBeGreaterThan(0);
+});
+
+test("switch: the window moves to the most recently active, saying so; a lock moves with it (FLW-5d)", () => {
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  const a = ends({ "follow.on_session_end": "switch" }, [web1, api1]);
+  expect(subs(a.sent)).toEqual([
+    {
+      type: "subscribe",
+      sub: "main",
+      project: null,
+      session: "web1",
+      history: "all",
+    },
+  ]);
+  expect(useBoard.getState().pinned).toBeNull();
+  expect(banner()).toBeNull();
+  expect(document.querySelector(".strip-notice")?.textContent).toBe(
+    "demo ended, now web",
+  );
+  // the new session in the same list is not asked about as well
+  expect(question()).toBeNull();
+  reset();
+  const b = ends({
+    "follow.on_session_end": "switch",
+    "follow.lock": "mixed",
+  });
+  expect(useBoard.getState().pinned).toBe("api1");
+  expect(puts(b.sent).pop()).toEqual({ "follow.lock": "api1" });
+});
+
+test("stay: a quiet 'This session ended', no question, the board stays (FLW-5d)", () => {
+  const { sent } = ends({ "follow.on_session_end": "stay" });
+  expect(banner()?.textContent).toBe("This session ended");
+  expect(subs(sent)).toEqual([]);
+});
+
+test("nothing else running: every setting stays (FLW-5d)", () => {
+  for (const choice of ["switch", "ask", "stay"]) {
+    const { sent } = ends({ "follow.on_session_end": choice }, []);
+    expect(banner()?.textContent).toBe("This session ended");
+    expect(subs(sent)).toEqual([]);
+    reset();
+  }
+});
