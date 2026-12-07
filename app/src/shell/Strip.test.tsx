@@ -88,16 +88,104 @@ test("one running session: no rows; several: one row each, a click follows it (3
       history: "all",
     },
   ]);
-  // the pinned session is gone: the rows go, and the board follows live again
+  // the locked session ends: nothing runs, so no rows; the window stays on it (FLW-4)
   act(() => t.push(live([])));
   expect(screen.queryByLabelText("running sessions")).toBeNull();
-  const subs = sent.filter((f) => f.type === "subscribe");
-  expect(subs[subs.length - 1]).toEqual({
+  expect(useBoard.getState().pinned).toBe("other");
+  expect(sent.filter((f) => f.type === "subscribe").length).toBe(1);
+});
+
+test("a row for one running session that is not the one on the board (FLW-4)", () => {
+  const { t } = board();
+  act(() =>
+    t.push(live([{ id: "other", cwd: "/Users/dev/api", state: "working" }])),
+  );
+  const rows = Array.from(document.querySelectorAll(".strip-row"));
+  expect(rows.map((r) => r.getAttribute("data-session"))).toEqual(["other"]);
+});
+
+const settings = (values: Record<string, unknown>): ServerFrame =>
+  ({ type: "settings", values }) as ServerFrame;
+const puts = (sent: ClientFrame[]) =>
+  sent.filter((f) => f.type === "settings_put").map((f) => f.values);
+const subs = (sent: ClientFrame[]) =>
+  sent.filter((f) => f.type === "subscribe");
+
+test("a lock is saved, and kept when its session leaves the running ones (FLW-4)", () => {
+  const { t, sent } = board();
+  act(() => t.push(two));
+  fireEvent.click(document.querySelector('.strip-row[data-session="other"]')!);
+  expect(puts(sent)).toEqual([{ "follow.lock": "other" }]);
+  act(() =>
+    t.push(live([{ id: "mixed", cwd: "/Users/dev/demo", state: "your_turn" }])),
+  );
+  // the board stays where the user put it; the running one is a row to go back to
+  expect(useBoard.getState().pinned).toBe("other");
+  expect(subs(sent).length).toBe(1);
+  expect(puts(sent).length).toBe(1);
+});
+
+for (const order of ["settings first", "the running sessions first"] as const)
+  test(`at start, a saved lock whose session runs is followed (${order}, FLW-4)`, () => {
+    const { t, sent } = board();
+    const frames = [settings({ "follow.lock": "other" }), two];
+    if (order !== "settings first") frames.reverse();
+    for (const f of frames) act(() => t.push(f));
+    expect(subs(sent)).toEqual([
+      {
+        type: "subscribe",
+        sub: "main",
+        project: null,
+        session: "other",
+        history: "all",
+      },
+    ]);
+    expect(useBoard.getState().pinned).toBe("other");
+    expect(puts(sent)).toEqual([]);
+  });
+
+test("at start, a saved lock whose session does not run is forgotten (FLW-4)", () => {
+  const { t, sent } = board();
+  act(() => t.push(settings({ "follow.lock": "gone" })));
+  // nothing listed yet: kept until a list says it does not run
+  expect(puts(sent)).toEqual([]);
+  act(() => t.push(two));
+  expect(puts(sent)).toEqual([{ "follow.lock": null }]);
+  expect(useBoard.getState().settings).toEqual({});
+  expect(subs(sent)).toEqual([]);
+  expect(useBoard.getState().pinned).toBeNull();
+});
+
+test("a saved lock does not end a replay (FLW-4)", () => {
+  const { t, sent } = board();
+  act(() =>
+    useBoard.setState({ replaying: { session: "archived1", speed: 1 } }),
+  );
+  act(() => t.push(settings({ "follow.lock": "other" })));
+  act(() => t.push(two));
+  expect(subs(sent)).toEqual([]);
+  expect(useBoard.getState().replaying).not.toBeNull();
+});
+
+test("follow newest (F, the menu's item) forgets the lock and follows live (FLW-4)", () => {
+  const { t, sent } = board();
+  act(() => t.push(two));
+  fireEvent.click(document.querySelector('.strip-row[data-session="other"]')!);
+  act(() => void fireEvent.keyDown(window, { key: "F" }));
+  expect(useBoard.getState().pinned).toBeNull();
+  expect(puts(sent)).toEqual([
+    { "follow.lock": "other" },
+    { "follow.lock": null },
+  ]);
+  expect(subs(sent).pop()).toEqual({
     type: "subscribe",
     sub: "main",
     project: null,
     history: "all",
   });
+  // the newest session is not put back by the strip: nothing saved any more
+  act(() => t.push(two));
+  expect(useBoard.getState().pinned).toBeNull();
 });
 
 const two = live([

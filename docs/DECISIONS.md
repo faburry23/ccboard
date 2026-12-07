@@ -660,3 +660,9 @@ One line per decision the plan did not make: date, step, decision, why.
   ignored and failed tests by name (`scripts/test-summary.mjs`, Node, no new dependency); the
   full output goes to `target/test.log`, `make test-verbose` is the old output. vitest's
   results come from its JSON reporter, since it prints per-file lines only to a terminal.
+- 2026-12-07 · follow FLW-4a · The window's lock is kept as the setting `follow.lock`, not in
+  `localStorage` as follow.md and next.md said: the app's server takes a free port at each
+  start, so the page's origin and its storage are new every time and the lock would never
+  come back. A setting lives in the database; `ccboard config` carries it, and on another
+  machine it names no running session, so it is forgotten there. "Follow newest" is a
+  board key (`F`) so the menu item can reach it through `#key/`, the grammar it has.

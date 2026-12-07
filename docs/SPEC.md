@@ -116,8 +116,9 @@ If a step seems to need one of these, stop and ask the owner.
 - **The strip** (top, full width, large type): a state icon and word in the state's
   colour, how long in that state, what Claude is doing right now (the running
   command, the file being edited, or "thinking"), the project name, the turn number.
-  With several sessions running, one row per session; clicking a row switches the
-  board to that session.
+  While a running session is not the one on the board, one row per running session;
+  clicking a row locks the window onto that session: it stays there when the session ends
+  and after a restart while it runs, until "follow newest" (`F`) or another pick.
 - **The panes** fill the rest in a fixed layout of splits. Each pane has a frame: a
   3 px coloured edge on the left and a title row with the pane's name and its own
   counters. The edge is neutral when quiet, accent-coloured when something arrived in
@@ -174,6 +175,7 @@ and every hint in the interface shows the current key. Defaults:
 | `back` | `Escape` | leave zoom, clear filter, close dialogs | board (fixed, not changeable) |
 | `prev_turn` / `next_turn` | `[` / `]` | move the selection one turn | board |
 | `follow` | `f` | follow again in every paused pane | board |
+| `follow_newest` | `F` | follow the newest session, forgetting the window's lock (FLW-4) | board |
 | `filter` | `/` | filter box in the focused pane | board |
 | `copy` / `copy_more` | `y` / `Y` | copy the entry / its output or diff | board |
 | `mark` / `next_mark` | `b` / `B` | bookmark / next bookmark | board |
@@ -245,7 +247,7 @@ fixes the review of 2026-11-26 asked for):
   table to that day.
 - **The menu bar** (phase 9, desktop app): ccboard (About, Settings…, Quit), File
   (Export…, Sessions…, Close Window), Edit (the system's), View (Zoom pane, Pane menu…,
-  Layouts, Follow all, Theme, Density), Window (the system's), Help (ccboard Help, Keys,
+  Layouts, Follow all, Follow newest session, Theme, Density), Window (the system's), Help (ccboard Help, Keys,
   Open data folder, Open debug log, Install hook… — step 9.6, optional). Every item does
   what the key does.
 

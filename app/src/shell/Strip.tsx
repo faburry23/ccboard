@@ -1,16 +1,17 @@
 // The strip across the top (PLAN 3.2): the state's icon and word in its colour, how
 // long in that state, what Claude is doing, the project and the turn. Idle looks idle:
-// nothing moves unless Claude is working. With several Claude Code sessions running, one
-// row per session below it; a click on a row puts that session on the board.
+// nothing moves unless Claude is working. While a running Claude Code session is not the
+// one on the board, one row per running session below it; a click on a row locks the
+// window onto that session (FLW-4).
 import { useEffect, useState } from "react";
 
 import { hint } from "../lib/keys";
-import { useCurrentNotice } from "../lib/notice";
+import { notify, useCurrentNotice } from "../lib/notice";
 import { sendPaneKey } from "../lib/paneKeys";
 import { useUi } from "../store/ui";
 import { entries } from "../store/slices";
 import { useBoard } from "../store/store";
-import type { LiveSession, LiveState } from "../store/types";
+import type { ClientFrame, LiveSession, LiveState } from "../store/types";
 import { liveSubscribe } from "../transport/live";
 import { useBoardApi } from "./context";
 
@@ -35,35 +36,76 @@ export function elapsed(since: number | null | undefined, now: number): string {
 const projectOf = (cwd: string | null | undefined) =>
   (cwd ?? "").split("/").filter(Boolean).pop() ?? "";
 
-/** One row per running session when there are several (3.2): its state, how long, its
- * project. The one on the board is marked; a click on another follows it instead. */
+/** The setting that keeps the window's lock across restarts (FLW-4). A setting, not
+ * `localStorage`: the app's server takes a free port at each start, so the page's origin,
+ * and its storage, change every time (Decisions log). */
+export const LOCK_KEY = "follow.lock";
+
+/** The saved lock, if any. */
+export const lockOf = (settings: Record<string, unknown>): string | null =>
+  typeof settings[LOCK_KEY] === "string"
+    ? (settings[LOCK_KEY] as string)
+    : null;
+
+/** Keep `id` (or nothing) as the saved lock, here at once and in the settings. */
+function saveLock(id: string | null, send: (f: ClientFrame) => void): void {
+  const settings = useBoard.getState().settings;
+  if (lockOf(settings) === id) return;
+  const next = { ...settings };
+  if (id == null) delete next[LOCK_KEY];
+  else next[LOCK_KEY] = id;
+  useBoard.setState({ settings: next });
+  send({ type: "settings_put", values: { [LOCK_KEY]: id } });
+}
+
+/** Lock the window onto a running session: the board follows it, not a replay (review
+ * BRD-12), and stays on it when it ends until the user picks another (FLW-4). */
+export function lockOn(id: string, send: (f: ClientFrame) => void): void {
+  useBoard.setState({ pinned: id, replaying: null });
+  saveLock(id, send);
+  send({
+    type: "subscribe",
+    sub: "main",
+    project: null,
+    session: id,
+    history: "all",
+  });
+}
+
+/** "Follow newest": the lock is forgotten and the board follows live again. */
+export function followNewest(send: (f: ClientFrame) => void): void {
+  useBoard.setState({ pinned: null, replaying: null });
+  saveLock(null, send);
+  send(liveSubscribe());
+  notify("following the newest session");
+}
+
+/** Rows show while a running session is not the one on the board (FLW-4). */
+export const showsRows = (live: LiveSession[], current: string | null) =>
+  live.some((r) => r.id !== current);
+
+/** One row per running session while one of them is not on the board (3.2, FLW-4): its
+ * state, how long, its project. The one on the board is marked; a click on another locks
+ * the window onto it. */
 export function SessionRows({ now }: { now: number }) {
   const live = useBoard((s) => s.live);
   const current = useBoard((s) => s.session?.id ?? null);
-  const pinned = useBoard((s) => s.pinned);
+  const saved = useBoard((s) => lockOf(s.settings));
   const api = useBoardApi();
-  // the pinned session ended, or it is the only one left: back to following live, so the
-  // board is never stuck on a session that is gone
-  const back =
-    pinned != null && !live.some((r) => r.id === pinned && live.length > 1);
+  // at start and after a reconnect the page follows live: back onto the saved lock while
+  // its session runs; a list of running sessions without it forgets it (FLW-4 item 1).
+  // Run when the list or the saved lock arrives, not on the render that opens the
+  // connection (whose `live` is the last connection's)
   useEffect(() => {
-    if (!back) return;
-    // following live again ends a replay too (review BRD-12)
-    useBoard.setState({ pinned: null, replaying: null });
-    api.send(liveSubscribe());
-  }, [back, api]);
-  if (live.length < 2) return null;
+    const s = useBoard.getState();
+    if (s.connection !== "open" || s.pinned != null || s.replaying) return;
+    if (!saved || live.length === 0) return;
+    if (live.some((r) => r.id === saved)) lockOn(saved, api.send);
+    else saveLock(null, api.send);
+  }, [live, saved, api]);
+  if (!showsRows(live, current)) return null;
   const show = (r: LiveSession) => {
-    if (r.id === current) return;
-    // the board follows that session now, not a replay (review BRD-12)
-    useBoard.setState({ pinned: r.id, replaying: null });
-    api.send({
-      type: "subscribe",
-      sub: "main",
-      project: null,
-      session: r.id,
-      history: "all",
-    });
+    if (r.id !== current) lockOn(r.id, api.send);
   };
   return (
     <div className="strip-rows" aria-label="running sessions">
@@ -121,9 +163,11 @@ export function Strip() {
   const offline = connection !== "open";
   const state: LiveState = status?.state ?? "not_running";
   const working = state === "working";
-  // several sessions: a working one in the rows ticks too
+  // rows shown: a working one in them ticks too
   const rowsWorking = useBoard(
-    (s) => s.live.length > 1 && s.live.some((r) => r.state === "working"),
+    (s) =>
+      showsRows(s.live, s.session?.id ?? null) &&
+      s.live.some((r) => r.state === "working"),
   );
   const ticking =
     working || rowsWorking || (offline && connection !== "refused");

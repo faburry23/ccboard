@@ -26,7 +26,7 @@ import { useBoardApi } from "./context";
 import { type HashAction, parseHash } from "./hash";
 import { PaneMenu } from "./PaneMenu";
 import { ReplayBar, Screens, applySettings, clampScale } from "./Screens";
-import { Strip } from "./Strip";
+import { Strip, followNewest } from "./Strip";
 
 /** How long the board waits at startup for the saved layout before it draws the
  * default one (no server yet, or a slow one). */
@@ -186,6 +186,9 @@ export function boardKey(
     case "mark":
       toggleMark(send);
       return true;
+    case "follow_newest":
+      followNewest(send);
+      return true;
     case "copy_board": {
       // phase 9.4d: the board as plain text, for a chat
       const text = boardText(useBoard.getState(), Date.now());
@@ -323,7 +326,8 @@ export function Shell({
       useUi.setState({ tree: { view: dev }, focused: "", layoutWait: false });
     else api.send({ type: "layout_get", name: "last" });
     api.send({ type: "settings_get" });
-    // a new connection subscribes to the live session again; the running sessions come
+    // a new connection subscribes to the live session again (the strip puts the window's
+    // saved lock back once its session is listed, FLW-4); the running sessions come
     // again too, and none when none runs (the hub then sends no `live`; review BRD-12)
     // and the layout read is this connection's answer, not the frame kept from the last
     // save's echo, applied at once (review BRD-13: the focus moved, a change made in

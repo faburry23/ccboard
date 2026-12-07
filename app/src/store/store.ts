@@ -50,10 +50,11 @@ export interface BoardState {
   /** Events older than the first page that the server left out (9.7b): a turn among
    * them comes back through history on demand. */
   olderEvents: number;
-  /** Every Claude Code session running now (3.2): the strip's rows when several. */
+  /** Every Claude Code session running now (3.2): the strip's rows. */
   live: LiveSession[];
-  /** The session a strip row put on the board (3.2); the board goes back to the page's
-   * live subscription when it ends. Null while following live. */
+  /** The window's lock (FLW-4): the session a strip row put on the board. Kept when that
+   * session ends; cleared by "follow newest" or another pick. Null while following live.
+   * Saved as the `follow.lock` setting (Strip.tsx). */
   pinned: string | null;
   session: SessionInfo | null;
   meta: Record<string, unknown>;
