@@ -283,9 +283,14 @@ test("a selection reaches every pane", () => {
 
 // React rethrows a render error on the window, and jsdom prints every one nobody marked
 // handled, stack and all: in `make test` that reads like a failure. These panes throw on
-// purpose, so the test marks it handled.
+// purpose, so the test marks those errors handled, and only those: any other error still
+// prints and fails as before.
+const THROWN_ON_PURPOSE = new Set(["boom", "counter boom"]);
 function quietWindowErrors() {
-  const hush = (e: ErrorEvent) => e.preventDefault();
+  const hush = (e: ErrorEvent) => {
+    if (THROWN_ON_PURPOSE.has((e.error as Error | undefined)?.message ?? ""))
+      e.preventDefault();
+  };
   window.addEventListener("error", hush);
   return () => window.removeEventListener("error", hush);
 }
