@@ -61,7 +61,8 @@
 - Following: a strip row locks the window onto its session, which stays on the board
   when it ends and comes back after a restart while it runs; rows show whenever a running
   session is not the one on the board; `F` (View → Follow newest session) lets go. When
-  the session on the board ends, the strip says so and offers the one running now.
+  the session on the board ends, the strip says so and offers the one running now. In
+  Sessions, a running session opens live (Follow); Replay is there for every row.
 - A tester kit (`make tester`): the app with a guide, for someone trying it on their Mac.
 
 ### Your own panes

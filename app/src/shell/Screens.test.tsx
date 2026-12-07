@@ -135,7 +135,7 @@ test("sessions: the table filters through the server; a row opens a replay", () 
   const row = document.querySelector('[data-session="abc123456"]')!;
   expect(row.textContent).toBe(
     // the local day and time (review BRD-8), whatever zone the test runs in
-    `${localTime(Date.parse("2026-11-24T10:00:01Z"))}demoFix the greeting3$0.5020.0KB`,
+    `${localTime(Date.parse("2026-11-24T10:00:01Z"))}demoFix the greeting3$0.5020.0KBReplay`,
   );
   fireEvent.click(row);
   expect(sent.filter((f) => f.type === "replay").pop()).toEqual({
@@ -667,4 +667,64 @@ test("settings: a number is saved when the field is left with a whole number (BR
   fireEvent.change(follow, { target: { value: "0" } });
   fireEvent.blur(follow);
   expect(puts()).toHaveLength(1);
+});
+
+test("sessions: a running session is followed, not replayed; Replay stays (FLW-4c, note 13)", () => {
+  const { t, sent } = board();
+  act(() =>
+    t.push({
+      type: "live",
+      sessions: [{ id: "run1", cwd: "/Users/dev/api", state: "working" }],
+    } as ServerFrame),
+  );
+  const row = (id: string) => ({
+    id,
+    started: "2026-11-24T10:00:01Z",
+    last_update: null,
+    project: "/Users/dev/api",
+    title: id,
+    turns: 1,
+    cost: 0,
+    size: 1024,
+  });
+  const open = () => {
+    key("s");
+    act(() =>
+      t.push({
+        type: "sessions",
+        rows: [row("run1"), row("old1")],
+      } as ServerFrame),
+    );
+  };
+  const buttons = (id: string) =>
+    Array.from(
+      document.querySelectorAll(
+        `[data-session="${id}"] .sessions-actions button`,
+      ),
+    ).map((b) => b.textContent);
+  open();
+  expect(buttons("run1")).toEqual(["Follow", "Replay"]);
+  expect(buttons("old1")).toEqual(["Replay"]);
+  // the row itself, or Follow: a live subscribe that locks, no replay
+  // (the strip has a row for it too: the table's row here)
+  fireEvent.click(document.querySelector('tr[data-session="run1"]')!);
+  expect(sent.filter((f) => f.type === "replay")).toEqual([]);
+  expect(sent.filter((f) => f.type === "subscribe").pop()).toEqual({
+    type: "subscribe",
+    sub: "main",
+    project: null,
+    session: "run1",
+    history: "all",
+  });
+  expect(useBoard.getState().pinned).toBe("run1");
+  expect(useUi.getState().screen).toBeNull();
+  // Replay on the running one replays it
+  open();
+  fireEvent.click(screen.getAllByText("Replay")[0]);
+  expect(sent.filter((f) => f.type === "replay").pop()).toEqual({
+    type: "replay",
+    sub: "main",
+    session: "run1",
+    speed: 10,
+  });
 });

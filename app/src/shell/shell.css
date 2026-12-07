@@ -855,6 +855,17 @@ a {
 .sessions-table th {
   padding: 1px 8px 1px 0;
 }
+.sessions-actions {
+  white-space: nowrap;
+}
+.sessions-actions button {
+  font: inherit;
+  margin-right: 4px;
+}
+.sessions-table tr.running td:first-child::before {
+  content: "● ";
+  color: var(--state-working);
+}
 .keys-editor table td {
   padding: 1px 8px 1px 0;
 }

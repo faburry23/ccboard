@@ -35,8 +35,9 @@ In a browser tab the browser asks once whether it may open the editor.
 
 ## Sessions and replay
 
-{key:sessions}: every session ccboard recorded, newest first, with a search box. Open one
-to replay it on the board at a speed you choose; {key:replay_pause} pauses and resumes; the
+{key:sessions}: every session ccboard recorded, newest first, with a search box. A session
+still running (marked ●) opens live: **Follow** keeps the window on it, as a strip row
+does. **Replay** shows any session again on the board at a speed you choose; {key:replay_pause} pauses and resumes; the
 bar's "back to live" returns to the live session.
 
 ## The day view

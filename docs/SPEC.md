@@ -235,7 +235,9 @@ fixes the review of 2026-11-26 asked for):
   on/off, archive retention (days, MB), keys, the Tailscale option (phase 7).
 - **Sessions** (`s`): a table of archived sessions (date, project, title, turns, cost,
   size) with a search box. Opening one shows it on the board, read-only, replayed at
-  a chosen speed. A "back to live" button returns to the live session.
+  a chosen speed. A "back to live" button returns to the live session. A session still
+  running is marked and opens live instead (**Follow**, which locks the window onto it);
+  **Replay** is there for every row.
 - **Export** (`e`): format (Markdown, HTML, JSON, review), redact secrets (on), full
   outputs (off). Saves through the system dialog. In a browser tab it downloads. Phase 9:
   "only turn N" when a turn is selected.
