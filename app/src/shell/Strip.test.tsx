@@ -238,7 +238,8 @@ for (const from of ["search", "sessions"] as const) {
       act(() => t.push({ type: "sessions", rows: [archived] } as ServerFrame));
       fireEvent.click(document.querySelector('[data-session="archived1"]')!);
     }
-    expect(useBoard.getState().pinned).toBeNull();
+    // the lock stays: back to live returns to it (FLW-4d)
+    expect(useBoard.getState().pinned).toBe("other");
     const before = sent.length;
     // the session pinned before the replay ends: nothing to do with the replay
     act(() =>
@@ -255,8 +256,17 @@ for (const from of ["search", "sessions"] as const) {
   });
 }
 
-test("back to live forgets a pinned session (BRD-28)", () => {
-  const { t } = board();
+const sessionFrame = (id: string, cwd: string): ServerFrame =>
+  ({
+    type: "session",
+    sub: "main",
+    session: { id, path: `${id}.jsonl`, cwd, project: cwd, title: id },
+    meta: { turns: 1 },
+    switched: true,
+  }) as ServerFrame;
+
+test("back to live goes to the window's lock, and keeps it (FLW-4d)", () => {
+  const { t, sent } = board();
   act(() => t.push(two));
   act(() =>
     useBoard.setState({
@@ -265,7 +275,58 @@ test("back to live forgets a pinned session (BRD-28)", () => {
     }),
   );
   fireEvent.click(screen.getByText("back to live"));
-  expect(useBoard.getState()).toMatchObject({ pinned: null, replaying: null });
+  expect(useBoard.getState()).toMatchObject({
+    pinned: "other",
+    replaying: null,
+  });
+  expect(subs(sent).pop()).toEqual({
+    type: "subscribe",
+    sub: "main",
+    project: null,
+    session: "other",
+    history: "all",
+  });
+});
+
+test("back to live with no lock follows live (FLW-4d)", () => {
+  const { t, sent } = board();
+  act(() => t.push(two));
+  act(() =>
+    useBoard.setState({ replaying: { session: "archived1", speed: 1 } }),
+  );
+  fireEvent.click(screen.getByText("back to live"));
+  expect(subs(sent)).toEqual([
+    { type: "subscribe", sub: "main", project: null, history: "all" },
+  ]);
+});
+
+test("note 13: a session picked in Sessions, it ends during a replay, back to live stays on it (FLW-4)", () => {
+  const { t, sent } = board();
+  act(() => t.push(two));
+  // picked in Sessions: followed live and locked
+  act(() => void fireEvent.keyDown(window, { key: "s" }));
+  act(() =>
+    t.push({
+      type: "sessions",
+      rows: [{ ...archived, id: "other" }, archived],
+    } as ServerFrame),
+  );
+  fireEvent.click(screen.getByText("Follow"));
+  act(() => t.push(sessionFrame("other", "/Users/dev/api")));
+  // a replay of another, and meanwhile the locked session ends
+  act(() => void fireEvent.keyDown(window, { key: "s" }));
+  act(() => t.push({ type: "sessions", rows: [archived] } as ServerFrame));
+  fireEvent.click(document.querySelector('tr[data-session="archived1"]')!);
+  act(() => t.push(sessionFrame("archived1", "/Users/dev/old")));
+  act(() =>
+    t.push(live([{ id: "mixed", cwd: "/Users/dev/demo", state: "your_turn" }])),
+  );
+  fireEvent.click(screen.getByText("back to live"));
+  expect(subs(sent).pop()).toMatchObject({ session: "other" });
+  act(() => t.push(sessionFrame("other", "/Users/dev/api")));
+  expect(useBoard.getState().session?.id).toBe("other");
+  // the banner says it ended and offers the one running
+  expect(banner()?.textContent).toBe("This session ended · go to demo · stay");
 });
 
 test("a row clicked during a replay ends the replay (BRD-12)", () => {

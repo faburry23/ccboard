@@ -7,8 +7,9 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 
 ## Next for Claude, in order
 
-- [ ] **FLW-4 The window's lock** (owner's notes 12 and 13): [plans/follow.md](docs/plans/follow.md),
-  FLW-4. FLW-1 to FLW-3 are done (commits b0e4516, 8611b64, 78e598a).
+- [x] **FLW-4 The window's lock** (owner's notes 12 and 13): [plans/follow.md](docs/plans/follow.md),
+  FLW-4. Done 2026-12-07 in four commits (3fff016, e65759d, 3a15bd1, and FLW-4d); the lock
+  is a setting, not localStorage (Decisions log).
 - [ ] **FLW-5 The two settings: a new session starts, the session on the board ends** (notes
   12, 14): [plans/follow.md](docs/plans/follow.md), FLW-5. **Before building it, apply notes
   18 and 19 (2026-12-07):** `on_session_end` defaults to `ask`, not `switch`, and `stay`
@@ -100,6 +101,10 @@ Steps of the old PLAN section 14; each one's full text is in
 - [ ] **9.8** panes that fit: cost smallest and zoomed, system zoomed, no pane spills on the
   iPad screen.
 - [ ] **9.9** find in a pane: the Done-when ([archive/phases.md](docs/archive/phases.md), 9.9) on the Mac (zoomed messages and commands).
+- [ ] **FLW-4** the window's lock, in the built app: click a strip row, then `/exit` that
+  session: the board stays and the strip says "This session ended · go to … · stay"; Sessions
+  → Follow on a running session follows it live; replay another, "back to live" comes back to
+  the locked one; quit and reopen while it runs: the app opens on it; `F` lets go.
 - [ ] Delete the local branch `backup-before-email-rewrite` once happy with the pushed history
   (it holds the pre-rewrite commits with the personal address; never push it).
 - [x] **FLW-1 to FLW-3** (following): checked by the owner 2026-12-07 with the hook from

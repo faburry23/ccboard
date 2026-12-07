@@ -55,7 +55,7 @@ export function applyFrame(
           markList: [],
           marksLoaded: false,
           generation: s.generation + 1,
-          ended: null, // another session: not the one that ended
+          ended: lockGone(s, f.session.id),
         };
       }
       return {
@@ -266,4 +266,11 @@ function endedNow(s: BoardState, now: LiveSession[]): string | null {
     x != null && list.some((r) => r.id === x);
   if (!s.replaying && runs(s.live, id) && !runs(now, id)) return id;
   return runs(now, s.ended) ? null : s.ended;
+}
+
+/** Back on the window's lock while its session does not run (back to live from a
+ * replay, FLW-4d): ended, so the banner says so. Any other session: not ended. */
+function lockGone(s: BoardState, id: string): string | null {
+  if (s.replaying || s.pinned !== id) return null;
+  return s.live.some((r) => r.id === id) ? null : id;
 }

@@ -39,42 +39,6 @@ carries its documents (CLAUDE.md, "Before each commit, the docs checklist").
    `docs/SPEC.md` section 4 (a Decisions line if you must). Small, boring code; functions
    under 50 lines; comments say why.
 
-## 1. FLW-4 · The window's lock
-
-The design is [follow.md](follow.md) **FLW-4** (items 1–5, Tests, Done when): follow it
-exactly. This plan splits it into four commits so each is small; `follow.md`'s "one commit
-per step" yields to that here.
-
-Where things are today (2026-12-07):
-- `app/src/store/store.ts`: `live: LiveSession[]` (~line 54) and `pinned: string | null`
-  (~57) with their defaults (~140). `pinned` becomes the lock.
-- `app/src/shell/Strip.tsx` `SessionRows`: the `back` effect (~lines 45–54) that follows
-  live again when the pinned session leaves `live` is the behaviour FLW-4 item 2 removes;
-  `if (live.length < 2) return null` (~55) is the "rows only with two running" rule.
-- `app/src/transport/live.ts` `liveSubscribe()`: the frame the board sends to follow live.
-  `crates/core/src/protocol/frames.rs` ~58: the `subscribe` frame already has
-  `session: Option<String>`; `crates/core/src/protocol/hub.rs` `subscribe` (~852) takes it.
-  No core change should be needed; if one is, stop and say which.
-- `app/src/shell/Screens.tsx`: the Sessions screen's rows and their actions (Replay).
-- `docs/help/10-start.md` has the following section (around "follow again").
-
-Commits:
-- **FLW-4a** the lock in the store and the strip: `pinned` kept when its session leaves
-  `live`; the `back` effect removed and `Strip.test.tsx`'s "the pinned session is gone …
-  follows live again" test changed to the new rule; rows shown whenever a running session
-  is not the one on the board; a "follow newest" menu item next to Follow all clears the
-  lock. Saved in `localStorage` under one key; at start, used only while that session is in
-  `live` (item 1).
-- **FLW-4b** the ended banner (item 3): shown when the session on the board was in `live`
-  and no longer is: "This session ended · go to <project> · stay" (the most recently active
-  running one), or "This session ended" alone. "go to" subscribes that session and locks.
-  FLW-5 later decides whether the banner asks or the window moves by itself; here it asks.
-- **FLW-4c** the Sessions screen: **Follow** first on a running session (a live `subscribe`
-  with `session: <id>`, locks), Replay for every row (item 4).
-- **FLW-4d** back to live goes to the lock (item 5): `liveSubscribe` takes the lock; the
-  three callers pass it. Help updated (10-start.md: the lock, "follow newest", the banner).
-- Done when: follow.md FLW-4's tests pass, and its Done-when holds. Tick FLW-4 in TODO.md.
-
 ## 2. FLW-5 · The two settings
 
 The design is [follow.md](follow.md) **FLW-5**, as amended by the owner's notes 18 and 19

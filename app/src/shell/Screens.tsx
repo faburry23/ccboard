@@ -710,8 +710,8 @@ function Sessions() {
   }, [api]);
   const open = (id: string) => {
     api.send({ type: "replay", sub: "main", session: id, speed });
-    // as in openHit: the strip's pinned session is not this replay's (review BRD-28)
-    useBoard.setState({ replaying: { session: id, speed }, pinned: null });
+    // the window's lock stays: back to live returns to it (FLW-4d)
+    useBoard.setState({ replaying: { session: id, speed } });
     useUi.setState({ screen: null });
   };
   // a running session is followed live, locking the window (FLW-4c, note 13: it was
@@ -1014,8 +1014,9 @@ export function ReplayBar() {
       <button
         type="button"
         onClick={() => {
-          api.send(liveSubscribe());
-          useBoard.setState({ replaying: null, pinned: null });
+          // to the window's lock when there is one, even ended (FLW-4d)
+          api.send(liveSubscribe(useBoard.getState().pinned));
+          useBoard.setState({ replaying: null });
         }}
       >
         back to live

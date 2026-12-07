@@ -84,12 +84,9 @@ const folder = (p: string | null) =>
  * board already shows that session, waiting for the session alone selected too early). */
 export function openHit(hit: Hit, send: (f: ClientFrame) => void): void {
   send({ type: "replay", sub: "main", session: hit.session_id, speed: 0 });
-  // a session pinned in the strip is no longer on the board: when it ends, the strip
-  // must not end this replay (review BRD-28)
-  useBoard.setState({
-    replaying: { session: hit.session_id, speed: 0 },
-    pinned: null,
-  });
+  // the window's lock stays: back to live returns to it (FLW-4d); its session ending
+  // does not end this replay (review BRD-28)
+  useBoard.setState({ replaying: { session: hit.session_id, speed: 0 } });
   useUi.setState({
     screen: null,
     jumpTo: {

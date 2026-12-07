@@ -165,7 +165,8 @@ following section).
 1. `pinned` becomes the window's **lock**: set by a strip row, by the Sessions screen on a
    running session, by FLW-5's "switch". It is kept when its session ends. It is cleared
    only by the user ("follow newest", a new menu item next to Follow all; or picking
-   another session). It is saved (`localStorage`, per window once note 10 exists), and at
+   another session). It is saved (built as the setting `follow.lock`, not `localStorage`:
+   Decisions log, FLW-4a; per window once note 10 exists), and at
    start the window reopens on it **only while that session runs**; an ended one is
    forgotten and `any` picks (owner, 2026-12-05).
 2. Strip: the `back` effect goes (an intended behaviour change: the test "the pinned

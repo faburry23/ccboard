@@ -10,9 +10,9 @@ The line at the top says Claude's state in a word you can read from across the r
 **WORKING**, **YOUR TURN**, **NEEDS APPROVAL**, **NEEDS INPUT** or **NOT RUNNING** (no
 session running), with how long it has been so. Next to it: the project, the turn, and the panes you paused.
 
-With several Claude Code sessions running, a row below lists each one: its state, how long
-a working one has worked, and its project. The one on the board says so; click another to
-put it on the board instead.
+While a Claude Code session runs that is not the one on the board, a row below lists each
+running session: its state, how long a working one has worked, and its project. The one on
+the board says so; click another to put it on the board instead (see "Which session the board shows" below).
 
 ## Panes, tiles and full views
 
@@ -54,6 +54,20 @@ While Claude works each pane follows the newest entry. Scroll up and the pane pa
 strip says how many are paused. {key:follow} follows again everywhere, `End` in the
 focused pane. After a while without a key or a scroll the panes follow again by themselves
 (Settings → Follow again after).
+
+## Which session the board shows
+
+On its own the window follows the session you most likely mean: the running one most
+recently active. A click on a strip row, or **Follow** in Sessions ({key:sessions}),
+**locks** the window onto that session: it stays there when the session ends, comes back to
+it after a replay ("back to live"), and opens on it again at the next start while it still
+runs. {key:follow_newest} (View → Follow newest session in the desktop app) lets go: the
+window follows the newest session again.
+
+When the session on the board ends, the strip says "This session ended · go to <project> ·
+stay": **go to** puts the running session most recently active on the board (and locks onto
+it), **stay** keeps the ended one. With nothing else running it says only "This session
+ended".
 
 ## Find in a pane
 

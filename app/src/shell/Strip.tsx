@@ -76,7 +76,7 @@ export function lockOn(id: string, send: (f: ClientFrame) => void): void {
 export function followNewest(send: (f: ClientFrame) => void): void {
   useBoard.setState({ pinned: null, replaying: null });
   saveLock(null, send);
-  send(liveSubscribe());
+  send(liveSubscribe(null));
   notify("following the newest session");
 }
 
