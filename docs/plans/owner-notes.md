@@ -325,3 +325,75 @@ checked out; these two are about what the board did next.
   are wanted as well, for two monitors: two windows on the same project (two views of one
   session) or on two projects (notes 10 and 17). When FLW-5's question is built, "new
   window" should be one of its answers, not a later addition.
+
+## Notes of 2026-12-08
+
+The owner's test of the app built after #23 (FLW-4 and FLW-5), steps 4a–4f of the test
+list, and the debug log. Nothing here is fixed yet (owner: note them, look for causes, do
+not work on them). Causes marked "likely" were read from the code, not reproduced.
+
+## 20. The debug log keeps every run since it was first turned on
+
+- **Seen:** `debug.log` held runs from 2026-11-30 to 2026-12-08. For a crash today, the
+  November lines only get in the way.
+- **Today:** `ccboard_core::paths` appends to one file for ever.
+- **Idea:** each start begins a new file, and the previous run is kept beside it (as
+  `debug.previous.log`): a crash and the restart after it are both there, nothing older.
+  Or a size cap. Owner to pick.
+
+## 21. Turning the debug log on should offer to restart (owner's idea)
+
+- **Wanted:** Help → Debug log asks "Turn on the debug log? ccboard restarts to start
+  it" and, on yes, restarts the app. Today it ticks and says "from the next start".
+
+## 22. A new session: no question, and its row comes on the left
+
+- **Seen (4b):** `claude` in folder B while the board showed A: no "New session in B ·
+  Switch · Stay"; B became a strip row, to the **left** of A's, and the board stayed on A.
+- **Likely cause of no question:** the window was locked. A lock is saved as the setting
+  `follow.lock` by any strip-row click, Sessions → Follow, or Switch, and the strip puts it
+  back at every start while its session runs (FLW-4); a locked window is never asked
+  (FLW-5c, by design). So after one click the question almost never comes again, until
+  `F`. To check: press `F` (Follow newest session) once, then start a session elsewhere:
+  does it ask? Also possible: the app tested was built before FLW-5 (check the build).
+  The design question for the owner: should a lock stop the question?
+- **The order:** the hub lists running sessions newest first
+  (`follow::live_sessions`, sorted by `started`, descending), and the strip draws them in
+  that order. **Wanted:** like tabs: the oldest on the left, a new one added on the right.
+
+## 23. Bug: a session followed before its log exists never shows anything
+
+- **Seen:** a new `claude` in B after the first B session ended: the strip said it was
+  working and when it finished, but no pane changed; picking it again did not help; it was
+  not in Sessions (`s`) either. Resuming the first B session (`/resume` inside Claude
+  Code) worked. `claude --resume` did not (not explained yet; to retry).
+- **Likely cause:** Claude Code writes a session's log only once the conversation starts,
+  but the board now subscribes to a session by its id as soon as it appears in `live`
+  (FLW-5's continuation, Switch, a strip row, Sessions → Follow). The hub's locator
+  resolves an id once (`Locator::explicit`, from `poll`'s `Target::Explicit` arm): with no
+  `<id>.jsonl` yet it keeps the bare id as the path and never looks again, so the follower
+  tails a file that does not exist. The status still works (it comes from Claude Code's
+  status file by session id), which matches "working, but no pane reacts". Picking it
+  again reuses the same hub entry (`session:<id>`), so it stays broken until the entry
+  closes. Sessions lists the archive, which has nothing of a session whose log was never
+  read: likely why the newest B did not show there.
+- **Fix direction (not done):** an explicit target looks for its log again while the path
+  does not exist; a test with a live session whose log appears a tick later.
+
+## 24. Tabs: an ended session's row goes, so Stay cannot be come back to
+
+- **Seen:** after `/exit` in B and **stay**, moving to A's row left no way back to B: its
+  row was gone (rows are the running sessions only).
+- **Wanted:** the rows behave like tabs: an ended session stays as a tab (marked ended)
+  until closed with ×; moving to another tab keeps it, hidden; perhaps a + for a new one.
+  With notes 10, 17 and 18 (windows, split views).
+
+## 25. "Follow newest session" and "Follow all" are confusing; how to follow one
+
+- **Seen:** `F` moved to the newest B session; the owner wanted another one and was not
+  sure how, nor what "Follow all" does.
+- **Today:** a strip row, or Sessions → Follow (a running session), follows a chosen one;
+  "Follow all" (`f`) is about scrolling: every paused pane follows its newest entry again,
+  nothing to do with sessions.
+- **Wanted:** names that say so (e.g. "Resume scrolling in all panes" for `f`), and an
+  obvious way to put a chosen session on the board (the tabs of note 24).

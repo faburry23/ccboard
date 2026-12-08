@@ -157,6 +157,17 @@ From the test of the `dev` build, 2026-12-07 (same file, notes 18 and 19):
     note 10 is built.
 19. Done 2026-12-07 (FLW-5d): an end asks by default, and Stay keeps it readable.
 
+From the test of the app after #23, 2026-12-08 (same file, notes 20 to 25; noted, not
+worked on yet):
+20. The debug log keeps every run since November; keep only the last run or two.
+21. Turning the debug log on asks to restart the app, and does (owner's idea).
+22. A new session did not ask (likely: a saved lock stops the question for good); rows
+    should run oldest to newest, left to right, like tabs.
+23. **Bug:** a session followed before its log exists never shows events (the locator
+    resolves the id once); also not in Sessions. `claude --resume` not working: to retry.
+24. An ended session's row goes after Stay: rows as tabs, kept until closed with ×.
+25. "Follow newest session" and "Follow all" are confusing; a clear way to follow one.
+
 ## Deferred by the owner
 
 - [ ] **The Web page pane** (4.3, B.15a–c): turned off by the owner 2026-12-08 (YouTube no
