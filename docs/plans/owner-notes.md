@@ -1,4 +1,10 @@
-# Owner's notes from testing the build, 2026-12-05
+# Owner's notes from testing the builds
+
+> **Live detail.** Each note is a backlog item in [TODO.md](../../TODO.md), which tracks its
+> status; this file keeps what was seen and what is wanted. Notes 12–14 and 19 were built
+> as FLW-1 to FLW-5 ([archive/follow.md](../archive/follow.md)) and are deleted here.
+
+## Notes of 2026-12-05
 
 Issues found while building and trying the app after the 2026-12-05 fix plan (commits
 720908e to 38b5bfd on `dev`). Nothing here is fixed yet; each note says where, what was
@@ -364,3 +370,64 @@ seen, and what is wanted.
   session's), since the board does not hold the files' contents; the choice as a small
   menu on Ctrl+O in diffs (and in files, for the session's diff); tests for the diff's
   content from a fixture; the help's keys table.
+
+## 15. Replay: jump to a turn or to the end, not only play at a speed
+
+- **Seen:** opening this session from Sessions replays it at 10×; there is no way to go
+  straight to a turn, or to the end and then live.
+- **Today:** the speed is picked before opening (Sessions), space pauses, and a search hit
+  (S) replays at full speed and selects its turn.
+- **Wanted:** replay controls: go to the end (the whole session at once, then live if it
+  still runs), go to turn N (a list or a slider of turns), step a turn at a time, change
+  the speed while it plays.
+
+## 16. Sessions: delete one, keep one, and the database's size
+
+- **Today:** a row of the Sessions screen only opens a replay. Retention (Settings, "Keep
+  the archive": days and MB; `ccboard clean`) removes old archived sessions, keeping
+  their notes and bookmarks; nothing acts on one session.
+- **Wanted (owner):** a right-click on a session: delete it (its archive and its search
+  index rows; its notes and bookmarks after a question), and keep it (a "keep" toggle
+  that retention skips), perhaps a project's default ("keep this project's sessions").
+  Several at once, too.
+- **The database's size, for the fixer:** what grows is the archive (a copy of each log)
+  and its search index in SQLite. A delete must remove both; the SQLite file only
+  shrinks after a `VACUUM` (or with `auto_vacuum = incremental`). The Sessions screen
+  already shows each session's size; a total (archive plus database) would help the
+  owner judge.
+- **Owner's view, recorded:** an advanced user's tool should let the user decide what is
+  kept and for how long; retention stays the default for the rest.
+
+## 17. Windows like Word or Excel: a session per window, and split views
+
+- **Wanted (owner):** open an old session's replay in a new window while the live one goes
+  on (as a second document), and, in one window, two views side by side: two sessions
+  (live or replayed) or two places of one session (as Excel's New Window and Split).
+- **Today:** a window's board holds one session (`app/src/store/store.ts`: one `session`,
+  its `events`, its `slices`); the layout splits panes, but every pane shows that
+  session. Note 10 is about the windows.
+- **For the fixer:** windows first (note 10). A split by session needs the board's store
+  kept per subscription (the protocol already names one, `sub`, always `"main"` today)
+  and each pane bound to a subscription: a deeper change, a phase of its own.
+
+---
+
+## Notes of 2026-12-07
+
+The build with FLW-1 to FLW-3 (commits b0e4516 to 78e598a), the hook from `cargo install`
+and `ccboard init` with `SessionEnd`. The late pointer and the `SessionEnd` registration
+checked out; these two are about what the board did next.
+
+## 18. A new session in another project became a strip row; the owner wants a window
+
+- **Seen (owner):** with the app following a session, a second Claude Code was started in
+  another project. The board did not ask whether to move; the new session appeared as a
+  second row in the strip (a "tab"), the board stayed where it was.
+- **Today:** `app/src/shell/Strip.tsx` `SessionRows`: one row per running session when
+  there are several, a click follows that one. Since FLW-3 `any` stays on its pick, so the
+  rows are the only way to another session. The question ("switch / stay") is FLW-5's
+  `on_new_session`; "open it in a new window" is written there as coming with note 10.
+- **Wanted (owner):** the rows are fine on one screen, and for the owner's own use; windows
+  are wanted as well, for two monitors: two windows on the same project (two views of one
+  session) or on two projects (notes 10 and 17). When FLW-5's question is built, "new
+  window" should be one of its answers, not a later addition.

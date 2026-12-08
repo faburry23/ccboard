@@ -12,7 +12,8 @@ import { WsTransport, takeToken, wsUrl } from "./transport/ws";
 const transport = new WsTransport({
   url: wsUrl(),
   token: takeToken(),
-  subscribe: liveSubscribe(),
+  // the lock is a setting, not known yet: the strip puts it back (FLW-4)
+  subscribe: liveSubscribe(null),
   // web page panes' webviews left from before (a reload, a lost connection): gone; the
   // panes on the board show theirs again once the connection is open (step 4.3)
   then: inApp()

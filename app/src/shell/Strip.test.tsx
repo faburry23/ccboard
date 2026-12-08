@@ -88,16 +88,104 @@ test("one running session: no rows; several: one row each, a click follows it (3
       history: "all",
     },
   ]);
-  // the pinned session is gone: the rows go, and the board follows live again
+  // the locked session ends: nothing runs, so no rows; the window stays on it (FLW-4)
   act(() => t.push(live([])));
   expect(screen.queryByLabelText("running sessions")).toBeNull();
-  const subs = sent.filter((f) => f.type === "subscribe");
-  expect(subs[subs.length - 1]).toEqual({
+  expect(useBoard.getState().pinned).toBe("other");
+  expect(sent.filter((f) => f.type === "subscribe").length).toBe(1);
+});
+
+test("a row for one running session that is not the one on the board (FLW-4)", () => {
+  const { t } = board();
+  act(() =>
+    t.push(live([{ id: "other", cwd: "/Users/dev/api", state: "working" }])),
+  );
+  const rows = Array.from(document.querySelectorAll(".strip-row"));
+  expect(rows.map((r) => r.getAttribute("data-session"))).toEqual(["other"]);
+});
+
+const settings = (values: Record<string, unknown>): ServerFrame =>
+  ({ type: "settings", values }) as ServerFrame;
+const puts = (sent: ClientFrame[]) =>
+  sent.filter((f) => f.type === "settings_put").map((f) => f.values);
+const subs = (sent: ClientFrame[]) =>
+  sent.filter((f) => f.type === "subscribe");
+
+test("a lock is saved, and kept when its session leaves the running ones (FLW-4)", () => {
+  const { t, sent } = board();
+  act(() => t.push(two));
+  fireEvent.click(document.querySelector('.strip-row[data-session="other"]')!);
+  expect(puts(sent)).toEqual([{ "follow.lock": "other" }]);
+  act(() =>
+    t.push(live([{ id: "mixed", cwd: "/Users/dev/demo", state: "your_turn" }])),
+  );
+  // the board stays where the user put it; the running one is a row to go back to
+  expect(useBoard.getState().pinned).toBe("other");
+  expect(subs(sent).length).toBe(1);
+  expect(puts(sent).length).toBe(1);
+});
+
+for (const order of ["settings first", "the running sessions first"] as const)
+  test(`at start, a saved lock whose session runs is followed (${order}, FLW-4)`, () => {
+    const { t, sent } = board();
+    const frames = [settings({ "follow.lock": "other" }), two];
+    if (order !== "settings first") frames.reverse();
+    for (const f of frames) act(() => t.push(f));
+    expect(subs(sent)).toEqual([
+      {
+        type: "subscribe",
+        sub: "main",
+        project: null,
+        session: "other",
+        history: "all",
+      },
+    ]);
+    expect(useBoard.getState().pinned).toBe("other");
+    expect(puts(sent)).toEqual([]);
+  });
+
+test("at start, a saved lock whose session does not run is forgotten (FLW-4)", () => {
+  const { t, sent } = board();
+  act(() => t.push(settings({ "follow.lock": "gone" })));
+  // nothing listed yet: kept until a list says it does not run
+  expect(puts(sent)).toEqual([]);
+  act(() => t.push(two));
+  expect(puts(sent)).toEqual([{ "follow.lock": null }]);
+  expect(useBoard.getState().settings).toEqual({});
+  expect(subs(sent)).toEqual([]);
+  expect(useBoard.getState().pinned).toBeNull();
+});
+
+test("a saved lock does not end a replay (FLW-4)", () => {
+  const { t, sent } = board();
+  act(() =>
+    useBoard.setState({ replaying: { session: "archived1", speed: 1 } }),
+  );
+  act(() => t.push(settings({ "follow.lock": "other" })));
+  act(() => t.push(two));
+  expect(subs(sent)).toEqual([]);
+  expect(useBoard.getState().replaying).not.toBeNull();
+});
+
+test("follow newest (F, the menu's item) forgets the lock and follows live (FLW-4)", () => {
+  const { t, sent } = board();
+  act(() => t.push(two));
+  fireEvent.click(document.querySelector('.strip-row[data-session="other"]')!);
+  act(() => void fireEvent.keyDown(window, { key: "F" }));
+  expect(useBoard.getState().pinned).toBeNull();
+  expect(puts(sent)).toEqual([
+    { "follow.lock": "other" },
+    { "follow.lock": null },
+  ]);
+  expect(subs(sent).pop()).toEqual({
     type: "subscribe",
     sub: "main",
     project: null,
     history: "all",
   });
+  // the newest session is not put back by the strip: nothing saved any more
+  act(() => t.push(two));
+  expect(useBoard.getState().pinned).toBeNull();
 });
 
 const two = live([
@@ -150,7 +238,8 @@ for (const from of ["search", "sessions"] as const) {
       act(() => t.push({ type: "sessions", rows: [archived] } as ServerFrame));
       fireEvent.click(document.querySelector('[data-session="archived1"]')!);
     }
-    expect(useBoard.getState().pinned).toBeNull();
+    // the lock stays: back to live returns to it (FLW-4d)
+    expect(useBoard.getState().pinned).toBe("other");
     const before = sent.length;
     // the session pinned before the replay ends: nothing to do with the replay
     act(() =>
@@ -167,8 +256,17 @@ for (const from of ["search", "sessions"] as const) {
   });
 }
 
-test("back to live forgets a pinned session (BRD-28)", () => {
-  const { t } = board();
+const sessionFrame = (id: string, cwd: string): ServerFrame =>
+  ({
+    type: "session",
+    sub: "main",
+    session: { id, path: `${id}.jsonl`, cwd, project: cwd, title: id },
+    meta: { turns: 1 },
+    switched: true,
+  }) as ServerFrame;
+
+test("back to live goes to the window's lock, and keeps it (FLW-4d)", () => {
+  const { t, sent } = board();
   act(() => t.push(two));
   act(() =>
     useBoard.setState({
@@ -177,7 +275,58 @@ test("back to live forgets a pinned session (BRD-28)", () => {
     }),
   );
   fireEvent.click(screen.getByText("back to live"));
-  expect(useBoard.getState()).toMatchObject({ pinned: null, replaying: null });
+  expect(useBoard.getState()).toMatchObject({
+    pinned: "other",
+    replaying: null,
+  });
+  expect(subs(sent).pop()).toEqual({
+    type: "subscribe",
+    sub: "main",
+    project: null,
+    session: "other",
+    history: "all",
+  });
+});
+
+test("back to live with no lock follows live (FLW-4d)", () => {
+  const { t, sent } = board();
+  act(() => t.push(two));
+  act(() =>
+    useBoard.setState({ replaying: { session: "archived1", speed: 1 } }),
+  );
+  fireEvent.click(screen.getByText("back to live"));
+  expect(subs(sent)).toEqual([
+    { type: "subscribe", sub: "main", project: null, history: "all" },
+  ]);
+});
+
+test("note 13: a session picked in Sessions, it ends during a replay, back to live stays on it (FLW-4)", () => {
+  const { t, sent } = board();
+  act(() => t.push(two));
+  // picked in Sessions: followed live and locked
+  act(() => void fireEvent.keyDown(window, { key: "s" }));
+  act(() =>
+    t.push({
+      type: "sessions",
+      rows: [{ ...archived, id: "other" }, archived],
+    } as ServerFrame),
+  );
+  fireEvent.click(screen.getByText("Follow"));
+  act(() => t.push(sessionFrame("other", "/Users/dev/api")));
+  // a replay of another, and meanwhile the locked session ends
+  act(() => void fireEvent.keyDown(window, { key: "s" }));
+  act(() => t.push({ type: "sessions", rows: [archived] } as ServerFrame));
+  fireEvent.click(document.querySelector('tr[data-session="archived1"]')!);
+  act(() => t.push(sessionFrame("archived1", "/Users/dev/old")));
+  act(() =>
+    t.push(live([{ id: "mixed", cwd: "/Users/dev/demo", state: "your_turn" }])),
+  );
+  fireEvent.click(screen.getByText("back to live"));
+  expect(subs(sent).pop()).toMatchObject({ session: "other" });
+  act(() => t.push(sessionFrame("other", "/Users/dev/api")));
+  expect(useBoard.getState().session?.id).toBe("other");
+  // the banner says it ended and offers the one running
+  expect(banner()?.textContent).toBe("This session ended · go to demo · stay");
 });
 
 test("a row clicked during a replay ends the replay (BRD-12)", () => {
@@ -187,4 +336,332 @@ test("a row clicked during a replay ends the replay (BRD-12)", () => {
   fireEvent.click(document.querySelector('.strip-row[data-session="other"]')!);
   expect(useBoard.getState().replaying).toBeNull();
   expect(useBoard.getState().pinned).toBe("other");
+});
+
+const banner = () => document.querySelector(".strip-ended");
+
+test("the locked session on the board ends: the lock stays and the banner asks (FLW-4b)", () => {
+  const { t, sent } = board();
+  act(() => t.push(two));
+  act(() => useBoard.setState({ pinned: "mixed" }));
+  act(() =>
+    t.push(
+      live([
+        {
+          id: "old",
+          cwd: "/Users/dev/old",
+          state: "your_turn",
+          since: NOW - 9000,
+        },
+        {
+          id: "other",
+          cwd: "/Users/dev/api",
+          state: "working",
+          since: NOW - 10,
+        },
+      ]),
+    ),
+  );
+  expect(useBoard.getState().pinned).toBe("mixed");
+  // the one most recently active is offered
+  expect(banner()?.textContent).toBe("This session ended · go to api · stay");
+  fireEvent.click(screen.getByText("go to api"));
+  expect(subs(sent).pop()).toEqual({
+    type: "subscribe",
+    sub: "main",
+    project: null,
+    session: "other",
+    history: "all",
+  });
+  expect(useBoard.getState().pinned).toBe("other");
+  expect(banner()).toBeNull();
+});
+
+test("stay keeps the board on the ended session (FLW-4b)", () => {
+  const { t, sent } = board();
+  act(() => t.push(two));
+  act(() =>
+    t.push(live([{ id: "other", cwd: "/Users/dev/api", state: "working" }])),
+  );
+  fireEvent.click(screen.getByText("stay"));
+  expect(banner()).toBeNull();
+  expect(subs(sent)).toEqual([]);
+  expect(useBoard.getState().session?.id).toBe("mixed");
+});
+
+test("nothing else running: the words alone (FLW-4b)", () => {
+  const { t } = board();
+  act(() =>
+    t.push(live([{ id: "mixed", cwd: "/Users/dev/demo", state: "your_turn" }])),
+  );
+  act(() => t.push(live([])));
+  expect(banner()?.textContent).toBe("This session ended");
+  expect(banner()?.querySelector("button")).toBeNull();
+});
+
+test("a reconnect or a replay is not a session ending (FLW-4b)", () => {
+  const { t } = board();
+  act(() => t.push(two));
+  act(() => useBoard.setState({ connection: "closed" }));
+  act(() => useBoard.setState({ connection: "open" }));
+  act(() =>
+    t.push(live([{ id: "other", cwd: "/Users/dev/api", state: "working" }])),
+  );
+  expect(banner()).toBeNull();
+  act(() => t.push(two));
+  act(() => useBoard.setState({ replaying: { session: "mixed", speed: 1 } }));
+  act(() =>
+    t.push(live([{ id: "other", cwd: "/Users/dev/api", state: "working" }])),
+  );
+  expect(banner()).toBeNull();
+});
+
+// ---- FLW-5b: continuations ----------------------------------------------------------
+
+const mixedAt = (pid: number) => ({
+  id: "mixed",
+  cwd: "/Users/dev/demo",
+  state: "your_turn",
+  pid,
+});
+
+for (const locked of [false, true])
+  test(`a /clear (same process, new id) is followed under stay${locked ? ", the lock moving" : ""} (FLW-5b)`, () => {
+    const { t, sent } = board();
+    act(() =>
+      t.push(
+        settings({
+          "follow.on_new_session": "stay",
+          "follow.on_session_end": "stay",
+          ...(locked ? { "follow.lock": "mixed" } : {}),
+        }),
+      ),
+    );
+    act(() => t.push(live([mixedAt(7)])));
+    const before = subs(sent).length; // the saved lock's own subscribe
+    act(() =>
+      t.push(
+        live([
+          { id: "next", cwd: "/Users/dev/demo", state: "your_turn", pid: 7 },
+        ]),
+      ),
+    );
+    expect(subs(sent).slice(before)).toEqual([
+      {
+        type: "subscribe",
+        sub: "main",
+        project: null,
+        session: "next",
+        history: "all",
+      },
+    ]);
+    expect(useBoard.getState().pinned).toBe(locked ? "next" : null);
+    if (locked) expect(puts(sent).pop()).toEqual({ "follow.lock": "next" });
+    // not an end: no banner
+    expect(banner()).toBeNull();
+  });
+
+test("claude again in the folder of the ended session is followed (FLW-5b)", () => {
+  const { t, sent } = board();
+  act(() => t.push(settings({ "follow.on_new_session": "stay" })));
+  act(() =>
+    t.push(
+      live([
+        mixedAt(7),
+        { id: "other", cwd: "/Users/dev/api", state: "working" },
+      ]),
+    ),
+  );
+  // /exit: the banner asks; then a new session in demo carries on
+  act(() =>
+    t.push(live([{ id: "other", cwd: "/Users/dev/api", state: "working" }])),
+  );
+  expect(banner()).not.toBeNull();
+  act(() =>
+    t.push(
+      live([
+        { id: "other", cwd: "/Users/dev/api", state: "working" },
+        { id: "again", cwd: "/Users/dev/demo", state: "your_turn", pid: 9 },
+      ]),
+    ),
+  );
+  expect(subs(sent).pop()).toMatchObject({ session: "again" });
+});
+
+test("a new session elsewhere, or the first list after a reconnect, is no continuation (FLW-5b)", () => {
+  const { t, sent } = board();
+  act(() => t.push(settings({ "follow.on_new_session": "stay" })));
+  act(() => t.push(live([mixedAt(7)])));
+  act(() =>
+    t.push(
+      live([
+        mixedAt(7),
+        { id: "else", cwd: "/Users/dev/api", state: "working", pid: 7 },
+      ]),
+    ),
+  );
+  expect(subs(sent)).toEqual([]);
+  // a reconnect: the first list is what runs, whatever it holds
+  act(() => useBoard.setState({ connection: "closed" }));
+  act(() => useBoard.setState({ connection: "open" }));
+  act(() =>
+    t.push(
+      live([
+        { id: "next", cwd: "/Users/dev/demo", state: "your_turn", pid: 7 },
+      ]),
+    ),
+  );
+  expect(subs(sent)).toEqual([]);
+});
+
+// ---- FLW-5c: a new session ----------------------------------------------------------
+
+const demo = { id: "mixed", cwd: "/Users/dev/demo", state: "your_turn" };
+const api1 = { id: "api1", cwd: "/Users/dev/api", state: "working" };
+const web1 = { id: "web1", cwd: "/Users/dev/web", state: "working" };
+const question = () => document.querySelector(".strip-question");
+
+function started(values: Record<string, unknown>) {
+  const b = board();
+  act(() => b.t.push(settings(values)));
+  act(() => b.t.push(live([demo])));
+  act(() => b.t.push(live([demo, api1])));
+  return b;
+}
+
+test("ask, the default: one question, Switch locks onto it (FLW-5c)", () => {
+  const { sent } = started({});
+  expect(question()?.textContent).toBe("New session in api · Switch · Stay");
+  // "New window" waits for note 10
+  expect(screen.queryByText("New window")).toBeNull();
+  expect(subs(sent)).toEqual([]);
+  fireEvent.click(screen.getByText("Switch"));
+  expect(subs(sent)).toEqual([
+    {
+      type: "subscribe",
+      sub: "main",
+      project: null,
+      session: "api1",
+      history: "all",
+    },
+  ]);
+  expect(useBoard.getState().pinned).toBe("api1");
+  expect(question()).toBeNull();
+});
+
+test("Stay clears the question; a later new session asks again, replacing it (FLW-5c)", () => {
+  const { t, sent } = started({});
+  fireEvent.click(screen.getByText("Stay"));
+  expect(question()).toBeNull();
+  expect(subs(sent)).toEqual([]);
+  expect(useBoard.getState().session?.id).toBe("mixed");
+  act(() => t.push(live([demo, api1, web1])));
+  expect(question()?.textContent).toContain("New session in web");
+  const third = { id: "x1", cwd: "/Users/dev/x", state: "working" };
+  act(() => t.push(live([demo, api1, web1, third])));
+  expect(question()?.textContent).toContain("New session in x ");
+  // that session ends: the question goes
+  act(() => t.push(live([demo, api1, web1])));
+  expect(question()).toBeNull();
+});
+
+test("switch: the window follows it without a lock; stay: only its row (FLW-5c)", () => {
+  const a = started({ "follow.on_new_session": "switch" });
+  expect(subs(a.sent).pop()).toMatchObject({ session: "api1" });
+  expect(useBoard.getState().pinned).toBeNull();
+  expect(question()).toBeNull();
+  reset();
+  const b = started({ "follow.on_new_session": "stay" });
+  expect(subs(b.sent)).toEqual([]);
+  expect(question()).toBeNull();
+  expect(
+    document.querySelector('.strip-row[data-session="api1"]'),
+  ).not.toBeNull();
+});
+
+test("a locked window is not asked, whatever the setting (FLW-5c)", () => {
+  for (const choice of ["ask", "switch"]) {
+    const { t, sent } = board();
+    act(() =>
+      t.push(
+        settings({ "follow.on_new_session": choice, "follow.lock": "mixed" }),
+      ),
+    );
+    act(() => t.push(live([demo])));
+    const before = subs(sent).length;
+    act(() => t.push(live([demo, api1])));
+    expect(subs(sent).length).toBe(before);
+    expect(question()).toBeNull();
+    reset();
+  }
+});
+
+// ---- FLW-5d: the session on the board ends ------------------------------------------
+
+function ends(values: Record<string, unknown>, others = [api1]) {
+  const b = board();
+  act(() => b.t.push(settings(values)));
+  act(() =>
+    b.t.push(
+      live([
+        { ...demo, since: NOW - 1000 },
+        ...others.map((o, i) => ({ ...o, since: NOW - 100 * (i + 1) })),
+      ]),
+    ),
+  );
+  act(() => b.t.push(live(others)));
+  return b;
+}
+
+test("ask, the default: the banner asks and Stay keeps the ended session (FLW-5d)", () => {
+  const { sent } = ends({ "follow.on_new_session": "stay" });
+  expect(banner()?.textContent).toBe("This session ended · go to api · stay");
+  fireEvent.click(screen.getByText("stay"));
+  expect(subs(sent)).toEqual([]);
+  expect(useBoard.getState().session?.id).toBe("mixed");
+  // its conversation is still on the board
+  expect(useBoard.getState().events.length).toBeGreaterThan(0);
+});
+
+test("switch: the window moves to the most recently active, saying so; a lock moves with it (FLW-5d)", () => {
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  const a = ends({ "follow.on_session_end": "switch" }, [web1, api1]);
+  expect(subs(a.sent)).toEqual([
+    {
+      type: "subscribe",
+      sub: "main",
+      project: null,
+      session: "web1",
+      history: "all",
+    },
+  ]);
+  expect(useBoard.getState().pinned).toBeNull();
+  expect(banner()).toBeNull();
+  expect(document.querySelector(".strip-notice")?.textContent).toBe(
+    "demo ended, now web",
+  );
+  // the new session in the same list is not asked about as well
+  expect(question()).toBeNull();
+  reset();
+  const b = ends({
+    "follow.on_session_end": "switch",
+    "follow.lock": "mixed",
+  });
+  expect(useBoard.getState().pinned).toBe("api1");
+  expect(puts(b.sent).pop()).toEqual({ "follow.lock": "api1" });
+});
+
+test("stay: a quiet 'This session ended', no question, the board stays (FLW-5d)", () => {
+  const { sent } = ends({ "follow.on_session_end": "stay" });
+  expect(banner()?.textContent).toBe("This session ended");
+  expect(subs(sent)).toEqual([]);
+});
+
+test("nothing else running: every setting stays (FLW-5d)", () => {
+  for (const choice of ["switch", "ask", "stay"]) {
+    const { sent } = ends({ "follow.on_session_end": choice }, []);
+    expect(banner()?.textContent).toBe("This session ended");
+    expect(subs(sent)).toEqual([]);
+    reset();
+  }
 });

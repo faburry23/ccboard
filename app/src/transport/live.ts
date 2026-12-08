@@ -5,7 +5,19 @@
 // frame (the system browser, a save dialog), because the app's webview opens neither.
 import type { ClientFrame } from "../store/types";
 
-export function liveSubscribe(loc: Location = window.location): ClientFrame {
+// A window locked onto a session (FLW-4) goes back to that one, ended or not.
+export function liveSubscribe(
+  lock: string | null,
+  loc: Location = window.location,
+): ClientFrame {
+  if (lock != null)
+    return {
+      type: "subscribe",
+      sub: "main",
+      project: null,
+      session: lock,
+      history: "all",
+    };
   const any = new URL(loc.href).searchParams.get("follow") === "any";
   return any
     ? {

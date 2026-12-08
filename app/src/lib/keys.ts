@@ -52,6 +52,12 @@ export const DEFAULT_KEYS: KeyDef[] = [
     scope: "board",
   },
   {
+    id: "follow_newest",
+    key: "F",
+    what: "follow the newest session (forget the window's lock)",
+    scope: "board",
+  },
+  {
     id: "filter",
     key: "/",
     what: "filter box in the focused pane",

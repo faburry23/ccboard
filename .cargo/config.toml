@@ -1,0 +1,7 @@
+# Every cargo run sees the macOS version Tauri builds the app for (tauri.conf.json,
+# bundle.macOS.minimumSystemVersion; Tauri passes it as this variable). The C parts of
+# ring, libsqlite3-sys, libmimalloc-sys and objc2 rebuild whenever it changes, and
+# `make build` runs cargo twice (the `ccboard` command, then Tauri's app): without it,
+# each run rebuilt what the other had built, minutes each time. Only Apple targets read it.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "10.13"

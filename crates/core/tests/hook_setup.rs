@@ -32,14 +32,16 @@ fn parse_knows_ours_and_only_ours() {
         parse(&format!("{APP} hook")),
         Some(Hook {
             command: APP.into(),
-            carry_over: false
+            carry_over: false,
+            missing: vec![],
         })
     );
     assert_eq!(
         parse("\"/Users/me/My Apps/ccboard\" hook --carry-over"),
         Some(Hook {
             command: "/Users/me/My Apps/ccboard".into(),
-            carry_over: true
+            carry_over: true,
+            missing: vec![],
         })
     );
     assert_eq!(parse("my-guard hook"), None, "someone else's hook");
@@ -48,7 +50,7 @@ fn parse_knows_ours_and_only_ours() {
 }
 
 #[test]
-fn merge_adds_the_three_events_and_keeps_the_users_own() {
+fn merge_adds_every_event_and_keeps_the_users_own() {
     let (merged, changed) = merge(users_own(), &snippet(&command_for(APP), false));
     assert!(changed);
     assert_eq!(merged["model"], "opus", "other settings stay");
@@ -81,7 +83,8 @@ fn registered_reads_back_the_path_and_the_carry_over() {
         registered(&merged),
         Some(Hook {
             command: spaced.into(),
-            carry_over: true
+            carry_over: true,
+            missing: vec![],
         })
     );
     let (plain, _) = merge(users_own(), &snippet(&command_for(APP), false));
@@ -89,7 +92,8 @@ fn registered_reads_back_the_path_and_the_carry_over() {
         registered(&plain),
         Some(Hook {
             command: APP.into(),
-            carry_over: false
+            carry_over: false,
+            missing: vec![],
         })
     );
 }
@@ -219,4 +223,37 @@ fn hooks_that_is_not_an_object() {
     let (same, changed) = remove(json!({"hooks": 3, "model": "opus"}));
     assert!(!changed);
     assert_eq!(same, json!({"hooks": 3, "model": "opus"}));
+}
+
+#[test]
+fn an_install_without_session_end_reports_it_and_merge_adds_only_that() {
+    // follow plan FLW-1: an install from before SessionEnd was registered is offered
+    // Update hook…, and the merge adds SessionEnd alone, the user's own hooks untouched
+    let mut old = merge(users_own(), &snippet(&command_for(APP), true)).0;
+    old["hooks"]
+        .as_object_mut()
+        .unwrap()
+        .shift_remove("SessionEnd");
+    assert_eq!(
+        registered(&old),
+        Some(Hook {
+            command: APP.into(),
+            carry_over: true,
+            missing: vec!["SessionEnd".into()],
+        })
+    );
+    let (merged, changed) = merge(old.clone(), &snippet(&command_for(APP), true));
+    assert!(changed);
+    for event in ["SessionStart", "Notification", "Stop", "PreToolUse"] {
+        assert_eq!(
+            merged["hooks"][event], old["hooks"][event],
+            "{event} untouched"
+        );
+    }
+    assert_eq!(merged["model"], "opus");
+    assert_eq!(
+        merged["hooks"]["SessionEnd"],
+        snippet(&command_for(APP), true)["hooks"]["SessionEnd"]
+    );
+    assert_eq!(registered(&merged).map(|h| h.missing), Some(vec![]));
 }

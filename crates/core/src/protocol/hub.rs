@@ -1247,7 +1247,7 @@ impl Inner {
             return;
         }
         self.next_live = Some(now + LOCATE_EVERY);
-        let live = crate::follow::live_sessions(&self.cfg.dirs.claude);
+        let live = crate::follow::live_sessions(&self.cfg.dirs);
         if live == self.live {
             return;
         }

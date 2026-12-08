@@ -1,9 +1,15 @@
 // What each frame does to the store. Pure: (state, frame) → the fields that change.
-import { EVENTS_MAX, SYSTEM_MAX, type BoardState } from "./store";
+import {
+  EVENTS_MAX,
+  SYSTEM_MAX,
+  type BoardState,
+  type LiveChange,
+} from "./store";
 import { applyDelta, fromSnapshot } from "./slices";
 import {
   SLICES,
   type BoardEvent,
+  type LiveSession,
   type ServerFrame,
   type SliceName,
 } from "./types";
@@ -54,6 +60,8 @@ export function applyFrame(
           markList: [],
           marksLoaded: false,
           generation: s.generation + 1,
+          ended: lockGone(s, f.session.id),
+          asking: s.asking === f.session.id ? null : s.asking,
         };
       }
       return {
@@ -248,9 +256,73 @@ export function applyFrame(
         ...touched,
         errors: [...s.errors.slice(-19), { code: f.code, message: f.message }],
       };
-    case "live":
-      return { ...touched, live: f.sessions };
+    case "live": {
+      const change = liveChange(s, f.sessions);
+      // a continuation is not an end: the window moves on (FLW-5b)
+      const ended = change?.continued ? null : endedNow(s, f.sessions);
+      // ended in this very list: `on_session_end` acts on it (FLW-5d)
+      const endedHere = ended != null && ended !== s.ended ? ended : null;
+      return {
+        ...touched,
+        live: f.sessions,
+        liveKnown: true,
+        liveChange:
+          change || endedHere
+            ? {
+                added: change?.added ?? [],
+                continued: change?.continued ?? null,
+                ended: endedHere,
+              }
+            : null,
+        asking: f.sessions.some((r) => r.id === s.asking) ? s.asking : null,
+        ended,
+      };
+    }
     default:
       return touched; // welcome, pong, replies a screen asked for, unknown types
   }
+}
+
+/** The session on the board ended when the list named it and this one does not (a
+ * replay is not live); it stops being ended when it runs again (a resume; FLW-4b). The
+ * list emptied on a reconnect is not a frame, so it never counts. */
+function endedNow(s: BoardState, now: LiveSession[]): string | null {
+  const id = s.session?.id ?? null;
+  const runs = (list: LiveSession[], x: string | null) =>
+    x != null && list.some((r) => r.id === x);
+  if (!s.replaying && runs(s.live, id) && !runs(now, id)) return id;
+  return runs(now, s.ended) ? null : s.ended;
+}
+
+/** Back on the window's lock while its session does not run (back to live from a
+ * replay, FLW-4d): ended, so the banner says so. Any other session: not ended. */
+function lockGone(s: BoardState, id: string): string | null {
+  if (s.replaying || s.pinned !== id) return null;
+  return s.live.some((r) => r.id === id) ? null : id;
+}
+
+/** What this list changed (FLW-5); null for the first list of a connection (what runs,
+ * not what started) and when nothing started. The window's session is the one on the
+ * board, or during a replay the lock. It carries on in a new session with its process
+ * (`/clear`, a resume: it left the list in this same frame), or in a new session in its
+ * folder while it does not run (`/exit`, then `claude` there again). */
+function liveChange(s: BoardState, now: LiveSession[]): LiveChange | null {
+  if (!s.liveKnown) return null;
+  const fresh = now.filter((r) => !s.live.some((p) => p.id === r.id));
+  if (fresh.length === 0) return null;
+  const mine = s.replaying ? s.pinned : (s.session?.id ?? null);
+  const before = s.live.find((r) => r.id === mine);
+  let continued: string | null = null;
+  if (mine != null && !now.some((r) => r.id === mine)) {
+    const cwd = before?.cwd ?? (s.session?.id === mine ? s.session.cwd : null);
+    const byPid =
+      before?.pid != null ? fresh.find((r) => r.pid === before.pid) : undefined;
+    const byDir = cwd ? fresh.find((r) => r.cwd === cwd) : undefined;
+    continued = (byPid ?? byDir)?.id ?? null;
+  }
+  return {
+    added: fresh.map((r) => r.id).filter((id) => id !== continued),
+    continued,
+    ended: null,
+  };
 }

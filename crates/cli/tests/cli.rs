@@ -197,6 +197,41 @@ fn status_reads_the_live_file_and_the_end_of_the_log() {
 }
 
 #[test]
+fn status_any_names_the_running_session_not_an_ended_hooked_one() {
+    // follow plan FLW-3, note 13's case: this session started before the hook (no
+    // pointer) and runs; another, hooked and later, ended and wrote last
+    let env = Env::new();
+    let mine = env.log("tasks.jsonl", "mine");
+    set_mtime(&mine, 1_000_000.0);
+    let live = json!({"pid": std::process::id(), "sessionId": "mine", "cwd": env.work(),
+                      "status": "idle", "startedAt": 900_000_000});
+    std::fs::write(env.claude().join("sessions/1.json"), live.to_string()).unwrap();
+    let other = env.work().join("other");
+    let dir = env.claude().join("projects").join(encode(&other));
+    std::fs::create_dir_all(&dir).unwrap();
+    let hooked = dir.join("hooked.jsonl");
+    std::fs::copy(fixtures().join("tasks.jsonl"), &hooked).unwrap();
+    set_mtime(&hooked, 1_000_100.0);
+    let start = json!({"session_id": "hooked", "transcript_path": hooked, "cwd": other,
+                       "hook_event_name": "SessionStart", "source": "startup"});
+    hook(&env, &start);
+    let end = json!({"session_id": "hooked", "transcript_path": hooked, "cwd": other,
+                     "hook_event_name": "SessionEnd", "reason": "prompt_input_exit"});
+    hook(&env, &end);
+    let (out, _) = stdout(env.cmd().args(["status", "--any", "--json"]));
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["session"], "mine", "{out}");
+    // named explicitly, the ended session is not running, whatever its log says
+    let (out, code) = stdout(env.cmd().args(["status", "--session", "hooked", "--json"]));
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        (v["state"].clone(), v["inferred"].clone(), code),
+        (json!("not_running"), json!(false), 4),
+        "{out}"
+    );
+}
+
+#[test]
 fn status_is_inferred_without_a_live_file() {
     let env = Env::new();
     env.log("tasks.jsonl", "done");
@@ -435,7 +470,9 @@ fn the_hook_answers_in_under_500_ms() {
     // the first program a test starts costs most of a second on macOS whatever it is:
     // start one first, so the hook is what gets timed
     let _ = env.cmd().arg("--version").output();
-    for input in [payload(&env, "s1", "startup"), "not json".into()] {
+    let late = event(&env, "s2", "Stop").to_string();
+    let end = event(&env, "s2", "SessionEnd").to_string();
+    for input in [payload(&env, "s1", "startup"), late, end, "not json".into()] {
         let start = Instant::now();
         let out = env.cmd().arg("hook").write_stdin(input).output().unwrap();
         let took = start.elapsed();
@@ -456,6 +493,114 @@ fn notification_and_stop_touch_the_wake_file() {
         !env.app().join("sessions").exists(),
         "no pointer for a Stop"
     );
+}
+
+/// A payload for `event` naming session `id` of the `work` folder.
+fn event(env: &Env, id: &str, event: &str) -> Value {
+    let mut p: Value = serde_json::from_str(&payload(env, id, "startup")).unwrap();
+    p["hook_event_name"] = json!(event);
+    p.as_object_mut().unwrap().shift_remove("source");
+    p
+}
+
+fn set_mtime(path: &Path, secs: f64) {
+    let time = std::time::UNIX_EPOCH + std::time::Duration::from_secs_f64(secs);
+    let file = std::fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(time).unwrap();
+}
+
+fn hook(env: &Env, input: &Value) {
+    let out = env
+        .cmd()
+        .arg("hook")
+        .write_stdin(input.to_string())
+        .output()
+        .unwrap();
+    assert_eq!(
+        (out.status.code(), out.stdout.len(), out.stderr.len()),
+        (Some(0), 0, 0),
+        "the hook exits 0 and prints nothing"
+    );
+}
+
+#[test]
+fn a_stop_writes_a_late_pointer_once_and_never_rewrites_it() {
+    // follow plan FLW-1: a session started before the hook gets a pointer at its next
+    // turn; the pointer's mtime is read as the session's start, so it is never rewritten
+    let env = Env::new();
+    let pointer = env.app().join("sessions/early.json");
+    hook(&env, &event(&env, "early", "Stop"));
+    let v: Value = serde_json::from_slice(&std::fs::read(&pointer).unwrap()).unwrap();
+    assert_eq!(
+        (v["session_id"].clone(), v["late"].clone()),
+        (json!("early"), json!(true))
+    );
+    assert_eq!(v["cwd"], json!(env.work()));
+    assert!(env.app().join("wake").exists());
+    set_mtime(&pointer, 1_000.0);
+    hook(&env, &event(&env, "early", "Stop"));
+    hook(&env, &event(&env, "early", "Notification"));
+    assert_eq!(
+        ccboard_core::paths::mtime(&pointer),
+        1_000.0,
+        "the pointer was rewritten"
+    );
+    // a pointer the SessionStart wrote is not rewritten either, nor marked late
+    hook(
+        &env,
+        &serde_json::from_str(&payload(&env, "hooked", "startup")).unwrap(),
+    );
+    let started = env.app().join("sessions/hooked.json");
+    set_mtime(&started, 2_000.0);
+    hook(&env, &event(&env, "hooked", "Stop"));
+    assert_eq!(ccboard_core::paths::mtime(&started), 2_000.0);
+    let v: Value = serde_json::from_slice(&std::fs::read(&started).unwrap()).unwrap();
+    assert_eq!(v["late"], Value::Null);
+    // a subagent's Stop writes nothing
+    let mut sub = event(&env, "sub", "Stop");
+    sub["agent_id"] = json!("a1");
+    hook(&env, &sub);
+    assert!(!env.app().join("sessions/sub.json").exists());
+}
+
+#[test]
+fn session_end_writes_its_mark_and_leaves_the_pointer() {
+    // follow plan FLW-1: `/exit` (Claude Code's SessionEnd) finishes the session
+    let env = Env::new();
+    hook(
+        &env,
+        &serde_json::from_str(&payload(&env, "s1", "startup")).unwrap(),
+    );
+    let pointer = env.app().join("sessions/s1.json");
+    let before = std::fs::read(&pointer).unwrap();
+    set_mtime(&pointer, 1_000.0);
+    let mut end = event(&env, "s1", "SessionEnd");
+    end["reason"] = json!("prompt_input_exit");
+    hook(&env, &end);
+    let mark = env.app().join("sessions/s1.ended");
+    let text = std::fs::read_to_string(&mark).unwrap();
+    assert!(text.trim().parse::<f64>().is_ok(), "the time: {text:?}");
+    assert!(env.app().join("wake").exists());
+    assert_eq!(std::fs::read(&pointer).unwrap(), before);
+    assert_eq!(ccboard_core::paths::mtime(&pointer), 1_000.0);
+    // without a pointer, SessionEnd writes none
+    hook(&env, &event(&env, "nopointer", "SessionEnd"));
+    assert!(env.app().join("sessions/nopointer.ended").exists());
+    assert!(!env.app().join("sessions/nopointer.json").exists());
+    // a subagent's SessionEnd writes nothing
+    let mut sub = event(&env, "sub", "SessionEnd");
+    sub["agent_id"] = json!("a1");
+    hook(&env, &sub);
+    assert!(!env.app().join("sessions/sub.ended").exists());
+    // nor does one with a bad id
+    hook(&env, &event(&env, "../x", "SessionEnd"));
+    assert!(!env.app().join("x.ended").exists());
+    // a resume starts the session again: the mark goes
+    hook(
+        &env,
+        &serde_json::from_str(&payload(&env, "s1", "resume")).unwrap(),
+    );
+    assert!(!mark.exists(), "the mark stays after a resume");
 }
 
 #[test]
@@ -587,11 +732,37 @@ fn init_asks_then_adds_the_hooks_once() {
         2,
         "the user's own hook stays"
     );
-    for event in ["SessionStart", "Notification", "Stop"] {
+    for event in ccboard_core::hook_setup::EVENTS {
         assert!(v["hooks"][event].to_string().contains(" hook"), "{event}");
     }
     let (out, _) = stdout(env.cmd().arg("init").write_stdin("y\n"));
     assert!(out.contains("already registered"));
+}
+
+#[test]
+fn init_offers_session_end_to_an_install_without_it() {
+    // follow plan FLW-1: an install from before SessionEnd was registered
+    let env = Env::new();
+    let settings = env.claude().join("settings.json");
+    std::fs::write(&settings, "{}").unwrap();
+    let (out, code) = stdout(env.cmd().arg("init").write_stdin("y\n"));
+    assert_eq!(code, 0, "{out}");
+    let mut v: Value = serde_json::from_slice(&std::fs::read(&settings).unwrap()).unwrap();
+    v["hooks"]
+        .as_object_mut()
+        .unwrap()
+        .shift_remove("SessionEnd");
+    std::fs::write(&settings, v.to_string()).unwrap();
+    let (out, _) = stdout(env.cmd().arg("init").write_stdin("n\n"));
+    assert!(
+        out.contains("The hook is registered, but without SessionEnd: add it? [y/N]"),
+        "{out}"
+    );
+    let (out, code) = stdout(env.cmd().arg("init").write_stdin("y\n"));
+    assert!(out.contains("updated") && code == 0, "{out}");
+    let v: Value = serde_json::from_slice(&std::fs::read(&settings).unwrap()).unwrap();
+    let hook = ccboard_core::hook_setup::registered(&v).unwrap();
+    assert!(hook.missing.is_empty(), "{:?}", hook.missing);
 }
 
 #[test]
@@ -959,6 +1130,14 @@ fn config_export_then_import_into_a_fresh_data_folder() {
         let values = [
             ("theme".to_string(), json!("dark")),
             ("notify.idle_minutes".to_string(), json!(10)),
+            (
+                ccboard_core::follow::ON_NEW_SESSION.to_string(),
+                json!("stay"),
+            ),
+            (
+                ccboard_core::follow::ON_SESSION_END.to_string(),
+                json!("switch"),
+            ),
             ("pane:letter-count".to_string(), json!({"x": 1})),
             ("games.snake.best".to_string(), json!(42)),
         ]
@@ -976,6 +1155,9 @@ fn config_export_then_import_into_a_fresh_data_folder() {
     let written: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     assert_eq!(written["ccboard"], 1);
     assert_eq!(written["settings"]["theme"], "dark");
+    // the two following settings travel (FLW-5a)
+    assert_eq!(written["settings"]["follow.on_new_session"], "stay");
+    assert_eq!(written["settings"]["follow.on_session_end"], "switch");
     assert!(
         written["settings"].get("pane:letter-count").is_none(),
         "a pane's own"
@@ -1007,6 +1189,7 @@ fn config_export_then_import_into_a_fresh_data_folder() {
     let got = settings::get_all(&conn).unwrap();
     assert_eq!(got["theme"], "dark");
     assert_eq!(got["notify.idle_minutes"], 10);
+    assert_eq!(got["follow.on_session_end"], "switch");
     assert!(!got.contains_key("games.snake.best"));
     assert_eq!(
         layouts::get(&conn, "last").unwrap(),

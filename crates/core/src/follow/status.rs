@@ -5,12 +5,30 @@
 //! - `waitingFor`: `permission prompt` | `input needed` | `dialog open` (when waiting)
 //! - `statusUpdatedAt`: ms since 1970 of the last change
 //!
-//! When no such file exists for the session, the state is inferred from the log.
+//! When no such file exists for the session, the state is inferred from the log. A
+//! session the hook saw end (`<app dir>/sessions/<id>.ended`, on SessionEnd) is not
+//! running, whatever its log says.
 
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use crate::paths::{Dirs, mtime};
+
+/// When the hook saw session `id` end (its `.ended` mark's mtime), if it did.
+pub fn ended_at(app_dir: &Path, id: &str) -> Option<f64> {
+    let mark = app_dir.join("sessions").join(format!("{id}.ended"));
+    mark.exists().then(|| mtime(&mark))
+}
+
+/// True when a live file's session has ended: a mark newer than the process's start
+/// (`startedAt`, ms), so a pid reused after `/exit` cannot bring it back. A mark with no
+/// start to compare with counts.
+fn ended_since_start(app_dir: &Path, id: &str, d: &Value) -> bool {
+    let started = d.get("startedAt").and_then(Value::as_f64);
+    ended_at(app_dir, id).is_some_and(|t| started.is_none_or(|ms| t > ms / 1000.0))
+}
 
 /// What Claude Code is doing right now.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,22 +77,27 @@ pub struct LogFacts {
 #[derive(Debug)]
 pub struct StatusReader {
     sessions_dir: PathBuf,
+    app_dir: PathBuf,
     session_id: String,
     file: Option<PathBuf>,
 }
 
 impl StatusReader {
-    /// A reader for `session_id` under `<claude dir>/sessions`.
-    pub fn new(claude_dir: &Path, session_id: &str) -> Self {
+    /// A reader for `session_id` under `<claude dir>/sessions`, and its ended mark under
+    /// `<app dir>/sessions`.
+    pub fn new(dirs: &Dirs, session_id: &str) -> Self {
         Self {
-            sessions_dir: claude_dir.join("sessions"),
+            sessions_dir: dirs.claude.join("sessions"),
+            app_dir: dirs.app.clone(),
             session_id: session_id.to_string(),
             file: None,
         }
     }
 
     /// The status now: from Claude Code's file when there is one with a live process,
-    /// else inferred from the log.
+    /// else inferred from the log; not running, never inferred, once the session ended
+    /// (follow plan FLW-2: an `/exit`ed session whose last event is an answer showed
+    /// "your turn" for ever).
     pub fn read(&mut self, facts: LogFacts) -> LiveStatus {
         let cached = self
             .file
@@ -86,9 +109,12 @@ impl StatusReader {
             Some(Live::Running(d)) => Some(Live::Running(d)),
             _ => self.scan(),
         };
+        let (app, id) = (&self.app_dir, &self.session_id);
         match found {
-            Some(Live::Running(d)) => interpret(&d),
-            Some(Live::Dead) => LiveStatus::default(),
+            // a process that started after the mark (a resume) runs
+            Some(Live::Running(d)) if !ended_since_start(app, id, &d) => interpret(&d),
+            Some(Live::Running(_) | Live::Dead) => LiveStatus::default(),
+            None if ended_at(app, id).is_some() => LiveStatus::default(),
             None => infer(facts),
         }
     }
@@ -231,13 +257,16 @@ pub struct LiveSession {
     pub since: Option<i64>,
     /// When the process started, in ms since 1970, when known.
     pub started: Option<i64>,
+    /// The Claude Code process (a `/clear` keeps it and changes the id).
+    pub pid: Option<u32>,
 }
 
-/// Every Claude Code process alive now (`<claude dir>/sessions/<pid>.json` with a live
-/// pid), newest start first, one per session id (the newest file's).
-pub fn live_sessions(claude_dir: &Path) -> Vec<LiveSession> {
+/// Every Claude Code session running now (`<claude dir>/sessions/<pid>.json` with a live
+/// pid, and no ended mark newer than its start), newest start first, one per session id
+/// (the newest file's).
+pub fn live_sessions(dirs: &Dirs) -> Vec<LiveSession> {
     let mut out: Vec<(i64, LiveSession)> = Vec::new();
-    for path in json_files(&claude_dir.join("sessions")) {
+    for path in json_files(&dirs.claude.join("sessions")) {
         let Some(d) = std::fs::read(&path)
             .ok()
             .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
@@ -256,7 +285,7 @@ pub fn live_sessions(claude_dir: &Path) -> Vec<LiveSession> {
             .and_then(Value::as_u64)
             .and_then(|p| u32::try_from(p).ok())
             .is_some_and(pid_alive);
-        if !alive {
+        if !alive || ended_since_start(&dirs.app, id, &d) {
             continue;
         }
         let live = interpret(&d);
@@ -274,6 +303,7 @@ pub fn live_sessions(claude_dir: &Path) -> Vec<LiveSession> {
             state: live.state,
             since: live.since,
             started,
+            pid: live.pid,
         };
         match out.iter_mut().find(|(_, s)| s.id == session.id) {
             Some(seen) if updated(&d) > seen.0 => *seen = (updated(&d), session),

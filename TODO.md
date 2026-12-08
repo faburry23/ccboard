@@ -1,14 +1,36 @@
 # Open work
 
-`PLAN.md` is the roadmap and its Decisions log (section 18) the record; this file is the short
-list of what is open now, in priority order. What was done and how is in git and in
-`docs/review/` (the review of 2026-12-02 and its fix plan, finished 2026-12-04; the pre-v1.0
-review of 2026-12-05 and its fix plan, finished 2026-12-05). Work happens on `dev`; `main`
-changes through a pull request (CLAUDE.md).
+The one place where status lives: every open item is here, and only here, with a checkbox.
+Detail lives in the file an item links to; when an item is done, tick it (or delete it) in
+the same commit. What each document is for: CLAUDE.md, "The documents". Work happens on
+`dev`; `main` changes through a pull request.
 
-## Next: PLAN section 14, in order
+## Next for Claude, in order
 
-- [ ] **3.7 Parity check and first measurement.** Parity is in docs/PARITY.md; the server's
+- [x] **FLW-4 The window's lock** (owner's notes 12 and 13): [archive/follow.md](docs/archive/follow.md),
+  FLW-4. Done 2026-12-07 in four commits (3fff016, e65759d, 3a15bd1, and FLW-4d); the lock
+  is a setting, not localStorage (Decisions log).
+- [x] **FLW-5 The two settings: a new session starts, the session on the board ends** (notes
+  12, 14, 18, 19): [archive/follow.md](docs/archive/follow.md), FLW-5. Done 2026-12-07 in four
+  commits (e3e4c61, 17f88e7, b4bfbe8, FLW-5d); both default to `ask`; "New window" waits for
+  note 10.
+- Then, in this order (the owner's, 2026-12-07; how: [plans/next.md](docs/plans/next.md)):
+- [ ] **Merge `dev` into `main`** (next.md §3): #23 ready, CI green, a merge commit.
+- [ ] **Note 6** a dangerous command behind a prompt is announced before the approval (§4).
+- [ ] **Note 5** `server_tool_use` and `advisor_tool_result` blocks known to the adapter (§5).
+- [ ] **Note 4** a background agent launched without `run_in_background` shows running (§6).
+- [ ] **Note 8** `secret-assignment` no longer reports code declarations (§7).
+- [ ] **Note 9** Install hook… from outside /Applications: owner decides refuse or ask (§8).
+- [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
+- [ ] **React 18 → 19, react-markdown 10** (§10; same as below). Owner checks the board after.
+- After these, ask the owner which backlog item comes next.
+
+## Waiting on the owner (built; only the owner can finish these)
+
+Steps of the old PLAN section 14; each one's full text is in
+[docs/plans/steps.md](docs/plans/steps.md).
+
+- [ ] **3.7 Parity check and first measurement.** Parity is in docs/archive/PARITY.md; the server's
   numbers in docs/MEASURE.md. Left for the owner: the Chrome tab's CPU while Claude works
   (Chrome's task manager), ten minutes of the `twelve` layout on a live session.
 - [ ] **4.3 Web panes.** Built (the child webview, B.15a–d). Done when, for the owner: a
@@ -32,8 +54,6 @@ changes through a pull request (CLAUDE.md).
   session in an Ubuntu VM, the tray, WebKitGTK quirks. 7.1 was set aside by the owner.
 - [ ] **8.2 SDK and dev loop.** Built. Left for the owner: build a pane from the tutorial in
   docs/USER_PANES.md without reading the app's code.
-- [ ] **9.10, 9.11, 9.12** budget alerts, compaction warning, turn-cost outliers: written up,
-  deferred by the owner (2026-12-02); build only when scheduled.
 - [ ] **9.13 Tester kit.** `make tester` gives the zip (13 MB, checked 2026-12-04). After
   the owner checks below: Help →
   Debug log ticks and a restart writes debug.log; unzip the kit on a Mac without Rust (or a
@@ -74,21 +94,41 @@ changes through a pull request (CLAUDE.md).
   --nocapture`; `ccboard config export ~/Desktop/c.json`, then
   `CCBOARD_DIR=/tmp/fresh ccboard config import ~/Desktop/c.json` brings your settings and
   layouts.
-- [ ] **9.6** the hook from the app: the Done-when from `/Applications` (Install hook…,
+- [ ] **9.6** the hook from the app: the Done-when ([archive/phases.md](docs/archive/phases.md), 9.6) from `/Applications` (Install hook…,
   Update hook…, Remove hook…; a translocated copy is refused).
 - [ ] **9.7** the lighter first page: open the longest archived session; Activity Monitor's
   peak for `ccboard-app` under 250 MB above idle.
 - [ ] **9.8** panes that fit: cost smallest and zoomed, system zoomed, no pane spills on the
   iPad screen.
-- [ ] **9.9** find in a pane: the Done-when on the Mac (zoomed messages and commands).
+- [ ] **9.9** find in a pane: the Done-when ([archive/phases.md](docs/archive/phases.md), 9.9) on the Mac (zoomed messages and commands).
+- [ ] **FLW-4** the window's lock, in the built app: click a strip row, then `/exit` that
+  session: the board stays and the strip says "This session ended · go to … · stay"; Sessions
+  → Follow on a running session follows it live; replay another, "back to live" comes back to
+  the locked one; quit and reopen while it runs: the app opens on it; `F` lets go.
+- [ ] **FLW-5** the two settings, with nothing changed in Settings: start Claude Code in
+  another folder: the strip asks "New session in … · Switch · Stay", and Stay keeps the
+  board; `/exit` the session on the board while another runs: "This session ended · go to …
+  · stay", and stay keeps it readable; `/clear` in the session on the board: followed at once.
 - [ ] Delete the local branch `backup-before-email-rewrite` once happy with the pushed history
   (it holds the pre-rewrite commits with the personal address; never push it).
+- [x] **FLW-1 to FLW-3** (following): checked by the owner 2026-12-07 with the hook from
+  `cargo install` and `ccboard init` (it offered `SessionEnd`): the late pointer, the
+  `.ended` mark, a restart opens on the running session. Left: paste one real `SessionEnd`
+  input into LOG_FORMAT §9 (optional).
 
-## From the owner's test of the 2026-12-05 build (docs/review/2026-12-05-owner-notes.md)
+## Known issues (detail in [docs/plans/issues.md](docs/plans/issues.md))
 
-Not planned yet; each note says where, what was seen and what is wanted.
+- [ ] **1. The app froze while quitting, and the Mac with it** (2026-11-29). Fixed in code
+  2026-11-30 (the server stops within 2 s); closes when the owner quits with Cmd+Q on a live
+  session and it closes within about 2 s. The whole-Mac freeze is not explained yet.
+
+## Backlog: the owner's notes of 2026-12-05
+
+Not planned yet unless said. Each note's detail (where, what was seen, what is wanted) is in
+[docs/plans/owner-notes.md](docs/plans/owner-notes.md).
 1. The main JS file over 500 kB: load the games separately (measure the bundle first).
-2. `make build` builds the board twice (Tauri's `beforeBuildCommand`).
+2. Done 2026-12-05: `make build` builds the board once, and its two cargo runs no longer
+   rebuild each other's C dependencies (Decisions log, 4.4).
 3. Tests that depend on time or memory: count the work; the live heap, not RSS.
 4. Background agents launched without `run_in_background` still show "done" (LEAD-1's gap).
 5. `server_tool_use` and `advisor_tool_result` blocks unknown to the adapter.
@@ -98,8 +138,29 @@ Not planned yet; each note says where, what was seen and what is wanted.
 9. Install hook… from outside /Applications points at a path that can vanish.
 10. More than one window (two monitors, two projects).
 11. Ctrl+O in diffs: show the changes in VS Code (this turn's, or the session's).
+12. Done 2026-12-07 (FLW-4, FLW-5): the new-session question, the window's lock; its
+    "new window" answer waits for note 10.
+13. Done 2026-12-07 (FLW-3, FLW-4): Sessions follows a running session; back to live goes
+    to the lock.
+14. Done 2026-12-07 (FLW-1, FLW-2): `SessionEnd` marks the session ended.
+15. Replay controls: go to the end, go to a turn, step, change the speed.
+16. Sessions: delete one, keep one (retention skips it), a project's default; database
+    size.
+17. Windows like Word or Excel: a session per window, and split views of two sessions.
 
-## Left open by the reviews' fix plans (docs/review/, 2026-12-02 and 2026-12-05), by id
+From the test of the `dev` build, 2026-12-07 (same file, notes 18 and 19):
+18. A new session in another project became a strip row, not a question. Rows are fine
+    for one screen; the owner also wants windows, for two monitors, on the same project or
+    on two (with notes 10, 17). FLW-5's question has "New window" in its code, shown once
+    note 10 is built.
+19. Done 2026-12-07 (FLW-5d): an end asks by default, and Stay keeps it readable.
+
+## Deferred by the owner
+
+- [ ] **9.10, 9.11, 9.12** budget alerts, compaction warning, turn-cost outliers: written up,
+  deferred by the owner (2026-12-02); build only when scheduled.
+
+## Left open by the reviews' fix plans (docs/archive/, 2026-12-02 and 2026-12-05), by id
 
 - ADP-14 (2026-12-05, 7): `MAP_HOLDERS` hides the keys of the data-keyed maps known today;
   a drift survey that finds another adds it there.

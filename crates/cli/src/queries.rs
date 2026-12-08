@@ -416,7 +416,7 @@ pub fn clean(a: &CleanArgs) -> anyhow::Result<u8> {
     let mut locks = 0;
     // as ccview: never the lock of a session Claude is still running (review STO-14)
     let running: std::collections::HashSet<String> =
-        ccboard_core::follow::status::live_sessions(&dirs.claude)
+        ccboard_core::follow::status::live_sessions(&dirs)
             .into_iter()
             .map(|l| l.id)
             .collect();

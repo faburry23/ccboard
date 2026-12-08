@@ -1,6 +1,5 @@
 {
   "permissions": {
-    "additionalDirectories": ["../claude_visual"],
     "allow": [
       "Bash(cargo:*)",
       "Bash(pnpm:*)",
@@ -28,7 +27,6 @@
       "Read(~/.claude/ccview/**)",
       "Read(~/.claude/.credentials*)",
       "Read(~/Library/Application Support/ccboard/**)",
-      "Edit(../claude_visual/**)",
       "Bash(cat ~/.claude/*)",
       "Bash(head ~/.claude/*)",
       "Bash(tail ~/.claude/*)",

@@ -5,7 +5,8 @@
 {key:settings}: theme (system, dark, light), density, the fonts for text and for code (the
 bundled ones, the system's, or any font installed on your Mac by its name), how long a
 paused pane waits before
-following again, which notifications you get ([notifications](50-notifications.md)), a
+following again, what the window does when a new session starts or the one on the board
+ends (switch, ask, stay: [which session](10-start.md)), which notifications you get ([notifications](50-notifications.md)), a
 webhook, launch at login (off unless you turn it on; desktop app only; it acts at once and the tray's item follows), recording (it acts at once, the tray's Recording follows, and
 `ccboard serve` starts with it), how long the archive is kept (days and MB, 0 for no
 limit), and the keys.
@@ -35,8 +36,9 @@ In a browser tab the browser asks once whether it may open the editor.
 
 ## Sessions and replay
 
-{key:sessions}: every session ccboard recorded, newest first, with a search box. Open one
-to replay it on the board at a speed you choose; {key:replay_pause} pauses and resumes; the
+{key:sessions}: every session ccboard recorded, newest first, with a search box. A session
+still running (marked ●) opens live: **Follow** keeps the window on it, as a strip row
+does. **Replay** shows any session again on the board at a speed you choose; {key:replay_pause} pauses and resumes; the
 bar's "back to live" returns to the live session.
 
 ## The day view
@@ -72,7 +74,7 @@ browser tab downloads the file.
 ## The menu bar (desktop app)
 
 ccboard (About, Settings…, Quit), File (Export…, Sessions…, Search…, Close Window), Edit, View (Zoom
-pane, Pane menu…, Layouts with Saved layouts…, Follow all, Copy board as text, Theme, Density), Window and Help (ccboard Help,
+pane, Pane menu…, Layouts with Saved layouts…, Follow all, Follow newest session, Copy board as text, Theme, Density), Window and Help (ccboard Help,
 Keys, Open data folder, Open debug log, Debug log (from the next start), Install hook…).
 Every item does what its key does.
 

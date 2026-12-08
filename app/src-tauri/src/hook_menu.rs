@@ -2,7 +2,8 @@
 //! works without the hook, and a user who never opens this item never hears of it. The
 //! registration is written to Claude Code's own `settings.json` only after the user said
 //! yes, atomically, as `ccboard init` does. The one other word about it: at start, when
-//! our hook points to a program that is gone (the app moved), one notification.
+//! our hook points to a program that is gone (the app moved) or lacks an event added since
+//! it was installed, one notification.
 
 use std::path::{Path, PathBuf};
 
@@ -25,7 +26,8 @@ pub const ID: &str = "menu:hook";
 pub enum State {
     /// None of ours is registered.
     Missing,
-    /// Ours is registered under another program (an older build, a moved app).
+    /// Ours is registered under another program (an older build, a moved app), or without
+    /// one of the events (an install from before it was added).
     Elsewhere,
     /// Ours is registered under this app's own `ccboard`.
     Here,
@@ -35,7 +37,7 @@ pub enum State {
 pub fn state(registered: Option<&Hook>, program: &Path) -> State {
     match registered {
         None => State::Missing,
-        Some(h) if Path::new(&h.command) == program => State::Here,
+        Some(h) if Path::new(&h.command) == program && h.missing.is_empty() => State::Here,
         Some(_) => State::Elsewhere,
     }
 }
@@ -214,8 +216,8 @@ pub fn act<R: Runtime>(app: &AppHandle<R>) {
                 .dialog()
                 .message(format!(
                     "Claude Code will run {command} when a session starts, when it \
-                     notifies and when it stops. It tells ccboard which session is \
-                     live. Nothing is sent to Claude."
+                     notifies, when it stops and when it ends. It tells ccboard which \
+                     session is live. Nothing is sent to Claude."
                 ))
                 .title(if updating {
                     "Update ccboard's hook?"
@@ -250,16 +252,26 @@ pub fn act<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// At start, once: our hook points to a program that is gone. Never anything else.
+/// The start-up notice for what is registered, if one is due: the program is gone, or an
+/// event has none of ours. At most one; the moved app comes first.
+pub fn notice(registered: &Hook) -> Option<&'static str> {
+    if moved(registered) {
+        Some("ccboard's hook points to a moved app · Help → Update hook…")
+    } else if !registered.missing.is_empty() {
+        Some("ccboard's hook needs an update · Help → Update hook…")
+    } else {
+        None
+    }
+}
+
+/// At start, once: our hook points to a program that is gone, or misses an event. Never
+/// anything else.
 pub fn check_moved<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
     std::thread::spawn(move || {
         let registered = read().ok().and_then(|v| hook_setup::registered(&v));
-        if registered.as_ref().is_some_and(moved) {
-            notify(
-                &app,
-                "ccboard's hook points to a moved app · Help → Update hook…",
-            );
+        if let Some(text) = registered.as_ref().and_then(notice) {
+            notify(&app, text);
         }
     });
 }
@@ -274,6 +286,7 @@ mod tests {
         Hook {
             command: command.into(),
             carry_over: false,
+            missing: Vec::new(),
         }
     }
 
@@ -284,6 +297,77 @@ mod tests {
         let old = hook("/Users/me/old/ccboard");
         assert_eq!(label(state(Some(&old), here)), "Update hook…");
         assert_eq!(label(state(Some(&hook(HERE)), here)), "Remove hook…");
+    }
+
+    #[test]
+    fn an_install_without_session_end_is_offered_update_hook() {
+        // follow plan FLW-1: an install from before SessionEnd was registered
+        let mut settings = hook_setup::snippet(&hook_setup::command_for(HERE), false);
+        settings["hooks"]
+            .as_object_mut()
+            .unwrap()
+            .shift_remove("SessionEnd");
+        let registered = hook_setup::registered(&settings).unwrap();
+        assert_eq!(registered.missing, ["SessionEnd"]);
+        assert_eq!(
+            label(state(Some(&registered), Path::new(HERE))),
+            "Update hook…"
+        );
+        // the start-up notice: the update, unless the app moved, which comes first
+        let dir = temp("notice");
+        let there = dir.join("ccboard");
+        std::fs::write(&there, b"").unwrap();
+        let here = Hook {
+            command: there.to_string_lossy().into_owned(),
+            ..registered.clone()
+        };
+        assert_eq!(
+            notice(&here),
+            Some("ccboard's hook needs an update · Help → Update hook…")
+        );
+        let gone = Hook {
+            command: dir.join("gone/ccboard").to_string_lossy().into_owned(),
+            ..registered
+        };
+        assert_eq!(
+            notice(&gone),
+            Some("ccboard's hook points to a moved app · Help → Update hook…")
+        );
+        let complete = Hook {
+            missing: Vec::new(),
+            ..here
+        };
+        assert_eq!(notice(&complete), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn update_adds_session_end_to_an_old_install() {
+        let dir = temp("apply-session-end");
+        let path = dir.join("settings.json");
+        let command = hook_setup::command_for(HERE);
+        let mut old = hook_setup::snippet(&command, false);
+        old["hooks"]
+            .as_object_mut()
+            .unwrap()
+            .shift_remove("SessionEnd");
+        old["hooks"]["Stop"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"hooks": [{"type": "command", "command": "say done"}]}));
+        std::fs::write(&path, old.to_string()).unwrap();
+        let update = Change::Install {
+            carry_over: false,
+            updating: true,
+        };
+        assert_eq!(
+            apply(&path, &command, update),
+            Ok("ccboard's hook is updated")
+        );
+        let v: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(hook_setup::registered(&v).map(|h| h.missing), Some(vec![]));
+        assert!(v["hooks"]["Stop"].to_string().contains("say done"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

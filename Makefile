@@ -1,5 +1,5 @@
 # The only commands you need. Run from the repository root.
-.PHONY: dev test lint fmt build tester measure bench clean examples
+.PHONY: dev test test-verbose lint fmt build tester measure bench clean examples
 
 # the network crates the core must never depend on, as in deny.toml (review SYS-22)
 NETWORK_CRATES := reqwest|hyper|hyper-util|h2|h3|axum|ureq|tungstenite|tokio-tungstenite|async-tungstenite|websocket|ws|curl|isahc|attohttpc|minreq|surf|actix-web|warp|tide|tiny_http|rouille|quinn|socket2
@@ -7,13 +7,19 @@ NETWORK_CRATES := reqwest|hyper|hyper-util|h2|h3|axum|ureq|tungstenite|tokio-tun
 dev:
 	pnpm -C app tauri dev
 
-# The desktop app's crate needs the built board to compile (tauri's generate_context!
-# checks `frontendDist`), and app/dist is not in git: a fresh checkout (CI) has none. Built
-# once when missing; `make build` and `make dev` build it again each time.
+# The server embeds the built board when it is compiled (crates/serve/build.rs; without
+# it, a placeholder page), and app/dist is not in git: a fresh checkout (CI) has none.
+# Built once when missing; `make build` and `make dev` build it again each time. Tauri's
+# own `frontendDist` is that placeholder: the window loads the board from the server.
 app/dist:
 	pnpm -C app build
 
+# One line per test binary or file, then what was ignored or failed by name; the full
+# output is in target/test.log (scripts/test-summary.mjs). `make test-verbose` prints it all.
 test: app/dist
+	node scripts/test-summary.mjs
+
+test-verbose: app/dist
 	cargo test --workspace --no-fail-fast
 	pnpm -C app test
 	pnpm -C sdk/pane-sdk test
@@ -44,7 +50,8 @@ fmt:
 # sidecar is named in tauri.sidecar.json, merged here only, so `cargo clippy` and `make
 # dev` never need the file.
 # The board is built first: the command's server embeds app/dist when it is compiled, and
-# Tauri's own board build runs only after it (review SYS-23).
+# Tauri's own board build runs only after it (review SYS-23). tauri.sidecar.json also
+# empties Tauri's `beforeBuildCommand`, so the board is built once (owner's note 2).
 SIDECAR = app/src-tauri/binaries/ccboard-$(shell rustc -vV | sed -n 's/host: //p')
 build:
 	pnpm -C app build

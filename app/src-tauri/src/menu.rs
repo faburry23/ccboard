@@ -44,6 +44,11 @@ pub fn items() -> Vec<(&'static str, String, String)> {
         ("View", "Follow all".into(), "#key/follow".into()),
         (
             "View",
+            "Follow newest session".into(),
+            "#key/follow_newest".into(),
+        ),
+        (
+            "View",
             "Copy board as text".into(),
             "#key/copy_board".into(),
         ),

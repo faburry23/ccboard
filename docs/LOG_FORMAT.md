@@ -3,8 +3,8 @@
 Copied on 2026-11-28 from the reference project's NOTES.md (sections 1–10 and "Drift detection").
 This is the specification for the adapter in `crates/core/src/adapter/claude/`. Maintain it here:
 when a real log shows a new shape, describe the shape (keys and types, never content) and add
-a made-up fixture under `tests/fixtures/`. Paths like `parser.py` below refer to the reference
-implementation (`../claude_visual/src/ccview/parser.py`).
+a made-up fixture under `tests/fixtures/`. Names like `parser.py` below refer to the reference
+implementation (the former Python tool, no longer available); the adapter is the implementation now.
 
 Verified on 2026-11-24 against Claude Code **2.1.281** (a few lines from 2.1.286),
 by surveying all 41 session logs under `~/.claude/projects/` (~31k lines, 0
@@ -325,6 +325,26 @@ JSON on stdin:
   {"type": "command", "command": "ccview-hook", "timeout": 5}
 ]}]}}
 ```
+
+### SessionEnd hook input (from Claude Code's docs, not yet seen in a real run)
+
+Registered by ccboard since the follow plan's FLW-1 (2026-12-05). Sent on `/exit`, `/clear`
+(for the session being left; the new one gets a SessionStart with `source: "clear"`),
+logout and other ends. The common fields, plus `reason`:
+
+```json
+{"session_id": "…", "transcript_path": "/Users/…/.claude/projects/…/<id>.jsonl",
+ "cwd": "…", "hook_event_name": "SessionEnd",
+ "reason": "clear|logout|prompt_input_exit|other"}
+```
+
+- It cannot block the end; its stdout is not added to anything. ccboard writes
+  `<app dir>/sessions/<id>.ended` (the time) and touches `wake`; the pointer is left as it is.
+- `Notification` and `Stop` carry the same common fields (`session_id`,
+  `transcript_path`, `cwd`): the hook writes a pointer (`"late": true`) from them for a
+  session that has none.
+- To check it against a real run: point the `SessionEnd` hook at `tee /tmp/end.json` for
+  one `/exit`, then paste the input here with the private paths cut.
 
 ## 10. Differences from the brief (summary)
 

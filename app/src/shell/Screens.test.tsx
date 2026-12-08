@@ -86,6 +86,27 @@ test("settings: the theme applies at once and is saved", () => {
   });
 });
 
+test("settings: the two following choices are ask and ask with nothing saved, and are saved (FLW-5a)", () => {
+  const { sent } = board();
+  key(",");
+  const pick = (k: string) => screen.getByLabelText(k) as HTMLSelectElement;
+  for (const k of ["follow.on_new_session", "follow.on_session_end"]) {
+    expect(pick(k).value).toBe("ask");
+    expect(Array.from(pick(k).options).map((o) => o.value)).toEqual([
+      "switch",
+      "ask",
+      "stay",
+    ]);
+  }
+  fireEvent.change(pick("follow.on_session_end"), {
+    target: { value: "stay" },
+  });
+  expect(sent.filter((f) => f.type === "settings_put").pop()).toEqual({
+    type: "settings_put",
+    values: { "follow.on_session_end": "stay" },
+  });
+});
+
 test("settings: the webhook URL is saved when it is http or https (step 6.2)", () => {
   const { sent } = board();
   key(",");
@@ -135,7 +156,7 @@ test("sessions: the table filters through the server; a row opens a replay", () 
   const row = document.querySelector('[data-session="abc123456"]')!;
   expect(row.textContent).toBe(
     // the local day and time (review BRD-8), whatever zone the test runs in
-    `${localTime(Date.parse("2026-11-24T10:00:01Z"))}demoFix the greeting3$0.5020.0KB`,
+    `${localTime(Date.parse("2026-11-24T10:00:01Z"))}demoFix the greeting3$0.5020.0KBReplay`,
   );
   fireEvent.click(row);
   expect(sent.filter((f) => f.type === "replay").pop()).toEqual({
@@ -667,4 +688,64 @@ test("settings: a number is saved when the field is left with a whole number (BR
   fireEvent.change(follow, { target: { value: "0" } });
   fireEvent.blur(follow);
   expect(puts()).toHaveLength(1);
+});
+
+test("sessions: a running session is followed, not replayed; Replay stays (FLW-4c, note 13)", () => {
+  const { t, sent } = board();
+  act(() =>
+    t.push({
+      type: "live",
+      sessions: [{ id: "run1", cwd: "/Users/dev/api", state: "working" }],
+    } as ServerFrame),
+  );
+  const row = (id: string) => ({
+    id,
+    started: "2026-11-24T10:00:01Z",
+    last_update: null,
+    project: "/Users/dev/api",
+    title: id,
+    turns: 1,
+    cost: 0,
+    size: 1024,
+  });
+  const open = () => {
+    key("s");
+    act(() =>
+      t.push({
+        type: "sessions",
+        rows: [row("run1"), row("old1")],
+      } as ServerFrame),
+    );
+  };
+  const buttons = (id: string) =>
+    Array.from(
+      document.querySelectorAll(
+        `[data-session="${id}"] .sessions-actions button`,
+      ),
+    ).map((b) => b.textContent);
+  open();
+  expect(buttons("run1")).toEqual(["Follow", "Replay"]);
+  expect(buttons("old1")).toEqual(["Replay"]);
+  // the row itself, or Follow: a live subscribe that locks, no replay
+  // (the strip has a row for it too: the table's row here)
+  fireEvent.click(document.querySelector('tr[data-session="run1"]')!);
+  expect(sent.filter((f) => f.type === "replay")).toEqual([]);
+  expect(sent.filter((f) => f.type === "subscribe").pop()).toEqual({
+    type: "subscribe",
+    sub: "main",
+    project: null,
+    session: "run1",
+    history: "all",
+  });
+  expect(useBoard.getState().pinned).toBe("run1");
+  expect(useUi.getState().screen).toBeNull();
+  // Replay on the running one replays it
+  open();
+  fireEvent.click(screen.getAllByText("Replay")[0]);
+  expect(sent.filter((f) => f.type === "replay").pop()).toEqual({
+    type: "replay",
+    sub: "main",
+    session: "run1",
+    speed: 10,
+  });
 });

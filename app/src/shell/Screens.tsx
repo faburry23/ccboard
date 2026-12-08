@@ -22,6 +22,12 @@ import { useBoardApi } from "./context";
 import { Help } from "./Help";
 import { EDITORS } from "../lib/editor";
 import { Search } from "./Search";
+import {
+  FOLLOW_CHOICES,
+  ON_NEW_SESSION,
+  ON_SESSION_END,
+  lockOn,
+} from "./Strip";
 import { DayView, type DayRow } from "./DayView";
 
 /** PLAN section 12: the settings and their defaults. */
@@ -32,6 +38,8 @@ export const DEFAULTS: Record<string, unknown> = {
   font_mono: "",
   ui_scale: 1,
   follow_again_seconds: 20,
+  [ON_NEW_SESSION]: "ask",
+  [ON_SESSION_END]: "ask",
   "notify.approval": true,
   "notify.question": true,
   "notify.finished": true,
@@ -578,6 +586,14 @@ function Settings() {
             <td>{number("follow_again_seconds", 1)}</td>
           </tr>
           <tr>
+            <th>When a new session starts</th>
+            <td>{choice(ON_NEW_SESSION, [...FOLLOW_CHOICES])}</td>
+          </tr>
+          <tr>
+            <th>When the session on the board ends</th>
+            <td>{choice(ON_SESSION_END, [...FOLLOW_CHOICES])}</td>
+          </tr>
+          <tr>
             <th>Notify: needs approval</th>
             <td>{toggle("notify.approval")}</td>
           </tr>
@@ -709,10 +725,29 @@ function Sessions() {
   }, [api]);
   const open = (id: string) => {
     api.send({ type: "replay", sub: "main", session: id, speed });
-    // as in openHit: the strip's pinned session is not this replay's (review BRD-28)
-    useBoard.setState({ replaying: { session: id, speed }, pinned: null });
+    // the window's lock stays: back to live returns to it (FLW-4d)
+    useBoard.setState({ replaying: { session: id, speed } });
     useUi.setState({ screen: null });
   };
+  // a running session is followed live, locking the window (FLW-4c, note 13: it was
+  // replayed); every row can still be replayed
+  const live = useBoard((s) => s.live);
+  const runs = (id: string) => live.some((r) => r.id === id);
+  const follow = (id: string) => {
+    lockOn(id, api.send);
+    useUi.setState({ screen: null });
+  };
+  const button = (label: string, act: () => void) => (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation(); // the row's own click would act too
+        act();
+      }}
+    >
+      {label}
+    </button>
+  );
   return (
     <div className="screen-body sessions">
       <div className="sessions-bar">
@@ -746,17 +781,27 @@ function Sessions() {
             <th>turns</th>
             <th>cost</th>
             <th>size</th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id} data-session={r.id} onClick={() => open(r.id)}>
+            <tr
+              key={r.id}
+              data-session={r.id}
+              className={runs(r.id) ? "running" : undefined}
+              onClick={() => (runs(r.id) ? follow(r.id) : open(r.id))}
+            >
               <td>{r.started ? localTime(parseTs(r.started) ?? 0) : ""}</td>
               <td>{(r.project ?? "").split("/").filter(Boolean).pop()}</td>
               <td>{r.title ?? ""}</td>
               <td>{r.turns}</td>
               <td>{money(r.cost)}</td>
               <td>{size(r.size)}</td>
+              <td className="sessions-actions">
+                {runs(r.id) ? button("Follow", () => follow(r.id)) : null}
+                {button("Replay", () => open(r.id))}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -984,8 +1029,9 @@ export function ReplayBar() {
       <button
         type="button"
         onClick={() => {
-          api.send(liveSubscribe());
-          useBoard.setState({ replaying: null, pinned: null });
+          // to the window's lock when there is one, even ended (FLW-4d)
+          api.send(liveSubscribe(useBoard.getState().pinned));
+          useBoard.setState({ replaying: null });
         }}
       >
         back to live

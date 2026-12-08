@@ -26,6 +26,22 @@
   padding: 0 12px 6px;
   font-size: calc(var(--fs-strip) * 0.5);
 }
+/* the session on the board ended (FLW-4b) */
+.strip-ended {
+  flex: 0 0 auto;
+  padding: 2px 12px 6px;
+  font-size: calc(var(--fs-strip) * 0.5);
+  color: var(--state-idle);
+}
+.strip-ended button {
+  font: inherit;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 6px;
+  color: var(--accent);
+  cursor: pointer;
+}
 .strip-row {
   font: inherit;
   background: none;
@@ -97,6 +113,23 @@
   font-size: 0.5em;
   color: var(--accent);
 }
+/* a new session started (FLW-5c) */
+.strip-question {
+  margin-left: auto;
+  font-size: 0.5em;
+  color: var(--accent);
+}
+.strip-question button {
+  font: inherit;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 6px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.strip-question + .strip-notice,
+.strip-question + .strip-where,
 .strip-notice + .strip-where {
   margin-left: 12px;
 }
@@ -838,6 +871,17 @@ a {
 .sessions-table td,
 .sessions-table th {
   padding: 1px 8px 1px 0;
+}
+.sessions-actions {
+  white-space: nowrap;
+}
+.sessions-actions button {
+  font: inherit;
+  margin-right: 4px;
+}
+.sessions-table tr.running td:first-child::before {
+  content: "● ";
+  color: var(--state-working);
 }
 .keys-editor table td {
   padding: 1px 8px 1px 0;

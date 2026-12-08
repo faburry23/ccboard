@@ -178,6 +178,8 @@ export interface LiveSession {
   state: LiveState;
   since?: number | null;
   started?: number | null;
+  /** The Claude Code process: a `/clear` keeps it and changes the id. */
+  pid?: number | null;
 }
 
 export type ClientFrame = { type: string; [field: string]: unknown };
