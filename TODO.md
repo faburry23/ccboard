@@ -19,6 +19,8 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   CI green on the three systems; `dev` fast-forwarded to it. The owner merges; no new pull
   request until the owner asks.
 - [ ] **Note 6** a dangerous command behind a prompt is announced before the approval (§4).
+  **Waiting on the owner (2026-12-08):** the race in §4 is not it (a test shows the hub
+  already handles it); two causes are left, see owner-notes.md note 6.
 - [ ] **Note 5** `server_tool_use` and `advisor_tool_result` blocks known to the adapter (§5).
 - [ ] **Note 4** a background agent launched without `run_in_background` shows running (§6).
 - [ ] **Note 8** `secret-assignment` no longer reports code declarations (§7).

@@ -193,6 +193,20 @@ seen, and what is wanted.
   a prompt that did carry it sends nothing more). A hub test: status `waiting` /
   `permission prompt` first, the risky call's line one tick later; the danger is
   notified before any result, and only once.
+- **Tested 2026-12-08: not that race.** `crates/core/tests/hub.rs`
+  `a_prompt_seen_before_its_dangerous_call_is_announced_before_the_approval` feeds the
+  prompt first and the call one tick later: the hub already says "Needs approval · a
+  dangerous command" before the result (the call changes the strip's "doing", so that tick
+  sends the status again, keyed by the call, and it takes the held finding). It passes on
+  the code as it is. Two causes are left, and only a real run tells which:
+  1. Claude Code writes the call's line to the log only after the prompt is answered:
+     then nothing ccboard reads names the command before the approval (the status file
+     says only "permission prompt"), and this cannot be fixed here.
+  2. The risky call came with another call in the same message: "the call Claude waits
+     on" (`Follower::waiting_on`, the newest without a result) is the other one, the
+     prompt's key does not match, and the finding waits for its result.
+  To tell them apart: a `CCBOARD_DEBUG=1` line per notice decision (finding held or sent,
+  status sent with its call id) and the owner's `rm -rf` check once more; owner decides.
 - **What ccboard cannot do:** it is read-only toward Claude Code, so it can never stop a
   command; with no prompt (auto mode, no rule asking), the command runs at once and the
   warning can only come as it runs or after (B.17). Preventing it is Claude Code's
