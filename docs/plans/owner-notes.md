@@ -89,64 +89,6 @@ seen, and what is wanted.
   allocations) rather than seconds; the 9.7 fix itself was "every event cloned into the
   ring before it is trimmed", a count.
 
-## 6. A dangerous command behind a permission prompt is announced only after it ran
-
-- **Seen (2026-12-05, B.17's check):** Claude ran `rm -rf ~/ccboard-check-does-not-exist` (the
-  folder does not exist); the owner's permission rules ask before any `rm -rf`, even in
-  auto mode. Two macOS notifications came: first the approval, then, only after the owner
-  had agreed and it had run, "ccboard found something" (a dangerous command). The danger
-  should have been said *before* approving: that is when it is useful.
-- **The design** (`crates/core/src/protocol/notify.rs`, `Notifier`): a danger finding about
-  a call with no result yet is held; if a permission prompt opens for that call, the
-  approval notification says "Needs approval · a dangerous command (commands pane)" and
-  nothing more is sent; with no prompt, "ccboard found something" goes when the result
-  comes (or at once when it already came, B.17). Within one tick the order is right:
-  `Hub::tick_entry` gives the notifier the batch's events (the finding is held) before
-  `send_status` asks for the approval notice (`n.status(…, f.waiting_on(), …)`).
-- **Likely cause, a race between two files:** the prompt reaches ccboard through Claude
-  Code's live status file (and the hook's wake) a moment before the call's line reaches
-  the session log. In that tick the notifier sends a plain "Claude needs your approval"
-  (no held finding yet; `waiting_on()` does not know the call, so the key is the
-  prompt's time), and marks that prompt as told. The next tick reads the call, the
-  finding is held "until its result", and it goes out once the owner has approved and
-  the command has run. Plausible, not yet proven: the debug log
-  (`CCBOARD_DEBUG=1`) or a test that feeds the status before the call would settle it.
-- **Wanted:** the warning before the approval. **For the fixer:** when a danger finding
-  arrives for a call that has no result while the live state is `NeedsApproval`, send
-  "Needs approval · a dangerous command" at once instead of holding it (once per call, so
-  a prompt that did carry it sends nothing more). A hub test: status `waiting` /
-  `permission prompt` first, the risky call's line one tick later; the danger is
-  notified before any result, and only once.
-- **Tested 2026-12-08: not that race.** `crates/core/tests/hub.rs`
-  `a_prompt_seen_before_its_dangerous_call_is_announced_before_the_approval` feeds the
-  prompt first and the call one tick later: the hub already says "Needs approval · a
-  dangerous command" before the result (the call changes the strip's "doing", so that tick
-  sends the status again, keyed by the call, and it takes the held finding). It passes on
-  the code as it is. Two causes are left, and only a real run tells which:
-  1. Claude Code writes the call's line to the log only after the prompt is answered:
-     then nothing ccboard reads names the command before the approval (the status file
-     says only "permission prompt"), and this cannot be fixed here.
-  2. The risky call came with another call in the same message: "the call Claude waits
-     on" (`Follower::waiting_on`, the newest without a result) is the other one, the
-     prompt's key does not match, and the finding waits for its result.
-  What narrows it: the owner's second notification was "ccboard found something", the
-  notice `Notifier::events()` sends only when a held danger finding's call gets its result.
-  So while the state was `NeedsApproval` and the finding was held, `status()` never ran
-  with that call's id: the call's line came after the answer (1), or `waiting_on()` named
-  another call (2). It was not sent and missed.
-  **Owner's check, 2026-12-08 (the app after #23):** with the owner's rule asking before
-  `rm -rf`, `rm -rf ~/ccboard-check-does-not-exist` gave the dangerous-command notice
-  **before** the approval, then a "Claude needs approval": the warning now comes in time.
-  Pending: the two notices' exact words, to know whether it is one notice carrying the
-  danger plus a duplicate plain approval (a small fix), or a separate finding then the
-  approval.
-  To tell them apart: a `CCBOARD_DEBUG=1` line per notice decision (finding held or sent,
-  status sent with its call id) and the owner's `rm -rf` check once more; owner decides.
-- **What ccboard cannot do:** it is read-only toward Claude Code, so it can never stop a
-  command; with no prompt (auto mode, no rule asking), the command runs at once and the
-  warning can only come as it runs or after (B.17). Preventing it is Claude Code's
-  permission rules' job, as the owner's `rm -rf` rule does.
-
 ## 7. The risk rules: turn them off, downgrade or upgrade them, and find the file at all
 
 - **Seen:** Help → Open data folder shows `archive`, `sessions`, `ccboard.sqlite` (with its
@@ -370,8 +312,8 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   4. **Why, not only what:** a line per following decision (start, lock put back, row,
      Follow, continuation, switch, the question answered: the board decides these, so it
      sends the server a small "log" frame, a new client frame for PROTOCOL.md); a line per
-     notice decision (finding held, sent, carried by an approval, with the call id: what
-     note 6 needs); connections opened and lost with their codes.
+     notice decision (finding held, sent, carried by an approval, with the call id: the line
+     note 6 lacked); connections opened and lost with their codes.
 - **Never in it:** prompts, answers, commands, file names or contents, session titles,
   paths beyond `~`. Session ids, counts, sizes and times only; a test checks the log for
   content, as the real-logs survey checks its own output. Size: about 20 lines a start and
@@ -447,3 +389,12 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   nothing to do with sessions.
 - **Wanted:** names that say so (e.g. "Resume scrolling in all panes" for `f`), and an
   obvious way to put a chosen session on the board (the tabs of note 24).
+
+## 26. Someday: better notifications (owner, 2026-12-08)
+
+- **Wanted, some day:** notifications that read better, with colours and a different sound
+  per kind (an approval, a question, a finished turn, a dangerous command).
+- **Seen with note 6's check (closed):** a dangerous command behind a prompt now gives
+  "Claude needs your approval · Needs approval · a dangerous command (commands pane)"
+  **before** the approval, then a second, plain "Claude needs your approval". The owner
+  does not mind the duplicate; it belongs here, with the rest of the notifications' look.

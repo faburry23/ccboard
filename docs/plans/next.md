@@ -5,8 +5,9 @@
 > When a phase is done, delete its section here and tick its line there, in the same commit.
 
 Ten phases, in the owner's order. Done by 2026-12-08 and deleted here: FLW-4, FLW-5, the
-merge to main, notes 5, 4, 8 and 9. Left: note **6** (waiting on the owner), then the
-upgrades **notify 9** and **React 19**.
+merge to main, notes 6, 5, 4, 8 and 9. The owner then put notes 23, 22 and 20 (steps 1
+and 2) before the upgrades (TODO.md, owner-notes.md); left here: **notify 9** and
+**React 19**.
 Each phase is one or more commits; each commit is green (`make lint && make test`) and
 carries its documents (CLAUDE.md, "Before each commit, the docs checklist").
 
@@ -40,15 +41,6 @@ carries its documents (CLAUDE.md, "Before each commit, the docs checklist").
 8. Do not redesign, do not refactor around a step, do not add dependencies outside
    `docs/SPEC.md` section 4 (a Decisions line if you must). Small, boring code; functions
    under 50 lines; comments say why.
-
-## 4. Note 6 · A dangerous command behind a prompt is announced before the approval
-
-**Superseded 2026-12-08: waiting on the owner.** The race this section described (the
-status says `NeedsApproval` one tick before the call's line) is already handled: the hub
-test `a_prompt_seen_before_its_dangerous_call_is_announced_before_the_approval` feeds it
-and passes on the code as it is, so no fix was made. The causes still open, and how to
-tell them apart, are in [owner-notes.md](owner-notes.md) note 6. The owner decides whether
-the next step is a `CCBOARD_DEBUG=1` line per notice decision and one more `rm -rf` check.
 
 ## 9. notify 7 → 9 (the file watcher)
 

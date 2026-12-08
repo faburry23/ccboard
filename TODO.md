@@ -18,10 +18,11 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 - [x] **Merge `dev` into `main`** (next.md §3): merged by the owner 2026-12-08 (`0bc7920`),
   CI green on the three systems; `dev` fast-forwarded to it. The owner merges; no new pull
   request until the owner asks.
-- [ ] **Note 6** a dangerous command behind a prompt is announced before the approval (§4).
-  **Waiting on the owner (2026-12-08):** the race in §4 is not it (a test shows the hub
-  already handles it). In the app after #23 the danger came **before** the approval (the
-  owner's `rm -rf` check); pending the notices' exact words (owner-notes.md note 6).
+- [x] **Note 6** a dangerous command behind a prompt is announced before the approval (§4).
+  Closed by the owner's check 2026-12-08 in the app after #23: "Claude needs your approval ·
+  Needs approval · a dangerous command (commands pane)" came first, then a plain "Claude
+  needs your approval" (a duplicate the owner does not mind: backlog note 26). No code
+  change was needed; the hub test from 469ac94 guards it.
 - [x] **Note 5** `server_tool_use` and `advisor_tool_result` blocks known to the adapter (§5).
   Done 2026-12-08; the real-logs survey is green again (79 logs, 0 with problems).
 - [x] **Note 4** a background agent launched without `run_in_background` shows running (§6).
@@ -32,6 +33,15 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   in the app: `tokens: bool,`, `password: String,`, `API_TOKEN=abc123` gave one finding.
 - [x] **Note 9** Install hook… from outside /Applications: owner decides refuse or ask (§8).
   Done 2026-12-08: the owner chose ask; "Install anyway" or "Cancel", macOS only.
+- Then, before the upgrades (the owner's order, 2026-12-08: fix what breaks following first):
+- [ ] **Note 23** (bug) a session followed before its log exists never shows anything: the
+  locator looks for the log again until it appears ([owner-notes.md](docs/plans/owner-notes.md) 23).
+- [ ] **Note 22** a new session neither asks nor switches: reproduce in a test to find the
+  cause (the question cut off in the strip, or a same-folder continuation), then the
+  owner decides whether a lock still asks (owner-notes.md 22).
+- [ ] **Note 20, steps 1 and 2** the debug log: a crash handler with the backtrace and an
+  "ended without quitting" mark; a header at every start (build and commit, machine,
+  setup) (owner-notes.md 20).
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
 - [ ] **React 18 → 19, react-markdown 10** (§10; same as below). Owner checks the board after.
 - After these, ask the owner which backlog item comes next.
@@ -175,6 +185,8 @@ worked on yet):
     resolves the id once); also not in Sessions. `claude --resume` not working: to retry.
 24. An ended session's row goes after Stay: rows as tabs, kept until closed with ×.
 25. "Follow newest session" and "Follow all" are confusing; a clear way to follow one.
+26. Someday: better notifications: their text, colours, different sounds; and the plain
+    "Claude needs your approval" that follows the dangerous-command one (a duplicate).
 
 ## Deferred by the owner
 
