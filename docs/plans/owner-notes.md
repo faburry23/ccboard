@@ -196,30 +196,9 @@ seen, and what is wanted.
     a file and can clash with hand edits. With settings, the `[builtin]` table suggested
     above is not needed.
 
-## 9. Install hook… from an app outside /Applications points Claude Code at a path that can vanish
+## 9a. A bookmark that came and went (seen with note 9, 2026-12-05)
 
-- **Seen (2026-12-05):** the app run from the build folder
-  (`target/release/bundle/macos/ccboard.app`, with `CCBOARD_DEBUG=1`) installed the hook
-  without a word. `~/.claude/settings.json` now names
-  `…/ccboard/target/release/bundle/macos/ccboard.app/Contents/MacOS/ccboard hook` (three
-  entries, one with `--carry-over`; only the lines naming ccboard were read, the file can
-  hold secrets).
-- **As designed today:** `app/src-tauri/src/hook_menu.rs` (`refusal`) refuses only a
-  translocated copy (`/AppTranslocation/` in the path: a downloaded, quarantined app run
-  in place) or an app whose `ccboard` program is missing (review SYS-2, SYS-6). The build
-  folder is neither.
-- **The risk:** the next `make build` replaces that program and a `cargo clean` deletes it;
-  then Claude Code runs a missing program on every hook event (the SYS-2 situation), and
-  the hook's work (pointers, carry-over) silently stops.
-- **For the owner to decide:** refuse, or ask first ("the hook would point into a folder
-  that can change; move the app to Applications first?"), when the app is not under
-  `/Applications` or `~/Applications`. 9.6's check ("from /Applications") stays as it is.
-- **For now:** copy the app to /Applications and use Help → Update hook… there, which moves
-  the three entries to the new path.
-- **Also seen in that run, for TODO.md:** 9.7 on the owner's data: the longest archived
-  session (16.3 MB) put the app at 84 MB, 97 MB back on the live session, far under
-  "250 MB above idle" (the bench's 228 MB log is much larger than any real session yet).
-- **Also seen, unclear yet:** a bookmark right after switching sessions showed "bookmark 1"
+- **Seen, unclear yet:** a bookmark right after switching sessions showed "bookmark 1"
   appear and go, in the new session and back on live. A likely reading: a replay just
   started has only turn 1 so far, so `b` with nothing selected marks turn 1, and a second
   `b` unmarks it. To retry slowly before calling it a bug.

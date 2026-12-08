@@ -126,7 +126,9 @@ open to-dos of the previous session can be carried into a new one (after `/clear
 is the one thing ccboard ever hands to Claude. In the desktop app, Help → Install hook…
 shows what Claude Code will run, asks, then asks about the to-dos; the same item says
 Update hook… when the hook points to another copy of the app, and Remove hook… once it is
-in. From a terminal, `ccboard init` does the same. Nothing asks you about it otherwise.
+in. Run from outside Applications (a build folder, Downloads), it first says the hook would
+point into a folder that can change, and offers Install anyway or Cancel: move ccboard to
+Applications and install from there. From a terminal, `ccboard init` does the same. Nothing asks you about it otherwise.
 
 ## Help
 

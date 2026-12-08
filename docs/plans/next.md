@@ -60,23 +60,6 @@ finding goes out only after the result.
   still pass. Tick note 6 in TODO.md (the backlog list; add `[x]`-free wording: delete its
   line and say so in the commit). Note 6's section in owner-notes.md is deleted.
 
-## 8. Note 9 · Install hook… from outside /Applications
-
-Read **note 9**. **Owner decides first:** refuse, or ask ("the hook would point into a
-folder that can change; move the app to Applications first?"). Stop and ask the owner
-before coding; the default to propose is **ask**, since the owner may want a dev build's
-hook on purpose.
-- Where: `app/src-tauri/src/hook_menu.rs` `refusal` (~105) refuses a translocated app and
-  a missing program; the Install flow that calls it.
-- Do (if "ask"): when the app's path is not under `/Applications` or `~/Applications`, the
-  install dialog says so and offers Install anyway / Cancel. Refuse stays as it is for the
-  two cases it has.
-- Test: `hook_menu.rs` tests, next to `install_is_refused_without_the_command_or_from_a_translocated_app`:
-  a path under `/Users/me/dev/target/release/…` gets the warning text; `/Applications/…`
-  and `/Users/me/Applications/…` get none. Help `40-screens.md` (the Help menu's items) if
-  the wording shows there.
-- Done when: the tests pass; 9.6's owner check in TODO.md is unchanged. Delete note 9.
-
 ## 9. notify 7 → 9 (the file watcher)
 
 Read TODO.md "Major upgrades waiting", the `notify` line. Where: `crates/core/Cargo.toml`

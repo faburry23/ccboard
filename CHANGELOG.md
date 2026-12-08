@@ -65,6 +65,8 @@
   Sessions, a running session opens live (Follow); Replay is there for every row. Two
   settings, When a new session starts and When the session on the board ends (switch, ask
   or stay; both ask), and `/clear` or `claude` again in the same folder are followed at once.
+- Install hook… from a copy of the app outside Applications asks first (Install anyway or
+  Cancel): the hook would point into a folder that can change.
 - A line of code such as `tokens: bool,` is no longer reported (or redacted) as a secret;
   `API_TOKEN=…` and the like still are.
 - A background agent launched without `run_in_background` (newer Claude Code) shows as

@@ -27,7 +27,8 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   Done 2026-12-08: known by `toolUseResult.isAsync` or its launch text.
 - [x] **Note 8** `secret-assignment` no longer reports code declarations (§7). Done
   2026-12-08: the name is matched in upper case only (Decisions log).
-- [ ] **Note 9** Install hook… from outside /Applications: owner decides refuse or ask (§8).
+- [x] **Note 9** Install hook… from outside /Applications: owner decides refuse or ask (§8).
+  Done 2026-12-08: the owner chose ask; "Install anyway" or "Cancel", macOS only.
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
 - [ ] **React 18 → 19, react-markdown 10** (§10; same as below). Owner checks the board after.
 - After these, ask the owner which backlog item comes next.
@@ -94,7 +95,8 @@ Steps of the old PLAN section 14; each one's full text is in
 - [ ] **9.6** the hook from the app: the Done-when ([archive/phases.md](docs/archive/phases.md), 9.6) from `/Applications` (Install hook…,
   Update hook…, Remove hook…; a translocated copy is refused).
 - [ ] **9.7** the lighter first page: open the longest archived session; Activity Monitor's
-  peak for `ccboard-app` under 250 MB above idle.
+  peak for `ccboard-app` under 250 MB above idle. (Seen 2026-12-05 from the build folder:
+  the longest, 16.3 MB, put the app at 84 MB, 97 MB back on the live session.)
 - [ ] **9.8** panes that fit: cost smallest and zoomed, system zoomed, no pane spills on the
   iPad screen.
 - [ ] **9.9** find in a pane: the Done-when ([archive/phases.md](docs/archive/phases.md), 9.9) on the Mac (zoomed messages and commands).
@@ -132,7 +134,7 @@ Not planned yet unless said. Each note's detail (where, what was seen, what is w
 6. A dangerous command behind a prompt is announced only after it ran.
 7. The risk rules: an Advanced settings section to turn them off, change levels, add more.
 8. Done 2026-12-08: `secret-assignment` no longer reports code declarations.
-9. Install hook… from outside /Applications points at a path that can vanish.
+9. Done 2026-12-08: Install hook… from outside /Applications asks first.
 10. More than one window (two monitors, two projects).
 11. Ctrl+O in diffs: show the changes in VS Code (this turn's, or the session's).
 12. Done 2026-12-07 (FLW-4, FLW-5): the new-session question, the window's lock; its
