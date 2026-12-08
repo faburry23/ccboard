@@ -15,7 +15,9 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   commits (e3e4c61, 17f88e7, b4bfbe8, FLW-5d); both default to `ask`; "New window" waits for
   note 10.
 - Then, in this order (the owner's, 2026-12-07; how: [plans/next.md](docs/plans/next.md)):
-- [ ] **Merge `dev` into `main`** (next.md §3): #23 ready, CI green, a merge commit.
+- [x] **Merge `dev` into `main`** (next.md §3): merged by the owner 2026-12-08 (`0bc7920`),
+  CI green on the three systems; `dev` fast-forwarded to it. The owner merges; no new pull
+  request until the owner asks.
 - [ ] **Note 6** a dangerous command behind a prompt is announced before the approval (§4).
 - [ ] **Note 5** `server_tool_use` and `advisor_tool_result` blocks known to the adapter (§5).
 - [ ] **Note 4** a background agent launched without `run_in_background` shows running (§6).

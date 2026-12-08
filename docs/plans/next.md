@@ -40,21 +40,6 @@ carries its documents (CLAUDE.md, "Before each commit, the docs checklist").
    `docs/SPEC.md` section 4 (a Decisions line if you must). Small, boring code; functions
    under 50 lines; comments say why.
 
-## 3. Merge `dev` into `main`
-
-Only here, and only with FLW-4 and FLW-5 ticked.
-1. `git push`; wait for #23's checks: `gh pr checks 23 --watch`. All green, including
-   `bench`. A red check is a stop: fix on `dev`, push, wait again.
-2. `gh pr ready 23`, then `gh pr merge 23 --merge` (a merge commit, never squash). If the
-   owner is present, ask before merging; if the owner told you to merge in this session,
-   merge.
-3. Afterwards: `git fetch origin && git log --oneline -1 origin/main` shows the merge
-   commit. Dependabot alert #16 (minimatch) closes by itself; check with
-   `gh api 'repos/faburry23/ccboard/dependabot/alerts/16' --jq .state` (expect `fixed`).
-   Open a new draft pull request `dev → main` the same way #23 was opened, so CI keeps
-   running on `dev` (`gh pr create --base main --head dev --draft --title "dev: …"`).
-4. `CHANGELOG.md`: nothing to do unless a release is cut; the owner decides releases.
-
 ## 4. Note 6 · A dangerous command behind a prompt is announced before the approval
 
 Read [owner-notes.md](owner-notes.md) **note 6** whole. The fix is in
