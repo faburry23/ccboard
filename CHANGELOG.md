@@ -69,6 +69,8 @@
   Cancel): the hook would point into a folder that can change.
 - A line of code such as `tokens: bool,` is no longer reported (or redacted) as a secret;
   `API_TOKEN=…` and the like still are.
+- A new Claude Code session followed before its first prompt (by a strip row, Follow,
+  Switch, or after `/clear`) now fills the board once it starts, instead of staying empty.
 - A background agent launched without `run_in_background` (newer Claude Code) shows as
   running in the agents pane until it ends, not as done at once.
 - A tool the API runs itself (the advisor) shows in messages as "used advisor", and no

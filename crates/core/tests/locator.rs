@@ -349,6 +349,26 @@ fn explicit_session_id() {
 }
 
 #[test]
+fn an_explicit_session_whose_log_comes_later_is_found_then() {
+    // owner's note 23: the board follows a new session by its id as soon as it runs, and
+    // Claude Code writes the log only once the conversation starts; the id was resolved
+    // once, to a path that never exists, so nothing was ever read
+    let s = setup();
+    let mut locator = s.locator(Target::Explicit("fresh1".into()));
+    let before = locator.poll().unwrap();
+    assert!(!before.path.exists(), "no log yet: {:?}", before.path);
+    let p = s.log(&s.folder("A"), "fresh1", None);
+    let after = locator.poll().unwrap();
+    assert_eq!(
+        (after.path, after.session_id),
+        (p.clone(), "fresh1".to_string())
+    );
+    // found once, it stays: another log starting with the id does not move it
+    s.log(&s.folder("B"), "fresh1", None);
+    assert_eq!(locator.poll().unwrap().path, p);
+}
+
+#[test]
 fn project_folder_under_another_name_is_found_by_cwd() {
     let s = setup();
     let proj = s.folder("work/app");

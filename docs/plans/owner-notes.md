@@ -353,25 +353,6 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   (`follow::live_sessions`, sorted by `started`, descending), and the strip draws them in
   that order. **Wanted:** like tabs: the oldest on the left, a new one added on the right.
 
-## 23. Bug: a session followed before its log exists never shows anything
-
-- **Seen:** a new `claude` in B after the first B session ended: the strip said it was
-  working and when it finished, but no pane changed; picking it again did not help; it was
-  not in Sessions (`s`) either. Resuming the first B session (`/resume` inside Claude
-  Code) worked. `claude --resume` did not (not explained yet; to retry).
-- **Likely cause:** Claude Code writes a session's log only once the conversation starts,
-  but the board now subscribes to a session by its id as soon as it appears in `live`
-  (FLW-5's continuation, Switch, a strip row, Sessions → Follow). The hub's locator
-  resolves an id once (`Locator::explicit`, from `poll`'s `Target::Explicit` arm): with no
-  `<id>.jsonl` yet it keeps the bare id as the path and never looks again, so the follower
-  tails a file that does not exist. The status still works (it comes from Claude Code's
-  status file by session id), which matches "working, but no pane reacts". Picking it
-  again reuses the same hub entry (`session:<id>`), so it stays broken until the entry
-  closes. Sessions lists the archive, which has nothing of a session whose log was never
-  read: likely why the newest B did not show there.
-- **Fix direction (not done):** an explicit target looks for its log again while the path
-  does not exist; a test with a live session whose log appears a tick later.
-
 ## 24. Tabs: an ended session's row goes, so Stay cannot be come back to
 
 - **Seen:** after `/exit` in B and **stay**, moving to A's row left no way back to B: its

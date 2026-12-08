@@ -34,8 +34,10 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 - [x] **Note 9** Install hook… from outside /Applications: owner decides refuse or ask (§8).
   Done 2026-12-08: the owner chose ask; "Install anyway" or "Cancel", macOS only.
 - Then, before the upgrades (the owner's order, 2026-12-08: fix what breaks following first):
-- [ ] **Note 23** (bug) a session followed before its log exists never shows anything: the
-  locator looks for the log again until it appears ([owner-notes.md](docs/plans/owner-notes.md) 23).
+- [x] **Note 23** (bug) a session followed before its log exists never shows anything: the
+  locator looks for the log again until it appears. Done 2026-12-08; the owner checks it
+  in the app: a new `claude`, followed before its first prompt, fills the panes once it
+  starts. `claude --resume` not working that day: to retry with this fix.
 - [ ] **Note 22** a new session neither asks nor switches: reproduce in a test to find the
   cause (the question cut off in the strip, or a same-folder continuation), then the
   owner decides whether a lock still asks (owner-notes.md 22).
@@ -181,8 +183,7 @@ worked on yet):
 22. A new session did not ask, nor switch with "switch" set, even after `F` (the lock is
     not the whole story: the question may be cut off in the strip's one line, or taken
     as a continuation); rows should run oldest to newest, left to right, like tabs.
-23. **Bug:** a session followed before its log exists never shows events (the locator
-    resolves the id once); also not in Sessions. `claude --resume` not working: to retry.
+23. Done 2026-12-08: a session followed before its log exists is read once the log comes.
 24. An ended session's row goes after Stay: rows as tabs, kept until closed with ×.
 25. "Follow newest session" and "Follow all" are confusing; a clear way to follow one.
 26. Someday: better notifications: their text, colours, different sounds; and the plain

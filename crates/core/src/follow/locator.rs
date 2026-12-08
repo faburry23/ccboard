@@ -186,8 +186,10 @@ impl Locator {
     /// The session to follow now. Compare with the previous value to notice a switch.
     pub fn poll(&mut self) -> Option<Session> {
         match self.target.clone() {
+            // looked for again while its log does not exist: a session followed as soon as
+            // it runs has none until its conversation starts (owner's note 23)
             Target::Explicit(name) => {
-                if self.current.is_none() {
+                if self.current.as_ref().is_none_or(|c| !c.path.exists()) {
                     self.current = Some(self.explicit(&name));
                 }
             }
