@@ -375,15 +375,16 @@ fn background_events() {
 fn a_background_agent_is_a_background_task_keyed_by_its_call() {
     // review LEAD-1: a background Agent got its launch result at once, so it showed as done
     // while it ran, and its <task-notification> (with a <tool-use-id>) matched no task.
-    // Real logs write run_in_background as the string "true" (owner's survey, 2026-12-03).
+    // Real logs write run_in_background as the string "true" (owner's survey, 2026-12-03),
+    // and newer Claude Code launches agents in the background without it at all: the
+    // launch result's text is the sign (owner's note 4, 2026-12-05).
     let agent = |id: &str, flag: Value, t: u32| {
-        call(
-            id,
-            "Agent",
-            json!({"description": format!("agent {id}"), "subagent_type": "general-purpose",
-                   "prompt": "do it", "run_in_background": flag}),
-            t,
-        )
+        let mut input = json!({"description": format!("agent {id}"),
+                               "subagent_type": "general-purpose", "prompt": "do it"});
+        if !flag.is_null() {
+            input["run_in_background"] = flag;
+        }
+        call(id, "Agent", input, t)
     };
     let launched = |id: &str, is_error: bool, t: u32| {
         json!({"type": "user", "timestamp": ts(t), "message": {"content": [{"type": "tool_result",
@@ -402,12 +403,23 @@ fn a_background_agent_is_a_background_task_keyed_by_its_call() {
         launched("a_str", false, 1),
         agent("a_bool", json!(true), 2),
         launched("a_bool", false, 2),
+        // a foreground agent: its result is its report, not a launch
         agent("a_false", json!("false"), 3),
-        launched("a_false", false, 3),
+        json!({"type": "user", "timestamp": ts(3), "message": {"content": [{"type": "tool_result",
+               "tool_use_id": "a_false", "content": [{"type": "text", "text": "Two bugs found."}]}]}}),
         agent("a_err", json!("true"), 4),
         launched("a_err", true, 4),
+        // no flag: launched in the background all the same (owner's note 4), known by
+        // its text, or by `toolUseResult.isAsync` whatever the text says
+        agent("a_none", Value::Null, 5),
+        launched("a_none", false, 5),
+        agent("a_async", Value::Null, 6),
+        json!({"type": "user", "timestamp": ts(6), "toolUseResult": {"isAsync": true, "status": "async_launched"},
+               "message": {"content": [{"type": "tool_result", "tool_use_id": "a_async",
+               "content": [{"type": "text", "text": "Working on it."}]}]}}),
         note("x1", "a_str", "completed", 9),
         note("x2", "a_bool", "failed", 10),
+        note("x3", "a_none", "completed", 11),
     ]);
     let wire: Vec<Value> = events
         .iter()
@@ -426,6 +438,8 @@ fn a_background_agent_is_a_background_task_keyed_by_its_call() {
         [
             ("a_str".into(), "Agent".into(), "agent a_str".into()),
             ("a_bool".into(), "Agent".into(), "agent a_bool".into()),
+            ("a_none".into(), "Agent".into(), "agent a_none".into()),
+            ("a_async".into(), "Agent".into(), "agent a_async".into()),
         ],
         "only launched background agents start a task"
     );
@@ -441,7 +455,8 @@ fn a_background_agent_is_a_background_task_keyed_by_its_call() {
         ends,
         [
             ("a_str".into(), "completed".into()),
-            ("a_bool".into(), "failed".into())
+            ("a_bool".into(), "failed".into()),
+            ("a_none".into(), "completed".into())
         ],
         "each notification names the call it ends"
     );

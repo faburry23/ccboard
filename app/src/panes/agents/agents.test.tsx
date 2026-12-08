@@ -17,17 +17,17 @@ import { agentsOf } from ".";
 
 afterEach(reset);
 
-test("the agent calls, one running; the counters; first and last lines; click selects (phase 9.4a)", () => {
+test("the agent calls, two running; the counters; first and last lines; click selects (phase 9.4a)", () => {
   showPane("agents", FULL, agents as ServerFrame[]);
   const blocks = document.querySelectorAll("[data-agent]");
-  expect(blocks.length).toBe(4);
+  expect(blocks.length).toBe(5);
   expect(blocks[0].textContent).toContain("✓ done Review the parser");
   expect(blocks[0].textContent).toContain("The parser has two bugs:");
   expect(blocks[0].textContent).toContain("Nothing else found.");
   expect(blocks[0].textContent).not.toContain("it drops the last token");
   expect(blocks[1].textContent).toContain("◐ running Check the tests");
   expect(document.querySelector(".pane-counters")?.textContent).toBe(
-    "1 running · 2 done",
+    "2 running · 2 done",
   );
   fireEvent.click(blocks[1]);
   expect(useBoard.getState().selection).toMatchObject({
@@ -71,6 +71,9 @@ test("a background agent runs until its notification, and fails when it says so 
   const blocks = document.querySelectorAll("[data-agent]");
   expect(blocks[2].textContent).toContain("✓ done Survey the docs");
   expect(blocks[3].textContent).toContain("✗ failed Benchmark the build");
+  // launched in the background without run_in_background, no notification yet: still
+  // running though its call has a result (owner's note 4)
+  expect(blocks[4].textContent).toContain("◐ running Scan the logs");
   // before the notifications: both running, though their calls have results
   const launched = entries<Call>(useBoard.getState().slices.calls ?? null);
   const task = (id: string): Task => ({
@@ -92,12 +95,17 @@ test("a background agent runs until its notification, and fails when it says so 
     events: 0,
     last_event: "",
   });
-  const list = agentsOf(launched, [task("toolu_agent3"), task("toolu_agent4")]);
+  const list = agentsOf(launched, [
+    task("toolu_agent3"),
+    task("toolu_agent4"),
+    task("toolu_agent5"),
+  ]);
   expect(list.map((a) => [a.call.id, a.call.status, a.state])).toEqual([
     ["toolu_agent1", "ok", "done"],
     ["toolu_agent2", "running", "running"],
     ["toolu_agent3", "ok", "running"],
     ["toolu_agent4", "ok", "running"],
+    ["toolu_agent5", "ok", "running"],
   ]);
 });
 

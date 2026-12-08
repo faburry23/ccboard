@@ -244,6 +244,15 @@ says `completed` or `failed`. The adapter emits a `BackgroundStart` with
 notification's `BackgroundEvent` carries `tool_use_id`, so the background slice ends
 the right task (review LEAD-1).
 
+**The flag is not always there** (owner's note 4; survey of 2026-12-08, keys and types
+only): newer Claude Code launches agents in the background without `run_in_background`
+(10 such launches against 9 with the flag). Such a launch's result line has
+`toolUseResult: {isAsync: bool, status, agentId, description, resolvedModel, prompt,
+outputFile, canReadOutputFile}`, and its text starts "Async agent launched". The adapter
+takes any of the three signs: the input flag, `toolUseResult.isAsync` true (kept in
+`DATA_KEYS`), or that text. A foreground agent's result is its report. Fixture: the
+last Agent call of `agents.jsonl` (made up), launched without the flag and still running.
+
 `MultiEdit` and `NotebookEdit` don't appear. I'll handle `MultiEdit` (`edits:
 [{old_string,new_string}]`) defensively, since it's cheap.
 

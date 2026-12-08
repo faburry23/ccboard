@@ -60,26 +60,6 @@ finding goes out only after the result.
   still pass. Tick note 6 in TODO.md (the backlog list; add `[x]`-free wording: delete its
   line and say so in the commit). Note 6's section in owner-notes.md is deleted.
 
-## 6. Note 4 · A background agent launched without `run_in_background` shows "running"
-
-Read **note 4** whole; it has the survey's findings. The fix is in
-`crates/core/src/adapter/claude/background.rs` `from_result` (~12–50): the arm
-`"Agent" | "Task" if flag(input, "run_in_background")` needs the input flag.
-- Do: know a launch by its **result**: the `tool_result` text starts with "Async agent
-  launched successfully" (the one sign known to be there), or the input flag (keep it).
-  Then the same `BackgroundStart` keyed by the call's id. The `<task-notification>` with
-  that `<tool-use-id>` ends it, as today.
-- Survey fix (same commit or the next): `crates/core/tests/real_logs.rs`'s LEAD-1 counter
-  counts the JSON `true` only; count the string `"true"` too, and print the notified calls'
-  result **lines'** `toolUseResult` keys (types, never values).
-- Fixture: a launch without the flag in `tests/fixtures/agents.jsonl` (made up), and its
-  notification. `docs/LOG_FORMAT.md` "Background agents": the flag is not always there.
-- Test: `crates/core/tests/adapter_part3.rs` or `state/background.rs`: such an agent is
-  running until its notification; fails on today's code.
-- Done when: the test passes; the agents pane's test (`app/src/panes/agents/agents.test.tsx`)
-  still passes; `tests/fixtures/frames/agents.json` regenerated if the fixture changed.
-  Delete note 4.
-
 ## 7. Note 8 · `secret-assignment` reports code declarations
 
 Read **note 8**. The rule is in `crates/core/src/export/redact.rs` `SECRET_RULES`

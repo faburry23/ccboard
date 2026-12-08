@@ -23,7 +23,8 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   already handles it); two causes are left, see owner-notes.md note 6.
 - [x] **Note 5** `server_tool_use` and `advisor_tool_result` blocks known to the adapter (§5).
   Done 2026-12-08; the real-logs survey is green again (79 logs, 0 with problems).
-- [ ] **Note 4** a background agent launched without `run_in_background` shows running (§6).
+- [x] **Note 4** a background agent launched without `run_in_background` shows running (§6).
+  Done 2026-12-08: known by `toolUseResult.isAsync` or its launch text.
 - [ ] **Note 8** `secret-assignment` no longer reports code declarations (§7).
 - [ ] **Note 9** Install hook… from outside /Applications: owner decides refuse or ask (§8).
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
@@ -125,7 +126,7 @@ Not planned yet unless said. Each note's detail (where, what was seen, what is w
 2. Done 2026-12-05: `make build` builds the board once, and its two cargo runs no longer
    rebuild each other's C dependencies (Decisions log, 4.4).
 3. Tests that depend on time or memory: count the work; the live heap, not RSS.
-4. Background agents launched without `run_in_background` still show "done" (LEAD-1's gap).
+4. Done 2026-12-08: background agents launched without `run_in_background` show running.
 5. Done 2026-12-08: `server_tool_use` and `*_tool_result` blocks are known to the adapter.
 6. A dangerous command behind a prompt is announced only after it ran.
 7. The risk rules: an Advanced settings section to turn them off, change levels, add more.

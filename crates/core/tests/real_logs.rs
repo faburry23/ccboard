@@ -119,9 +119,15 @@ fn every_local_log_parses_without_unknown_shapes() {
 struct Survey {
     /// ADP-2: the structural tag a user text block starts with, by name.
     user_tags: BTreeMap<String, u64>,
-    /// LEAD-1: Agent (or Task) calls with `run_in_background: true`, and their ids.
+    /// LEAD-1: Agent (or Task) calls with `run_in_background` true (the JSON bool or the
+    /// string "true", which real logs write), and their ids.
     agent_bg_calls: u64,
+    /// Owner's note 4: Agent (or Task) results that say "Async agent launched" whose call
+    /// had no such flag (counted, never shown).
+    agent_launches_without_flag: u64,
     agent_bg_ids: BTreeSet<String>,
+    /// Agent (or Task) calls without the flag, to count their launches.
+    agent_plain_ids: BTreeSet<String>,
     /// The shapes of those calls' tool_result blocks and of the lines holding them.
     agent_bg_result_shapes: BTreeSet<String>,
     agent_bg_result_line_shapes: BTreeSet<String>,
@@ -141,6 +147,8 @@ struct Survey {
     notified_tools: BTreeMap<String, u64>,
     notified_call_shapes: BTreeSet<String>,
     notified_result_shapes: BTreeSet<String>,
+    /// The lines holding those results: their `toolUseResult` keys (owner's note 4).
+    notified_result_line_shapes: BTreeSet<String>,
     notified_result_tags: BTreeMap<String, u64>,
     /// ADP-3: `file-history-snapshot` lines, their shapes, and the logs they end.
     snapshot_lines: u64,
@@ -227,14 +235,19 @@ fn survey_line(v: &serde_json::Value, s: &mut Survey) {
                 .get("name")
                 .and_then(|n| n.as_str())
                 .unwrap_or_default();
-            let background = block
-                .pointer("/input/run_in_background")
-                .and_then(|b| b.as_bool())
-                .unwrap_or(false);
+            let background = match block.pointer("/input/run_in_background") {
+                Some(serde_json::Value::Bool(b)) => *b,
+                Some(serde_json::Value::String(t)) => t.trim().eq_ignore_ascii_case("true"),
+                _ => false,
+            };
             let id = block.get("id").and_then(|i| i.as_str()).unwrap_or_default();
-            if matches!(name, "Agent" | "Task") && background {
-                s.agent_bg_calls += 1;
-                s.agent_bg_ids.insert(id.to_string());
+            if matches!(name, "Agent" | "Task") {
+                if background {
+                    s.agent_bg_calls += 1;
+                    s.agent_bg_ids.insert(id.to_string());
+                } else {
+                    s.agent_plain_ids.insert(id.to_string());
+                }
             }
             if s.notified_ids.contains(id) {
                 // a tool's name is a fixed vocabulary (LOG_FORMAT.md lists them), not a value
@@ -264,8 +277,19 @@ fn survey_line(v: &serde_json::Value, s: &mut Survey) {
                 }
             }
         }
+        if s.agent_plain_ids.contains(id)
+            && block
+                .get("content")
+                .map(texts_of)
+                .unwrap_or_default()
+                .iter()
+                .any(|t| t.trim_start().starts_with("Async agent launched"))
+        {
+            s.agent_launches_without_flag += 1;
+        }
         if s.notified_ids.contains(id) {
             add_shape(&mut s.notified_result_shapes, block);
+            add_shape(&mut s.notified_result_line_shapes, v);
             for text in block.get("content").map(texts_of).unwrap_or_default() {
                 for tag in tag_names_in(text) {
                     bump(&mut s.notified_result_tags, &tag);
@@ -389,9 +413,13 @@ fn the_shapes_phase_5_asks_about() {
     print_counts("user text tags", &s.user_tags);
     println!("== LEAD-1: background Agent launches ==");
     println!(
-        "Agent/Task calls with run_in_background: true: {} ({} ids)",
+        "Agent/Task calls with run_in_background true (bool or \"true\"): {} ({} ids)",
         s.agent_bg_calls,
         s.agent_bg_ids.len()
+    );
+    println!(
+        "Agent/Task launches in the background without the flag (note 4): {}",
+        s.agent_launches_without_flag
     );
     print_shapes("their tool_result blocks", &s.agent_bg_result_shapes);
     print_shapes(
@@ -417,6 +445,10 @@ fn the_shapes_phase_5_asks_about() {
     print_tool_counts("tools of the calls with those ids", &s.notified_tools);
     print_shapes("those calls (tool_use blocks)", &s.notified_call_shapes);
     print_shapes("their tool_result blocks", &s.notified_result_shapes);
+    print_shapes(
+        "the lines holding them (toolUseResult keys)",
+        &s.notified_result_line_shapes,
+    );
     print_counts("tags inside those results' text", &s.notified_result_tags);
     println!("== ADP-3: file-history-snapshot lines ==");
     println!(
@@ -451,12 +483,20 @@ fn the_survey_prints_names_and_shapes_only() {
         "text": "<task-notification><tool-use-id>toolu_1</tool-use-id><status>completed</status></task-notification>"}]}});
     let snapshot =
         serde_json::json!({"type": "file-history-snapshot", "snapshot": {"timestamp": "x"}});
-    let lines = [call, result, note, snapshot];
+    // owner's note 4: the flag as a string, and a launch without it
+    let call2 = serde_json::json!({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "toolu_2", "name": "Agent", "input": {"run_in_background": "true"}},
+        {"type": "tool_use", "id": "toolu_3", "name": "Agent", "input": {}}]}});
+    let result3 = serde_json::json!({"type": "user", "toolUseResult": {"status": "async_launched"},
+        "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_3",
+        "content": [{"type": "text", "text": "Async agent launched successfully."}]}]}});
+    let lines = [call, call2, result, result3, note, snapshot];
     notified_ids_in(&lines, &mut s.notified_ids);
     for v in &lines {
         survey_line(v, &mut s);
     }
-    assert_eq!(s.agent_bg_calls, 1);
+    assert_eq!(s.agent_bg_calls, 2, "the bool and the string");
+    assert_eq!(s.agent_launches_without_flag, 1);
     assert_eq!(s.agent_bg_result_shapes.len(), 1);
     assert_eq!(s.notifications, 1);
     assert_eq!(s.notifications_with_agent_tool_use_id, 1);
@@ -467,6 +507,7 @@ fn the_survey_prints_names_and_shapes_only() {
     assert_eq!(s.notified_tools.get("Agent"), Some(&1));
     assert_eq!(s.notified_call_shapes.len(), 1);
     assert_eq!(s.notified_result_shapes.len(), 1);
+    assert_eq!(s.notified_result_line_shapes.len(), 1);
     for shape in s
         .agent_bg_result_shapes
         .iter()
@@ -475,6 +516,7 @@ fn the_survey_prints_names_and_shapes_only() {
         .chain(&s.snapshot_shapes)
         .chain(&s.notified_call_shapes)
         .chain(&s.notified_result_shapes)
+        .chain(&s.notified_result_line_shapes)
     {
         assert!(only_keys_and_types(shape), "{shape}");
         assert!(
