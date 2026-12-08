@@ -133,6 +133,9 @@ Not planned yet unless said. Each note's detail (where, what was seen, what is w
 5. Done 2026-12-08: `server_tool_use` and `*_tool_result` blocks are known to the adapter.
 6. A dangerous command behind a prompt is announced only after it ran.
 7. The risk rules: an Advanced settings section to turn them off, change levels, add more.
+   Since note 8 (2026-12-08), a lower-case `password: hunter22` or `password=hunter22`
+   (a YAML or config file printed by a command) is found by no rule; a switch for a
+   case-insensitive `secret-assignment` would bring it back for those who want it.
 8. Done 2026-12-08: `secret-assignment` no longer reports code declarations.
 9. Done 2026-12-08: Install hook… from outside /Applications asks first.
 10. More than one window (two monitors, two projects).

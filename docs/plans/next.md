@@ -4,8 +4,9 @@
 > set. Status lives only in [TODO.md](../../TODO.md) ("Next for Claude"); this file says how.
 > When a phase is done, delete its section here and tick its line there, in the same commit.
 
-Ten phases, one at a time, in this order: **FLW-4**, **FLW-5**, **merge to main**, backlog
-notes **6**, **5**, **4**, **8**, **9**, then the upgrades **notify 9** and **React 19**.
+Ten phases, in the owner's order. Done by 2026-12-08 and deleted here: FLW-4, FLW-5, the
+merge to main, notes 5, 4, 8 and 9. Left: note **6** (waiting on the owner), then the
+upgrades **notify 9** and **React 19**.
 Each phase is one or more commits; each commit is green (`make lint && make test`) and
 carries its documents (CLAUDE.md, "Before each commit, the docs checklist").
 
@@ -42,23 +43,12 @@ carries its documents (CLAUDE.md, "Before each commit, the docs checklist").
 
 ## 4. Note 6 · A dangerous command behind a prompt is announced before the approval
 
-Read [owner-notes.md](owner-notes.md) **note 6** whole. The fix is in
-`crates/core/src/protocol/notify.rs`, `Notifier`: `status()` (~185–210) sends the approval
-notice; `events()` (~299–340) holds a danger finding for a call without a result
-(`self.held`). The race: the status file says `NeedsApproval` one tick before the call's
-line arrives, so `status()` sends a plain "Needs approval" with no held finding, and the
-finding goes out only after the result.
-- Do: in `events()`, when a danger finding arrives for a call with no result **and the last
-  state given to `status()` was `NeedsApproval`** (keep that state in the `Notifier`), send
-  "Needs approval · a dangerous command (commands pane)" at once, keyed `call:<id>` through
-  `once()` so the prompt that did carry it sends nothing more. Do not change the
-  no-prompt path (B.17).
-- Test (`crates/core/tests/hub.rs`, next to `a_fast_dangerous_command_without_a_prompt_notifies`):
-  status `waiting` / `permission prompt` first, the risky call's line one tick later; one
-  "a dangerous command" notice goes out before any result, and only one in all.
-- Done when: the test fails on today's code and passes after; the existing notify tests
-  still pass. Tick note 6 in TODO.md (the backlog list; add `[x]`-free wording: delete its
-  line and say so in the commit). Note 6's section in owner-notes.md is deleted.
+**Superseded 2026-12-08: waiting on the owner.** The race this section described (the
+status says `NeedsApproval` one tick before the call's line) is already handled: the hub
+test `a_prompt_seen_before_its_dangerous_call_is_announced_before_the_approval` feeds it
+and passes on the code as it is, so no fix was made. The causes still open, and how to
+tell them apart, are in [owner-notes.md](owner-notes.md) note 6. The owner decides whether
+the next step is a `CCBOARD_DEBUG=1` line per notice decision and one more `rm -rf` check.
 
 ## 9. notify 7 → 9 (the file watcher)
 

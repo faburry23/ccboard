@@ -129,6 +129,11 @@ seen, and what is wanted.
   2. The risky call came with another call in the same message: "the call Claude waits
      on" (`Follower::waiting_on`, the newest without a result) is the other one, the
      prompt's key does not match, and the finding waits for its result.
+  What narrows it: the owner's second notification was "ccboard found something", the
+  notice `Notifier::events()` sends only when a held danger finding's call gets its result.
+  So while the state was `NeedsApproval` and the finding was held, `status()` never ran
+  with that call's id: the call's line came after the answer (1), or `waiting_on()` named
+  another call (2). It was not sent and missed.
   To tell them apart: a `CCBOARD_DEBUG=1` line per notice decision (finding held or sent,
   status sent with its call id) and the owner's `rm -rf` check once more; owner decides.
 - **What ccboard cannot do:** it is read-only toward Claude Code, so it can never stop a
