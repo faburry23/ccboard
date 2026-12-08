@@ -230,7 +230,10 @@ export function PaneMenu() {
   const back = () =>
     step.kind === "actions" ? close() : setStep({ kind: "actions" });
   const current = leaves(tree).find((l) => l.path === focused)?.leaf.view;
-  const views = Object.keys(PANES).sort();
+  // a pane turned off is not offered (its saved leaves still show its notice)
+  const views = Object.keys(PANES)
+    .filter((v) => !PANES[v].manifest.off)
+    .sort();
 
   const add = (side: Side, view: string) => {
     const next = splitLeaf(tree, focused, side, view);

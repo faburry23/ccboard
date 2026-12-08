@@ -89,82 +89,6 @@ seen, and what is wanted.
   allocations) rather than seconds; the 9.7 fix itself was "every event cloned into the
   ring before it is trimmed", a count.
 
-## 4. A subagent sent to the background still shows as "done" in the agents pane
-
-- **Seen:** subagents start, and the agents pane says they are done as soon as they go to
-  the background, while they are still working (the bug LEAD-1 was about, 2026-12-02).
-- **What LEAD-1 fixed (and the 2026-12-05 review confirmed):** an agent that Claude
-  *launches* in the background: an `Agent`/`Task` call with `run_in_background: "true"`.
-  Its launch result ("Async agent launched successfully…") becomes a `BackgroundStart`
-  (`crates/core/src/adapter/claude/background.rs`, `from_result`), and the pane takes its
-  state from that task until the `<task-notification>` (`<tool-use-id>` = the call's id)
-  ends it (`app/src/panes/agents/index.tsx`, `agentsOf`, `stateOfTask`).
-- **The gap (owner, 2026-12-05: the agents were launched in the background by Claude, not
-  moved there):** Claude Code now launches agents in the background *without*
-  `run_in_background`. Seen in the very session that wrote these notes: none of its
-  `Agent` calls passed the flag, and every one was answered at once with "Async agent
-  launched successfully … The agent is working in the background", its end coming later
-  as a `<task-notification>` with `<task-id>` and `<tool-use-id>` (the launching call's
-  id). LEAD-1's fix (`from_result`'s arm `"Agent" | "Task" if flag(input,
-  "run_in_background")`) needs the flag, so: no `BackgroundStart`, the launch result
-  reads as an ordinary end (`stateOf` says done), and the notification finds no task to
-  end and is dropped. The owner's survey of 2026-12-03 (LOG_FORMAT.md, "9 of 9" launches
-  with the string `"true"`) was of an older Claude Code, or of launches that did pass it.
-- **Fix direction:** know a background launch by its *result*, not its input. Prefer a
-  key of `toolUseResult` if the result has one (an agent id, a status, an async flag:
-  unknown until surveyed), else the result text "Async agent launched successfully";
-  keep the input flag as one more sign. Then the same `BackgroundStart` as today (keyed
-  by the call's id, which the notification names as `<tool-use-id>`).
-- **Needed first (keys and types only, never values; CLAUDE.md):** the shape of such a
-  launch's result line and `toolUseResult`. The real-logs survey
-  (`CCBOARD_REAL_LOGS=1 cargo test -p ccboard-core --test real_logs -- --nocapture`)
-  prints keys and JSON types, never values (it asserts so), and already gathers it: for
-  every call a `<task-notification>` names, the call's shape and its result's
-  (`notified_call_shapes`, `notified_result_shapes` in `crates/core/tests/real_logs.rs`).
-  These launches show there as notified `Agent` calls without `run_in_background`.
-- **The owner's survey, 2026-12-05 (real_logs, keys and types only), confirms it:** of
-  the 97 ids that `<task-notification>`s name, 15 are `Agent` calls, in three input
-  shapes: `{description, subagent_type, prompt, run_in_background: string}` (the flag,
-  as LEAD-1 expects), `{description, subagent_type, prompt}` and `{description, prompt,
-  subagent_type, model}` (no flag: the ones LEAD-1 misses). Their `tool_result` blocks
-  are `{tool_use_id, type, content: array[{type, text}]}` (the launch text) or
-  `{tool_use_id, type, content: string, is_error: bool}` (a failed launch). Not yet
-  known: the result *line*'s `toolUseResult` keys; the survey's "backwards" part prints
-  the blocks, not their lines. Until it does, the text is the sign that is known to be
-  there.
-- **The survey itself:** its LEAD-1 counter says "Agent/Task calls with
-  run_in_background: true: 0" because it counts the JSON `true` only; real launches
-  write the string `"true"` (and Bash a JSON bool). Count both, and print the lines of
-  the notified calls' results too.
-- **For the fixer, then:** the result-based check in `from_result`, the shape in
-  LOG_FORMAT.md (the "Background agents" paragraph says the flag is always there), a
-  made-up launch without the flag in `tests/fixtures/agents.jsonl`, and a test that such
-  an agent shows as running until its notification, failing on today's code.
-- **Related, not the case seen:** an agent moved to the background while it runs
-  (Ctrl+B) would hit the same gap, and the same result-based check may cover it; the
-  survey output will show whether its result looks the same.
-
-## 5. Two block types the adapter does not know: `server_tool_use` and `advisor_tool_result`
-
-- **Seen:** the real-logs test (`CCBOARD_REAL_LOGS=1 cargo test -p ccboard-core --test
-  real_logs -- --nocapture`, 2026-12-05) fails: 69 logs, 1 with problems, and two unknown
-  shapes: `block:server_tool_use: {"type", "id", "name", "input": object{}}` and
-  `block:advisor_tool_result: {"type", "tool_use_id", "content": object{"type",
-  "encrypted_content"}}`.
-- **Where from:** almost surely the session that wrote these notes, which called the
-  `advisor` tool: a tool that runs on the API's side, so the assistant's message holds a
-  `server_tool_use` block and the result comes back as an `advisor_tool_result` block
-  with encrypted content.
-- **Wanted:** both known to the adapter (`crates/core/src/adapter/claude/assistant.rs`, the
-  content blocks): at least taken without a drift count; perhaps a notice ("asked the
-  advisor") for the call, never the encrypted content. Other server-side tools may write
-  `server_tool_use` too, so key the result on its block type, not on "advisor". A
-  made-up line in a fixture, a row in docs/LOG_FORMAT.md §11, and the real-logs test
-  green again.
-- **Also from that run, for TODO.md's "Phase 5, unverified":** `<bash-input>` (×2) and
-  `<bash-stdout>` (×2) are now in the owner's logs, so ADP-2's bash-mode handling meets
-  real data; `<bash-stderr>` alone and `<local-command-stderr>` are still unseen.
-
 ## 6. A dangerous command behind a permission prompt is announced only after it ran
 
 - **Seen (2026-12-05, B.17's check):** Claude ran `rm -rf ~/ccboard-check-does-not-exist` (the
@@ -193,6 +117,25 @@ seen, and what is wanted.
   a prompt that did carry it sends nothing more). A hub test: status `waiting` /
   `permission prompt` first, the risky call's line one tick later; the danger is
   notified before any result, and only once.
+- **Tested 2026-12-08: not that race.** `crates/core/tests/hub.rs`
+  `a_prompt_seen_before_its_dangerous_call_is_announced_before_the_approval` feeds the
+  prompt first and the call one tick later: the hub already says "Needs approval · a
+  dangerous command" before the result (the call changes the strip's "doing", so that tick
+  sends the status again, keyed by the call, and it takes the held finding). It passes on
+  the code as it is. Two causes are left, and only a real run tells which:
+  1. Claude Code writes the call's line to the log only after the prompt is answered:
+     then nothing ccboard reads names the command before the approval (the status file
+     says only "permission prompt"), and this cannot be fixed here.
+  2. The risky call came with another call in the same message: "the call Claude waits
+     on" (`Follower::waiting_on`, the newest without a result) is the other one, the
+     prompt's key does not match, and the finding waits for its result.
+  What narrows it: the owner's second notification was "ccboard found something", the
+  notice `Notifier::events()` sends only when a held danger finding's call gets its result.
+  So while the state was `NeedsApproval` and the finding was held, `status()` never ran
+  with that call's id: the call's line came after the answer (1), or `waiting_on()` named
+  another call (2). It was not sent and missed.
+  To tell them apart: a `CCBOARD_DEBUG=1` line per notice decision (finding held or sent,
+  status sent with its call id) and the owner's `rm -rf` check once more; owner decides.
 - **What ccboard cannot do:** it is read-only toward Claude Code, so it can never stop a
   command; with no prompt (auto mode, no rule asking), the command runs at once and the
   warning can only come as it runs or after (B.17). Preventing it is Claude Code's
@@ -258,58 +201,9 @@ seen, and what is wanted.
     a file and can clash with hand edits. With settings, the `[builtin]` table suggested
     above is not needed.
 
-## 8. A secret reported for a line of code: `tokens: bool,`
+## 9a. A bookmark that came and went (seen with note 9, 2026-12-05)
 
-- **Seen (2026-12-05):** the errors pane reported "secret assignment in command output
-  (turn 12)" for this session. Turn 12 holds no secret: the match is the line
-  `        tokens: bool,`, a parameter of `SecretsWatch::scan`, printed by a
-  `sed -n 75,130p crates/core/src/watch/secrets.rs` (checked by running the rule over the
-  turn's lines: it is the only match).
-- **Why:** `secret-assignment` (`crates/core/src/export/redact.rs`, `SECRET_RULES`), meant
-  for `.env` and config lines (`API_TOKEN=abc123`), is
-  `(?im)^[ \t]*(?:[+\-][ \t]*)?(?:export[ \t]+)?[A-Z0-9_]*(?:PASSWORD|…|TOKEN|…)[A-Z0-9_]*[ \t]*[=:][ \t]*['"]?([^\s'"#]{4,})`:
-  the name is case-insensitive (`tokens` counts as `TOKEN`), `:` counts as the
-  separator, and any four characters count as the value. So a declaration in code
-  (`tokens: bool,`, `password: String`, `api_key: Option<String>`, `secret: &str`,
-  `token: string;` in TypeScript) reads as a secret whose "value" is the type. Not from
-  STO-18's change (the optional `+`/`-` before the name): this line has neither.
-- **Harm beyond the false alarm:** redaction uses the same rule, so a redacted export of
-  code turns such a line into `tokens: [REDACTED:secret-assignment]`.
-- **Wanted:** no finding (and no redaction) for code declarations; real assignments still
-  caught.
-- **For the fixer, options:** match the name case-sensitively as an environment variable
-  (upper case, digits, `_`), which is the convention of `.env` files, and leave lower-case
-  `key: value` (YAML, JSON) to `secret-field` and the random-token rule; or refuse a value
-  that is a type (`bool`, `str`, `String`, `string`, `number`, `int`, `Option<…>`, `&…`)
-  or that ends in `,` or `;`. Tests: `tokens: bool,`, `password: String`, `token: string;`
-  find nothing; `API_TOKEN=abc123`, `export DB_PASSWORD="hunter22"`, `SECRET_KEY: s3cr3t`
-  still found. The rule is a port of the reference's `redact.py`: a Decisions-log line for
-  the difference. Note 7's switches would let a user turn this rule down meanwhile.
-
-## 9. Install hook… from an app outside /Applications points Claude Code at a path that can vanish
-
-- **Seen (2026-12-05):** the app run from the build folder
-  (`target/release/bundle/macos/ccboard.app`, with `CCBOARD_DEBUG=1`) installed the hook
-  without a word. `~/.claude/settings.json` now names
-  `…/ccboard/target/release/bundle/macos/ccboard.app/Contents/MacOS/ccboard hook` (three
-  entries, one with `--carry-over`; only the lines naming ccboard were read, the file can
-  hold secrets).
-- **As designed today:** `app/src-tauri/src/hook_menu.rs` (`refusal`) refuses only a
-  translocated copy (`/AppTranslocation/` in the path: a downloaded, quarantined app run
-  in place) or an app whose `ccboard` program is missing (review SYS-2, SYS-6). The build
-  folder is neither.
-- **The risk:** the next `make build` replaces that program and a `cargo clean` deletes it;
-  then Claude Code runs a missing program on every hook event (the SYS-2 situation), and
-  the hook's work (pointers, carry-over) silently stops.
-- **For the owner to decide:** refuse, or ask first ("the hook would point into a folder
-  that can change; move the app to Applications first?"), when the app is not under
-  `/Applications` or `~/Applications`. 9.6's check ("from /Applications") stays as it is.
-- **For now:** copy the app to /Applications and use Help → Update hook… there, which moves
-  the three entries to the new path.
-- **Also seen in that run, for TODO.md:** 9.7 on the owner's data: the longest archived
-  session (16.3 MB) put the app at 84 MB, 97 MB back on the live session, far under
-  "250 MB above idle" (the bench's 228 MB log is much larger than any real session yet).
-- **Also seen, unclear yet:** a bookmark right after switching sessions showed "bookmark 1"
+- **Seen, unclear yet:** a bookmark right after switching sessions showed "bookmark 1"
   appear and go, in the new session and back on live. A likely reading: a replay just
   started has only turn 1 so far, so `b` with nothing selected marks turn 1, and a second
   `b` unmarks it. To retry slowly before calling it a bug.
@@ -431,3 +325,81 @@ checked out; these two are about what the board did next.
   are wanted as well, for two monitors: two windows on the same project (two views of one
   session) or on two projects (notes 10 and 17). When FLW-5's question is built, "new
   window" should be one of its answers, not a later addition.
+
+## Notes of 2026-12-08
+
+The owner's test of the app built after #23 (FLW-4 and FLW-5), steps 4a–4f of the test
+list, and the debug log. Nothing here is fixed yet (owner: note them, look for causes, do
+not work on them). Causes marked "likely" were read from the code, not reproduced.
+
+## 20. The debug log keeps every run since it was first turned on
+
+- **Seen:** `debug.log` held runs from 2026-11-30 to 2026-12-08. For a crash today, the
+  November lines only get in the way.
+- **Today:** `ccboard_core::paths` appends to one file for ever.
+- **Idea:** each start begins a new file, and the previous run is kept beside it (as
+  `debug.previous.log`): a crash and the restart after it are both there, nothing older.
+  Or a size cap. Owner to pick.
+
+## 21. Turning the debug log on should offer to restart (owner's idea)
+
+- **Wanted:** Help → Debug log asks "Turn on the debug log? ccboard restarts to start
+  it" and, on yes, restarts the app. Today it ticks and says "from the next start".
+
+## 22. A new session: no question, and its row comes on the left
+
+- **Seen (4b):** `claude` in folder B while the board showed A: no "New session in B ·
+  Switch · Stay"; B became a strip row, to the **left** of A's, and the board stayed on A.
+- **Likely cause of no question:** the window was locked. A lock is saved as the setting
+  `follow.lock` by any strip-row click, Sessions → Follow, or Switch, and the strip puts it
+  back at every start while its session runs (FLW-4); a locked window is never asked
+  (FLW-5c, by design). So after one click the question almost never comes again, until
+  `F`. To check: press `F` (Follow newest session) once, then start a session elsewhere:
+  does it ask? Also possible: the app tested was built before FLW-5 (check the build).
+  The design question for the owner: should a lock stop the question?
+- **More, same day:** with "When a new session starts" set to **switch**, a new session
+  in B still left the board on A (B a row, on the left). The app had just reopened on A
+  after a restart: the saved lock was back, and a locked window does nothing on a new
+  session whatever the setting. That fits the lock as the cause; `F` then a new session
+  would confirm it. A proposal for the owner: a lock still asks, and only stops the
+  automatic switch.
+- **The order:** the hub lists running sessions newest first
+  (`follow::live_sessions`, sorted by `started`, descending), and the strip draws them in
+  that order. **Wanted:** like tabs: the oldest on the left, a new one added on the right.
+
+## 23. Bug: a session followed before its log exists never shows anything
+
+- **Seen:** a new `claude` in B after the first B session ended: the strip said it was
+  working and when it finished, but no pane changed; picking it again did not help; it was
+  not in Sessions (`s`) either. Resuming the first B session (`/resume` inside Claude
+  Code) worked. `claude --resume` did not (not explained yet; to retry).
+- **Likely cause:** Claude Code writes a session's log only once the conversation starts,
+  but the board now subscribes to a session by its id as soon as it appears in `live`
+  (FLW-5's continuation, Switch, a strip row, Sessions → Follow). The hub's locator
+  resolves an id once (`Locator::explicit`, from `poll`'s `Target::Explicit` arm): with no
+  `<id>.jsonl` yet it keeps the bare id as the path and never looks again, so the follower
+  tails a file that does not exist. The status still works (it comes from Claude Code's
+  status file by session id), which matches "working, but no pane reacts". Picking it
+  again reuses the same hub entry (`session:<id>`), so it stays broken until the entry
+  closes. Sessions lists the archive, which has nothing of a session whose log was never
+  read: likely why the newest B did not show there.
+- **Fix direction (not done):** an explicit target looks for its log again while the path
+  does not exist; a test with a live session whose log appears a tick later.
+
+## 24. Tabs: an ended session's row goes, so Stay cannot be come back to
+
+- **Seen:** after `/exit` in B and **stay**, moving to A's row left no way back to B: its
+  row was gone (rows are the running sessions only).
+- **Wanted:** the rows behave like tabs: an ended session stays as a tab (marked ended)
+  until closed with ×; moving to another tab keeps it, hidden; perhaps a + for a new one.
+  With notes 10, 17 and 18 (windows, split views).
+
+## 25. "Follow newest session" and "Follow all" are confusing; how to follow one
+
+- **Seen:** `F` moved to the newest B session; the owner wanted another one and was not
+  sure how, nor what "Follow all" does.
+- **Today:** a strip row, or Sessions → Follow (a running session), follows a chosen one;
+  "Follow all" (`f`) is about scrolling: every paused pane follows its newest entry again,
+  nothing to do with sessions.
+- **Wanted:** names that say so (e.g. "Resume scrolling in all panes" for `f`), and an
+  obvious way to put a chosen session on the board (the tabs of note 24).

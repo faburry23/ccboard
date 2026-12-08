@@ -26,7 +26,7 @@
       "title": null,
       "claude_version": "2.1.281",
       "started": "2026-11-24T12:00:01.000Z",
-      "last": "2026-11-24T12:00:07.000Z",
+      "last": "2026-11-24T12:00:09.000Z",
       "turns": 1,
       "git_branch": "main"
     },
@@ -268,10 +268,63 @@
         "kind": "Notice",
         "notice_kind": "subagent_prompt",
         "text": "Time a clean build three times."
+      },
+      {
+        "turn": 1,
+        "seq": 12,
+        "ts": "2026-11-24T12:00:08.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000011",
+        "kind": "ToolCall",
+        "id": "toolu_agent5",
+        "name": "Agent",
+        "input": {
+          "description": "Scan the logs",
+          "subagent_type": "general-purpose",
+          "prompt": "Count the warnings in the build log."
+        },
+        "summary": "Agent Scan the logs",
+        "caller": "direct"
+      },
+      {
+        "turn": 1,
+        "seq": 13,
+        "ts": "2026-11-24T12:00:09.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000012",
+        "kind": "ToolResult",
+        "tool_use_id": "toolu_agent5",
+        "content": "Async agent launched successfully.\nagentId: c9d2e5f0 (internal ID - do not mention to user. Use to resume later.)\nThe agent is working in the background. You will be notified automatically when it completes.",
+        "is_error": false,
+        "error_kind": "None",
+        "benign_nonzero": null,
+        "data": {},
+        "duration_ms": 1000,
+        "spilled_path": null,
+        "tool": "Agent",
+        "exit_code": null,
+        "interrupted": false,
+        "images": 0
+      },
+      {
+        "turn": 1,
+        "seq": 13,
+        "ts": "2026-11-24T12:00:09.000Z",
+        "sidechain": false,
+        "uuid": "00000000-0000-4000-a000-000000000012",
+        "kind": "BackgroundStart",
+        "task_id": "toolu_agent5",
+        "tool_use_id": "toolu_agent5",
+        "background_kind": "Agent",
+        "label": "Scan the logs",
+        "command": "",
+        "output_path": null,
+        "moved": false,
+        "started": "2026-11-24T12:00:08.000Z"
       }
     ],
     "more": false,
-    "tail_seq": 11,
+    "tail_seq": 13,
     "before": 0
   },
   {
@@ -285,12 +338,12 @@
           "prompt": "Review the parser and the tests in parallel",
           "preview": "Review the parser and the tests in parallel",
           "start": "2026-11-24T12:00:01.000Z",
-          "end": "2026-11-24T12:00:06.000Z",
-          "duration_ms": 5000,
+          "end": "2026-11-24T12:00:09.000Z",
+          "duration_ms": 8000,
           "commands": 0,
           "failed": 0,
           "edits": 0,
-          "tools": 4,
+          "tools": 5,
           "errors": 0,
           "running": 1,
           "files": {},
@@ -408,6 +461,31 @@
           "sidechain": false,
           "risk": null,
           "result_seq": 8
+        },
+        {
+          "id": "toolu_agent5",
+          "turn": 1,
+          "seq": 12,
+          "ts": "2026-11-24T12:00:08.000Z",
+          "name": "Agent",
+          "summary": "Agent Scan the logs",
+          "command": null,
+          "status": "ok",
+          "duration_ms": 1000,
+          "exit_code": null,
+          "note": null,
+          "output_head": [
+            "Async agent launched successfully.",
+            "agentId: c9d2e5f0 (internal ID - do not mention to user. Use to resume later.)",
+            "The agent is working in the background. You will be notified automatically when it completes."
+          ],
+          "output_tail": [],
+          "output_lines": 3,
+          "output_bytes": 207,
+          "spilled_path": null,
+          "sidechain": false,
+          "risk": null,
+          "result_seq": 13
         }
       ],
       "dropped": 0
@@ -536,6 +614,25 @@
           "exit_code": null,
           "events": 0,
           "last_event": ""
+        },
+        {
+          "task_id": "toolu_agent5",
+          "kind": "Agent",
+          "label": "Scan the logs",
+          "command": "",
+          "output_path": null,
+          "moved": false,
+          "started": "2026-11-24T12:00:08.000Z",
+          "turn": 1,
+          "seq": 13,
+          "end_seq": null,
+          "end_turn": null,
+          "status": "running",
+          "ended": null,
+          "summary": "",
+          "exit_code": null,
+          "events": 0,
+          "last_event": ""
         }
       ]
     }
@@ -585,8 +682,8 @@
           "start_ms": 1795521601000,
           "end_ms": 1795521750000,
           "by_kind": {
-            "model": 147000,
-            "other": 2000
+            "model": 146000,
+            "other": 3000
           },
           "waiting_ms": 0
         }

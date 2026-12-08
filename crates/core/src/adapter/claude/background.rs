@@ -43,8 +43,15 @@ pub fn from_result(
             }))
         }
         // a launched background agent: its task is known by the call's id, which its
-        // <task-notification> names as <tool-use-id> (review LEAD-1)
-        "Agent" | "Task" if flag(input, "run_in_background") => {
+        // <task-notification> names as <tool-use-id> (review LEAD-1). Known by its result,
+        // since newer Claude Code launches in the background without the input flag
+        // (owner's note 4): `toolUseResult.isAsync` (seen 2026-12-08), else the launch text;
+        // the flag stays one more sign.
+        "Agent" | "Task"
+            if flag(input, "run_in_background")
+                || data.get("isAsync").and_then(Value::as_bool) == Some(true)
+                || agent_launched(output) =>
+        {
             let label = first_set(str_of(input, "description"), str_of(input, "subagent_type"));
             Some(EventBody::BackgroundStart(BackgroundStart {
                 task_id: call.call.id.clone(),
@@ -71,6 +78,15 @@ pub fn from_result(
         }
         _ => None,
     }
+}
+
+/// The text Claude Code answers a background agent's launch with ("Async agent launched
+/// successfully…"): the one sign known to be in every such result (LOG_FORMAT, "Background
+/// agents"). A foreground agent's result is its report.
+const AGENT_LAUNCHED: &str = "Async agent launched";
+
+fn agent_launched(output: &str) -> bool {
+    output.trim_start().starts_with(AGENT_LAUNCHED)
 }
 
 fn bash_start(

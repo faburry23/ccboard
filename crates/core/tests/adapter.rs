@@ -144,6 +144,25 @@ fn tool_calls() {
 }
 
 #[test]
+fn server_tools_are_known_by_name_never_by_input_or_result() {
+    // owner's note 5: the advisor runs on the API's side; its call is `server_tool_use`
+    // and its result an `advisor_tool_result` block with encrypted content
+    let (adapter, events) = parse("server_tools.jsonl");
+    assert!(adapter.skipped().is_empty(), "{:?}", adapter.skipped());
+    assert_eq!(
+        notices(&events),
+        [("server_tool".to_string(), "advisor".to_string())]
+    );
+    let all = serde_json::to_string(&events).unwrap();
+    assert!(
+        !all.contains("encrypted") && !all.contains("ZW5jcnlwdGVk"),
+        "{all}"
+    );
+    // a call the API runs is not one Claude Code waits on
+    assert!(of!(events, ToolCall).is_empty());
+}
+
+#[test]
 fn notices_are_kept() {
     let (_, events) = parse("mixed.jsonl");
     let all = notices(&events);

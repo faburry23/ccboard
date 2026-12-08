@@ -15,12 +15,21 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   commits (e3e4c61, 17f88e7, b4bfbe8, FLW-5d); both default to `ask`; "New window" waits for
   note 10.
 - Then, in this order (the owner's, 2026-12-07; how: [plans/next.md](docs/plans/next.md)):
-- [ ] **Merge `dev` into `main`** (next.md §3): #23 ready, CI green, a merge commit.
+- [x] **Merge `dev` into `main`** (next.md §3): merged by the owner 2026-12-08 (`0bc7920`),
+  CI green on the three systems; `dev` fast-forwarded to it. The owner merges; no new pull
+  request until the owner asks.
 - [ ] **Note 6** a dangerous command behind a prompt is announced before the approval (§4).
-- [ ] **Note 5** `server_tool_use` and `advisor_tool_result` blocks known to the adapter (§5).
-- [ ] **Note 4** a background agent launched without `run_in_background` shows running (§6).
-- [ ] **Note 8** `secret-assignment` no longer reports code declarations (§7).
-- [ ] **Note 9** Install hook… from outside /Applications: owner decides refuse or ask (§8).
+  **Waiting on the owner (2026-12-08):** the race in §4 is not it (a test shows the hub
+  already handles it); two causes are left, see owner-notes.md note 6.
+- [x] **Note 5** `server_tool_use` and `advisor_tool_result` blocks known to the adapter (§5).
+  Done 2026-12-08; the real-logs survey is green again (79 logs, 0 with problems).
+- [x] **Note 4** a background agent launched without `run_in_background` shows running (§6).
+  Done 2026-12-08: known by `toolUseResult.isAsync` or its launch text. Checked by the
+  owner in the app the same day (a background agent showed running, then done).
+- [x] **Note 8** `secret-assignment` no longer reports code declarations (§7). Done
+  2026-12-08: the name is matched in upper case only (Decisions log).
+- [x] **Note 9** Install hook… from outside /Applications: owner decides refuse or ask (§8).
+  Done 2026-12-08: the owner chose ask; "Install anyway" or "Cancel", macOS only.
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
 - [ ] **React 18 → 19, react-markdown 10** (§10; same as below). Owner checks the board after.
 - After these, ask the owner which backlog item comes next.
@@ -33,9 +42,6 @@ Steps of the old PLAN section 14; each one's full text is in
 - [ ] **3.7 Parity check and first measurement.** Parity is in docs/archive/PARITY.md; the server's
   numbers in docs/MEASURE.md. Left for the owner: the Chrome tab's CPU while Claude works
   (Chrome's task manager), ten minutes of the `twelve` layout on a live session.
-- [ ] **4.3 Web panes.** Built (the child webview, B.15a–d). Done when, for the owner: a
-  YouTube page plays (an embed address opens as its watch page); hiding the pane frees its
-  memory (Activity Monitor numbers noted).
 - [ ] **4.4 Release build and updater.** The tag builds the four packages (0.2, 2026-12-04),
   unsigned until the owner provides secrets; the README says how to open them. Left: the
   updater against GitHub releases, which needs a signing keypair from the owner
@@ -64,13 +70,6 @@ Steps of the old PLAN section 14; each one's full text is in
 - [ ] **B.17** (safety): with Claude Code in auto mode, have it run
   `rm -rf ~/ccboard-check-does-not-exist` (no prompt): the "ccboard found something"
   notification shows, not only the errors pane's ☠.
-- [ ] **B.15a–c** (the web page pane): zoom and un-zoom it with the ⤢ / ⤡ button in its bar;
-  ✕ closes the page, the address field is there while zoomed, a new address can be typed;
-  with `CCBOARD_DEBUG=1`, play a video, zoom in and out three times and drag a divider:
-  nothing freezes for more than a frame or two. If something does, `debug.log` has a
-  "page op asked" / "page op done" line per op with `waited_ms` and `took_ms`: send the
-  lines around the freeze, with Activity Monitor's memory pressure and the page process's
-  memory at that moment.
 - [ ] **9.1** menu bar and help: every item does something visible (Settings…, Export…,
   Sessions…, Zoom pane, Pane menu…, Follow all, each layout, theme and density; About shows
   the version; Close Window hides to the tray); `?` and Help → ccboard Help open the help,
@@ -97,7 +96,8 @@ Steps of the old PLAN section 14; each one's full text is in
 - [ ] **9.6** the hook from the app: the Done-when ([archive/phases.md](docs/archive/phases.md), 9.6) from `/Applications` (Install hook…,
   Update hook…, Remove hook…; a translocated copy is refused).
 - [ ] **9.7** the lighter first page: open the longest archived session; Activity Monitor's
-  peak for `ccboard-app` under 250 MB above idle.
+  peak for `ccboard-app` under 250 MB above idle. (Seen 2026-12-05 from the build folder:
+  the longest, 16.3 MB, put the app at 84 MB, 97 MB back on the live session.)
 - [ ] **9.8** panes that fit: cost smallest and zoomed, system zoomed, no pane spills on the
   iPad screen.
 - [ ] **9.9** find in a pane: the Done-when ([archive/phases.md](docs/archive/phases.md), 9.9) on the Mac (zoomed messages and commands).
@@ -118,9 +118,10 @@ Steps of the old PLAN section 14; each one's full text is in
 
 ## Known issues (detail in [docs/plans/issues.md](docs/plans/issues.md))
 
-- [ ] **1. The app froze while quitting, and the Mac with it** (2026-11-29). Fixed in code
-  2026-11-30 (the server stops within 2 s); closes when the owner quits with Cmd+Q on a live
-  session and it closes within about 2 s. The whole-Mac freeze is not explained yet.
+- [x] **1. The app froze while quitting, and the Mac with it** (2026-11-29). Fixed in code
+  2026-11-30 (the server stops within 2 s). Closed 2026-12-08: the owner quit with Cmd+Q on
+  a live session and it closed quickly, and reopened on that session. The whole-Mac freeze
+  was never explained; reopen this if it comes back.
 
 ## Backlog: the owner's notes of 2026-12-05
 
@@ -130,12 +131,15 @@ Not planned yet unless said. Each note's detail (where, what was seen, what is w
 2. Done 2026-12-05: `make build` builds the board once, and its two cargo runs no longer
    rebuild each other's C dependencies (Decisions log, 4.4).
 3. Tests that depend on time or memory: count the work; the live heap, not RSS.
-4. Background agents launched without `run_in_background` still show "done" (LEAD-1's gap).
-5. `server_tool_use` and `advisor_tool_result` blocks unknown to the adapter.
+4. Done 2026-12-08: background agents launched without `run_in_background` show running.
+5. Done 2026-12-08: `server_tool_use` and `*_tool_result` blocks are known to the adapter.
 6. A dangerous command behind a prompt is announced only after it ran.
 7. The risk rules: an Advanced settings section to turn them off, change levels, add more.
-8. `secret-assignment` reports code declarations (`tokens: bool,`) as secrets.
-9. Install hook… from outside /Applications points at a path that can vanish.
+   Since note 8 (2026-12-08), a lower-case `password: hunter22` or `password=hunter22`
+   (a YAML or config file printed by a command) is found by no rule; a switch for a
+   case-insensitive `secret-assignment` would bring it back for those who want it.
+8. Done 2026-12-08: `secret-assignment` no longer reports code declarations.
+9. Done 2026-12-08: Install hook… from outside /Applications asks first.
 10. More than one window (two monitors, two projects).
 11. Ctrl+O in diffs: show the changes in VS Code (this turn's, or the session's).
 12. Done 2026-12-07 (FLW-4, FLW-5): the new-session question, the window's lock; its
@@ -155,8 +159,33 @@ From the test of the `dev` build, 2026-12-07 (same file, notes 18 and 19):
     note 10 is built.
 19. Done 2026-12-07 (FLW-5d): an end asks by default, and Stay keeps it readable.
 
+From the test of the app after #23, 2026-12-08 (same file, notes 20 to 25; noted, not
+worked on yet):
+20. The debug log keeps every run since November; keep only the last run or two.
+21. Turning the debug log on asks to restart the app, and does (owner's idea).
+22. A new session did not ask, nor switch with "switch" set (likely: a saved lock stops
+    both for good); rows should run oldest to newest, left to right, like tabs.
+23. **Bug:** a session followed before its log exists never shows events (the locator
+    resolves the id once); also not in Sessions. `claude --resume` not working: to retry.
+24. An ended session's row goes after Stay: rows as tabs, kept until closed with ×.
+25. "Follow newest session" and "Follow all" are confusing; a clear way to follow one.
+
 ## Deferred by the owner
 
+- [ ] **The Web page pane** (4.3, B.15a–c): turned off by the owner 2026-12-08 (YouTube no
+  longer plays in an embedded webview; a site in a small pane is not usable). The code and
+  its tests stay; `PAGE_PANE` in `app/src/panes/page/index.tsx` turns it back on, and then
+  these two checks come back:
+  - **4.3 Web panes.** Built (the child webview, B.15a–d). Done when, for the owner: a
+    YouTube page plays (an embed address opens as its watch page); hiding the pane frees its
+    memory (Activity Monitor numbers noted).
+  - **B.15a–c** (the web page pane): zoom and un-zoom it with the ⤢ / ⤡ button in its bar;
+    ✕ closes the page, the address field is there while zoomed, a new address can be typed;
+    with `CCBOARD_DEBUG=1`, play a video, zoom in and out three times and drag a divider:
+    nothing freezes for more than a frame or two. If something does, `debug.log` has a
+    "page op asked" / "page op done" line per op with `waited_ms` and `took_ms`: send the
+    lines around the freeze, with Activity Monitor's memory pressure and the page process's
+    memory at that moment.
 - [ ] **9.10, 9.11, 9.12** budget alerts, compaction warning, turn-cost outliers: written up,
   deferred by the owner (2026-12-02); build only when scheduled.
 
@@ -167,6 +196,7 @@ From the test of the `dev` build, 2026-12-07 (same file, notes 18 and 19):
 - STO-13 (6): the day view uses one UTC offset for the year (Decisions log).
 - Phase 5, unverified: `<bash-stderr>` alone and `<local-command-stderr>` were not in the
   owner's logs (LOG_FORMAT §4 says so); sidechain prompts are tested with made-up lines only.
+  (`<bash-input>` and `<bash-stdout>` were seen in them on 2026-12-05: owner's note 5.)
 - Phase 10's second "Done when" (every ticked step's text matches the code) was not re-read
   step by step: every mismatch the review found is fixed, plus those met on the way. The
   2026-12-05 review did not do it either; the owner decides whether it comes before v1.0.

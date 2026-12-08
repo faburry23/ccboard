@@ -9,7 +9,7 @@ use crate::model::{ErrorKind, Event, EventBody, Notice, ToolCall, ToolResult};
 
 /// The keys of `toolUseResult` the board reads. The rest (original files, old and new
 /// strings, file bodies) can be megabytes and is dropped.
-pub const DATA_KEYS: [&str; 27] = [
+pub const DATA_KEYS: [&str; 28] = [
     "stdout",
     "stderr",
     "interrupted",
@@ -37,6 +37,7 @@ pub const DATA_KEYS: [&str; 27] = [
     "query",
     "results",
     "durationSeconds",
+    "isAsync", // an Agent launched in the background (owner's note 4)
 ];
 
 /// Where a `toolUseResult` that is not an object (a string or a list) is kept in `data`.

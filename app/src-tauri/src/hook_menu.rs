@@ -114,6 +114,19 @@ pub fn refusal(program: &Path, exe: &Path) -> Option<&'static str> {
     None
 }
 
+/// The warning before installing from an app that is not under `/Applications` or
+/// `~/Applications` (owner's note 9): a build folder or Downloads can change or go, and
+/// then Claude Code runs a missing program on every hook event (review SYS-2). The owner
+/// may want a dev build's hook on purpose, so it asks; it does not refuse.
+pub fn outside_applications(exe: &Path, home: &Path) -> Option<&'static str> {
+    let inside = exe.starts_with("/Applications") || exe.starts_with(home.join("Applications"));
+    (!inside).then_some(
+        "ccboard is not in Applications: the hook would point into a folder that can change \
+         or go (a build folder, Downloads), and then stop working. Move ccboard to \
+         Applications first, or install anyway.",
+    )
+}
+
 fn current() -> State {
     let registered = read().ok().and_then(|v| hook_setup::registered(&v));
     state(registered.as_ref(), &program())
@@ -210,46 +223,71 @@ pub fn act<R: Runtime>(app: &AppHandle<R>) {
                 return;
             }
             let updating = found == State::Elsewhere;
-            let command = hook_command();
-            let first = app.clone();
-            first
-                .dialog()
-                .message(format!(
-                    "Claude Code will run {command} when a session starts, when it \
-                     notifies, when it stops and when it ends. It tells ccboard which \
-                     session is live. Nothing is sent to Claude."
-                ))
-                .title(if updating {
-                    "Update ccboard's hook?"
-                } else {
-                    "Install ccboard's hook?"
-                })
-                .buttons(MessageDialogButtons::YesNo)
-                .show(move |yes| {
-                    if !yes {
-                        return;
-                    }
-                    let second = app.clone();
-                    second
+            let home = std::env::home_dir().unwrap_or_default();
+            match outside_applications(&exe, &home).filter(|_| cfg!(target_os = "macos")) {
+                Some(why) => {
+                    let asker = app.clone();
+                    asker
                         .dialog()
-                        .message(
-                            "Also carry open to-dos into a new session? That text is the \
-                             one thing ccboard hands to Claude.",
-                        )
-                        .title("Carry to-dos over?")
-                        .buttons(MessageDialogButtons::YesNo)
-                        .show(move |carry_over| {
-                            finish(
-                                app,
-                                Change::Install {
-                                    carry_over,
-                                    updating,
-                                },
-                            );
+                        .message(why)
+                        .title("ccboard is not in Applications")
+                        .buttons(MessageDialogButtons::OkCancelCustom(
+                            "Install anyway".into(),
+                            "Cancel".into(),
+                        ))
+                        .show(move |anyway| {
+                            if anyway {
+                                ask_install(app, updating);
+                            }
                         });
-                });
+                }
+                None => ask_install(app, updating),
+            }
         }
     }
+}
+
+/// Install or Update hook…'s two questions (what Claude Code will run; carry to-dos
+/// over?), then the change.
+fn ask_install<R: Runtime>(app: AppHandle<R>, updating: bool) {
+    let command = hook_command();
+    let first = app.clone();
+    first
+        .dialog()
+        .message(format!(
+            "Claude Code will run {command} when a session starts, when it \
+                     notifies, when it stops and when it ends. It tells ccboard which \
+                     session is live. Nothing is sent to Claude."
+        ))
+        .title(if updating {
+            "Update ccboard's hook?"
+        } else {
+            "Install ccboard's hook?"
+        })
+        .buttons(MessageDialogButtons::YesNo)
+        .show(move |yes| {
+            if !yes {
+                return;
+            }
+            let second = app.clone();
+            second
+                .dialog()
+                .message(
+                    "Also carry open to-dos into a new session? That text is the \
+                             one thing ccboard hands to Claude.",
+                )
+                .title("Carry to-dos over?")
+                .buttons(MessageDialogButtons::YesNo)
+                .show(move |carry_over| {
+                    finish(
+                        app,
+                        Change::Install {
+                            carry_over,
+                            updating,
+                        },
+                    );
+                });
+        });
 }
 
 /// The start-up notice for what is registered, if one is due: the program is gone, or an
@@ -391,6 +429,36 @@ mod tests {
             "a translocated app"
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_app_outside_applications_is_warned_about_before_installing() {
+        // owner's note 9: the app run from the build folder installed the hook without a
+        // word, and the next `make build` or `cargo clean` takes that program away
+        let home = Path::new("/Users/me");
+        let built = Path::new(
+            "/Users/me/dev/target/release/bundle/macos/ccboard.app/Contents/MacOS/ccboard-app",
+        );
+        assert!(
+            outside_applications(built, home).is_some_and(|w| w.contains("Applications")),
+            "a build folder"
+        );
+        for exe in [
+            "/Applications/ccboard.app/Contents/MacOS/ccboard-app",
+            "/Users/me/Applications/ccboard.app/Contents/MacOS/ccboard-app",
+        ] {
+            assert_eq!(outside_applications(Path::new(exe), home), None, "{exe}");
+        }
+        // another user's Applications, or a name that only starts the same: outside
+        for exe in [
+            "/Users/you/Applications/ccboard.app/Contents/MacOS/ccboard-app",
+            "/ApplicationsOld/ccboard.app/Contents/MacOS/ccboard-app",
+        ] {
+            assert!(
+                outside_applications(Path::new(exe), home).is_some(),
+                "{exe}"
+            );
+        }
     }
 
     /// A temp folder for one test, removed at the end.

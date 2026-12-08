@@ -98,6 +98,13 @@ and so on, not a `user` line. To find session metadata, scan forward.
     `caller` is new and not in the brief: an object `{type}` (the fixtures use
     `{"type": "direct"}`); the adapter takes its `type`, or the value itself when it
     is a string, as `ToolCall.caller`.
+  - `server_tool_use`: `{type, id, name, input}` (seen 2026-12-05). A tool the API runs
+    itself (the `advisor`); `id` looks like `srvtoolu_…`. Its result comes as a block of
+    its own, `<name>_tool_result`: `advisor_tool_result` is `{type, tool_use_id,
+    content: {type, encrypted_content}}`. The adapter keeps the name only (a
+    `server_tool` notice), never the input, and drops any `*_tool_result` block
+    (keyed on the block type, so other server tools are taken too). Fixture:
+    `server_tools.jsonl` (made up).
 - `stop_reason`: `tool_use`, `end_turn`, `stop_sequence`, or `null`.
 - `isApiErrorMessage: true` marks an API-error line. Show it as text. (An `error` key
   may come with it; the adapter does not read it, as the reference did not.)
@@ -237,6 +244,15 @@ says `completed` or `failed`. The adapter emits a `BackgroundStart` with
 notification's `BackgroundEvent` carries `tool_use_id`, so the background slice ends
 the right task (review LEAD-1).
 
+**The flag is not always there** (owner's note 4; survey of 2026-12-08, keys and types
+only): newer Claude Code launches agents in the background without `run_in_background`
+(10 such launches against 9 with the flag). Such a launch's result line has
+`toolUseResult: {isAsync: bool, status, agentId, description, resolvedModel, prompt,
+outputFile, canReadOutputFile}`, and its text starts "Async agent launched". The adapter
+takes any of the three signs: the input flag, `toolUseResult.isAsync` true (kept in
+`DATA_KEYS`), or that text. A foreground agent's result is its report. Fixture: the
+last Agent call of `agents.jsonl` (made up), launched without the flag and still running.
+
 `MultiEdit` and `NotebookEdit` don't appear. I'll handle `MultiEdit` (`edits:
 [{old_string,new_string}]`) defensively, since it's cheap.
 
@@ -374,6 +390,7 @@ Anything not listed is ignored (or counted as drift, below).
 | every line | `sessionId`, `cwd`, `version`, `gitBranch`, `customTitle` (wins), `aiTitle`, top-level `timestamp` | `SessionMeta` |
 | every event's line | `timestamp`, `isSidechain`, `uuid` | the event's `ts`, `sidechain`, `uuid` |
 | `assistant` | `message.{content, stop_reason, model, usage}`, `apiBlockIndex`, `isApiErrorMessage` | `AssistantText`, `Thinking`, `ToolCall` (`id`, `name`, `input`, `caller`), `Usage` (on the message's first line) |
+| `assistant` `server_tool_use` | `name` (never `input`) | a `server_tool` notice; a `*_tool_result` block: nothing (§3) |
 | `user`, list with `tool_result` | `tool_use_id`, `content`, `is_error`, `toolUseResult` | `ToolResult`; `TodoUpdate` and `BackgroundStart`/`BackgroundEvent` when the call implies one (§6, §7) |
 | `user`, text | `message.content`, `isMeta`, `isCompactSummary`, the tags of §4 | `UserPrompt` or a `Notice` |
 | `attachment` `queued_command` | `prompt` (string or blocks), `timestamp` | as `user` text, `queued` |

@@ -4,8 +4,9 @@
 > set. Status lives only in [TODO.md](../../TODO.md) ("Next for Claude"); this file says how.
 > When a phase is done, delete its section here and tick its line there, in the same commit.
 
-Ten phases, one at a time, in this order: **FLW-4**, **FLW-5**, **merge to main**, backlog
-notes **6**, **5**, **4**, **8**, **9**, then the upgrades **notify 9** and **React 19**.
+Ten phases, in the owner's order. Done by 2026-12-08 and deleted here: FLW-4, FLW-5, the
+merge to main, notes 5, 4, 8 and 9. Left: note **6** (waiting on the owner), then the
+upgrades **notify 9** and **React 19**.
 Each phase is one or more commits; each commit is green (`make lint && make test`) and
 carries its documents (CLAUDE.md, "Before each commit, the docs checklist").
 
@@ -40,115 +41,14 @@ carries its documents (CLAUDE.md, "Before each commit, the docs checklist").
    `docs/SPEC.md` section 4 (a Decisions line if you must). Small, boring code; functions
    under 50 lines; comments say why.
 
-## 3. Merge `dev` into `main`
-
-Only here, and only with FLW-4 and FLW-5 ticked.
-1. `git push`; wait for #23's checks: `gh pr checks 23 --watch`. All green, including
-   `bench`. A red check is a stop: fix on `dev`, push, wait again.
-2. `gh pr ready 23`, then `gh pr merge 23 --merge` (a merge commit, never squash). If the
-   owner is present, ask before merging; if the owner told you to merge in this session,
-   merge.
-3. Afterwards: `git fetch origin && git log --oneline -1 origin/main` shows the merge
-   commit. Dependabot alert #16 (minimatch) closes by itself; check with
-   `gh api 'repos/faburry23/ccboard/dependabot/alerts/16' --jq .state` (expect `fixed`).
-   Open a new draft pull request `dev → main` the same way #23 was opened, so CI keeps
-   running on `dev` (`gh pr create --base main --head dev --draft --title "dev: …"`).
-4. `CHANGELOG.md`: nothing to do unless a release is cut; the owner decides releases.
-
 ## 4. Note 6 · A dangerous command behind a prompt is announced before the approval
 
-Read [owner-notes.md](owner-notes.md) **note 6** whole. The fix is in
-`crates/core/src/protocol/notify.rs`, `Notifier`: `status()` (~185–210) sends the approval
-notice; `events()` (~299–340) holds a danger finding for a call without a result
-(`self.held`). The race: the status file says `NeedsApproval` one tick before the call's
-line arrives, so `status()` sends a plain "Needs approval" with no held finding, and the
-finding goes out only after the result.
-- Do: in `events()`, when a danger finding arrives for a call with no result **and the last
-  state given to `status()` was `NeedsApproval`** (keep that state in the `Notifier`), send
-  "Needs approval · a dangerous command (commands pane)" at once, keyed `call:<id>` through
-  `once()` so the prompt that did carry it sends nothing more. Do not change the
-  no-prompt path (B.17).
-- Test (`crates/core/tests/hub.rs`, next to `a_fast_dangerous_command_without_a_prompt_notifies`):
-  status `waiting` / `permission prompt` first, the risky call's line one tick later; one
-  "a dangerous command" notice goes out before any result, and only one in all.
-- Done when: the test fails on today's code and passes after; the existing notify tests
-  still pass. Tick note 6 in TODO.md (the backlog list; add `[x]`-free wording: delete its
-  line and say so in the commit). Note 6's section in owner-notes.md is deleted.
-
-## 5. Note 5 · `server_tool_use` and `advisor_tool_result` blocks
-
-Read **note 5**. Two block types the adapter counts as drift.
-- Where: `crates/core/src/adapter/claude/assistant.rs` ~12 `ASSISTANT_BLOCKS` and the match
-  on block types (~60–75) for the assistant side (`server_tool_use`); the user side's
-  content blocks (`tool_result` is matched somewhere under `crates/core/src/adapter/claude/`,
-  find it) for `advisor_tool_result`.
-- Do: accept both without a drift count. For `server_tool_use`, a `Notice` with kind
-  `server_tool` and the tool's `name` as text (never its `input`). For `advisor_tool_result`,
-  nothing kept (its content is encrypted): accepted and dropped. Key on the block type, not
-  on the word "advisor".
-- Fixture: a made-up line of each in `tests/fixtures/mixed.jsonl` or a new
-  `tests/fixtures/server_tools.jsonl` (shapes from note 5, invented values). A row for each
-  in `docs/LOG_FORMAT.md` §11 (the shapes table). `tests/expected/*` regenerate if the
-  fixture changed them (`dump-frames`, see the test that compares them: it says how).
-- Test: `crates/core/tests/adapter.rs`: the two lines parse with zero drift; the notice
-  carries the name and no input. Then `CCBOARD_REAL_LOGS=1 cargo test -p ccboard-core
-  --test real_logs -- --nocapture`: it must be green (it printed these two as unknown on
-  2026-12-05). If it prints another unknown shape, write it down (keys and types only) and
-  stop.
-- Done when: both tests green, LOG_FORMAT updated, PROTOCOL.md if the notice kind is new on
-  the wire (it is: list it where notice kinds are listed). Delete note 5.
-
-## 6. Note 4 · A background agent launched without `run_in_background` shows "running"
-
-Read **note 4** whole; it has the survey's findings. The fix is in
-`crates/core/src/adapter/claude/background.rs` `from_result` (~12–50): the arm
-`"Agent" | "Task" if flag(input, "run_in_background")` needs the input flag.
-- Do: know a launch by its **result**: the `tool_result` text starts with "Async agent
-  launched successfully" (the one sign known to be there), or the input flag (keep it).
-  Then the same `BackgroundStart` keyed by the call's id. The `<task-notification>` with
-  that `<tool-use-id>` ends it, as today.
-- Survey fix (same commit or the next): `crates/core/tests/real_logs.rs`'s LEAD-1 counter
-  counts the JSON `true` only; count the string `"true"` too, and print the notified calls'
-  result **lines'** `toolUseResult` keys (types, never values).
-- Fixture: a launch without the flag in `tests/fixtures/agents.jsonl` (made up), and its
-  notification. `docs/LOG_FORMAT.md` "Background agents": the flag is not always there.
-- Test: `crates/core/tests/adapter_part3.rs` or `state/background.rs`: such an agent is
-  running until its notification; fails on today's code.
-- Done when: the test passes; the agents pane's test (`app/src/panes/agents/agents.test.tsx`)
-  still passes; `tests/fixtures/frames/agents.json` regenerated if the fixture changed.
-  Delete note 4.
-
-## 7. Note 8 · `secret-assignment` reports code declarations
-
-Read **note 8**. The rule is in `crates/core/src/export/redact.rs` `SECRET_RULES`
-(`"secret-assignment"`, ~57 and ~76; two entries, one per form).
-- Do: the name must look like an environment variable: upper case, digits and `_` only,
-  matched **case-sensitively** (drop the `i` flag for the name part; keep it where the
-  value is concerned). Lower-case `key: value` lines stay with `secret-field` and the
-  random-token rule. Do not try to recognise types; the case rule is enough and simpler.
-- Test (`crates/core/src/export/redact.rs` tests and `crates/core/tests/watchers.rs`):
-  `tokens: bool,`, `password: String`, `token: string;` find nothing; `API_TOKEN=abc123`,
-  `export DB_PASSWORD="hunter22"`, `SECRET_KEY: s3cr3t`, `-API_KEY=old` still found.
-- Done when: the tests pass; a Decisions line (the rule now departs from the reference's
-  `redact.py`: case-sensitive names); `docs/EXPORT.md` if it describes the rule. Delete
-  note 8.
-
-## 8. Note 9 · Install hook… from outside /Applications
-
-Read **note 9**. **Owner decides first:** refuse, or ask ("the hook would point into a
-folder that can change; move the app to Applications first?"). Stop and ask the owner
-before coding; the default to propose is **ask**, since the owner may want a dev build's
-hook on purpose.
-- Where: `app/src-tauri/src/hook_menu.rs` `refusal` (~105) refuses a translocated app and
-  a missing program; the Install flow that calls it.
-- Do (if "ask"): when the app's path is not under `/Applications` or `~/Applications`, the
-  install dialog says so and offers Install anyway / Cancel. Refuse stays as it is for the
-  two cases it has.
-- Test: `hook_menu.rs` tests, next to `install_is_refused_without_the_command_or_from_a_translocated_app`:
-  a path under `/Users/me/dev/target/release/…` gets the warning text; `/Applications/…`
-  and `/Users/me/Applications/…` get none. Help `40-screens.md` (the Help menu's items) if
-  the wording shows there.
-- Done when: the tests pass; 9.6's owner check in TODO.md is unchanged. Delete note 9.
+**Superseded 2026-12-08: waiting on the owner.** The race this section described (the
+status says `NeedsApproval` one tick before the call's line) is already handled: the hub
+test `a_prompt_seen_before_its_dangerous_call_is_announced_before_the_approval` feeds it
+and passes on the code as it is, so no fix was made. The causes still open, and how to
+tell them apart, are in [owner-notes.md](owner-notes.md) note 6. The owner decides whether
+the next step is a `CCBOARD_DEBUG=1` line per notice decision and one more `rm -rf` check.
 
 ## 9. notify 7 → 9 (the file watcher)
 

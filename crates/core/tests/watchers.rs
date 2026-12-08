@@ -265,6 +265,26 @@ fn one_finding_per_rule_turn_and_place() {
 }
 
 #[test]
+fn code_printed_by_a_command_is_no_secret_but_an_env_line_is() {
+    // owner's note 8: `sed -n` over Rust code printed `tokens: bool,`, and the errors pane
+    // said "secret assignment in command output"
+    let feed = |output: &str| {
+        let mut adapter = ccboard_core::adapter::claude::ClaudeAdapter::new();
+        let mut events = common::feed_json(
+            &mut adapter,
+            json!({"type": "user", "message": {"content": "look"}}),
+        );
+        events.extend(common::feed_json(&mut adapter, json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "c1", "name": "Bash", "input": {"command": "sed -n 75,130p x.rs"}}]}})));
+        events.extend(common::feed_json(&mut adapter, json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "c1", "content": output}]}})));
+        SecretsWatch::default().feed(&events)
+    };
+    let code = "    pub fn scan(\n        tokens: bool,\n        password: String,\n        token: string;\n    )";
+    assert!(feed(code).is_empty(), "{:?}", feed(code));
+    let env = "DEBUG=1\nAPI_TOKEN=abc123\n";
+    assert_eq!(feed(env).len(), 1);
+}
+
+#[test]
 fn a_secret_written_with_multiedit_or_notebookedit_is_found() {
     // review STA-5: their text is in `edits[].new_string` and `new_source`, which were
     // never scanned (the result is skipped: it echoes the call)

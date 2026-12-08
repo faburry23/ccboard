@@ -6,7 +6,7 @@ use super::result::PendingCall;
 use super::summary::call_summary;
 use super::text::{block_type, str_of, truthy, u64_of};
 use super::{ClaudeAdapter, Envelope};
-use crate::model::{AssistantText, Event, EventBody, Thinking, ToolCall, Usage};
+use crate::model::{AssistantText, Event, EventBody, Notice, Thinking, ToolCall, Usage};
 
 /// Block types seen in real logs; anything else is counted as possible drift.
 const ASSISTANT_BLOCKS: [&str; 4] = ["text", "thinking", "redacted_thinking", "tool_use"];
@@ -78,6 +78,17 @@ impl ClaudeAdapter {
                 self.calls.insert(&call.id, pending);
                 Some(EventBody::ToolCall(call))
             }
+            // a tool the API runs itself (the advisor, a web search): its name only, never
+            // its input; its result is its own `<name>_tool_result` block, below
+            // (LOG_FORMAT §3, owner's note 5)
+            Some("server_tool_use") if !str_of(b, "name").is_empty() => {
+                Some(EventBody::Notice(Notice {
+                    kind: "server_tool".into(),
+                    text: str_of(b, "name").to_string(),
+                }))
+            }
+            // a server tool's result, by its block type: often encrypted, nothing to show
+            Some(k) if k.ends_with("_tool_result") && k != "tool_result" => None,
             Some(k) if ASSISTANT_BLOCKS.contains(&k) => None,
             _ => {
                 self.skipped

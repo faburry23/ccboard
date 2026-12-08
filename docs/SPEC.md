@@ -230,7 +230,9 @@ fixes the review of 2026-11-26 asked for):
 - Games: the runner (port of `ref:src/ccview/ui/play.py`) and snake. Keys reach the game
   only while it has focus.
 - A **web pane** shows a web page (documentation, a video) inside the app. It is an
-  active pane: unloaded when hidden. It never receives session data.
+  active pane: unloaded when hidden. It never receives session data. **Turned off by the
+  owner on 2026-12-08** (Decisions log): built and tested, not offered in the pane menu; a
+  saved layout that has it shows a notice in its place.
 
 ### 3.6 Other screens
 - **Settings** (`,`): theme (system, dark, light), density (comfortable, compact),
@@ -861,7 +863,7 @@ kind field is written `<variant>_kind` on the wire (`notice_kind`, `context_kind
 | `Usage` | `input`, `output`, `cache_read`, `cache_create`, `model` |
 | `CostState` | `total_usd: f64`, `lines_added`, `lines_removed`, `model_usage: Map` |
 | `ContextInfo` | `context_kind: Model\|Mode\|Permission\|Skills\|SkillUsed\|Mcp\|Instructions\|Agents\|Environment`, `text` |
-| `Notice` | `notice_kind: String`, one of `command` (a slash command or `! cmd`), `command_output`, `task_notification`, `system_reminder`, `subagent_prompt` (a sidechain user line), `interrupt` (a user line), `interrupted` (a second result), `compact_summary`, `turn_duration`; `text` |
+| `Notice` | `notice_kind: String`, one of `command` (a slash command or `! cmd`), `command_output`, `task_notification`, `system_reminder`, `subagent_prompt` (a sidechain user line), `interrupt` (a user line), `interrupted` (a second result), `compact_summary`, `turn_duration`, `server_tool` (a tool the API runs itself, its name as `text`; owner's note 5); `text` |
 | `Compaction` | `trigger`, `pre_tokens`, `post_tokens` |
 | `Finding` | `finding_kind: Danger\|Secret\|Claim\|Loop` (`Loop` from phase 9), `level: Danger\|Caution`, `text`, `detail`, `call_id: Option<String>` |
 

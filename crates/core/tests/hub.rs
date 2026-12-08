@@ -1195,6 +1195,69 @@ fn a_fast_dangerous_command_without_a_prompt_notifies() {
 }
 
 #[test]
+fn a_prompt_seen_before_its_dangerous_call_is_announced_before_the_approval() {
+    // owner's note 6: Claude Code's status file says "permission prompt" a moment before
+    // the call's line reaches the log; the danger must still be said before approving,
+    // not after the command ran
+    let s = setup();
+    let log = s.log("mixed.jsonl", "s1");
+    let notes = Arc::new(Notes::default());
+    let hub = Hub::new(HubConfig {
+        dirs: s.dirs.clone(),
+        project: s.project.clone(),
+        record: false,
+        forced_off: false,
+        shell: notes.clone(),
+    });
+    let touches = std::cell::Cell::new(0.0);
+    let live = |status: &str, waiting: Option<&str>| {
+        let mut v = json!({"pid": std::process::id(), "sessionId": "s1", "status": status});
+        if let Some(w) = waiting {
+            v["waitingFor"] = json!(w);
+        }
+        std::fs::write(s.dirs.claude.join("sessions/1.json"), v.to_string()).unwrap();
+        let wake = s.dirs.app.join("wake");
+        std::fs::write(&wake, b"").unwrap();
+        touches.set(touches.get() + 1.0);
+        common::set_mtime(&wake, 1_800_000_000.0 + touches.get());
+    };
+    let (id, rx) = hub.connect();
+    live("busy", None);
+    subscribe(&hub, id, "main");
+    hub.tick();
+    hub.tick();
+    drain(&rx);
+    // the prompt first: the call is not in the log yet
+    live("waiting", Some("permission prompt"));
+    hub.tick();
+    let call = json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "race1", "name": "Bash", "input": {"command": "rm -rf ~/secret-project"}}]}});
+    append(&log, format!("{call}\n").as_bytes());
+    hub.tick();
+    let danger = (
+        "Claude needs your approval".to_string(),
+        "Needs approval · a dangerous command (commands pane)".to_string(),
+        "s1".to_string(),
+    );
+    assert!(
+        notes.0.lock().unwrap().contains(&danger),
+        "said before the result: {:?}",
+        notes.0.lock().unwrap()
+    );
+    // approved, it runs: nothing more about it
+    let result = json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "race1", "content": "done"}]}});
+    append(&log, format!("{result}\n").as_bytes());
+    live("busy", None);
+    hub.tick();
+    hub.tick();
+    let got = notes.0.lock().unwrap().clone();
+    let dangers = got
+        .iter()
+        .filter(|(_, b, _)| b.contains("dangerous"))
+        .count();
+    assert_eq!(dangers, 1, "once in all: {got:?}");
+}
+
+#[test]
 fn notifications_once_per_event_with_no_session_content() {
     let s = setup();
     let log = s.log("mixed.jsonl", "s1");

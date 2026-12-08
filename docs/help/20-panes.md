@@ -127,11 +127,8 @@ turn back.
 
 ## Web page (`page`)
 
-A web page inside the board, for documentation or a video. Type an address in the pane's
-bar and press Enter; ✕ closes the page, the ⤢ button zooms the pane. In the desktop app a
-click inside the page sends your keys to the page: use the pane's bar or its title to
-come back to the board. A video costs what a browser tab costs; the page is unloaded
-whenever the pane is hidden. A YouTube embed address opens as its watch page.
+Turned off for now, and not in the pane menu. A layout saved with it shows a short notice
+in its place: the pane menu's Change pane to… puts another pane there.
 
 ## Runner (`runner`)
 
