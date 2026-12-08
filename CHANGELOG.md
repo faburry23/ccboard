@@ -65,6 +65,8 @@
   Sessions, a running session opens live (Follow); Replay is there for every row. Two
   settings, When a new session starts and When the session on the board ends (switch, ask
   or stay; both ask), and `/clear` or `claude` again in the same folder are followed at once.
+- A line of code such as `tokens: bool,` is no longer reported (or redacted) as a secret;
+  `API_TOKEN=…` and the like still are.
 - A background agent launched without `run_in_background` (newer Claude Code) shows as
   running in the agents pane until it ends, not as done at once.
 - A tool the API runs itself (the advisor) shows in messages as "used advisor", and no

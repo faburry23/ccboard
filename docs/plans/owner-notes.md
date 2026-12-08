@@ -196,34 +196,6 @@ seen, and what is wanted.
     a file and can clash with hand edits. With settings, the `[builtin]` table suggested
     above is not needed.
 
-## 8. A secret reported for a line of code: `tokens: bool,`
-
-- **Seen (2026-12-05):** the errors pane reported "secret assignment in command output
-  (turn 12)" for this session. Turn 12 holds no secret: the match is the line
-  `        tokens: bool,`, a parameter of `SecretsWatch::scan`, printed by a
-  `sed -n 75,130p crates/core/src/watch/secrets.rs` (checked by running the rule over the
-  turn's lines: it is the only match).
-- **Why:** `secret-assignment` (`crates/core/src/export/redact.rs`, `SECRET_RULES`), meant
-  for `.env` and config lines (`API_TOKEN=abc123`), is
-  `(?im)^[ \t]*(?:[+\-][ \t]*)?(?:export[ \t]+)?[A-Z0-9_]*(?:PASSWORD|…|TOKEN|…)[A-Z0-9_]*[ \t]*[=:][ \t]*['"]?([^\s'"#]{4,})`:
-  the name is case-insensitive (`tokens` counts as `TOKEN`), `:` counts as the
-  separator, and any four characters count as the value. So a declaration in code
-  (`tokens: bool,`, `password: String`, `api_key: Option<String>`, `secret: &str`,
-  `token: string;` in TypeScript) reads as a secret whose "value" is the type. Not from
-  STO-18's change (the optional `+`/`-` before the name): this line has neither.
-- **Harm beyond the false alarm:** redaction uses the same rule, so a redacted export of
-  code turns such a line into `tokens: [REDACTED:secret-assignment]`.
-- **Wanted:** no finding (and no redaction) for code declarations; real assignments still
-  caught.
-- **For the fixer, options:** match the name case-sensitively as an environment variable
-  (upper case, digits, `_`), which is the convention of `.env` files, and leave lower-case
-  `key: value` (YAML, JSON) to `secret-field` and the random-token rule; or refuse a value
-  that is a type (`bool`, `str`, `String`, `string`, `number`, `int`, `Option<…>`, `&…`)
-  or that ends in `,` or `;`. Tests: `tokens: bool,`, `password: String`, `token: string;`
-  find nothing; `API_TOKEN=abc123`, `export DB_PASSWORD="hunter22"`, `SECRET_KEY: s3cr3t`
-  still found. The rule is a port of the reference's `redact.py`: a Decisions-log line for
-  the difference. Note 7's switches would let a user turn this rule down meanwhile.
-
 ## 9. Install hook… from an app outside /Applications points Claude Code at a path that can vanish
 
 - **Seen (2026-12-05):** the app run from the build folder

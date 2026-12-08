@@ -25,7 +25,8 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   Done 2026-12-08; the real-logs survey is green again (79 logs, 0 with problems).
 - [x] **Note 4** a background agent launched without `run_in_background` shows running (§6).
   Done 2026-12-08: known by `toolUseResult.isAsync` or its launch text.
-- [ ] **Note 8** `secret-assignment` no longer reports code declarations (§7).
+- [x] **Note 8** `secret-assignment` no longer reports code declarations (§7). Done
+  2026-12-08: the name is matched in upper case only (Decisions log).
 - [ ] **Note 9** Install hook… from outside /Applications: owner decides refuse or ask (§8).
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
 - [ ] **React 18 → 19, react-markdown 10** (§10; same as below). Owner checks the board after.
@@ -130,7 +131,7 @@ Not planned yet unless said. Each note's detail (where, what was seen, what is w
 5. Done 2026-12-08: `server_tool_use` and `*_tool_result` blocks are known to the adapter.
 6. A dangerous command behind a prompt is announced only after it ran.
 7. The risk rules: an Advanced settings section to turn them off, change levels, add more.
-8. `secret-assignment` reports code declarations (`tokens: bool,`) as secrets.
+8. Done 2026-12-08: `secret-assignment` no longer reports code declarations.
 9. Install hook… from outside /Applications points at a path that can vanish.
 10. More than one window (two monitors, two projects).
 11. Ctrl+O in diffs: show the changes in VS Code (this turn's, or the session's).

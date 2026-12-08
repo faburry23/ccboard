@@ -52,10 +52,13 @@ pub static SECRET_RULES: LazyLock<Vec<(&'static str, Regex, usize)>> = LazyLock:
             1,
         ),
         // KEY=value / KEY: value where the name says it is secret (.env files, configs),
-        // also on a diff's added or removed line (review STO-18)
+        // also on a diff's added or removed line (review STO-18). The name in upper case,
+        // as an environment variable is: in any case, a declaration in code (`tokens:
+        // bool,`) read as a secret whose value was its type (owner's note 8; lower-case
+        // `key: value` is secret-field's and the random-token rule's)
         rule(
             "secret-assignment",
-            r"(?im)^[ \t]*(?:[+\-][ \t]*)?(?:export[ \t]+)?[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_KEY|CREDENTIALS?)[A-Z0-9_]*[ \t]*[=:][ \t]*['\x22]?([^\s'\x22#]{4,})",
+            r"(?m)^[ \t]*(?:[+\-][ \t]*)?(?:export[ \t]+)?[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_KEY|CREDENTIALS?)[A-Z0-9_]*[ \t]*[=:][ \t]*['\x22]?([^\s'\x22#]{4,})",
             1,
         ),
         // "password": "value" in JSON / dict output (also HTML-escaped quotes)
@@ -246,11 +249,44 @@ mod tests {
     }
 
     #[test]
+    fn a_declaration_in_code_is_no_secret_assignment() {
+        // owner's note 8: the name was matched in any case, so a parameter `tokens: bool,`
+        // read as a TOKEN whose value was its type; a name now looks like an environment
+        // variable (upper case, digits, `_`), as in .env files
+        for code in [
+            "        tokens: bool,\n",
+            "    password: String,\n",
+            "  token: string;\n",
+            "    api_key: Option<String>,\n",
+            "fn scan(secret: &str) {}\n",
+        ] {
+            assert!(
+                find(code, false).is_empty(),
+                "{code:?}: {:?}",
+                find(code, false)
+            );
+        }
+        for line in [
+            "API_TOKEN=abc123\n",
+            "export DB_PASSWORD=\"hunter22\"\n",
+            "SECRET_KEY: s3cr3t\n",
+            "-API_KEY=old1\n",
+        ] {
+            let hits = find(line, false);
+            assert_eq!(
+                hits.iter().map(|h| h.rule).collect::<Vec<_>>(),
+                ["secret-assignment"],
+                "{line:?}"
+            );
+        }
+    }
+
+    #[test]
     fn the_prefilters_keep_every_match() {
         let bearer = "Authorization: BEARER abcdefghijklmnopqrstuvwxyz";
         assert_eq!(find(bearer, false)[0].rule, "bearer-token");
         assert_eq!(
-            find("export Api_Key=hunter22\n", false)[0].rule,
+            find("export API_KEY=hunter22\n", false)[0].rule,
             "secret-assignment"
         );
         assert_eq!(

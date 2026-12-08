@@ -60,21 +60,6 @@ finding goes out only after the result.
   still pass. Tick note 6 in TODO.md (the backlog list; add `[x]`-free wording: delete its
   line and say so in the commit). Note 6's section in owner-notes.md is deleted.
 
-## 7. Note 8 · `secret-assignment` reports code declarations
-
-Read **note 8**. The rule is in `crates/core/src/export/redact.rs` `SECRET_RULES`
-(`"secret-assignment"`, ~57 and ~76; two entries, one per form).
-- Do: the name must look like an environment variable: upper case, digits and `_` only,
-  matched **case-sensitively** (drop the `i` flag for the name part; keep it where the
-  value is concerned). Lower-case `key: value` lines stay with `secret-field` and the
-  random-token rule. Do not try to recognise types; the case rule is enough and simpler.
-- Test (`crates/core/src/export/redact.rs` tests and `crates/core/tests/watchers.rs`):
-  `tokens: bool,`, `password: String`, `token: string;` find nothing; `API_TOKEN=abc123`,
-  `export DB_PASSWORD="hunter22"`, `SECRET_KEY: s3cr3t`, `-API_KEY=old` still found.
-- Done when: the tests pass; a Decisions line (the rule now departs from the reference's
-  `redact.py`: case-sensitive names); `docs/EXPORT.md` if it describes the rule. Delete
-  note 8.
-
 ## 8. Note 9 · Install hook… from outside /Applications
 
 Read **note 9**. **Owner decides first:** refuse, or ask ("the hook would point into a

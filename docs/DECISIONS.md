@@ -679,3 +679,9 @@ One line per decision the plan did not make: date, step, decision, why.
   embedded webview and a whole site in a small pane is not usable. Off, the menu does not
   offer it (manifest `off`), a saved leaf shows a notice and asks for no webview; the
   pane's tests still run on it. Tauri's `unstable` feature and the shell's page code stay.
+- 2026-12-08 · owner's note 8 · `secret-assignment` (export redaction and the secrets
+  watcher) matches the name case-sensitively, as an environment variable: upper case,
+  digits, `_` (`API_TOKEN=`, `export DB_PASSWORD=`, `SECRET_KEY:`). The reference's
+  `redact.py` matched in any case, so a declaration in code (`tokens: bool,`) read as a
+  secret whose value was its type. A mixed-case name (`export Api_Key=…`) is no longer
+  this rule's; lower-case `key: value` stays with `secret-field` and the random-token rule.
