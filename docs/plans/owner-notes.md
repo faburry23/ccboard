@@ -357,6 +357,12 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   `F`. To check: press `F` (Follow newest session) once, then start a session elsewhere:
   does it ask? Also possible: the app tested was built before FLW-5 (check the build).
   The design question for the owner: should a lock stop the question?
+- **More, same day:** with "When a new session starts" set to **switch**, a new session
+  in B still left the board on A (B a row, on the left). The app had just reopened on A
+  after a restart: the saved lock was back, and a locked window does nothing on a new
+  session whatever the setting. That fits the lock as the cause; `F` then a new session
+  would confirm it. A proposal for the owner: a lock still asks, and only stops the
+  automatic switch.
 - **The order:** the hub lists running sessions newest first
   (`follow::live_sessions`, sorted by `started`, descending), and the strip draws them in
   that order. **Wanted:** like tabs: the oldest on the left, a new one added on the right.

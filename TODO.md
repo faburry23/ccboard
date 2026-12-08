@@ -117,9 +117,10 @@ Steps of the old PLAN section 14; each one's full text is in
 
 ## Known issues (detail in [docs/plans/issues.md](docs/plans/issues.md))
 
-- [ ] **1. The app froze while quitting, and the Mac with it** (2026-11-29). Fixed in code
-  2026-11-30 (the server stops within 2 s); closes when the owner quits with Cmd+Q on a live
-  session and it closes within about 2 s. The whole-Mac freeze is not explained yet.
+- [x] **1. The app froze while quitting, and the Mac with it** (2026-11-29). Fixed in code
+  2026-11-30 (the server stops within 2 s). Closed 2026-12-08: the owner quit with Cmd+Q on
+  a live session and it closed quickly, and reopened on that session. The whole-Mac freeze
+  was never explained; reopen this if it comes back.
 
 ## Backlog: the owner's notes of 2026-12-05
 
@@ -161,8 +162,8 @@ From the test of the app after #23, 2026-12-08 (same file, notes 20 to 25; noted
 worked on yet):
 20. The debug log keeps every run since November; keep only the last run or two.
 21. Turning the debug log on asks to restart the app, and does (owner's idea).
-22. A new session did not ask (likely: a saved lock stops the question for good); rows
-    should run oldest to newest, left to right, like tabs.
+22. A new session did not ask, nor switch with "switch" set (likely: a saved lock stops
+    both for good); rows should run oldest to newest, left to right, like tabs.
 23. **Bug:** a session followed before its log exists never shows events (the locator
     resolves the id once); also not in Sessions. `claude --resume` not working: to retry.
 24. An ended session's row goes after Stay: rows as tabs, kept until closed with ×.
