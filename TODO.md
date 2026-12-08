@@ -24,7 +24,8 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 - [x] **Note 5** `server_tool_use` and `advisor_tool_result` blocks known to the adapter (§5).
   Done 2026-12-08; the real-logs survey is green again (79 logs, 0 with problems).
 - [x] **Note 4** a background agent launched without `run_in_background` shows running (§6).
-  Done 2026-12-08: known by `toolUseResult.isAsync` or its launch text.
+  Done 2026-12-08: known by `toolUseResult.isAsync` or its launch text. Checked by the
+  owner in the app the same day (a background agent showed running, then done).
 - [x] **Note 8** `secret-assignment` no longer reports code declarations (§7). Done
   2026-12-08: the name is matched in upper case only (Decisions log).
 - [x] **Note 9** Install hook… from outside /Applications: owner decides refuse or ask (§8).
