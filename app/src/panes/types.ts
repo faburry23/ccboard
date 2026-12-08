@@ -19,6 +19,9 @@ export interface PaneManifest {
   /** False for a pane that shows one current state (cost, to-dos, questions...): a selection
    * made elsewhere never pauses it (the reference's TIMELINE = False). Default true. */
   timeline?: boolean;
+  /** Built but turned off: not offered in the pane menu; a saved layout that has it
+   * shows the pane's notice (the Web page pane, 2026-12-08). */
+  off?: true;
 }
 
 export interface PaneProps {

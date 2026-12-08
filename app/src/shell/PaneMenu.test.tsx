@@ -195,10 +195,19 @@ test("views are listed by their title, and every built-in one says what it is (r
   board();
   key("p", { ctrlKey: true });
   pick("Change pane to…");
-  typed("page"); // the id finds it too
+  typed("snake"); // the id finds it too
   const option = screen.getByRole("option");
-  expect(option.textContent).toContain("Web page");
-  expect(option.textContent).toContain("a web page, for docs or a video");
+  expect(option.textContent).toContain("Snake");
+});
+
+test("a pane turned off is not offered: the Web page pane (2026-12-08)", () => {
+  board();
+  key("p", { ctrlKey: true });
+  pick("Change pane to…");
+  typed("web page");
+  expect(screen.queryAllByRole("option").map((o) => o.textContent)).not.toEqual(
+    expect.arrayContaining([expect.stringContaining("Web page")]),
+  );
 });
 
 test("saving over an existing layout asks twice (found 2026-12-01)", () => {

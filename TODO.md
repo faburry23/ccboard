@@ -35,9 +35,6 @@ Steps of the old PLAN section 14; each one's full text is in
 - [ ] **3.7 Parity check and first measurement.** Parity is in docs/archive/PARITY.md; the server's
   numbers in docs/MEASURE.md. Left for the owner: the Chrome tab's CPU while Claude works
   (Chrome's task manager), ten minutes of the `twelve` layout on a live session.
-- [ ] **4.3 Web panes.** Built (the child webview, B.15a–d). Done when, for the owner: a
-  YouTube page plays (an embed address opens as its watch page); hiding the pane frees its
-  memory (Activity Monitor numbers noted).
 - [ ] **4.4 Release build and updater.** The tag builds the four packages (0.2, 2026-12-04),
   unsigned until the owner provides secrets; the README says how to open them. Left: the
   updater against GitHub releases, which needs a signing keypair from the owner
@@ -66,13 +63,6 @@ Steps of the old PLAN section 14; each one's full text is in
 - [ ] **B.17** (safety): with Claude Code in auto mode, have it run
   `rm -rf ~/ccboard-check-does-not-exist` (no prompt): the "ccboard found something"
   notification shows, not only the errors pane's ☠.
-- [ ] **B.15a–c** (the web page pane): zoom and un-zoom it with the ⤢ / ⤡ button in its bar;
-  ✕ closes the page, the address field is there while zoomed, a new address can be typed;
-  with `CCBOARD_DEBUG=1`, play a video, zoom in and out three times and drag a divider:
-  nothing freezes for more than a frame or two. If something does, `debug.log` has a
-  "page op asked" / "page op done" line per op with `waited_ms` and `took_ms`: send the
-  lines around the freeze, with Activity Monitor's memory pressure and the page process's
-  memory at that moment.
 - [ ] **9.1** menu bar and help: every item does something visible (Settings…, Export…,
   Sessions…, Zoom pane, Pane menu…, Follow all, each layout, theme and density; About shows
   the version; Close Window hides to the tray); `?` and Help → ccboard Help open the help,
@@ -159,6 +149,20 @@ From the test of the `dev` build, 2026-12-07 (same file, notes 18 and 19):
 
 ## Deferred by the owner
 
+- [ ] **The Web page pane** (4.3, B.15a–c): turned off by the owner 2026-12-08 (YouTube no
+  longer plays in an embedded webview; a site in a small pane is not usable). The code and
+  its tests stay; `PAGE_PANE` in `app/src/panes/page/index.tsx` turns it back on, and then
+  these two checks come back:
+  - **4.3 Web panes.** Built (the child webview, B.15a–d). Done when, for the owner: a
+    YouTube page plays (an embed address opens as its watch page); hiding the pane frees its
+    memory (Activity Monitor numbers noted).
+  - **B.15a–c** (the web page pane): zoom and un-zoom it with the ⤢ / ⤡ button in its bar;
+    ✕ closes the page, the address field is there while zoomed, a new address can be typed;
+    with `CCBOARD_DEBUG=1`, play a video, zoom in and out three times and drag a divider:
+    nothing freezes for more than a frame or two. If something does, `debug.log` has a
+    "page op asked" / "page op done" line per op with `waited_ms` and `took_ms`: send the
+    lines around the freeze, with Activity Monitor's memory pressure and the page process's
+    memory at that moment.
 - [ ] **9.10, 9.11, 9.12** budget alerts, compaction warning, turn-cost outliers: written up,
   deferred by the owner (2026-12-02); build only when scheduled.
 

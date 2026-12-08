@@ -22,6 +22,8 @@
   **Do:** on yes, the web pane is a child webview shown and hidden with its leaf. On
   no, an always-on-top window the pane opens and closes; Decisions-log line. URL
   field, back, reload, open in system browser.
+  **Turned off by the owner 2026-12-08** (TODO, "Deferred by the owner"): open again only
+  if `PAGE_PANE` is turned back on.
   **Done when:** a YouTube page plays (an embed address opens as its watch page, review B.15d); hiding the pane frees its memory (check in
   Activity Monitor and note the numbers).
 - **4.4 Release build and updater** (M)

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 
 import { BoardContext } from "../../shell/context";
 import { Shell } from "../../shell/Shell";
@@ -8,7 +8,13 @@ import type { ClientFrame } from "../../store/types";
 import { useUi } from "../../store/ui";
 import { FULL, TILE, reset } from "../../test/board";
 import "..";
-import { pageUrl } from ".";
+import { register } from "../registry";
+import registered, { PAGE_PANE, pageUrl, pagePane } from ".";
+
+// the pane is turned off (2026-12-08): its own tests run on the real one, so it does not
+// rot while off; the stand-in is tested at the end of the file
+beforeAll(() => register(pagePane));
+afterAll(() => register(registered));
 
 afterEach(() => {
   reset();
@@ -213,4 +219,18 @@ test("in the app, a switch to the tile and back keeps the page loaded (review B.
   act(() => useUi.setState({ tree: { view: "cost", args: {} } }));
   settle();
   expect(pages(sent).slice(-1)[0]).toBe("close");
+});
+
+test("turned off: a saved leaf shows the notice, loads no page and asks for no webview (2026-12-08)", () => {
+  expect(PAGE_PANE).toBe(false);
+  register(registered);
+  try {
+    window.history.replaceState(null, "", "/?app=1");
+    const sent = board(FULL, { url: "https://example.com", page: "p1" });
+    expect(screen.getByText(/The Web page pane is turned off/)).toBeTruthy();
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(pages(sent)).toEqual([]);
+  } finally {
+    register(pagePane);
+  }
 });

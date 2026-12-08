@@ -674,3 +674,8 @@ One line per decision the plan did not make: date, step, decision, why.
   board, does nothing whatever `follow.on_new_session` says (as with a lock): a replay is
   not cut short, and an empty board is the hub's `any` to fill. Several new sessions in one
   list: the newest is the one asked about.
+- 2026-12-08 · owner · The Web page pane (step 4.3) is turned off, not removed:
+  `PAGE_PANE = false` in `app/src/panes/page/index.tsx`. YouTube no longer plays in an
+  embedded webview and a whole site in a small pane is not usable. Off, the menu does not
+  offer it (manifest `off`), a saved leaf shows a notice and asks for no webview; the
+  pane's tests still run on it. Tauri's `unstable` feature and the shell's page code stay.

@@ -65,6 +65,8 @@
   Sessions, a running session opens live (Follow); Replay is there for every row. Two
   settings, When a new session starts and When the session on the board ends (switch, ask
   or stay; both ask), and `/clear` or `claude` again in the same folder are followed at once.
+- The Web page pane is turned off (YouTube no longer plays embedded, and a site does not
+  fit a pane); a layout that has it shows a notice there.
 - A tester kit (`make tester`): the app with a guide, for someone trying it on their Mac.
 
 ### Your own panes

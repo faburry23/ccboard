@@ -230,7 +230,9 @@ fixes the review of 2026-11-26 asked for):
 - Games: the runner (port of `ref:src/ccview/ui/play.py`) and snake. Keys reach the game
   only while it has focus.
 - A **web pane** shows a web page (documentation, a video) inside the app. It is an
-  active pane: unloaded when hidden. It never receives session data.
+  active pane: unloaded when hidden. It never receives session data. **Turned off by the
+  owner on 2026-12-08** (Decisions log): built and tested, not offered in the pane menu; a
+  saved layout that has it shows a notice in its place.
 
 ### 3.6 Other screens
 - **Settings** (`,`): theme (system, dark, light), density (comfortable, compact),
