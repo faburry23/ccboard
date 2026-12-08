@@ -134,6 +134,12 @@ seen, and what is wanted.
   So while the state was `NeedsApproval` and the finding was held, `status()` never ran
   with that call's id: the call's line came after the answer (1), or `waiting_on()` named
   another call (2). It was not sent and missed.
+  **Owner's check, 2026-12-08 (the app after #23):** with the owner's rule asking before
+  `rm -rf`, `rm -rf ~/ccboard-check-does-not-exist` gave the dangerous-command notice
+  **before** the approval, then a "Claude needs approval": the warning now comes in time.
+  Pending: the two notices' exact words, to know whether it is one notice carrying the
+  danger plus a duplicate plain approval (a small fix), or a separate finding then the
+  approval.
   To tell them apart: a `CCBOARD_DEBUG=1` line per notice decision (finding held or sent,
   status sent with its call id) and the owner's `rm -rf` check once more; owner decides.
 - **What ccboard cannot do:** it is read-only toward Claude Code, so it can never stop a
@@ -337,9 +343,16 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
 - **Seen:** `debug.log` held runs from 2026-11-30 to 2026-12-08. For a crash today, the
   November lines only get in the way.
 - **Today:** `ccboard_core::paths` appends to one file for ever.
-- **Idea:** each start begins a new file, and the previous run is kept beside it (as
-  `debug.previous.log`): a crash and the restart after it are both there, nothing older.
-  Or a size cap. Owner to pick.
+- **Wanted (owner):** one file per start, the last **10** runs kept (5 at least), so an
+  app that crashes several times before anyone can export shows every one of them.
+- **And when the app cannot even open:** the switch already works without the app (the
+  file `debug-log.on` in the data folder, or `CCBOARD_DEBUG=1` on the app's program, or
+  the tester kit's `ccboard-debug.command`), but nothing gathers the logs. Proposed: the
+  command inside the app, so it works without `cargo install`:
+  `/Applications/ccboard.app/Contents/MacOS/ccboard debug on` (the next start writes the
+  log) and `… ccboard debug send` (a zip of the last 10 runs on the Desktop: ids and times,
+  never conversation text); the troubleshooting help says "cannot open the app? run these
+  two and send the zip".
 
 ## 21. Turning the debug log on should offer to restart (owner's idea)
 
@@ -363,6 +376,14 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   session whatever the setting. That fits the lock as the cause; `F` then a new session
   would confirm it. A proposal for the owner: a lock still asks, and only stops the
   automatic switch.
+- **Then the owner pressed `F` and started a new session: still no question.** So the lock
+  is not the whole story. Two causes left, from the code: (a) the question is cut off: it
+  is drawn in the strip's one line, which never wraps and hides what overflows, and while
+  the board's session works the strip also shows what Claude is doing (a long command
+  pushes the question past the right edge); (b) a continuation: a new session in the
+  **same folder** as the board's, once that one does not run, is followed without a
+  question, and `F` may have put an ended session on the board. Asked of the owner: was
+  the board's session working; which folder; did the board move.
 - **The order:** the hub lists running sessions newest first
   (`follow::live_sessions`, sorted by `started`, descending), and the strip draws them in
   that order. **Wanted:** like tabs: the oldest on the left, a new one added on the right.
