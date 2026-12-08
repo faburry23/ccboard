@@ -62,6 +62,8 @@ const NOTICE_LABELS: Record<string, (t: string) => string> = {
   task_notification: (t) => `background task: ${t}`,
   subagent_prompt: (t) => `subagent asked: ${t}`,
   compact_summary: () => "compaction summary written",
+  // a tool the API runs itself, by name: its result is not in the log (owner's note 5)
+  server_tool: (t) => `used ${t} (runs on the API's side)`,
 };
 /** Notices that are not part of the conversation (a reminder is injected, not typed). */
 const NOT_SHOWN = new Set(["turn_duration", "system_reminder"]);

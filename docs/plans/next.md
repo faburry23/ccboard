@@ -60,29 +60,6 @@ finding goes out only after the result.
   still pass. Tick note 6 in TODO.md (the backlog list; add `[x]`-free wording: delete its
   line and say so in the commit). Note 6's section in owner-notes.md is deleted.
 
-## 5. Note 5 · `server_tool_use` and `advisor_tool_result` blocks
-
-Read **note 5**. Two block types the adapter counts as drift.
-- Where: `crates/core/src/adapter/claude/assistant.rs` ~12 `ASSISTANT_BLOCKS` and the match
-  on block types (~60–75) for the assistant side (`server_tool_use`); the user side's
-  content blocks (`tool_result` is matched somewhere under `crates/core/src/adapter/claude/`,
-  find it) for `advisor_tool_result`.
-- Do: accept both without a drift count. For `server_tool_use`, a `Notice` with kind
-  `server_tool` and the tool's `name` as text (never its `input`). For `advisor_tool_result`,
-  nothing kept (its content is encrypted): accepted and dropped. Key on the block type, not
-  on the word "advisor".
-- Fixture: a made-up line of each in `tests/fixtures/mixed.jsonl` or a new
-  `tests/fixtures/server_tools.jsonl` (shapes from note 5, invented values). A row for each
-  in `docs/LOG_FORMAT.md` §11 (the shapes table). `tests/expected/*` regenerate if the
-  fixture changed them (`dump-frames`, see the test that compares them: it says how).
-- Test: `crates/core/tests/adapter.rs`: the two lines parse with zero drift; the notice
-  carries the name and no input. Then `CCBOARD_REAL_LOGS=1 cargo test -p ccboard-core
-  --test real_logs -- --nocapture`: it must be green (it printed these two as unknown on
-  2026-12-05). If it prints another unknown shape, write it down (keys and types only) and
-  stop.
-- Done when: both tests green, LOG_FORMAT updated, PROTOCOL.md if the notice kind is new on
-  the wire (it is: list it where notice kinds are listed). Delete note 5.
-
 ## 6. Note 4 · A background agent launched without `run_in_background` shows "running"
 
 Read **note 4** whole; it has the survey's findings. The fix is in

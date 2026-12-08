@@ -21,7 +21,8 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 - [ ] **Note 6** a dangerous command behind a prompt is announced before the approval (§4).
   **Waiting on the owner (2026-12-08):** the race in §4 is not it (a test shows the hub
   already handles it); two causes are left, see owner-notes.md note 6.
-- [ ] **Note 5** `server_tool_use` and `advisor_tool_result` blocks known to the adapter (§5).
+- [x] **Note 5** `server_tool_use` and `advisor_tool_result` blocks known to the adapter (§5).
+  Done 2026-12-08; the real-logs survey is green again (79 logs, 0 with problems).
 - [ ] **Note 4** a background agent launched without `run_in_background` shows running (§6).
 - [ ] **Note 8** `secret-assignment` no longer reports code declarations (§7).
 - [ ] **Note 9** Install hook… from outside /Applications: owner decides refuse or ask (§8).
@@ -125,7 +126,7 @@ Not planned yet unless said. Each note's detail (where, what was seen, what is w
    rebuild each other's C dependencies (Decisions log, 4.4).
 3. Tests that depend on time or memory: count the work; the live heap, not RSS.
 4. Background agents launched without `run_in_background` still show "done" (LEAD-1's gap).
-5. `server_tool_use` and `advisor_tool_result` blocks unknown to the adapter.
+5. Done 2026-12-08: `server_tool_use` and `*_tool_result` blocks are known to the adapter.
 6. A dangerous command behind a prompt is announced only after it ran.
 7. The risk rules: an Advanced settings section to turn them off, change levels, add more.
 8. `secret-assignment` reports code declarations (`tokens: bool,`) as secrets.
@@ -175,6 +176,7 @@ From the test of the `dev` build, 2026-12-07 (same file, notes 18 and 19):
 - STO-13 (6): the day view uses one UTC offset for the year (Decisions log).
 - Phase 5, unverified: `<bash-stderr>` alone and `<local-command-stderr>` were not in the
   owner's logs (LOG_FORMAT §4 says so); sidechain prompts are tested with made-up lines only.
+  (`<bash-input>` and `<bash-stdout>` were seen in them on 2026-12-05: owner's note 5.)
 - Phase 10's second "Done when" (every ticked step's text matches the code) was not re-read
   step by step: every mismatch the review found is fixed, plus those met on the way. The
   2026-12-05 review did not do it either; the owner decides whether it comes before v1.0.

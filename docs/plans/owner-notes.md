@@ -144,27 +144,6 @@ seen, and what is wanted.
   (Ctrl+B) would hit the same gap, and the same result-based check may cover it; the
   survey output will show whether its result looks the same.
 
-## 5. Two block types the adapter does not know: `server_tool_use` and `advisor_tool_result`
-
-- **Seen:** the real-logs test (`CCBOARD_REAL_LOGS=1 cargo test -p ccboard-core --test
-  real_logs -- --nocapture`, 2026-12-05) fails: 69 logs, 1 with problems, and two unknown
-  shapes: `block:server_tool_use: {"type", "id", "name", "input": object{}}` and
-  `block:advisor_tool_result: {"type", "tool_use_id", "content": object{"type",
-  "encrypted_content"}}`.
-- **Where from:** almost surely the session that wrote these notes, which called the
-  `advisor` tool: a tool that runs on the API's side, so the assistant's message holds a
-  `server_tool_use` block and the result comes back as an `advisor_tool_result` block
-  with encrypted content.
-- **Wanted:** both known to the adapter (`crates/core/src/adapter/claude/assistant.rs`, the
-  content blocks): at least taken without a drift count; perhaps a notice ("asked the
-  advisor") for the call, never the encrypted content. Other server-side tools may write
-  `server_tool_use` too, so key the result on its block type, not on "advisor". A
-  made-up line in a fixture, a row in docs/LOG_FORMAT.md §11, and the real-logs test
-  green again.
-- **Also from that run, for TODO.md's "Phase 5, unverified":** `<bash-input>` (×2) and
-  `<bash-stdout>` (×2) are now in the owner's logs, so ADP-2's bash-mode handling meets
-  real data; `<bash-stderr>` alone and `<local-command-stderr>` are still unseen.
-
 ## 6. A dangerous command behind a permission prompt is announced only after it ran
 
 - **Seen (2026-12-05, B.17's check):** Claude ran `rm -rf ~/ccboard-check-does-not-exist` (the

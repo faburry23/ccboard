@@ -181,3 +181,16 @@ test("two text blocks of one log line are two rows with their own keys (PAN-19)"
   const r = rows([block("first"), block("second")], false);
   expect(r.map((x) => x.key)).toEqual(["answer:50", "answer:50:1"]);
 });
+
+test("a server tool is a notice with its name (owner's note 5)", () => {
+  const notice = {
+    kind: "Notice",
+    turn: 1,
+    seq: 7,
+    notice_kind: "server_tool",
+    text: "advisor",
+  } as BoardEvent;
+  expect(rows([notice], false).map((r) => r.text)).toEqual([
+    "used advisor (runs on the API's side)",
+  ]);
+});

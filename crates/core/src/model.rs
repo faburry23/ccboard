@@ -349,8 +349,8 @@ pub struct Notice {
     /// `command` (a slash command, or `! cmd` in bash mode), `command_output`,
     /// `task_notification`, `system_reminder`, `subagent_prompt` (a sidechain user
     /// line), `interrupt` (a user line), `interrupted`
-    /// (a second result), `compact_summary` or `turn_duration` (`notice_kind` on the
-    /// wire).
+    /// (a second result), `compact_summary`, `turn_duration` or `server_tool` (a tool
+    /// the API runs itself, by name; `notice_kind` on the wire).
     #[serde(rename = "notice_kind")]
     pub kind: String,
     /// The text to show.
