@@ -164,7 +164,9 @@ From the test of the `dev` build, 2026-12-07 (same file, notes 18 and 19):
 From the test of the app after #23, 2026-12-08 (same file, notes 20 to 25; noted, not
 worked on yet):
 20. The debug log keeps every run since November: one file per start, the last 10 kept;
-    and `ccboard debug on` / `ccboard debug send` for an app that cannot open.
+    `ccboard debug on` / `ccboard debug send` for an app that cannot open; and more in
+    it: crashes with their backtrace, a header (build, machine, setup), a heartbeat (CPU,
+    memory, sizes), and why it followed or notified. Never conversation content.
 21. Turning the debug log on asks to restart the app, and does (owner's idea).
 22. A new session did not ask, nor switch with "switch" set, even after `F` (the lock is
     not the whole story: the question may be cut off in the strip's one line, or taken

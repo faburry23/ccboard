@@ -353,6 +353,29 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   log) and `… ccboard debug send` (a zip of the last 10 runs on the Desktop: ids and times,
   never conversation text); the troubleshooting help says "cannot open the app? run these
   two and send the zip".
+- **What the log should also say (owner, 2026-12-08: machine info, CPU, memory, sizes;
+  never the conversation).** Built in this order:
+  1. **Crashes:** a panic handler writes the panic and its backtrace to `debug.log` before
+     the app dies; a run that did not quit cleanly is marked "ended without quitting" at
+     the next start.
+  2. **A header at every start:** the version **and git commit** (which build is this?);
+     macOS version, Apple silicon or Intel, CPU model and cores, total memory, WebKit
+     version; the Claude Code versions seen; where the hook points and which events it
+     lacks (paths with `~`, never the user's name); the settings that change behaviour
+     (the two follow choices, whether a lock is saved, quiet hours, recording).
+  3. **A heartbeat once a minute** (only while the log is on): the app's CPU and memory,
+     the board's (WebKit's) memory, windows connected, sessions followed, events held, the
+     database's and archive's sizes, and per followed session its log size (bytes, lines),
+     turns and how far behind the end ccboard is. The system pane's sampler is reused.
+  4. **Why, not only what:** a line per following decision (start, lock put back, row,
+     Follow, continuation, switch, the question answered: the board decides these, so it
+     sends the server a small "log" frame, a new client frame for PROTOCOL.md); a line per
+     notice decision (finding held, sent, carried by an approval, with the call id: what
+     note 6 needs); connections opened and lost with their codes.
+- **Never in it:** prompts, answers, commands, file names or contents, session titles,
+  paths beyond `~`. Session ids, counts, sizes and times only; a test checks the log for
+  content, as the real-logs survey checks its own output. Size: about 20 lines a start and
+  60 short lines an hour.
 
 ## 21. Turning the debug log on should offer to restart (owner's idea)
 
