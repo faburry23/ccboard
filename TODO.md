@@ -38,9 +38,10 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   locator looks for the log again until it appears. Done 2026-12-08; the owner checks it
   in the app: a new `claude`, followed before its first prompt, fills the panes once it
   starts. `claude --resume` not working that day: to retry with this fix.
-- [ ] **Note 22** a new session neither asks nor switches: reproduce in a test to find the
-  cause (the question cut off in the strip, or a same-folder continuation), then the
-  owner decides whether a lock still asks (owner-notes.md 22).
+- [ ] **Note 22** a new session neither asks nor switches. Cause found and fixed 2026-12-08:
+  the board wiped the hub's first list of running sessions, so a new session became the
+  baseline. Left: the owner checks it in the app (start `claude` in another folder: it
+  asks); the owner decides whether a lock still asks; rows oldest-first (owner-notes.md 22).
 - [ ] **Note 20, steps 1 and 2** the debug log: a crash handler with the backtrace and an
   "ended without quitting" mark; a header at every start (build and commit, machine,
   setup) (owner-notes.md 20).

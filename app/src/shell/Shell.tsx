@@ -326,22 +326,12 @@ export function Shell({
       useUi.setState({ tree: { view: dev }, focused: "", layoutWait: false });
     else api.send({ type: "layout_get", name: "last" });
     api.send({ type: "settings_get" });
-    // a new connection subscribes to the live session again (the strip puts the window's
-    // saved lock back once its session is listed, FLW-4); the running sessions come
-    // again too, and none when none runs (the hub then sends no `live`; review BRD-12)
-    // and the layout read is this connection's answer, not the frame kept from the last
+    // the layout read is this connection's answer, not the frame kept from the last
     // save's echo, applied at once (review BRD-13: the focus moved, a change made in
-    // another window was lost)
-    useBoard.setState({
-      replaying: null,
-      pinned: null,
-      ended: null,
-      live: [],
-      liveKnown: false,
-      liveChange: null,
-      asking: null,
-      layout: null,
-    });
+    // another window was lost). What follows the sessions is reset by the transport as
+    // the connection opens (connect.ts), before this effect could wipe the hub's first
+    // list (owner's note 22)
+    useBoard.setState({ layout: null });
   }, [api, connection]);
   const settings = useBoard((s) => s.settings);
   useEffect(() => applySettings(settings), [settings]);

@@ -198,8 +198,9 @@ test("a reconnect forgets the running sessions until the server lists them (BRD-
   act(() => t.push(two));
   expect(document.querySelectorAll(".strip-row").length).toBe(2);
   // the server comes back with nothing running: it sends no `live` at all
-  act(() => useBoard.setState({ connection: "closed" }));
-  act(() => useBoard.setState({ connection: "open" }));
+  // through the transport, as the app reconnects: closed, then open
+  act(() => t.close());
+  act(() => t.connect());
   expect(useBoard.getState().live).toEqual([]);
   expect(document.querySelectorAll(".strip-row").length).toBe(0);
 });
@@ -402,8 +403,9 @@ test("nothing else running: the words alone (FLW-4b)", () => {
 test("a reconnect or a replay is not a session ending (FLW-4b)", () => {
   const { t } = board();
   act(() => t.push(two));
-  act(() => useBoard.setState({ connection: "closed" }));
-  act(() => useBoard.setState({ connection: "open" }));
+  // through the transport, as the app reconnects: closed, then open
+  act(() => t.close());
+  act(() => t.connect());
   act(() =>
     t.push(live([{ id: "other", cwd: "/Users/dev/api", state: "working" }])),
   );
@@ -502,8 +504,9 @@ test("a new session elsewhere, or the first list after a reconnect, is no contin
   );
   expect(subs(sent)).toEqual([]);
   // a reconnect: the first list is what runs, whatever it holds
-  act(() => useBoard.setState({ connection: "closed" }));
-  act(() => useBoard.setState({ connection: "open" }));
+  // through the transport, as the app reconnects: closed, then open
+  act(() => t.close());
+  act(() => t.connect());
   act(() =>
     t.push(
       live([
@@ -664,4 +667,22 @@ test("nothing else running: every setting stays (FLW-5d)", () => {
     expect(subs(sent)).toEqual([]);
     reset();
   }
+});
+
+// ---- note 22: the list that comes with the welcome ----------------------------------
+
+test("the running sessions sent with the welcome are kept, so a session started after asks (note 22)", () => {
+  const { t } = board();
+  act(() => t.push(settings({})));
+  // the app opens (or reconnects): the hub sends the list right after its welcome, before
+  // the board's effects run; the board reset it afterwards and took the next list, the
+  // one with the new session, as its baseline
+  act(() => t.close());
+  act(() => {
+    t.connect();
+    t.push(live([demo]));
+  });
+  expect(useBoard.getState().live.map((r) => r.id)).toEqual(["mixed"]);
+  act(() => t.push(live([demo, api1])));
+  expect(question()?.textContent).toBe("New session in api · Switch · Stay");
 });

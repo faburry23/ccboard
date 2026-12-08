@@ -349,6 +349,15 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   **same folder** as the board's, once that one does not run, is followed without a
   question, and `F` may have put an ended session on the board. Asked of the owner: was
   the board's session working; which folder; did the board move.
+- **Found and fixed 2026-12-08 (a third cause, the real one):** the hub sends the running
+  sessions right after its welcome, but the board reset its list in Shell's effect, which
+  React runs after the connection's first frames: that first list was wiped, so the next
+  one, with the new session in it, was taken as the baseline and nothing asked or
+  switched, lock or not, at every start and reconnect. The reset now happens as the
+  connection opens (`transport/connect.ts`), before any frame. A Strip test reproduces
+  it (the list with the welcome kept; a session started after asks).
+- **Still open here:** the owner's decision whether a lock still asks (today a locked
+  window is never asked, FLW-5c); and the rows' order (oldest on the left).
 - **The order:** the hub lists running sessions newest first
   (`follow::live_sessions`, sorted by `started`, descending), and the strip draws them in
   that order. **Wanted:** like tabs: the oldest on the left, a new one added on the right.
