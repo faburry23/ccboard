@@ -160,7 +160,7 @@ Not planned yet unless said. Each note's detail (where, what was seen, what is w
 3. Tests that depend on time or memory: count the work; the live heap, not RSS.
 4. Done 2026-12-08: background agents launched without `run_in_background` show running.
 5. Done 2026-12-08: `server_tool_use` and `*_tool_result` blocks are known to the adapter.
-6. A dangerous command behind a prompt is announced only after it ran.
+6. Done 2026-12-08: closed by the owner's check (the danger comes before the approval).
 7. The risk rules: an Advanced settings section to turn them off, change levels, add more.
    Since note 8 (2026-12-08), a lower-case `password: hunter22` or `password=hunter22`
    (a YAML or config file printed by a command) is found by no rule; a switch for a
@@ -193,9 +193,8 @@ worked on yet):
     it: crashes with their backtrace, a header (build, machine, setup), a heartbeat (CPU,
     memory, sizes), and why it followed or notified. Never conversation content.
 21. Turning the debug log on asks to restart the app, and does (owner's idea).
-22. A new session did not ask, nor switch with "switch" set, even after `F` (the lock is
-    not the whole story: the question may be cut off in the strip's one line, or taken
-    as a continuation); rows should run oldest to newest, left to right, like tabs.
+22. Fixed 2026-12-08/09 (the first list kept; a locked window asks; rows oldest first;
+    the lock a toggle): the owner's check in the app is left.
 23. Done 2026-12-08: a session followed before its log exists is read once the log comes.
 24. Done 2026-12-09: an ended session's tab stays until closed with ×. Open: a +.
 25. "Follow newest session" and "Follow all" are confusing; a clear way to follow one.
@@ -209,6 +208,11 @@ worked on yet):
     (the `.ended` mark names the process that ended). The owner checks it in the app.
 30. The debug log fills with "another process records this session" (likely the same
     session followed twice, `any` and by id); check after the following fix.
+31. The webhook never worked for the owner (ntfy) and nothing tells a user how to use it:
+    find out why, then keep it, made usable (a test button, an ntfy example, the help), or
+    take it out.
+32. Updates: the owner chose for v1 (2026-12-09) a Help item that opens the releases page
+    in the browser (not built); someday, perhaps an opt-in, signed update check.
 
 ## Deferred by the owner
 

@@ -438,3 +438,32 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   and logs it. The message says "another process" though it is the same one.
 - **To check:** after the following fix (the board no longer asks for `any` after start),
   whether it still appears; then one recorder per session, or the message said once.
+
+## 31. The webhook never worked for the owner, and nothing tells a user how to use it
+
+- **Seen (owner, 2026-12-09):** ntfy never delivered anything to the owner; the only way
+  to use the webhook is to know it exists and type a URL in Settings.
+- **Today:** Settings → Webhook URL; the server posts `{event, session, turn, state, kind}`
+  as JSON for each notification event (`crates/serve/src/webhook.rs`; help
+  50-notifications.md). No test button, no example, no message when a post fails (the
+  debug log names the host only).
+- **To find out first:** why ntfy got nothing. ntfy shows a JSON body as raw text, but it
+  should still arrive; a wrong topic URL, the post failing (TLS, a proxy), or the events
+  never firing (notifications off, quiet hours) are all possible. A "Send a test" button
+  and its result (sent, or the error) would answer it, and stay useful afterwards.
+- **Wanted:** decide to keep it or take it out; if kept, make it usable without knowing
+  it: a test button, an example for ntfy (the topic URL, the app on the phone), a line in
+  the menu or Settings that says what it is for, the help with the steps.
+
+## 32. Someday: an opt-in update check (owner, 2026-12-09)
+
+- **Not for v1:** the app checking GitHub by itself would break "it sends nothing you did
+  not set up". For v1 the owner chose (2026-12-09) a Help item, "Check for updates…",
+  that opens the releases page in the browser, so ccboard itself asks nothing; not built
+  yet (owner: only noted).
+- **If wanted later:** a setting "Check for updates", off by default, and a "Check now":
+  only then the app asks GitHub for the release list, and installs only updates signed
+  with the owner's key (Tauri's updater; the private key and its password as GitHub
+  secrets and a backup, never in the repository; the public key in the config). Signing
+  on in the release workflow only, so building from source needs no key; a build from
+  source does not check. SECURITY.md would list it under "What it sends".
