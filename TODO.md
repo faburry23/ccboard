@@ -200,6 +200,8 @@ worked on yet):
     skippable, again from Help → Tour. Before note 28.
 28. Someday: Spanish, and everything ready for other languages (the board, the help, the
     menus, the notifications); once the screens settle, around v1.
+29. **Bug:** a resumed copy of a session that ends hides the original, still running: the
+    `.ended` mark is keyed by session id, not by process. Workaround: delete the mark.
 
 ## Deferred by the owner
 

@@ -422,3 +422,22 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
 - **When:** once the screens settle (around v1): the texts still change often, and
   translating now means translating twice. Meanwhile, sentences are not built from
   fragments (`"New session in " + project`), which do not translate.
+
+## 29. Bug: a resumed copy that ends hides the original session, still running
+
+- **Seen (2026-12-08):** in folder B the owner ran `claude --resume` and picked, from the
+  autocomplete, most likely the session running in another terminal (the one working on
+  ccboard). Closing the resumed copy left the original invisible to ccboard: not followed,
+  not offered Follow in Sessions, and the app kept opening on another session (C).
+- **Cause (read in the code):** on `SessionEnd` the hook writes
+  `<app dir>/sessions/<id>.ended`, keyed by the **session id** (FLW-1). A live file whose
+  process started before that mark counts as ended (`follow::status`,
+  `ended_since_start`, FLW-2). Two processes ran the same id; one ended; the mark is newer
+  than the other's start, so the one still running is hidden. Then `any` picks the running
+  session most recently active (C).
+- **Workaround:** the owner deletes that mark:
+  `rm ~/Library/Application\ Support/ccboard/sessions/<id>.ended`.
+- **Fix direction (not done):** the hook records the **process** that ended (its parent:
+  the Claude Code process) in the mark; a mark hides only the live entry with that pid.
+  A mark without a pid (written before) keeps today's rule. Test: one id in two
+  processes, one ends, the other stays listed and followed.
