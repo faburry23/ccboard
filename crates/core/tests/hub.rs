@@ -206,6 +206,26 @@ fn a_board_log_line_keeps_short_plain_facts_only() {
 }
 
 #[test]
+fn the_heartbeat_says_who_is_connected_and_how_far_each_session_is_read() {
+    // owner's note 20: the hub's side of an empty board: nothing to give, or still reading
+    let s = setup();
+    let log = s.log("mixed.jsonl", "s1");
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    subscribe(&hub, id, "main");
+    tick_until(&hub, &rx, Instant::now(), "snapshot");
+    let beat = hub.beat();
+    assert_eq!((beat.clients, beat.followers), (1, 1));
+    let one = &beat.sessions[0];
+    assert_eq!(one.id, "s1");
+    assert_eq!(one.behind_kb, 0, "read to the end");
+    assert!(one.events > 0 && one.log_mb > 0.0, "{one:?}");
+    // a line written and not read yet shows as behind
+    append(&log, &vec![b'x'; 4000]);
+    assert!(hub.beat().sessions[0].behind_kb >= 3, "{:?}", hub.beat());
+}
+
+#[test]
 fn the_slow_client_is_dropped_and_the_fast_one_gets_every_frame() {
     let s = setup();
     let log = s.log("mixed.jsonl", "s1");

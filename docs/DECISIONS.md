@@ -742,3 +742,7 @@ One line per decision the plan did not make: date, step, decision, why.
   Settings, stated in the help and SECURITY. `ccboard debug send` copies what is there and
   zips it with macOS's own `ditto` (no zip library; a folder elsewhere). The archive's
   "another follower records this session" is said once per session (note 30).
+- 2026-12-09 · owner's note 20 · The debug log's heartbeat (once a minute, only while the
+  log is on): the hub's clients, followed sessions, its own memory, and per followed
+  session its log's size, how far it is read and the events held; no CPU (`make measure`
+  sees it better from outside). About 290 KB a day, well within the 7-day / 50 MB policy.

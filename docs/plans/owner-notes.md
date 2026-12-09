@@ -289,8 +289,8 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   app that crashes several times before anyone can export shows every one of them.
   **Changed by the owner, 2026-12-09:** by age and size, not count (logs from weeks ago
   are useless; ten may be too few): 7 days and 50 MB, both in Settings and stated in the
-  help ("an open policy builds trust"). Built that day with `ccboard debug on|off|send`;
-  the heartbeat waits for the owner's word.
+  help ("an open policy builds trust"). Built that day with `ccboard debug on|off|send`,
+  and the heartbeat (owner: go), once a minute while the log is on.
 - **And when the app cannot even open:** the switch already works without the app (the
   file `debug-log.on` in the data folder, or `CCBOARD_DEBUG=1` on the app's program, or
   the tester kit's `ccboard-debug.command`), but nothing gathers the logs. Proposed: the

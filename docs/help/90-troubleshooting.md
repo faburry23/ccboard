@@ -37,7 +37,9 @@ session's content, so they are safe to send with a problem report.
 **What is kept:** at each start, runs older than **7 days** are deleted, and then the oldest
 until the folder is under **50 MB**; the run that is starting is never deleted.
 `commands.log` keeps its last 1 MB. Change both in Settings → Keep debug logs. An active
-day writes well under 1 MB.
+day writes well under 1 MB. Once a minute a `heartbeat` line says what the app holds: the
+windows connected, the sessions followed, its memory, and for each session its log's size,
+how much of it is not read yet, and the events held.
 
 **When the app does not even open:** in Terminal, turn the log on, open the app (or try
 to), then gather the logs:

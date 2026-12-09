@@ -205,9 +205,9 @@ From the test of the `dev` build, 2026-12-07 (same file, notes 18 and 19):
 
 From the test of the app after #23, 2026-12-08 (same file, notes 20 to 25; noted, not
 worked on yet):
-20. The debug log: done 2026-12-09 except the heartbeat (one file per run, kept 7 days /
-    50 MB in Settings; `ccboard debug on|off|send`; crashes; the header; following lines).
-    Left: the heartbeat (the owner's call), the notice decision lines.
+20. The debug log: done 2026-12-09 (one file per run, kept 7 days / 50 MB in Settings;
+    `ccboard debug on|off|send`; crashes; the header; following lines; a heartbeat once a
+    minute). Left: the notice decision lines.
 21. Turning the debug log on asks to restart the app, and does (owner's idea).
 22. Fixed 2026-12-08/09 (the first list kept; a locked window asks; rows oldest first;
     the lock a toggle): the owner's check in the app is left.

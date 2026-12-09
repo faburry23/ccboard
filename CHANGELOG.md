@@ -71,6 +71,8 @@
   `API_TOKEN=…` and the like still are.
 - Closing a resumed copy of a session no longer hides the original, still running in
   another terminal.
+- The debug log has a heartbeat once a minute (windows, sessions followed, memory, how far
+  each session's log is read).
 - The debug log keeps one file per run, deleting runs older than 7 days and beyond 50 MB
   (Settings → Keep debug logs); `ccboard debug on | off | send` turns it on and gathers it
   into a zip on the Desktop when the app does not open.
