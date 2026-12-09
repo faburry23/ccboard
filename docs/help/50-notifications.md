@@ -40,5 +40,5 @@ the address refused it, or the error (the address never shown past its host).
 **To your phone with ntfy:** install the ntfy app and subscribe to a topic with a name
 nobody would guess (`ccboard-` and random letters: anyone who knows it can read it). Type
 `https://ntfy.sh/<that topic>` in Webhook URL, then Send a test: the phone shows the JSON
-as the message. Events come only while their Notify setting is on and outside the quiet
-hours (findings always).
+as the message. The webhook gets every event, whatever the Notify settings and the quiet
+hours (those are for the system notifications).

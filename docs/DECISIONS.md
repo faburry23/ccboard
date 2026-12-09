@@ -751,3 +751,10 @@ One line per decision the plan did not make: date, step, decision, why.
   `follow` key change is moved at read time), View → Catch up (every pane), the pane state
   prop `atLatest` (board and SDK 0.2.0, no alias: no pane outside the owner's exists).
   Renamed before v1; the settings `follow.*` and `follow=any` keep their names.
+- 2026-12-09 · owner's note 31 · The webhook test is a frame pair (`webhook_test` both
+  ways): the hub hands it to the shell on a thread of its own (the hub never waits), the
+  server posts the alerts' shape with `event`/`state` "test", 5 s at most, and answers the
+  status (a refusal is an answer) or the error with the scheme and host only.
+- 2026-12-09 · owner's note 21 · Restart now is Tauri's `request_restart`: the normal quit
+  (server stopped, run marked clean, single-instance lock released), then `open -n` of the
+  bundle; turning the log off only notifies (nothing to start).

@@ -115,7 +115,7 @@ Steps of the old PLAN section 14; each one's full text is in
   `rm -rf ~/ccboard-check-does-not-exist` (no prompt): the "ccboard found something"
   notification shows, not only the errors pane's ☠.
 - [ ] **9.1** menu bar and help: every item does something visible (Settings…, Export…,
-  Sessions…, Zoom pane, Pane menu…, Follow all, each layout, theme and density; About shows
+  Sessions…, Zoom pane, Pane menu…, Catch up (every pane), each layout, theme and density; About shows
   the version; Close Window hides to the tray); `?` and Help → ccboard Help open the help,
   Help → Keys opens it at the keys table; Help → Open data folder; Help → Open debug log.
 - [ ] **9.2** attention: "Remind me after Claude waited" at 1 minute with the window hidden
