@@ -57,6 +57,10 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   "ended without quitting" mark; a header at every start (build and commit, machine,
   setup) (owner-notes.md 20). Done 2026-12-09. Left of note 20: one file per start with
   the last 10 kept, `ccboard debug on/send`, and the heartbeat.
+- Accepted by the owner (2026-12-09), to start **only when the owner asks**, in this order:
+- [ ] **Bug:** "stay" on an ended tab is asked again on return (owner-notes.md 33).
+- [ ] **Note 34:** no tab for a session that never had a log; continuations for any tab.
+- [ ] **Bug:** an empty board at some starts (owner-notes.md 33).
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
 - [ ] **React 18 → 19, react-markdown 10** (§10; same as below). Owner checks the board after.
 - After these, ask the owner which backlog item comes next.
