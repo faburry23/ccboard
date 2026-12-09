@@ -61,6 +61,8 @@ export const DEFAULTS: Record<string, unknown> = {
   recording: true,
   archive_days: 90,
   archive_max_mb: 2000,
+  "debug.keep_days": 7,
+  "debug.keep_mb": 50,
   keys: {},
 };
 
@@ -691,6 +693,14 @@ function Settings() {
           <tr>
             <th>Keep the archive (MB)</th>
             <td>{number("archive_max_mb")}</td>
+          </tr>
+          <tr>
+            <th>Keep debug logs (days; the current run is always kept)</th>
+            <td>{number("debug.keep_days", 1)}</td>
+          </tr>
+          <tr>
+            <th>Keep debug logs (MB)</th>
+            <td>{number("debug.keep_mb", 1)}</td>
           </tr>
         </tbody>
       </table>

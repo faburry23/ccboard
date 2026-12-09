@@ -196,9 +196,12 @@ fn act<R: Runtime>(app: &AppHandle<R>, id: &str) {
     match id {
         DATA_FOLDER => open(app, &dir),
         DEBUG_LOG => {
-            let log = dir.join(ccboard_core::paths::DEBUG_LOG);
-            if log.exists() {
-                open(app, &log);
+            // this run's file (one per run since note 20), else the folder of runs
+            let logs = dir.join(ccboard_core::diag::LOGS);
+            if let Some(log) = ccboard_core::paths::current_debug_log() {
+                open(app, log);
+            } else if logs.is_dir() {
+                open(app, &logs);
             } else {
                 notify(
                     app,

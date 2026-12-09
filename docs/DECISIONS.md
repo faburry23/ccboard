@@ -734,3 +734,11 @@ One line per decision the plan did not make: date, step, decision, why.
   the pop-up, a screen or the pane menu open freezes it. Measured: about 0.03 ms of work
   a tick and no memory growth over an hour of ticks (jsdom, the whole board rendered).
   `follow.return` turns the return off without unpinning; it is turned back on in Settings.
+- 2026-12-09 · owner's note 20 · The debug log is one file per run of the app or `serve`
+  under `<app dir>/debug-logs/`, and the short commands share `commands.log` (cut to 1 MB),
+  so a `ccboard status` never pushes a run out. Retention by age and size, not by count
+  (the owner and the advisor: a count says nothing of how much is kept): runs older than 7
+  days, then the oldest beyond 50 MB, at each start, never the current run; both in
+  Settings, stated in the help and SECURITY. `ccboard debug send` copies what is there and
+  zips it with macOS's own `ditto` (no zip library; a folder elsewhere). The archive's
+  "another follower records this session" is said once per session (note 30).

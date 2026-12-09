@@ -8,6 +8,7 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 mod audit;
 mod config;
+mod debug;
 mod follow;
 mod frames;
 mod hook;
@@ -90,6 +91,10 @@ enum Command {
     /// Settings and saved layouts as a file: `config export <file>`, `config import <file>`.
     #[command(subcommand)]
     Config(config::Config),
+    /// The debug log: `debug on`, `debug off` (from the next start), `debug send` (the logs
+    /// in one file on the Desktop, to send with a report).
+    #[command(subcommand)]
+    Debug(debug::Debug),
     /// The frames a board gets for a log, as JSON (for the board's tests).
     #[command(hide = true)]
     DumpFrames {
@@ -127,6 +132,7 @@ fn run(command: Command) -> anyhow::Result<u8> {
         Command::Audit => audit::run()?,
         Command::Panes(p) => panes::run(&p)?,
         Command::Config(c) => config::run(&c)?,
+        Command::Debug(d) => debug::run(&d)?,
         Command::ImportCcview(a) => import::run(&a)?,
         Command::Measure(a) => {
             measure::run(&a)?;

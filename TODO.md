@@ -205,10 +205,9 @@ From the test of the `dev` build, 2026-12-07 (same file, notes 18 and 19):
 
 From the test of the app after #23, 2026-12-08 (same file, notes 20 to 25; noted, not
 worked on yet):
-20. The debug log keeps every run since November: one file per start, the last 10 kept;
-    `ccboard debug on` / `ccboard debug send` for an app that cannot open; and more in
-    it: crashes with their backtrace, a header (build, machine, setup), a heartbeat (CPU,
-    memory, sizes), and why it followed or notified. Never conversation content.
+20. The debug log: done 2026-12-09 except the heartbeat (one file per run, kept 7 days /
+    50 MB in Settings; `ccboard debug on|off|send`; crashes; the header; following lines).
+    Left: the heartbeat (the owner's call), the notice decision lines.
 21. Turning the debug log on asks to restart the app, and does (owner's idea).
 22. Fixed 2026-12-08/09 (the first list kept; a locked window asks; rows oldest first;
     the lock a toggle): the owner's check in the app is left.
@@ -223,8 +222,9 @@ worked on yet):
     menus, the notifications); once the screens settle, around v1.
 29. Done 2026-12-08: a resumed copy of a session that ends no longer hides the original
     (the `.ended` mark names the process that ended). The owner checks it in the app.
-30. The debug log fills with "another process records this session" (likely the same
-    session followed twice, `any` and by id); check after the following fix.
+30. The debug log filled with "another process records this session": said once per
+    session since 2026-12-09; the cause (the same session followed twice, `any` and by id,
+    for the 30 s an idle follower lives) is left.
 31. The webhook never worked for the owner (ntfy) and nothing tells a user how to use it:
     find out why, then keep it, made usable (a test button, an ntfy example, the help), or
     take it out.

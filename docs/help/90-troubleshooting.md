@@ -27,11 +27,27 @@ printed, or the desktop app.
 ## The debug log
 
 In the desktop app: Help → Debug log (from the next start), then quit ccboard and open it
-again. Help → Open debug log shows the file; untick the item to stop writing it from the
-next start. From a terminal, `CCBOARD_DEBUG=1` in the environment does the same for that
-run. The file is `debug.log` in the data folder (on macOS `~/Library/Application
-Support/ccboard`). It holds ids, paths, counts and errors, never your session's content,
-so it is safe to send with a problem report. Each start begins with the version and the
+again. Help → Open debug log shows this run's file; untick the item to stop writing it from
+the next start. From a terminal, `CCBOARD_DEBUG=1` in the environment does the same for that
+run. The logs are in `debug-logs` in the data folder (on macOS `~/Library/Application
+Support/ccboard/debug-logs`): one file per run of the app or `ccboard serve`, and
+`commands.log` for the other commands. They hold ids, paths, counts and errors, never your
+session's content, so they are safe to send with a problem report.
+
+**What is kept:** at each start, runs older than **7 days** are deleted, and then the oldest
+until the folder is under **50 MB**; the run that is starting is never deleted.
+`commands.log` keeps its last 1 MB. Change both in Settings → Keep debug logs. An active
+day writes well under 1 MB.
+
+**When the app does not even open:** in Terminal, turn the log on, open the app (or try
+to), then gather the logs:
+```
+/Applications/ccboard.app/Contents/MacOS/ccboard debug on
+open /Applications/ccboard.app
+/Applications/ccboard.app/Contents/MacOS/ccboard debug send
+```
+The last line puts `ccboard-debug-<time>.zip` on your Desktop: send that file.
+`… ccboard debug off` turns the log off again. Each start begins with the version and the
 build's commit, and the machine (system, processor, memory); a crash leaves its panic and
 backtrace; and a run that never quit (a crash, a kill, the Mac shut down) is named at the
 next start: "an earlier run ended without quitting". Lines starting `board:` say why the window
