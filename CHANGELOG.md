@@ -71,6 +71,8 @@
   `API_TOKEN=…` and the like still are.
 - Closing a resumed copy of a session no longer hides the original, still running in
   another terminal.
+- The help says how to run `ccboard serve` (and `--tailscale`) from the command inside the
+  desktop app.
 - Help → Check for updates… opens the releases page in the browser (ccboard asks nothing
   itself).
 - Turning on Help → Debug log offers to restart ccboard now, so the log starts at once.

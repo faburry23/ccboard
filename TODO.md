@@ -244,7 +244,8 @@ worked on yet):
     opened from it, + goes there; × hides a running tab; replays as tabs; "Copy resume
     command" on ended ones; the menu-bar dot shows the most urgent (or a slice per session).
 36. `serve` and Tailscale from the desktop app: no menu for it; the command is inside
-    the app. Noted (owner, 2026-12-09).
+    the app. Noted (owner, 2026-12-09); the help's line on the command inside the app
+    written 2026-12-09 (help 70); a menu item is still only an idea.
 
 ## Deferred by the owner
 

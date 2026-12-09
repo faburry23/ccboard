@@ -635,3 +635,5 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   tailnet" (with the address to open and who may), and a help line on the command inside
   the app. Mind SECURITY.md: sharing on the tailnet is a choice the user makes, like the
   webhook.
+- **Done (2026-12-09):** the help line (help 70-command-line.md, "With only the desktop
+  app"). The menu items stay an idea.
