@@ -356,8 +356,11 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   switched, lock or not, at every start and reconnect. The reset now happens as the
   connection opens (`transport/connect.ts`), before any frame. A Strip test reproduces
   it (the list with the welcome kept; a session started after asks).
-- **Still open here:** the owner's decision whether a lock still asks (today a locked
-  window is never asked, FLW-5c); and the rows' order (oldest on the left).
+- **Decided by the owner, 2026-12-08:** a lock means "do not move me by yourself", not
+  "do not tell me". A locked window: `ask` asks (Switch moves the lock to the new
+  session); `switch` asks instead of moving; `stay` does nothing but the row. And the
+  rows run oldest on the left, a new session added on the right. To build: one step after
+  note 20's first two (changes FLW-5c's "with a lock, nothing"; a Decisions line).
 - **The order:** the hub lists running sessions newest first
   (`follow::live_sessions`, sorted by `started`, descending), and the strip draws them in
   that order. **Wanted:** like tabs: the oldest on the left, a new one added on the right.

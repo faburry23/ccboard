@@ -41,7 +41,8 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 - [ ] **Note 22** a new session neither asks nor switches. Cause found and fixed 2026-12-08:
   the board wiped the hub's first list of running sessions, so a new session became the
   baseline. Left: the owner checks it in the app (start `claude` in another folder: it
-  asks); the owner decides whether a lock still asks; rows oldest-first (owner-notes.md 22).
+  asks). Then, decided by the owner 2026-12-08 (a step after note 20's): a locked window
+  still asks, and asks instead of switching; rows oldest on the left (owner-notes.md 22).
 - [ ] **Note 20, steps 1 and 2** the debug log: a crash handler with the backtrace and an
   "ended without quitting" mark; a header at every start (build and commit, machine,
   setup) (owner-notes.md 20).
