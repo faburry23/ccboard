@@ -277,6 +277,7 @@ export function applyFrame(
             : null,
         asking: f.sessions.some((r) => r.id === s.asking) ? s.asking : null,
         ended,
+        endedTabs: keptTabs(s, f.sessions, change),
       };
     }
     default:
@@ -334,4 +335,25 @@ function liveChange(s: BoardState, now: LiveSession[]): LiveChange | null {
       folder_known: Boolean(cwd),
     },
   };
+}
+
+/** The ended sessions' tabs after this list (owner's note 24): a session that left it
+ * stays as a tab, marked not running, until closed; one running again (a resume) is a
+ * live tab again. A continuation's old id is not kept: the work carries on in the new one. */
+function keptTabs(
+  s: BoardState,
+  now: LiveSession[],
+  change: LiveChange | null,
+): LiveSession[] {
+  const runs = (id: string) => now.some((r) => r.id === id);
+  const carried = change?.continued ? change.why?.board : null;
+  const left = s.live
+    .filter((r) => !runs(r.id) && r.id !== carried)
+    .map((r) => ({ ...r, state: "not_running" as const }));
+  const kept = s.endedTabs.filter(
+    (t) => !runs(t.id) && !left.some((r) => r.id === t.id),
+  );
+  return kept.length === s.endedTabs.length && left.length === 0
+    ? s.endedTabs
+    : [...kept, ...left];
 }

@@ -378,6 +378,10 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
 - **Wanted:** the rows behave like tabs: an ended session stays as a tab (marked ended)
   until closed with ×; moving to another tab keeps it, hidden; perhaps a + for a new one.
   With notes 10, 17 and 18 (windows, split views).
+- **Built 2026-12-09:** ended tabs kept (not across a restart) until ×; a click shows the
+  ended conversation; closing the one on the board shows the newest running session; a
+  resume makes it live again; a `/clear` continuation leaves no tab. **Open:** what a +
+  would do (open a session not running, as a tab? something else?): the owner's answer.
 
 ## 25. "Follow newest session" and "Follow all" are confusing; how to follow one
 

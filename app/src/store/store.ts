@@ -81,6 +81,9 @@ export interface BoardState {
   liveKnown: boolean;
   /** The newest `live` frame's change, when it changed something (FLW-5). */
   liveChange: LiveChange | null;
+  /** Tabs of sessions that ended, kept until closed with × (owner's note 24): as they
+   * were last listed, `not_running`. Not reset on a reconnect. */
+  endedTabs: LiveSession[];
   /** The session shown before a replay opened: "back to live" returns there (owner,
    * 2026-12-09; it went to the hub's pick, even ended). */
   returnTo: string | null;
@@ -179,6 +182,7 @@ export const initialState = (): BoardState => ({
   asking: null,
   returnTo: null,
   settingsLoaded: false,
+  endedTabs: [],
   session: null,
   meta: {},
   none: null,

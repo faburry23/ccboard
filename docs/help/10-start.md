@@ -60,8 +60,10 @@ focused pane. After a while without a key or a scroll the panes follow again by 
 At start the window shows the session it showed last, while that one still runs; else the
 running one most recently active. A click on a strip row, or **Follow** in Sessions
 ({key:sessions}), puts that session on the board. The rows run oldest on the left, a new
-session added on the right. After a replay, "back to live" returns to the session you were
-on.
+session added on the right. When a session ends its row stays, marked **ENDED**, until you
+close it with **×**: a click on it shows its conversation; closing the one on the board
+puts the newest running session there. After a replay, "back to live" returns to the
+session you were on.
 
 **The lock** is a toggle before the project's name: **🔓** locks the window on the session
 it shows, **🔒** (also on its row) unlocks. Neither moves the window. Locked, the window

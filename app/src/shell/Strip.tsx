@@ -324,6 +324,7 @@ export const showsRows = (live: LiveSession[], current: string | null) =>
  * the window onto it. */
 export function SessionRows({ now }: { now: number }) {
   const live = useBoard((s) => s.live);
+  const endedTabs = useBoard((s) => s.endedTabs);
   const current = useBoard((s) => s.session?.id ?? null);
   const pinned = useBoard((s) => s.pinned);
   const api = useBoardApi();
@@ -357,21 +358,25 @@ export function SessionRows({ now }: { now: number }) {
       useBoard.setState({ pinned: lock });
     }
   }, [known, api]);
-  if (!showsRows(live, current)) return null;
+  const tabs = byStart([...live, ...endedTabs]);
+  if (!showsRows(tabs, current)) return null;
   const show = (r: LiveSession) => {
     if (r.id !== current) follow(r.id, api.send, "tab");
   };
   return (
     <div className="strip-rows" aria-label="running sessions">
-      {byStart(live).map((r) => {
-        const [icon, word] = WORDS[r.state] ?? WORDS.not_running;
+      {tabs.map((r) => {
+        const over = endedTabs.some((t) => t.id === r.id);
+        const [icon, word] = over
+          ? ["○", "ENDED"]
+          : (WORDS[r.state] ?? WORDS.not_running);
         const here = r.id === current;
         const locked = r.id === pinned;
-        return (
+        const row = (
           <button
             type="button"
             key={r.id}
-            className={`strip-row state-${r.state}${here ? " current" : ""}`}
+            className={`strip-row state-${r.state}${here ? " current" : ""}${over ? " ended" : ""}`}
             data-session={r.id}
             title={here ? "on the board" : "show this session on the board"}
             onClick={() => show(r)}
@@ -398,9 +403,36 @@ export function SessionRows({ now }: { now: number }) {
             ) : null}
           </button>
         );
+        if (!over) return row;
+        // an ended session's tab stays until closed (owner's note 24)
+        return (
+          <span className="strip-tab" key={r.id}>
+            {row}
+            <button
+              type="button"
+              className="strip-close"
+              aria-label={`close ${projectOf(r.cwd) || r.id.slice(0, 8)}`}
+              title="close this tab"
+              onClick={() => closeTab(r.id, api.send)}
+            >
+              ×
+            </button>
+          </span>
+        );
       })}
     </div>
   );
+}
+
+/** × on an ended session's tab (owner's note 24): the tab goes; when it was the one on
+ * the board, the newest running session takes its place (none running: the board stays). */
+export function closeTab(id: string, send: (f: ClientFrame) => void): void {
+  const s = useBoard.getState();
+  trace(send, "close tab", { id, on_board: s.session?.id === id });
+  useBoard.setState({ endedTabs: s.endedTabs.filter((t) => t.id !== id) });
+  if (s.session?.id !== id) return;
+  const next = newestStarted(s.live);
+  if (next) follow(next.id, send, "tab closed");
 }
 
 /** The running session most recently active (its state's start), not `but`. */

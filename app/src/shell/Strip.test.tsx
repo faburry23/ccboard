@@ -88,10 +88,15 @@ test("one running session: no rows; several: one row each, a click follows it (3
       history: "all",
     },
   ]);
-  // a pick does not lock (owner, 2026-12-09); the session ends: no rows, the window stays
+  // a pick does not lock (owner, 2026-12-09); the sessions end: their tabs stay, ended
+  // (owner's note 24), and the window stays
   expect(useBoard.getState().pinned).toBeNull();
   act(() => t.push(live([])));
-  expect(screen.queryByLabelText("running sessions")).toBeNull();
+  expect(
+    Array.from(document.querySelectorAll(".strip-row.ended")).map((r) =>
+      r.getAttribute("data-session"),
+    ),
+  ).toEqual(["other", "mixed"]);
   expect(sent.filter((f) => f.type === "subscribe").length).toBe(1);
 });
 
@@ -825,4 +830,68 @@ test("each live change says what the board saw and did, with no folder in it (no
     "unlock",
     "follow",
   ]);
+});
+
+// ---- note 24: an ended session's tab stays until closed --------------------------------
+
+const tab = (id: string) =>
+  document.querySelector(`.strip-row[data-session="${id}"]`);
+
+test("a session that ends in the background keeps its tab, marked ended, until × (note 24)", () => {
+  const { t, sent } = board();
+  act(() =>
+    t.push(
+      live([
+        { ...demo, started: 1 },
+        { ...api1, started: 2 },
+      ]),
+    ),
+  );
+  // api1 ends while the board shows mixed: no question, its tab stays
+  act(() => t.push(live([{ ...demo, started: 1 }])));
+  expect(tab("api1")?.className).toContain("ended");
+  expect(tab("api1")?.textContent).toContain("○ ENDED");
+  expect(subs(sent)).toEqual([]);
+  // a click shows it, and the board says it ended
+  fireEvent.click(tab("api1")!);
+  expect(subs(sent).pop()).toMatchObject({ session: "api1" });
+  act(() => t.push(sessionFrame("api1", "/Users/dev/api")));
+  expect(banner()?.textContent).toContain("This session ended");
+  // × closes it; it was on the board: the newest running one takes its place
+  fireEvent.click(screen.getByLabelText("close api"));
+  expect(tab("api1")).toBeNull();
+  expect(subs(sent).pop()).toMatchObject({ session: "mixed" });
+});
+
+test("an ended tab running again (a resume) is a live tab; a continuation leaves none (note 24)", () => {
+  const { t } = board();
+  act(() =>
+    t.push(
+      live([
+        { ...demo, pid: 7 },
+        { ...api1, started: 2 },
+      ]),
+    ),
+  );
+  act(() => t.push(live([{ ...demo, pid: 7 }])));
+  expect(tab("api1")?.className).toContain("ended");
+  act(() =>
+    t.push(
+      live([
+        { ...demo, pid: 7 },
+        { ...api1, started: 2 },
+      ]),
+    ),
+  );
+  expect(tab("api1")?.className).not.toContain("ended");
+  // /clear in the session on the board: its old id is carried on, not kept as a tab
+  act(() =>
+    t.push(
+      live([
+        { id: "next", cwd: "/Users/dev/demo", state: "your_turn", pid: 7 },
+        { ...api1, started: 2 },
+      ]),
+    ),
+  );
+  expect(useBoard.getState().endedTabs.map((r) => r.id)).toEqual([]);
 });

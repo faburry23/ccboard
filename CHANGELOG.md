@@ -73,6 +73,8 @@
   another terminal.
 - The debug log says why the window followed a session, asked, or let go, and lists the
   running sessions as they change (ids and yes/no only).
+- A session that ends keeps its tab, marked ENDED, until you close it with ×, so its
+  conversation stays a click away.
 - The lock is a toggle before the project (🔓 / 🔒) that never moves the window; picking a
   session no longer locks it; a locked window is never moved by itself (it asks). `F`
   shows the newest running session, back to live returns to where you were, and a

@@ -50,8 +50,9 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 - [x] **Note 20, the following decisions** in the debug log (the owner moved it first,
   2026-12-08: "not even able to know if F is working"): the board's `log` frame and the
   hub's list of running sessions. Done 2026-12-08.
-- [ ] **Note 24** rows as tabs: an ended session's tab stays, marked ended, until closed
-  with × (owner-notes.md 24).
+- [x] **Note 24** rows as tabs: an ended session's tab stays, marked ended, until closed
+  with × (owner-notes.md 24). Done 2026-12-09. Left: what **+** would do (the owner's
+  answer); the owner's check in the app.
 - [ ] **Note 20, steps 1 and 2** the debug log: a crash handler with the backtrace and an
   "ended without quitting" mark; a header at every start (build and commit, machine,
   setup) (owner-notes.md 20).
@@ -195,7 +196,7 @@ worked on yet):
     not the whole story: the question may be cut off in the strip's one line, or taken
     as a continuation); rows should run oldest to newest, left to right, like tabs.
 23. Done 2026-12-08: a session followed before its log exists is read once the log comes.
-24. An ended session's row goes after Stay: rows as tabs, kept until closed with ×.
+24. Done 2026-12-09: an ended session's tab stays until closed with ×. Open: a +.
 25. "Follow newest session" and "Follow all" are confusing; a clear way to follow one.
 26. Someday: better notifications: their text, colours, different sounds; and the plain
     "Claude needs your approval" that follows the dangerous-command one (a duplicate).
