@@ -531,3 +531,4 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   tab; the hub knows whether its log exists and can say so in the `live` frame; and (a)
   a session whose process goes on under another id is a continuation for any tab, not
   only the board's (the `/clear` rule), where the pids allow it.
+- **Decided by the owner, 2026-12-09:** (b) and (a), as suggested. Not built yet.
