@@ -73,8 +73,8 @@ docs rules; they were not applied. So, at every commit, not only at the end of a
   it, and the settings apply pinned or not.) Left: the owner's check in the app; if it
   still does not ask, the debug log's `board:` lines say why.
 - [x] **Following decided on the board** (2026-12-09, from the owner's debug log): `F`, back
-  to live and the restart pick the session themselves, not the hub's `any`; the lock is a
-  🔓/🔒 toggle that never moves; a pick does not lock. The owner checks it in the app.
+  to live and the restart pick the session themselves, not the hub's `any`. (The 🔓/🔒
+  toggle of then became the pin.) `F` and the restart checked by the owner 2026-12-09.
 - [x] **Note 20, the following decisions** in the debug log (the owner moved it first,
   2026-12-08: "not even able to know if F is working"): the board's `log` frame and the
   hub's list of running sessions. Done 2026-12-08.
