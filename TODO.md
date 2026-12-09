@@ -231,7 +231,9 @@ worked on yet):
 31. The webhook never worked for the owner (ntfy) and nothing tells a user how to use it:
     find out why, then keep it, made usable (a test button, an ntfy example, the help), or
     take it out. Settings → Send a test and the ntfy steps in the help built 2026-12-09;
-    the owner's try with ntfy, then keep or take out, is left.
+    the owner's try with ntfy, then keep or take out, is left. The owner's try (2026-12-09):
+    ntfy never arrived, Tailscale worked; proposed rework: Tailscale the default (perhaps
+    the only) way to get alerts off the Mac.
 32. Updates: the owner chose for v1 (2026-12-09) a Help item that opens the releases page
     in the browser (built 2026-12-09); someday, perhaps an opt-in, signed update check.
 33. **The build of PR #25** (owner's full test, 2026-12-09): most steps pass. Left: stay
@@ -255,6 +257,10 @@ worked on yet):
     the debug-off notification was delivered; times stay UTC; the countdown ignores mouse
     moves; the paused tile is by design. Left for the owner: a new session right after
     start, running `serve`.
+39. Help → "Save debug logs…" (owner, 2026-12-09): `debug send` from the menu, with a save
+    dialog to pick where the zip goes (not always the Desktop).
+40. macOS asks for access to the user's files at each new install (owner, 2026-12-09): a
+    usage text in Info.plist, a help line; Linux and Windows do not ask. Not decided.
 38. Catching up selects the last turn (the turns pane highlights it); scrolling a pane
     such as messages moves the turns pane's highlight with it (owner, 2026-12-09). Decided,
     not built ("soon"): the linked board, one place in time and one paused state for all

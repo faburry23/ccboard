@@ -470,6 +470,11 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
 - **Wanted:** decide to keep it or take it out; if kept, make it usable without knowing
   it: a test button, an example for ntfy (the topic URL, the app on the phone), a line in
   the menu or Settings that says what it is for, the help with the steps.
+- **The owner's try (2026-12-09):** subscribed with ntfy: nothing arrived. With Tailscale
+  (`ccboard serve --tailscale`, the board on the phone) it worked. **Proposed rework
+  (owner):** Tailscale as the default, perhaps the only, way to get ccboard off the Mac;
+  the ntfy webhook reworked or taken out. To design: what the phone gets (the board, or
+  alerts too), and the help's steps.
 - **Built (2026-12-09):** Settings → Send a test (frames `webhook_test` both ways; the
   server posts from a thread of the hub's, 5 s at most, and answers the status or the
   error with the host only), and the ntfy steps in help 50-notifications.md. Left: the
@@ -726,4 +731,31 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   from each leaf (`useFollowState`, `useUi.paused`) to the board, one timer; (3) the strip
   text, the count dropped; (4) SPEC 3.3 rewritten (it says "kept the same": the owner's
   decision and a Decisions line in that commit), help "Catching up" rewritten.
+
+## 39. Save debug logs… from the menu (owner, 2026-12-09)
+
+- **Wanted:** what `ccboard debug send` does, from the app's Help menu, with a save dialog
+  to pick where the zip goes (the command keeps the Desktop). The owner first called it
+  "the export command"; confirmed to mean this.
+- **How (to do):** the app gathers the same files as `crates/cli/src/debug.rs`'s `gather`
+  (the debug logs, the run marks, the legacy `debug.log`), zips them (`ditto --norsrc` on
+  macOS, note 37) and saves through the dialog (the Shell's `save_file`). SECURITY.md's
+  row for the zip names the place chosen. Gathering moves to the core or a shared crate so
+  the command and the app do the same.
+
+## 40. macOS asks for access to the user's files at each new install (owner, 2026-12-09)
+
+- **Seen:** each time the app is deleted and installed again, macOS asks to let it reach
+  the user's files. Granted, it works.
+- **Why (as far as known):** macOS guards Desktop, Documents, Downloads and removable
+  drives per app. ccboard reads the session's project folder (git, the files pane), and
+  the owner's projects are under the Desktop. The app is not signed with a Developer ID
+  (DECISIONS: no Apple signing for v1), so each build is a new app to macOS and the
+  answer is not kept across installs. An app cannot grant itself the access.
+- **Possible, not decided:** an `NSDesktopFolderUsageDescription` (and Documents,
+  Downloads) in the app's Info.plist, so the question says why ("to show the project's
+  files and git"); a help line; a menu item that opens System Settings → Privacy →
+  Files and Folders. Signing would keep the answer across updates (backlog, with 32).
+- **Linux and Windows:** no such question for the user's folders (a sandboxed Flatpak or
+  Snap would be different; ccboard ships neither).
 
