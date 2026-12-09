@@ -248,6 +248,16 @@ worked on yet):
 36. `serve` and Tailscale from the desktop app: no menu for it; the command is inside
     the app. Noted (owner, 2026-12-09); the help's line on the command inside the app
     written 2026-12-09 (help 70); a menu item is still only an idea.
+37. **The build of PR #26** (owner's test, 2026-12-09): restart, debug log by run,
+    heartbeat, pin and countdown, stay, resume, no empty board, Check for updates, Catch
+    up, help all pass. Noted: turning the debug log off shows no notification; times in
+    the log are UTC; `debug send`'s zip holds macOS `._` files; `debug send` wanted in the
+    menu too; the countdown is reset by click, key or wheel, not by moving the mouse (as
+    built; the owner's call); a paused pane showed no marker (which pane?); the webhook
+    to be reworked (the owner's never worked, with Tailscale); new session at start not
+    yet tested.
+38. Catching up selects the last turn (the turns pane highlights it); scrolling a pane
+    such as messages moves the turns pane's highlight with it (owner, 2026-12-09).
 
 ## Deferred by the owner
 

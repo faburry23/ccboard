@@ -641,3 +641,41 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   webhook.
 - **Done (2026-12-09):** the help line (help 70-command-line.md, "With only the desktop
   app"). The menu items stay an idea.
+
+## 37. The build of PR #26 (d3a3c77): the owner's test (2026-12-09)
+
+- **Pass:** Help → Debug log → Restart now came back; Later keeps the app open; one file
+  per run, the header, heartbeat lines each minute (rss 48-64 MB after start); Settings →
+  Keep debug logs; `ccboard debug send` made the zip. The pin: the countdown, back to A
+  after it, a click resets it, `F` to the newest and unpins, a restart keeps the pin and
+  both tabs. Stay is not asked again; `claude --resume` without a choice leaves no tab, a
+  resume with a prompt reconnects with its history; no empty board over restarts. Check
+  for updates opens the releases page. Catch up: `f`, the setting and the help section.
+  The help's `serve` section is there (not run yet).
+- **Noted, not built:**
+  - Turning the debug log off showed no notification (the code sends one, "debug log off
+    from the next start"): are the app's notifications shown at all? To check.
+  - The log's times are UTC (`…Z`); the owner reads local time. Perhaps local with the
+    offset.
+  - The zip from `debug send` holds macOS `._` files (`ditto` without `--norsrc`).
+  - `debug send` wanted in the menu (Help → "Gather debug logs…"), not only the command.
+    (The owner said "the export command"; File → Export… already exists, so this reading
+    is to confirm.)
+  - The countdown restarts on a click, a key or the wheel, not on moving the mouse: as
+    built (the test steps said otherwise). The owner's call whether a move counts.
+  - A paused pane showed no "catching up in N s" marker, and later jumped to the end with
+    none. Which pane, and was it a tile (tiles show no marker by design)? To ask.
+  - The webhook (31): the owner's never worked, tried with Tailscale, not ntfy; to rework
+    rather than test as built.
+  - The new session right after start: not tested yet.
+  - The debug log at start still says "another follower records this session" (note 30:
+    the restore follows by id while the hub's pick follows the same session).
+
+## 38. Catching up selects the last turn; scrolling moves the turns highlight (owner, 2026-12-09)
+
+- **Wanted:** when a pane catches up (to the end), the last turn is selected, so the
+  turns pane highlights it. And scrolling a pane such as messages moves the turns pane's
+  highlight to the turn on screen, not only a click.
+- **Mind:** a selection arriving pauses the other panes (SPEC 3.3); a selection that
+  follows the scroll must not pause them, or every scroll would pause the board.
+
