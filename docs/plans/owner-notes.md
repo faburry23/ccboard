@@ -690,4 +690,25 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   drop the number ("⏸ paused · f", a click catches up all), and help 10-start
   "Catching up" says pausing is per pane. Board-wide pausing (one scroll pauses all) would
   be a SPEC 3.3 change, larger, not proposed.
+- **Decided (owner, with the advisor, 2026-12-09; not built, "soon"): the linked board.**
+  The board has one place in time: scroll messages and the other panes follow to that
+  turn; reading back pauses the whole board; catch up brings every pane back together.
+  The strip says "⏸ paused · f to catch up" (the key is the current one, as today), no
+  count. The trade-off: no reading old messages while another pane streams live.
+- **To decide when it is built:**
+  - the shared place is a turn (perhaps turn and entry): scrolling inside one long turn
+    moves nothing else, crossing into another turn does;
+  - only the pane scrolled sets it; the others follow and send nothing back (no loop
+    messages → turns → messages);
+  - tiles stay at the latest;
+  - one "── new ──" divider point and one countdown, for the board; the panes' own
+    markers kept or dropped;
+  - a filter does not pause the board; a filtered pane goes to its nearest match;
+  - scrolling the driving pane to the bottom catches up the board;
+  - SDK: `selection` comes more often, `atLatest` is the board's.
+- **Steps:** (1) a scroll sets the shared turn (VirtualList's `onTop` already reports the
+  top row): this is the turns highlight following the scroll; (2) the paused state moves
+  from each leaf (`useFollowState`, `useUi.paused`) to the board, one timer; (3) the strip
+  text, the count dropped; (4) SPEC 3.3 rewritten (it says "kept the same": the owner's
+  decision and a Decisions line in that commit), help "Catching up" rewritten.
 
