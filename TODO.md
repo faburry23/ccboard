@@ -241,6 +241,8 @@ worked on yet):
 35. A "Home" tab (owner, 2026-12-09; decided, not built): cards of every session, tabs
     opened from it, + goes there; × hides a running tab; replays as tabs; "Copy resume
     command" on ended ones; the menu-bar dot shows the most urgent (or a slice per session).
+36. `serve` and Tailscale from the desktop app: no menu for it; the command is inside
+    the app. Noted (owner, 2026-12-09).
 
 ## Deferred by the owner
 

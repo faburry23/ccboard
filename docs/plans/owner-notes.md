@@ -610,3 +610,17 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
     approval or input) > green (your turn: one finished) > blue (working) > grey; as an
     option in Settings, **one slice per session** (up to 3; more: the most urgent colour
     and a number), the icon drawn by the app instead of its five PNGs.
+
+## 36. `serve` and Tailscale from the desktop app (owner, 2026-12-09; noted only)
+
+- **Asked:** can someone who installed the `.dmg` run `serve`, or share the board on
+  Tailscale, without the command line?
+- **Today:** the app runs its own server on `127.0.0.1` (a random port, a token) for its
+  own window only; no menu item opens the board in a browser or shares it. The command is
+  inside the app, so from a Terminal:
+  `/Applications/ccboard.app/Contents/MacOS/ccboard serve` (add `--tailscale` for the
+  devices of one's own tailnet); nothing in the app or its help says so.
+- **Idea, not decided:** a Settings or menu item, "Open in browser" and "Share on my
+  tailnet" (with the address to open and who may), and a help line on the command inside
+  the app. Mind SECURITY.md: sharing on the tailnet is a choice the user makes, like the
+  webhook.
