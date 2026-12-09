@@ -467,3 +467,25 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   secrets and a backup, never in the repository; the public key in the config). Signing
   on in the release workflow only, so building from source needs no key; a build from
   source does not check. SECURITY.md would list it under "What it sends".
+
+## 33. The build of PR #25 (d1e9977): following still wrong in the app (2026-12-09)
+
+- **Seen (owner, not yet worked on):**
+  - Settings were `switch` and `ask`; the owner set both to `ask`.
+  - The app opens on an **empty board**; Sessions → this session then shows it live.
+  - **`F` does nothing**: no change, no notice, nothing visible.
+  - The lock toggles 🔒 ↔ 🔓 when clicked, but a lock does not survive a restart: locked,
+    quit, reopen: not on the locked session. Unlocked on the empty board, then this
+    session picked and locked, quit, reopen: not following it either.
+  - Several sessions started after this one (other folders) make staying on this one hard.
+- **The debug log of that start** (only its first lines were sent): `commit="d1e9977"`
+  (the right build); `settings at start … lock_saved=true last_saved=false`; the hub
+  follows `11bd9009…` (this session) at start; `board: first list` with the board already
+  on it; `board: lock restored id="11bd9009…"`. Then nothing more in what was sent: no
+  `board:` line for `F` or the lock clicks.
+- **To look at, from that:** whether the board's `log` lines stop after start (the
+  rest of the log will say: if `F` and the clicks left no `board:` line, the keys or the
+  frames did not reach the server); whether "empty board" is this session's size (a very
+  long session can take a while to draw: 9.7); why a lock saved (`lock_saved=true`,
+  restored) did not show as 🔒 or keep the board there after the restart.
+- **Asked:** the whole debug log of the test once the owner is done.

@@ -213,6 +213,8 @@ worked on yet):
     take it out.
 32. Updates: the owner chose for v1 (2026-12-09) a Help item that opens the releases page
     in the browser (not built); someday, perhaps an opt-in, signed update check.
+33. **The build of PR #25:** the app opens on an empty board, `F` does nothing, a lock does
+    not survive a restart. Noted, not worked on; the whole debug log asked for.
 
 ## Deferred by the owner
 
