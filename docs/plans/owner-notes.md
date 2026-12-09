@@ -512,3 +512,22 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
     lock restored, yet nothing shown until Sessions → Follow).
   - Step 13 (the resume) not run: resuming this very session from another process would
     have two Claude processes writing one log; to be done with a throwaway session.
+
+## 34. `claude --resume` leaves empty ENDED tabs; two resumes of one session look like one
+
+- **Seen (owner, 2026-12-09, step 13 with a throwaway session):** the same session resumed
+  in two Terminals (`claude --resume 10c6b110-…` twice, the same id) showed as one tab,
+  its conversation the two runs mixed; and closed sessions "popped up" as ENDED tabs.
+- **Read in the log:**
+  - Two processes on one session id write **one log** (Claude Code's doing): ccboard
+    shows that log as it is, and lists running sessions by id, so one tab for two
+    processes. Idea: say so on the tab (×2).
+  - Each `claude --resume` first runs under a **temporary session id** (the picker), for a
+    few seconds, then switches to the picked one: `added e360add9 … same_folder=true` at
+    14:15:22, gone at 14:15:25; the same for `680d02f4` and `03a580f9`. ccboard took each
+    as a new session (asked) and then as one that ended (an ENDED tab).
+- **Fix direction (owner to decide):** (b) a session that ends without ever having a log
+  (no prompt: the picker, or `claude` opened and closed) is not asked about and leaves no
+  tab; the hub knows whether its log exists and can say so in the `live` frame; and (a)
+  a session whose process goes on under another id is a continuation for any tab, not
+  only the board's (the `/clear` rule), where the pids allow it.

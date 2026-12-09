@@ -217,6 +217,8 @@ worked on yet):
     on an ended tab is asked again on return (bug); does a lock stay with its session when
     you look at another tab (owner's call); an empty board at some starts; the resume test
     with a throwaway session. `F` is Shift+F (note 25).
+34. `claude --resume` leaves empty ENDED tabs (the picker runs under a temporary session
+    id); two resumes of one session show as one tab (one log; a "×2" idea). Noted.
 
 ## Deferred by the owner
 
