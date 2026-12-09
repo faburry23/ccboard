@@ -695,6 +695,21 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   turn; reading back pauses the whole board; catch up brings every pane back together.
   The strip says "⏸ paused · f to catch up" (the key is the current one, as today), no
   count. The trade-off: no reading old messages while another pane streams live.
+- **What a paused board still does (explained to the owner, 2026-12-09):** pausing only
+  changes what a list pane scrolls to.
+  - New entries are added at the bottom of every list as they come, paused or not; the
+    pane does not jump to them. Scrolling down or `f` finds them under "── new ──".
+  - Notifications come from the server, which knows nothing of the board's scroll:
+    approval, question, finished, task ended, idle, and findings (a dangerous command, a
+    secret, also in quiet hours) all still notify; the strip's state and the menu-bar icon
+    stay live. Errors do not notify by themselves (today or after), except the loop
+    detector's finding.
+  - The panes of one current state never pause (`timeline: false` in their manifest:
+    agents, tasks, system, todos, context, cost, questions, approvals, git, files, notes,
+    history, plot). Only the reading lists move together to the turn read: messages,
+    commands, diffs, errors, turns, timeline, recap, tests, web.
+  - So the cost: with messages scrolled back to turn 12, commands and diffs show turn 12
+    too instead of the newest; everything else, every alert included, goes on.
 - **To decide when it is built:**
   - the shared place is a turn (perhaps turn and entry): scrolling inside one long turn
     moves nothing else, crossing into another turn does;
