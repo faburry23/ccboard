@@ -3,7 +3,7 @@
 // nothing moves unless Claude is working. While a running Claude Code session is not the
 // one on the board, one row per running session below it; a click on a row locks the
 // window onto that session (FLW-4).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { hint } from "../lib/keys";
 import { notify, useCurrentNotice } from "../lib/notice";
@@ -69,66 +69,94 @@ export function trace(
  * `localStorage`: the app's server takes a free port at each start, so the page's origin,
  * and its storage, change every time (Decisions log). */
 export const LOCK_KEY = "follow.lock";
+/** The session the window last showed: a restart reopens on it while it runs, locked or
+ * not (owner, 2026-12-09). */
+export const LAST_KEY = "follow.last";
 
+const savedOf = (settings: Record<string, unknown>, key: string) =>
+  typeof settings[key] === "string" ? (settings[key] as string) : null;
 /** The saved lock, if any. */
-export const lockOf = (settings: Record<string, unknown>): string | null =>
-  typeof settings[LOCK_KEY] === "string"
-    ? (settings[LOCK_KEY] as string)
-    : null;
+export const lockOf = (settings: Record<string, unknown>) =>
+  savedOf(settings, LOCK_KEY);
+/** The session last shown, if any. */
+export const lastOf = (settings: Record<string, unknown>) =>
+  savedOf(settings, LAST_KEY);
 
-/** Keep `id` (or nothing) as the saved lock, here at once and in the settings. */
-function saveLock(id: string | null, send: (f: ClientFrame) => void): void {
+/** Keep `id` (or nothing) under `key`, here at once and in the settings. */
+function save(
+  key: string,
+  id: string | null,
+  send: (f: ClientFrame) => void,
+): void {
   const settings = useBoard.getState().settings;
-  if (lockOf(settings) === id) return;
+  if (savedOf(settings, key) === id) return;
   const next = { ...settings };
-  if (id == null) delete next[LOCK_KEY];
-  else next[LOCK_KEY] = id;
+  if (id == null) delete next[key];
+  else next[key] = id;
   useBoard.setState({ settings: next });
-  send({ type: "settings_put", values: { [LOCK_KEY]: id } });
+  send({ type: "settings_put", values: { [key]: id } });
 }
 
-/** Lock the window onto a running session: the board follows it, not a replay (review
- * BRD-12), and stays on it when it ends until the user picks another (FLW-4). */
-export function lockOn(id: string, send: (f: ClientFrame) => void): void {
+const saveLock = (id: string | null, send: (f: ClientFrame) => void) =>
+  save(LOCK_KEY, id, send);
+
+/** Put a session on the board: a tab, Follow, Switch, go to, `F`, a continuation, the
+ * restart. It never locks (owner, 2026-12-09: a pick is not a lock); moving to another
+ * session than the locked one lets the lock go. */
+export function follow(
+  id: string,
+  send: (f: ClientFrame) => void,
+  why: string,
+): void {
+  const { pinned } = useBoard.getState();
+  trace(send, "follow", { id, why });
+  const away = pinned != null && pinned !== id;
+  useBoard.setState({ replaying: null, ...(away ? { pinned: null } : {}) });
+  if (away) saveLock(null, send);
+  save(LAST_KEY, id, send);
+  send({
+    type: "subscribe",
+    sub: "main",
+    project: null,
+    session: id,
+    history: "all",
+  });
+}
+
+/** The 🔒 toggle, locking: the window stays on the session it shows; it never moves it
+ * (FLW-4, as the owner decided 2026-12-08 and 2026-12-09). */
+export function lockHere(send: (f: ClientFrame) => void): void {
+  const id = useBoard.getState().session?.id;
+  if (!id) return;
   trace(send, "lock", { id });
-  useBoard.setState({ pinned: id, replaying: null });
+  useBoard.setState({ pinned: id });
   saveLock(id, send);
-  send({
-    type: "subscribe",
-    sub: "main",
-    project: null,
-    session: id,
-    history: "all",
-  });
 }
 
-/** Put a session on the board without locking (FLW-5: `switch`, a continuation of an
- * unlocked window): the window still moves by itself. */
-export function follow(id: string, send: (f: ClientFrame) => void): void {
-  trace(send, "follow", { id });
-  useBoard.setState({ replaying: null });
-  send({
-    type: "subscribe",
-    sub: "main",
-    project: null,
-    session: id,
-    history: "all",
-  });
+/** The 🔒 toggle, letting go: the window stays where it is, and may move by itself again. */
+export function unlock(send: (f: ClientFrame) => void): void {
+  trace(send, "unlock", { id: useBoard.getState().pinned });
+  useBoard.setState({ pinned: null });
+  saveLock(null, send);
 }
 
 /** A continuation of the window's session (FLW-5b) is followed whatever the settings,
- * and a lock moves with it; during a replay only the lock moves (back to live finds it). */
+ * and a lock moves with it; during a replay only the lock and the way back move. */
 function carryOn(to: string, send: (f: ClientFrame) => void): void {
-  const { pinned, replaying } = useBoard.getState();
+  const { pinned, replaying, returnTo } = useBoard.getState();
   if (replaying) {
     if (pinned != null) {
       useBoard.setState({ pinned: to });
       saveLock(to, send);
     }
+    if (returnTo != null) useBoard.setState({ returnTo: to });
     return;
   }
-  if (pinned != null) lockOn(to, send);
-  else follow(to, send);
+  follow(to, send, "continuation");
+  if (pinned != null) {
+    useBoard.setState({ pinned: to });
+    saveLock(to, send);
+  }
 }
 
 /** The question's third answer, "New window", waits for more than one window (owner's
@@ -145,7 +173,7 @@ export function answerNew(
 ): void {
   trace(send, "answer", { id, answer });
   useBoard.setState({ asking: null });
-  if (answer === "switch") lockOn(id, send);
+  if (answer === "switch") follow(id, send, "answer: switch");
   // "window": a window of its own (note 10); until then the board stays, as on Stay
 }
 
@@ -163,7 +191,7 @@ function started(added: string[], send: (f: ClientFrame) => void): string {
   const choice = followChoice(s.settings, ON_NEW_SESSION);
   if (choice === "stay") return "nothing: stay";
   if (choice === "switch" && s.pinned == null) {
-    follow(id, send);
+    follow(id, send, "setting: switch");
     return "switched";
   }
   useBoard.setState({ asking: id });
@@ -171,17 +199,17 @@ function started(added: string[], send: (f: ClientFrame) => void): string {
 }
 
 /** The session on the board ended in a `live` list (FLW-5d). `switch` moves to the
- * running one most recently active, a lock with it, saying so for a few seconds; `ask`
- * and `stay` leave the board on it (the banner asks or only says so). Nothing else
- * running: every setting stays. */
+ * running one most recently active, saying so for a few seconds; `ask` and `stay` leave
+ * the board on it (the banner asks or only says so); a locked window is never moved by
+ * itself, so it asks (owner, 2026-12-08). Nothing else running: every setting stays. */
 function endedOnBoard(id: string, send: (f: ClientFrame) => void): boolean {
   const s = useBoard.getState();
   if (followChoice(s.settings, ON_SESSION_END) !== "switch") return false;
+  if (s.pinned != null) return false;
   const next = newestRunning(s.live, id);
   if (!next) return false;
   useBoard.setState({ ended: null });
-  if (s.pinned != null) lockOn(next.id, send);
-  else follow(next.id, send);
+  follow(next.id, send, "end: switch");
   const name = (cwd: string | null | undefined, x: string) =>
     projectOf(cwd) || x.slice(0, 8);
   notify(`${name(s.session?.cwd, id)} ended, now ${name(next.cwd, next.id)}`);
@@ -256,12 +284,29 @@ function NewSessionQuestion() {
   );
 }
 
-/** "Follow newest": the lock is forgotten and the board follows live again. */
+/** The running session started last. */
+export function newestStarted(live: LiveSession[]): LiveSession | null {
+  return live.reduce<LiveSession | null>(
+    (best, r) =>
+      best == null || (r.started ?? 0) > (best.started ?? 0) ? r : best,
+    null,
+  );
+}
+
+/** "Follow newest" (`F`): the board picks the running session started last itself and
+ * follows it, letting a lock go. Never the hub's `any`, which picks once at start and
+ * stays (FLW-3): asking it went back to that pick, even ended (owner's test,
+ * 2026-12-09). With no running session listed, the hub's pick is all there is. */
 export function followNewest(send: (f: ClientFrame) => void): void {
-  trace(send, "follow newest", { had_lock: useBoard.getState().pinned });
-  useBoard.setState({ pinned: null, replaying: null });
-  saveLock(null, send);
-  send(liveSubscribe(null));
+  const s = useBoard.getState();
+  const newest = newestStarted(s.live);
+  trace(send, "follow newest", { had_lock: s.pinned, to: newest?.id ?? null });
+  if (s.pinned != null) unlock(send);
+  if (newest) follow(newest.id, send, "newest");
+  else {
+    useBoard.setState({ replaying: null });
+    send(liveSubscribe(null));
+  }
   notify("following the newest session");
 }
 
@@ -281,27 +326,40 @@ export function SessionRows({ now }: { now: number }) {
   const live = useBoard((s) => s.live);
   const current = useBoard((s) => s.session?.id ?? null);
   const pinned = useBoard((s) => s.pinned);
-  const saved = useBoard((s) => lockOf(s.settings));
   const api = useBoardApi();
-  // at start and after a reconnect the page follows live: back onto the saved lock while
-  // its session runs; a list of running sessions without it forgets it (FLW-4 item 1).
-  // Run when the list or the saved lock arrives, not on the render that opens the
-  // connection (whose `live` is the last connection's)
+  const known = useBoard((s) => s.liveKnown && s.settingsLoaded);
+  const restored = useRef(false);
+  // at start and after a reconnect the page follows the hub's pick: back to the session
+  // it last showed while that runs, and its lock with it when it was locked (owner,
+  // 2026-12-09); a saved lock whose session no longer runs is forgotten. Once per
+  // connection, when both the first list and the settings have come
   useEffect(() => {
+    if (!known) {
+      restored.current = false;
+      return;
+    }
+    if (restored.current) return;
+    restored.current = true;
     const s = useBoard.getState();
-    if (s.connection !== "open" || s.pinned != null || s.replaying) return;
-    if (!saved || live.length === 0) return;
-    if (live.some((r) => r.id === saved)) {
-      trace(api.send, "lock restored", { id: saved });
-      lockOn(saved, api.send);
-    } else {
-      trace(api.send, "lock forgotten: not running", { id: saved });
+    if (s.replaying) return;
+    const runs = (id: string | null) =>
+      id != null && s.live.some((r) => r.id === id);
+    const lock = lockOf(s.settings);
+    const target = lastOf(s.settings) ?? lock;
+    if (lock != null && !runs(lock)) {
+      trace(api.send, "lock forgotten: not running", { id: lock });
       saveLock(null, api.send);
     }
-  }, [live, saved, api]);
+    if (!runs(target) || target == null) return;
+    if (target !== s.session?.id) follow(target, api.send, "restore");
+    if (lock === target) {
+      trace(api.send, "lock restored", { id: lock });
+      useBoard.setState({ pinned: lock });
+    }
+  }, [known, api]);
   if (!showsRows(live, current)) return null;
   const show = (r: LiveSession) => {
-    if (r.id !== current) lockOn(r.id, api.send);
+    if (r.id !== current) follow(r.id, api.send, "tab");
   };
   return (
     <div className="strip-rows" aria-label="running sessions">
@@ -386,7 +444,7 @@ export function EndedBanner() {
             type="button"
             onClick={() => {
               useBoard.setState({ ended: null });
-              lockOn(next.id, api.send);
+              follow(next.id, api.send, "go to");
             }}
           >
             go to {projectOf(next.cwd) || next.id.slice(0, 8)}
@@ -407,25 +465,30 @@ export function EndedBanner() {
   );
 }
 
-/** 🔒 before the project while the window is locked on the session it shows (FLW-4):
- * it says so plainly, and a click lets go, as `F` does (owner, 2026-12-08: there was no
- * way to see whether `F` had worked). */
+/** The lock, a toggle before the project (owner, 2026-12-09): 🔓 locks the window on
+ * the session it shows, 🔒 lets go; neither moves the window. Locked, it is never moved
+ * by itself (a new session asks, an end asks). */
 function LockButton() {
-  const locked = useBoard(
-    (s) => s.pinned != null && s.pinned === s.session?.id && !s.replaying,
+  const shown = useBoard((s) =>
+    s.session && !s.replaying ? s.session.id : null,
   );
-  const keys = useUi((s) => s.keys);
+  const locked = useBoard((s) => s.pinned != null && s.pinned === shown);
   const api = useBoardApi();
-  if (!locked) return null;
+  if (shown == null) return null;
   return (
     <button
       type="button"
-      className="strip-lock"
-      aria-label="locked on this session"
-      title={`Locked on this session: the window does not move by itself. Click (or ${hint("follow_newest", keys)}) to follow the newest session.`}
-      onClick={() => followNewest(api.send)}
+      className={`strip-lock${locked ? " locked" : ""}`}
+      aria-label={locked ? "locked on this session" : "lock on this session"}
+      aria-pressed={locked}
+      title={
+        locked
+          ? "Locked: the window does not move by itself. Click to unlock; it stays here."
+          : "Lock the window on this session: it will not move by itself."
+      }
+      onClick={() => (locked ? unlock(api.send) : lockHere(api.send))}
     >
-      🔒
+      {locked ? "🔒" : "🔓"}
     </button>
   );
 }

@@ -57,25 +57,27 @@ focused pane. After a while without a key or a scroll the panes follow again by 
 
 ## Which session the board shows
 
-On its own the window follows the session you most likely mean: the running one most
-recently active. A click on a strip row, or **Follow** in Sessions ({key:sessions}),
-**locks** the window onto that session: it stays there when the session ends, comes back to
-it after a replay ("back to live"), and opens on it again at the next start while it still
-runs. A **🔒** before the project's name, and on its row, says the window is locked; a
-click on it, or {key:follow_newest} (View → Follow newest session in the desktop app), lets
-go: the window follows the newest session again. The rows run oldest on the left, a new
-session added on the right.
+At start the window shows the session it showed last, while that one still runs; else the
+running one most recently active. A click on a strip row, or **Follow** in Sessions
+({key:sessions}), puts that session on the board. The rows run oldest on the left, a new
+session added on the right. After a replay, "back to live" returns to the session you were
+on.
+
+**The lock** is a toggle before the project's name: **🔓** locks the window on the session
+it shows, **🔒** (also on its row) unlocks. Neither moves the window. Locked, the window
+never moves by itself: a new session asks, and so does an end, whatever the settings say.
+Picking another session lets the lock go. {key:follow_newest} (View → Follow newest session
+in the desktop app) puts the running session started last on the board, and unlocks.
 
 Two settings say what the window does by itself (Settings, each **switch**, **ask** or
 **stay**; both **ask** unless you change them):
 
 - **When a new session starts** (in another folder, while the window shows one): *ask* puts
-  "New session in <project> · Switch · Stay" in the strip, and Switch locks onto it;
+  "New session in <project> · Switch · Stay" in the strip, and Switch shows it;
   *switch* moves the window there; *stay* leaves only its row. A locked window is never
   moved by itself: it asks, also where *switch* would have moved it.
 - **When the session on the board ends** while another runs: *ask* says "This session
-  ended · go to <project> · stay" (the running session most recently active; go to locks
-  onto it); *switch* moves there and the strip says "<old> ended, now <new>" for a moment;
+  ended · go to <project> · stay" (the running session most recently active); *switch* moves there and the strip says "<old> ended, now <new>" for a moment;
   *stay* keeps the ended conversation on the board, to read and scroll, with "This session
   ended". With nothing else running, every setting stays.
 

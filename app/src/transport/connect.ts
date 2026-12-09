@@ -17,6 +17,8 @@ const FRESH: Partial<BoardState> = {
   liveKnown: false,
   liveChange: null,
   asking: null,
+  returnTo: null,
+  settingsLoaded: false,
 };
 
 export function attach(t: Transport, now: () => number = Date.now): () => void {

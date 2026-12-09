@@ -422,3 +422,13 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
 - **When:** once the screens settle (around v1): the texts still change often, and
   translating now means translating twice. Meanwhile, sentences are not built from
   fragments (`"New session in " + project`), which do not translate.
+
+## 30. The debug log fills with "another process records this session"
+
+- **Seen (the owner's debug log, 2026-12-09):** `archive: another process records this
+  session session=<id>` every 2 seconds for the session on the board.
+- **Likely cause:** the app followed the same session twice, once through the hub's `any`
+  and once by its id; each entry has a recorder, the second cannot take the archive's lock
+  and logs it. The message says "another process" though it is the same one.
+- **To check:** after the following fix (the board no longer asks for `any` after start),
+  whether it still appears; then one recorder per session, or the message said once.

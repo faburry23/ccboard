@@ -73,8 +73,10 @@
   another terminal.
 - The debug log says why the window followed a session, asked, or let go, and lists the
   running sessions as they change (ids and yes/no only).
-- The window's lock shows as 🔒 before the project and on its row (a click lets go); a
-  locked window still asks about a new session; the rows run oldest on the left.
+- The lock is a toggle before the project (🔓 / 🔒) that never moves the window; picking a
+  session no longer locks it; a locked window is never moved by itself (it asks). `F`
+  shows the newest running session, back to live returns to where you were, and a
+  restart reopens on the session shown last. The rows run oldest on the left.
 - A new session in another folder now asks (or switches, as set) also right after the app
   starts or reconnects; the first list of running sessions was being lost.
 - A new Claude Code session followed before its first prompt (by a strip row, Follow,

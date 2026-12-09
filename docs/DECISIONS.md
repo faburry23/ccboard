@@ -696,3 +696,10 @@ One line per decision the plan did not make: date, step, decision, why.
   live process counts as ended only when the mark names it; the hook reads nothing of
   Claude Code's to know which (its ancestors include the Claude Code process, with or
   without a shell between). A mark with only a time keeps FLW-2's rule.
+- 2026-12-09 · owner · Following is decided on the board, not by the hub's `any`: `F`, back
+  to live and the restart pick the session themselves (the running one started last; the
+  one shown before the replay; the one shown last, saved as `follow.last`). FLW-3 made
+  `any` pick once and stay, and FLW-4 still asked it for "the newest", so `F` went back
+  to that first pick, even ended (the owner's debug log). The lock is a toggle the user
+  sets (🔓/🔒), never moves the window, and a pick no longer locks: replaces FLW-4 items 1
+  and 5. `any` is left for the very first pick at start.

@@ -60,7 +60,7 @@ export function applyFrame(
           markList: [],
           marksLoaded: false,
           generation: s.generation + 1,
-          ended: lockGone(s, f.session.id),
+          ended: endedOnArrival(s, f.session.id),
           asking: s.asking === f.session.id ? null : s.asking,
         };
       }
@@ -167,7 +167,7 @@ export function applyFrame(
         marksLoaded: true,
       };
     case "settings":
-      return { ...touched, settings: f.values };
+      return { ...touched, settings: f.values, settingsLoaded: true };
     case "panes":
       return { ...touched, userPanes: f.panes };
     case "pane_reload":
@@ -295,10 +295,12 @@ function endedNow(s: BoardState, now: LiveSession[]): string | null {
   return runs(now, s.ended) ? null : s.ended;
 }
 
-/** Back on the window's lock while its session does not run (back to live from a
- * replay, FLW-4d): ended, so the banner says so. Any other session: not ended. */
-function lockGone(s: BoardState, id: string): string | null {
-  if (s.replaying || s.pinned !== id) return null;
+/** A session put on the board while it does not run (back to live to a session that
+ * ended meanwhile, a tab of one just closed): ended, so the banner says so. Not for a
+ * replay's own session, nor before the running sessions are known (an older Claude Code
+ * writes no live files). */
+function endedOnArrival(s: BoardState, id: string): string | null {
+  if (s.replaying || !s.liveKnown) return null;
   return s.live.some((r) => r.id === id) ? null : id;
 }
 

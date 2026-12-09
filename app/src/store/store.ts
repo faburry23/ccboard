@@ -81,6 +81,11 @@ export interface BoardState {
   liveKnown: boolean;
   /** The newest `live` frame's change, when it changed something (FLW-5). */
   liveChange: LiveChange | null;
+  /** The session shown before a replay opened: "back to live" returns there (owner,
+   * 2026-12-09; it went to the hub's pick, even ended). */
+  returnTo: string | null;
+  /** This connection's settings have arrived: a restart's restore waits for them. */
+  settingsLoaded: boolean;
   /** The new session the strip asks about (FLW-5c `ask`), until answered, it ends, or
    * the board shows it. One at a time. */
   asking: string | null;
@@ -172,6 +177,8 @@ export const initialState = (): BoardState => ({
   liveKnown: false,
   liveChange: null,
   asking: null,
+  returnTo: null,
+  settingsLoaded: false,
   session: null,
   meta: {},
   none: null,

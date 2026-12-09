@@ -44,6 +44,9 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   asks). The owner's decision is built (2026-12-08): a locked window still asks, and asks
   instead of switching; the lock shows as 🔒; rows oldest on the left. Left: the owner's
   check in the app; if it still does not ask, the debug lines (next) say why.
+- [x] **Following decided on the board** (2026-12-09, from the owner's debug log): `F`, back
+  to live and the restart pick the session themselves, not the hub's `any`; the lock is a
+  🔓/🔒 toggle that never moves; a pick does not lock. The owner checks it in the app.
 - [x] **Note 20, the following decisions** in the debug log (the owner moved it first,
   2026-12-08: "not even able to know if F is working"): the board's `log` frame and the
   hub's list of running sessions. Done 2026-12-08.
@@ -202,6 +205,8 @@ worked on yet):
     menus, the notifications); once the screens settle, around v1.
 29. Done 2026-12-08: a resumed copy of a session that ends no longer hides the original
     (the `.ended` mark names the process that ended). The owner checks it in the app.
+30. The debug log fills with "another process records this session" (likely the same
+    session followed twice, `any` and by id); check after the following fix.
 
 ## Deferred by the owner
 

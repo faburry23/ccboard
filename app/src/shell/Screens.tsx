@@ -17,7 +17,7 @@ import { notify } from "../lib/notice";
 import type { ThemeChoice } from "../lib/theme";
 import { useBoard } from "../store/store";
 import { useUi } from "../store/ui";
-import { inApp, liveSubscribe } from "../transport/live";
+import { inApp } from "../transport/live";
 import { useBoardApi } from "./context";
 import { Help } from "./Help";
 import { EDITORS } from "../lib/editor";
@@ -26,7 +26,8 @@ import {
   FOLLOW_CHOICES,
   ON_NEW_SESSION,
   ON_SESSION_END,
-  lockOn,
+  follow,
+  followNewest,
   trace,
 } from "./Strip";
 import { DayView, type DayRow } from "./DayView";
@@ -726,16 +727,19 @@ function Sessions() {
   }, [api]);
   const open = (id: string) => {
     api.send({ type: "replay", sub: "main", session: id, speed });
-    // the window's lock stays: back to live returns to it (FLW-4d)
-    useBoard.setState({ replaying: { session: id, speed } });
+    // back to live returns to the session shown now (owner, 2026-12-09)
+    useBoard.setState((s) => ({
+      replaying: { session: id, speed },
+      returnTo: s.replaying ? s.returnTo : (s.session?.id ?? null),
+    }));
     useUi.setState({ screen: null });
   };
-  // a running session is followed live, locking the window (FLW-4c, note 13: it was
-  // replayed); every row can still be replayed
+  // a running session is followed live (FLW-4c, note 13: it was replayed); every row
+  // can still be replayed
   const live = useBoard((s) => s.live);
   const runs = (id: string) => live.some((r) => r.id === id);
-  const follow = (id: string) => {
-    lockOn(id, api.send);
+  const followRow = (id: string) => {
+    follow(id, api.send, "sessions");
     useUi.setState({ screen: null });
   };
   const button = (label: string, act: () => void) => (
@@ -791,7 +795,7 @@ function Sessions() {
               key={r.id}
               data-session={r.id}
               className={runs(r.id) ? "running" : undefined}
-              onClick={() => (runs(r.id) ? follow(r.id) : open(r.id))}
+              onClick={() => (runs(r.id) ? followRow(r.id) : open(r.id))}
             >
               <td>{r.started ? localTime(parseTs(r.started) ?? 0) : ""}</td>
               <td>{(r.project ?? "").split("/").filter(Boolean).pop()}</td>
@@ -800,7 +804,7 @@ function Sessions() {
               <td>{money(r.cost)}</td>
               <td>{size(r.size)}</td>
               <td className="sessions-actions">
-                {runs(r.id) ? button("Follow", () => follow(r.id)) : null}
+                {runs(r.id) ? button("Follow", () => followRow(r.id)) : null}
                 {button("Replay", () => open(r.id))}
               </td>
             </tr>
@@ -1030,11 +1034,13 @@ export function ReplayBar() {
       <button
         type="button"
         onClick={() => {
-          // to the window's lock when there is one, even ended (FLW-4d)
-          const lock = useBoard.getState().pinned;
-          trace(api.send, "back to live", { lock });
-          api.send(liveSubscribe(lock));
-          useBoard.setState({ replaying: null });
+          // to the session shown before the replay, even ended; else the newest (owner,
+          // 2026-12-09: it went to the hub's pick, which stays where it started)
+          const back = useBoard.getState().returnTo;
+          trace(api.send, "back to live", { to: back });
+          useBoard.setState({ replaying: null, returnTo: null });
+          if (back) follow(back, api.send, "back to live");
+          else followNewest(api.send);
         }}
       >
         back to live
