@@ -514,6 +514,18 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
     (`switch` on a new session, the end's `switch`), even while another tab is locked
     (owner: yes). **Open:** one lock per window (locking B unlocks A) or one per tab
     (both stay locked); suggested: one per tab. Not built yet.
+  - **Superseded the same day: what the owner meant by a lock** (note 12 read as "freeze
+    the window"; the owner meant "the tab I keep watching"). With both settings on `ask`
+    the window never moves by itself anyway, so the 🔓/🔒 toggle duplicates the settings
+    and goes. In its place, a **pinned tab** (📌, one per window; the advisor agreed):
+    another tab, Sessions → Follow or Switch show that session, and after **N seconds
+    with no click, key or scroll on the board** the window returns to the pinned one
+    (owner: 1a). **N = 60 s** by default (owner: perhaps 90; a zoomed pane is read without
+    scrolling), a setting next to "Follow again after", reusing that idle mechanism.
+    **`F` unpins** (owner: yes). The pinned session ending keeps its ENDED tab and the
+    return still goes there; a continuation moves the pin; a restart opens on the pinned
+    session while it runs, else on the last shown. Not built: the owner wants to discuss
+    a real "Home" tab first (note 35).
   - **Still open:** the empty board at some starts (the hub already on the session and the
     lock restored, yet nothing shown until Sessions → Follow).
   - Step 13 (the resume) not run: resuming this very session from another process would
@@ -538,3 +550,15 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   a session whose process goes on under another id is a continuation for any tab, not
   only the board's (the `/clear` rule), where the pids allow it.
 - **Decided by the owner, 2026-12-09:** (b) and (a), as suggested. Not built yet.
+
+## 35. A "Home" tab: every session at a glance, and tabs opened from the board (owner, 2026-12-09)
+
+- **Wanted (owner):** a Home tab with the information of every session open, from which a
+  tab for a given session can be opened in the board itself, not through the menu; and
+  the question whether a new, empty tab can be opened today to follow a session or replay
+  an old one (it cannot: see below).
+- **Today:** the rows are the running sessions and the ENDED ones kept; there is no empty
+  tab and no `+`; following a session that is not a row goes through Sessions (`s`), and a
+  replay takes over the board instead of opening a tab.
+- **To discuss** before the pinned tab (note 33) is built: what Home shows, how a tab is
+  opened from it, whether a replay is a tab, and how Home and the pin relate.

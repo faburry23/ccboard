@@ -58,9 +58,9 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   setup) (owner-notes.md 20). Done 2026-12-09. Left of note 20: one file per start with
   the last 10 kept, `ccboard debug on/send`, and the heartbeat.
 - Accepted by the owner (2026-12-09), to start **only when the owner asks**, in this order:
-- [ ] **The lock stays with its session** (owner, 2026-12-09; owner-notes.md 33): a tab click
-  does not unlock; only the session on the board being locked stops automatic moves. Open:
-  one lock per window or per tab (suggested: per tab).
+- [ ] **A pinned tab instead of the lock** (owner, 2026-12-09; owner-notes.md 33): the window
+  returns to it after 60 s without activity on the board; `F` unpins. To discuss with the
+  owner's "Home" tab (note 35) before building.
 - [ ] **Bug:** "stay" on an ended tab is asked again on return (owner-notes.md 33).
 - [ ] **Note 34:** no tab for a session that never had a log; continuations for any tab.
 - [ ] **Bug:** an empty board at some starts (owner-notes.md 33).
@@ -228,6 +228,8 @@ worked on yet):
     id); two resumes of one session show as one tab (one log; a "×2" idea). The owner
     chose the fix (2026-12-09): no tab for a session that never had a log, and
     continuations for any tab. Not built yet.
+35. A "Home" tab: every session at a glance, tabs opened from it (owner, 2026-12-09); to
+    discuss.
 
 ## Deferred by the owner
 
