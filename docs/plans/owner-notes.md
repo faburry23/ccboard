@@ -653,18 +653,22 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   for updates opens the releases page. Catch up: `f`, the setting and the help section.
   The help's `serve` section is there (not run yet).
 - **Noted, not built:**
-  - Turning the debug log off showed no notification (the code sends one, "debug log off
-    from the next start"): are the app's notifications shown at all? To check.
-  - The log's times are UTC (`…Z`); the owner reads local time. Perhaps local with the
-    offset.
-  - The zip from `debug send` holds macOS `._` files (`ditto` without `--norsrc`).
+  - Turning the debug log off showed no notification: closed, it was delivered (in
+    Notification Center); the Mac did not show the banner.
+  - The log's times are UTC (`…Z`): closed, kept (owner and advisor, 2026-12-09). Claude
+    Code's logs and the log files' names are UTC too, a tester's zip from another zone
+    stays unambiguous, and the gaps between lines are what is read. Local time would be
+    `tracing-subscriber`'s `local-time` feature, with its caveat on Unix.
+  - **To do:** the zip from `debug send` holds macOS `._` files: `ditto -c -k
+    --keepParent` keeps resource forks and extended attributes; add `--norsrc` (it implies
+    `--noextattr` and `--noacl`) in `crates/cli/src/debug.rs`.
   - `debug send` wanted in the menu (Help → "Gather debug logs…"), not only the command.
     (The owner said "the export command"; File → Export… already exists, so this reading
     is to confirm.)
   - The countdown restarts on a click, a key or the wheel, not on moving the mouse: as
-    built (the test steps said otherwise). The owner's call whether a move counts.
-  - A paused pane showed no "catching up in N s" marker, and later jumped to the end with
-    none. Which pane, and was it a tile (tiles show no marker by design)? To ask.
+    built; the owner's call (2026-12-09): a move does not count. Closed.
+  - A paused pane showed no "catching up in N s" marker: closed, it was a tile (tiles show
+    none by design, SPEC 3.3); the strip said it was paused.
   - The webhook (31): the owner's never worked, tried with Tailscale, not ntfy; to rework
     rather than test as built.
   - The new session right after start: not tested yet.

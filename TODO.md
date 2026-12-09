@@ -250,12 +250,11 @@ worked on yet):
     written 2026-12-09 (help 70); a menu item is still only an idea.
 37. **The build of PR #26** (owner's test, 2026-12-09): restart, debug log by run,
     heartbeat, pin and countdown, stay, resume, no empty board, Check for updates, Catch
-    up, help all pass. Noted: turning the debug log off shows no notification; times in
-    the log are UTC; `debug send`'s zip holds macOS `._` files; `debug send` wanted in the
-    menu too; the countdown is reset by click, key or wheel, not by moving the mouse (as
-    built; the owner's call); a paused pane showed no marker (which pane?); the webhook
-    to be reworked (the owner's never worked, with Tailscale); new session at start not
-    yet tested.
+    up, help all pass. To do: `debug send`'s zip holds macOS `._` files (`ditto
+    --norsrc`); `debug send` in the menu too (to confirm); the webhook to rework. Closed:
+    the debug-off notification was delivered; times stay UTC; the countdown ignores mouse
+    moves; the paused tile is by design. Left for the owner: a new session right after
+    start, running `serve`.
 38. Catching up selects the last turn (the turns pane highlights it); scrolling a pane
     such as messages moves the turns pane's highlight with it (owner, 2026-12-09).
 
