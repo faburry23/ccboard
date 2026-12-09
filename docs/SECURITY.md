@@ -14,7 +14,7 @@ prints the same list with the real paths on your machine and the port in use.
 | `~/.claude/sessions/<pid>.json` | whether a Claude Code process is live and what it is doing |
 | `<app dir>/sessions/<session-id>.json` | the hook's pointer files, about once a second: which log belongs to which session; then the log each one names, wherever the hook was told it is |
 | `<app dir>/wake` | only its modification time: the hook touched it, so read the live status now |
-| `<app dir>/sessions/<session-id>.ended` | only whether it exists and its modification time: the hook saw that session end, so it is not running |
+| `<app dir>/sessions/<session-id>.ended` | its modification time and the process ids in it: the hook saw that session end in one of those processes, so that process's run of it is not running |
 | `<app dir>/debug-log.on` | at every start: only whether it exists |
 | `~/.claude/settings.json` | the desktop app, at start and when you click its Help → … hook item, and `ccboard init` before adding the hook: only whether ccboard's hook is registered, and where |
 | `<app dir>/panes/<id>/` | your installed panes' files, served to the board under a strict Content-Security-Policy (step 8.1) |
@@ -38,7 +38,7 @@ If `CLAUDE_CONFIG_DIR` is set, ccboard reads under that folder instead of `~/.cl
 | `<app dir>/archive/<session-id>.lock` | while recording is on | an empty file one process holds locked, so only one records a session (`ccboard clean` removes one nobody holds) |
 | `<app dir>/archive/<session-id>/tasks/` | while recording is on, every 5 s | copies of the background tasks' `.output` files the log names, when they grew |
 | `<app dir>/sessions/<session-id>.json` | when the hook runs at a session's start, or at its next turn when it has none (a session started before the hook; never rewritten then); the app removes one whose log is gone once it is a day old | which log belongs to the live session |
-| `<app dir>/sessions/<session-id>.ended` | when the hook runs at a session's end (`/exit`, `/clear`, logout); removed when that session resumes, with its pointer, or once it is a week old | the time the session ended, nothing else |
+| `<app dir>/sessions/<session-id>.ended` | when the hook runs at a session's end (`/exit`, `/clear`, logout); removed when that session resumes, with its pointer, or once it is a week old | the time the session ended, and the ids of the processes above the hook (numbers only; one is the Claude Code process that ended) |
 | `<app dir>/wake` | when the hook runs | touched so the board refreshes at once |
 | `<app dir>/debug.log` | only when `CCBOARD_DEBUG=1`, or Help → Debug log is ticked | debug messages: ids, paths, counts and errors, never session content |
 | `<app dir>/debug-log.on` | when you tick the app's Help → Debug log (removed when you untick it) | turns the debug log on at the next start |

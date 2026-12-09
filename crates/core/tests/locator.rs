@@ -522,6 +522,23 @@ fn an_ended_session_is_not_picked_while_its_process_lives() {
     // a mark older than the process's start (a resume in a new process) does not count
     s.ended("e", NOW - 150.0);
     assert_eq!(pick(&s).session_id, "e");
+    // a mark naming another process (a resumed copy that ended, owner's note 29): this
+    // one still runs; naming this process, it ended
+    let mark = s.dirs.app.join("sessions/e.ended");
+    std::fs::write(
+        &mark,
+        json!({"time": NOW - 5.0, "pids": [999_999_998u32]}).to_string(),
+    )
+    .unwrap();
+    set_mtime(&mark, NOW - 5.0);
+    assert_eq!(pick(&s).session_id, "e", "another process ended");
+    std::fs::write(
+        &mark,
+        json!({"time": NOW - 5.0, "pids": [std::process::id()]}).to_string(),
+    )
+    .unwrap();
+    set_mtime(&mark, NOW - 5.0);
+    assert_eq!(pick(&s).path, other, "this process ended");
     // with nothing else there, the ended one is still followed
     s.ended("e", NOW - 5.0);
     std::fs::remove_file(&other).unwrap();

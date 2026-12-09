@@ -355,7 +355,11 @@ logout and other ends. The common fields, plus `reason`:
 ```
 
 - It cannot block the end; its stdout is not added to anything. ccboard writes
-  `<app dir>/sessions/<id>.ended` (the time) and touches `wake`; the pointer is left as it is.
+  `<app dir>/sessions/<id>.ended` (`{"time", "pids"}`: the time, and the process ids above
+  the hook, one of them the Claude Code process that ended) and touches `wake`; the pointer
+  is left as it is. A running process counts as ended only when the mark names it (a
+  session resumed in a second process ends there only; owner's note 29); a mark holding
+  only a time (written before) counts for any process started before it.
 - `Notification` and `Stop` carry the same common fields (`session_id`,
   `transcript_path`, `cwd`): the hook writes a pointer (`"late": true`) from them for a
   session that has none.

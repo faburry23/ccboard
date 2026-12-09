@@ -69,6 +69,8 @@
   Cancel): the hook would point into a folder that can change.
 - A line of code such as `tokens: bool,` is no longer reported (or redacted) as a secret;
   `API_TOKEN=…` and the like still are.
+- Closing a resumed copy of a session no longer hides the original, still running in
+  another terminal.
 - The debug log says why the window followed a session, asked, or let go, and lists the
   running sessions as they change (ids and yes/no only).
 - The window's lock shows as 🔒 before the project and on its row (a click lets go); a

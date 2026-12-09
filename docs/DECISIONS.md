@@ -690,3 +690,9 @@ One line per decision the plan did not make: date, step, decision, why.
   `switch`); `stay` keeps only the row. Replaces FLW-5c's "with a lock, nothing", under
   which one click on a row silenced every later new session. The lock shows as 🔒 (the
   strip and its row; a click lets go), and the rows run oldest first, like tabs.
+- 2026-12-08 · owner's note 29 · The `.ended` mark names the processes above the hook
+  (up to 4, from `sysinfo`), not only the time: a mark is the session id's, and a session
+  resumed in a second process, that copy closed, hid the first process still running. A
+  live process counts as ended only when the mark names it; the hook reads nothing of
+  Claude Code's to know which (its ancestors include the Claude Code process, with or
+  without a shell between). A mark with only a time keeps FLW-2's rule.

@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::status::{ended_at, pid_alive};
+use super::status::{ended_at, ended_process, pid_alive};
 use crate::paths::{Dirs, mtime, now_secs, slash, times};
 
 /// Seconds between looks for a project's log folder under another name.
@@ -373,8 +373,9 @@ impl Locator {
             }
             let ms = |k: &str| d.get(k).and_then(Value::as_f64).map(|ms| ms / 1000.0);
             let started = ms("startedAt").unwrap_or(0.0);
-            // ended after this process started: `/exit`ed (a pid reused later started after)
-            if ended_at(&self.dirs.app, id).is_some_and(|t| t > started) {
+            // ended after this process started, by this process: `/exit`ed (a pid reused
+            // later started after; a resumed copy that ended is another process, note 29)
+            if ended_process(&self.dirs.app, id, Some(started), pid) {
                 continue;
             }
             out.push(LiveEntry {

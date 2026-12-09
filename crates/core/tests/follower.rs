@@ -51,6 +51,16 @@ impl Setup {
         std::fs::write(&mark, format!("{t}\n")).unwrap();
         set_mtime(&mark, t);
     }
+
+    /// What the hook writes on SessionEnd since note 29: the time and the processes above
+    /// the hook (the Claude Code process that ended is one of them).
+    fn ended_by(&self, id: &str, t: f64, pids: &[u32]) {
+        let dir = self.dirs.app.join("sessions");
+        std::fs::create_dir_all(&dir).unwrap();
+        let mark = dir.join(format!("{id}.ended"));
+        std::fs::write(&mark, json!({"time": t, "pids": pids}).to_string()).unwrap();
+        set_mtime(&mark, t);
+    }
 }
 
 fn session_at(path: PathBuf) -> Session {
@@ -322,6 +332,28 @@ fn live_sessions_leave_out_an_ended_one_and_carry_the_pid() {
                        "startedAt": 1_100_000}),
     );
     assert_eq!(live_sessions(&s.dirs).len(), 1, "started after the mark");
+}
+
+#[test]
+fn an_ended_mark_hides_only_the_process_that_ended() {
+    // owner's note 29: a session resumed in a second process, that copy closed: the mark
+    // is the session's, and it hid the first process, still running
+    let s = setup();
+    let me = std::process::id();
+    s.live_file(
+        json!({"pid": me, "sessionId": "s", "cwd": "/p", "status": "idle",
+                       "startedAt": 900_000}),
+    );
+    // another process ended it: this one still runs
+    s.ended_by("s", 1_000.0, &[999_999_998, 1]);
+    assert_eq!(live_sessions(&s.dirs).len(), 1, "another process ended");
+    let st = StatusReader::new(&s.dirs, "s").read(LogFacts::default());
+    assert_eq!(st.state, LiveState::YourTurn);
+    // this process ended it
+    s.ended_by("s", 1_000.0, &[me]);
+    assert!(live_sessions(&s.dirs).is_empty(), "this process ended");
+    let st = StatusReader::new(&s.dirs, "s").read(LogFacts::default());
+    assert_eq!(st.state, LiveState::NotRunning);
 }
 
 #[test]

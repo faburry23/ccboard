@@ -579,7 +579,17 @@ fn session_end_writes_its_mark_and_leaves_the_pointer() {
     hook(&env, &end);
     let mark = env.app().join("sessions/s1.ended");
     let text = std::fs::read_to_string(&mark).unwrap();
-    assert!(text.trim().parse::<f64>().is_ok(), "the time: {text:?}");
+    let written: Value = serde_json::from_str(&text).unwrap();
+    assert!(written["time"].as_f64().is_some(), "the time: {text:?}");
+    // the processes above the hook: this test ran it, so it is one of them (owner's note
+    // 29: the Claude Code process that ran the hook is one of them in a real run)
+    let pids: Vec<u64> = written["pids"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_u64)
+        .collect();
+    assert!(pids.contains(&u64::from(std::process::id())), "{text}");
     assert!(env.app().join("wake").exists());
     assert_eq!(std::fs::read(&pointer).unwrap(), before);
     assert_eq!(ccboard_core::paths::mtime(&pointer), 1_000.0);

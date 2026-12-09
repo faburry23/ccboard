@@ -22,12 +22,68 @@ pub fn ended_at(app_dir: &Path, id: &str) -> Option<f64> {
     mark.exists().then(|| mtime(&mark))
 }
 
-/// True when a live file's session has ended: a mark newer than the process's start
-/// (`startedAt`, ms), so a pid reused after `/exit` cannot bring it back. A mark with no
-/// start to compare with counts.
+/// The processes written in session `id`'s ended mark: the hook's ancestors, among them
+/// the Claude Code process that ended (owner's note 29). None for a mark that names none
+/// (written before, the time only).
+pub fn ended_pids(app_dir: &Path, id: &str) -> Option<Vec<u32>> {
+    let text = std::fs::read_to_string(app_dir.join("sessions").join(format!("{id}.ended")));
+    let mark: Value = serde_json::from_str(&text.ok()?).ok()?;
+    let pids = mark.get("pids")?.as_array()?;
+    Some(
+        pids.iter()
+            .filter_map(Value::as_u64)
+            .filter_map(|p| u32::try_from(p).ok())
+            .collect(),
+    )
+}
+
+/// Whether process `pid`, started at `started` (s since 1970), is a run of session `id`
+/// that ended: a mark newer than its start (so a pid reused after `/exit` cannot bring it
+/// back), naming this process when it names any. A session resumed in a second process
+/// whose copy ended leaves the first one running (owner's note 29).
+pub fn ended_process(app_dir: &Path, id: &str, started: Option<f64>, pid: Option<u32>) -> bool {
+    let Some(t) = ended_at(app_dir, id) else {
+        return false;
+    };
+    if started.is_some_and(|s| t <= s) {
+        return false;
+    }
+    ended_pids(app_dir, id).is_none_or(|pids| pid.is_some_and(|p| pids.contains(&p)))
+}
+
+/// True when a live file's session has ended (see [`ended_process`]).
 fn ended_since_start(app_dir: &Path, id: &str, d: &Value) -> bool {
-    let started = d.get("startedAt").and_then(Value::as_f64);
-    ended_at(app_dir, id).is_some_and(|t| started.is_none_or(|ms| t > ms / 1000.0))
+    let started = d
+        .get("startedAt")
+        .and_then(Value::as_f64)
+        .map(|ms| ms / 1000.0);
+    let pid = d
+        .get("pid")
+        .and_then(Value::as_u64)
+        .and_then(|p| u32::try_from(p).ok());
+    ended_process(app_dir, id, started, pid)
+}
+
+/// This process's ancestors, nearest first, at most `depth`: the hook writes them in an
+/// ended mark, since the Claude Code process that ran it is one of them, with or without
+/// a shell between (owner's note 29).
+pub fn ancestors(depth: usize) -> Vec<u32> {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
+    let mut out = Vec::new();
+    let Ok(mut pid) = sysinfo::get_current_pid() else {
+        return out;
+    };
+    let mut system = System::new();
+    while out.len() < depth {
+        let what = ProcessesToUpdate::Some(&[pid]);
+        system.refresh_processes_specifics(what, true, ProcessRefreshKind::nothing());
+        let Some(parent) = system.process(pid).and_then(|p| p.parent()) else {
+            break;
+        };
+        out.push(parent.as_u32());
+        pid = parent;
+    }
+    out
 }
 
 /// What Claude Code is doing right now.
