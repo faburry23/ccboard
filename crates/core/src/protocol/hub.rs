@@ -47,6 +47,45 @@ pub const IDLE_CLOSE: Duration = Duration::from_secs(30);
 pub const STATUS_EVERY: Duration = Duration::from_secs(5);
 /// A client silent for this long is dropped.
 pub const SILENCE_MAX: Duration = Duration::from_secs(60);
+/// The debug line for a board's `log` frame: `what` and its facts, kept short and plain
+/// so nothing of a session can ride along: strings, numbers, bools and lists of them, a
+/// string cut at [`BOARD_TEXT_MAX`] characters, at most [`BOARD_KEYS_MAX`] facts and 8
+/// items a list; an object is dropped.
+pub fn board_line(what: &str, data: &serde_json::Map<String, Value>) -> String {
+    fn short(text: &str) -> String {
+        text.chars().take(BOARD_TEXT_MAX).collect()
+    }
+    fn plain(v: &Value) -> Option<String> {
+        match v {
+            Value::String(s) => Some(format!("{:?}", short(s))),
+            Value::Number(_) | Value::Bool(_) | Value::Null => Some(v.to_string()),
+            _ => None,
+        }
+    }
+    let facts: Vec<String> = data
+        .iter()
+        .take(BOARD_KEYS_MAX)
+        .filter_map(|(k, v)| {
+            let shown = match v {
+                Value::Array(items) => {
+                    let kept: Vec<String> = items.iter().take(8).filter_map(plain).collect();
+                    Some(format!("[{}]", kept.join(",")))
+                }
+                v => plain(v),
+            }?;
+            Some(format!("{}={shown}", short(k)))
+        })
+        .collect();
+    format!("board: {} {}", short(what), facts.join(" "))
+        .trim_end()
+        .to_string()
+}
+
+/// A board log line's longest string.
+pub const BOARD_TEXT_MAX: usize = 64;
+/// A board log line's most facts.
+pub const BOARD_KEYS_MAX: usize = 16;
+
 /// How often the locator looks for a newer session.
 pub const LOCATE_EVERY: Duration = Duration::from_secs(1);
 
@@ -641,6 +680,9 @@ impl Inner {
     fn handle(&mut self, id: u64, frame: ClientFrame) {
         match frame {
             ClientFrame::Ping => self.send(id, &ServerFrame::Pong),
+            ClientFrame::Log { what, data } => {
+                tracing::debug!(target: "board", client = id, "{}", board_line(&what, &data));
+            }
             ClientFrame::Subscribe {
                 sub,
                 project,
@@ -1252,6 +1294,11 @@ impl Inner {
             return;
         }
         self.live = live;
+        // the hub's side of the board's following decisions (note 20): ids and states
+        tracing::debug!(
+            sessions = %self.live.iter().map(|s| format!("{}:{:?}", s.id, s.state)).collect::<Vec<_>>().join(","),
+            "running sessions changed"
+        );
         let frame = ServerFrame::Live {
             sessions: self.live.clone(),
         };

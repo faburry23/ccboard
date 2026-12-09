@@ -44,6 +44,11 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   asks). The owner's decision is built (2026-12-08): a locked window still asks, and asks
   instead of switching; the lock shows as 🔒; rows oldest on the left. Left: the owner's
   check in the app; if it still does not ask, the debug lines (next) say why.
+- [x] **Note 20, the following decisions** in the debug log (the owner moved it first,
+  2026-12-08: "not even able to know if F is working"): the board's `log` frame and the
+  hub's list of running sessions. Done 2026-12-08.
+- [ ] **Note 24** rows as tabs: an ended session's tab stays, marked ended, until closed
+  with × (owner-notes.md 24).
 - [ ] **Note 20, steps 1 and 2** the debug log: a crash handler with the backtrace and an
   "ended without quitting" mark; a header at every start (build and commit, machine,
   setup) (owner-notes.md 20).

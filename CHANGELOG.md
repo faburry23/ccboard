@@ -69,6 +69,8 @@
   Cancel): the hook would point into a folder that can change.
 - A line of code such as `tokens: bool,` is no longer reported (or redacted) as a secret;
   `API_TOKEN=…` and the like still are.
+- The debug log says why the window followed a session, asked, or let go, and lists the
+  running sessions as they change (ids and yes/no only).
 - The window's lock shows as 🔒 before the project and on its row (a click lets go); a
   locked window still asks about a new session; the rows run oldest on the left.
 - A new session in another folder now asks (or switches, as set) also right after the app

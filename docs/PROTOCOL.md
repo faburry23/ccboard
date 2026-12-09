@@ -86,6 +86,7 @@ in [the event model](SPEC.md#appendix-a--events).
 | `system_on` / `system_off` | `sub` | system samples, once a second; they go to every subscription of that client, whichever `sub` asked |
 | `shell` | `action: "open_url"\|"save"\|"page"`, `args` | native actions through the Shell trait (`page`: a web page pane's webview, step 4.3); `pong` when done, `error` `bad_shell` when refused |
 | `ping` | | every 20 s |
+| `log` | `what`, `data?` (ids, counts, yes/no) | a line for the debug log from the board (why it followed, asked, let go; owner's note 20); kept short and plain by the hub, no reply |
 
 ## Server to client
 

@@ -309,7 +309,9 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
      the board's (WebKit's) memory, windows connected, sessions followed, events held, the
      database's and archive's sizes, and per followed session its log size (bytes, lines),
      turns and how far behind the end ccboard is. The system pane's sampler is reused.
-  4. **Why, not only what:** a line per following decision (start, lock put back, row,
+  4. **Why, not only what** (the following part done 2026-12-08, first: the board's
+     `log` frame, filtered by the hub to short plain facts, and the hub's "running
+     sessions changed"; the notice part and connections are still to do): a line per following decision (start, lock put back, row,
      Follow, continuation, switch, the question answered: the board decides these, so it
      sends the server a small "log" frame, a new client frame for PROTOCOL.md); a line per
      notice decision (finding held, sent, carried by an approval, with the call id: the line

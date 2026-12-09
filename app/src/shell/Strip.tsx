@@ -54,6 +54,17 @@ export function followChoice(
     : "ask";
 }
 
+/** A line for the debug log (owner's note 20): why the window followed a session, asked,
+ * or let go. Ids, counts and yes/no only, never a folder or a session's content; the
+ * hub keeps it short and plain and writes it only while the debug log is on. */
+export function trace(
+  send: (f: ClientFrame) => void,
+  what: string,
+  data: Record<string, unknown> = {},
+): void {
+  send({ type: "log", what, data });
+}
+
 /** The setting that keeps the window's lock across restarts (FLW-4). A setting, not
  * `localStorage`: the app's server takes a free port at each start, so the page's origin,
  * and its storage, change every time (Decisions log). */
@@ -79,6 +90,7 @@ function saveLock(id: string | null, send: (f: ClientFrame) => void): void {
 /** Lock the window onto a running session: the board follows it, not a replay (review
  * BRD-12), and stays on it when it ends until the user picks another (FLW-4). */
 export function lockOn(id: string, send: (f: ClientFrame) => void): void {
+  trace(send, "lock", { id });
   useBoard.setState({ pinned: id, replaying: null });
   saveLock(id, send);
   send({
@@ -93,6 +105,7 @@ export function lockOn(id: string, send: (f: ClientFrame) => void): void {
 /** Put a session on the board without locking (FLW-5: `switch`, a continuation of an
  * unlocked window): the window still moves by itself. */
 export function follow(id: string, send: (f: ClientFrame) => void): void {
+  trace(send, "follow", { id });
   useBoard.setState({ replaying: null });
   send({
     type: "subscribe",
@@ -130,6 +143,7 @@ export function answerNew(
   answer: NewAnswer,
   send: (f: ClientFrame) => void,
 ): void {
+  trace(send, "answer", { id, answer });
   useBoard.setState({ asking: null });
   if (answer === "switch") lockOn(id, send);
   // "window": a window of its own (note 10); until then the board stays, as on Stay
@@ -140,14 +154,20 @@ export function answerNew(
  * (owner, 2026-12-08): a locked window asks, also where `switch` would have moved it. A
  * replay or an empty board does nothing. The newest one asks, replacing an older
  * question. */
-function started(added: string[], send: (f: ClientFrame) => void): void {
+function started(added: string[], send: (f: ClientFrame) => void): string {
   const s = useBoard.getState();
   const id = added[added.length - 1];
-  if (id == null || s.replaying || !s.session) return;
+  if (id == null) return "none started";
+  if (s.replaying) return "nothing: a replay";
+  if (!s.session) return "nothing: no session on the board";
   const choice = followChoice(s.settings, ON_NEW_SESSION);
-  if (choice === "stay") return;
-  if (choice === "switch" && s.pinned == null) follow(id, send);
-  else useBoard.setState({ asking: id });
+  if (choice === "stay") return "nothing: stay";
+  if (choice === "switch" && s.pinned == null) {
+    follow(id, send);
+    return "switched";
+  }
+  useBoard.setState({ asking: id });
+  return "asked";
 }
 
 /** The session on the board ended in a `live` list (FLW-5d). `switch` moves to the
@@ -171,13 +191,39 @@ function endedOnBoard(id: string, send: (f: ClientFrame) => void): boolean {
 /** What the window does when the running sessions change (FLW-5). */
 export function useFollowPolicy(): void {
   const change = useBoard((s) => s.liveChange);
+  const known = useBoard((s) => s.liveKnown);
   const api = useBoardApi();
+  // the connection's first list is what runs, not what started (FLW-5b): say which it
+  // was, the baseline every later change is measured against (owner's note 22)
+  useEffect(() => {
+    if (!known) return;
+    const s = useBoard.getState();
+    trace(api.send, "first list", {
+      sessions: s.live.map((r) => r.id),
+      board: s.session?.id ?? null,
+      locked: s.pinned,
+    });
+  }, [known, api]);
   useEffect(() => {
     if (!change) return;
+    const s = useBoard.getState();
+    const facts = {
+      added: change.added,
+      continued: change.continued,
+      ended: change.ended,
+      ...change.why,
+      locked: s.pinned,
+      on_new_session: followChoice(s.settings, ON_NEW_SESSION),
+      on_session_end: followChoice(s.settings, ON_SESSION_END),
+    };
     if (change.continued) carryOn(change.continued, api.send);
     // moved on: the sessions that started are not asked about in the same breath
-    if (change.ended && endedOnBoard(change.ended, api.send)) return;
-    started(change.added, api.send);
+    if (change.ended && endedOnBoard(change.ended, api.send)) {
+      trace(api.send, "live change", { ...facts, outcome: "moved on: ended" });
+      return;
+    }
+    const outcome = started(change.added, api.send);
+    trace(api.send, "live change", { ...facts, outcome });
   }, [change, api]);
 }
 
@@ -212,6 +258,7 @@ function NewSessionQuestion() {
 
 /** "Follow newest": the lock is forgotten and the board follows live again. */
 export function followNewest(send: (f: ClientFrame) => void): void {
+  trace(send, "follow newest", { had_lock: useBoard.getState().pinned });
   useBoard.setState({ pinned: null, replaying: null });
   saveLock(null, send);
   send(liveSubscribe(null));
@@ -244,8 +291,13 @@ export function SessionRows({ now }: { now: number }) {
     const s = useBoard.getState();
     if (s.connection !== "open" || s.pinned != null || s.replaying) return;
     if (!saved || live.length === 0) return;
-    if (live.some((r) => r.id === saved)) lockOn(saved, api.send);
-    else saveLock(null, api.send);
+    if (live.some((r) => r.id === saved)) {
+      trace(api.send, "lock restored", { id: saved });
+      lockOn(saved, api.send);
+    } else {
+      trace(api.send, "lock forgotten: not running", { id: saved });
+      saveLock(null, api.send);
+    }
   }, [live, saved, api]);
   if (!showsRows(live, current)) return null;
   const show = (r: LiveSession) => {
@@ -342,7 +394,10 @@ export function EndedBanner() {
           {" · "}
           <button
             type="button"
-            onClick={() => useBoard.setState({ ended: null })}
+            onClick={() => {
+              trace(api.send, "ended: stay", { id: ended });
+              useBoard.setState({ ended: null });
+            }}
           >
             stay
           </button>

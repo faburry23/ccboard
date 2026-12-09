@@ -271,6 +271,7 @@ export function applyFrame(
             ? {
                 added: change?.added ?? [],
                 continued: change?.continued ?? null,
+                why: change?.why,
                 ended: endedHere,
               }
             : null,
@@ -312,17 +313,23 @@ function liveChange(s: BoardState, now: LiveSession[]): LiveChange | null {
   if (fresh.length === 0) return null;
   const mine = s.replaying ? s.pinned : (s.session?.id ?? null);
   const before = s.live.find((r) => r.id === mine);
-  let continued: string | null = null;
-  if (mine != null && !now.some((r) => r.id === mine)) {
-    const cwd = before?.cwd ?? (s.session?.id === mine ? s.session.cwd : null);
-    const byPid =
-      before?.pid != null ? fresh.find((r) => r.pid === before.pid) : undefined;
-    const byDir = cwd ? fresh.find((r) => r.cwd === cwd) : undefined;
-    continued = (byPid ?? byDir)?.id ?? null;
-  }
+  const running = mine != null && now.some((r) => r.id === mine);
+  const cwd = before?.cwd ?? (s.session?.id === mine ? s.session?.cwd : null);
+  const byPid =
+    before?.pid != null ? fresh.find((r) => r.pid === before.pid) : undefined;
+  const byDir = cwd ? fresh.find((r) => r.cwd === cwd) : undefined;
+  const continued =
+    mine != null && !running ? ((byPid ?? byDir)?.id ?? null) : null;
   return {
     added: fresh.map((r) => r.id).filter((id) => id !== continued),
     continued,
     ended: null,
+    why: {
+      board: mine,
+      board_running: running,
+      same_pid: byPid != null,
+      same_folder: byDir != null,
+      folder_known: Boolean(cwd),
+    },
   };
 }

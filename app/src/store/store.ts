@@ -48,6 +48,14 @@ export interface LiveChange {
   continued: string | null;
   /** The session on the board, ended in this list (FLW-5d). */
   ended: string | null;
+  /** Why it is a continuation or not, for the debug log (note 20): yes/no only. */
+  why?: {
+    board: string | null;
+    board_running: boolean;
+    same_pid: boolean;
+    same_folder: boolean;
+    folder_known: boolean;
+  };
 }
 
 export interface BoardState {

@@ -731,3 +731,39 @@ test("the running sessions sent with the welcome are kept, so a session started 
   act(() => t.push(live([demo, api1])));
   expect(question()?.textContent).toBe("New session in api · Switch · Stay");
 });
+
+// ---- note 20: the following decisions in the debug log ------------------------------
+
+test("each live change says what the board saw and did, with no folder in it (note 20)", () => {
+  const { t, sent } = board();
+  act(() => t.push(settings({})));
+  act(() => t.push(live([demo])));
+  act(() => t.push(live([demo, api1])));
+  const logs = sent.filter((f) => f.type === "log");
+  const change = logs.find((f) => f.what === "live change");
+  expect(change?.data).toMatchObject({
+    added: ["api1"],
+    continued: null,
+    board: "mixed",
+    board_running: true,
+    same_folder: false,
+    locked: null,
+    on_new_session: "ask",
+    outcome: "asked",
+  });
+  // ids and yes/no only: never a folder
+  expect(JSON.stringify(logs)).not.toContain("/Users/dev");
+  // a lock put back at start, and F, say so too
+  reset();
+  const b = board();
+  act(() => b.t.push(settings({ "follow.lock": "mixed" })));
+  act(() => b.t.push(live([demo])));
+  act(() => void fireEvent.keyDown(window, { key: "F" }));
+  expect(b.sent.filter((f) => f.type === "log").map((f) => f.what)).toEqual([
+    // the rows' effect runs before the strip's
+    "lock restored",
+    "lock",
+    "first list",
+    "follow newest",
+  ]);
+});

@@ -27,6 +27,7 @@ import {
   ON_NEW_SESSION,
   ON_SESSION_END,
   lockOn,
+  trace,
 } from "./Strip";
 import { DayView, type DayRow } from "./DayView";
 
@@ -1030,7 +1031,9 @@ export function ReplayBar() {
         type="button"
         onClick={() => {
           // to the window's lock when there is one, even ended (FLW-4d)
-          api.send(liveSubscribe(useBoard.getState().pinned));
+          const lock = useBoard.getState().pinned;
+          trace(api.send, "back to live", { lock });
+          api.send(liveSubscribe(lock));
           useBoard.setState({ replaying: null });
         }}
       >
