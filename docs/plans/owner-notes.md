@@ -2,7 +2,9 @@
 
 > **Live detail.** Each note is a backlog item in [TODO.md](../../TODO.md), which tracks its
 > status; this file keeps what was seen and what is wanted. Notes 12–14 and 19 were built
-> as FLW-1 to FLW-5 ([archive/follow.md](../archive/follow.md)) and are deleted here.
+> as FLW-1 to FLW-5 ([archive/follow.md](../archive/follow.md)) and are deleted here; so are
+> notes done and checked by the owner: 21, 25, 33 and 34 (2026-12-09; their text is in git
+> history, their outcome in CHANGELOG and DECISIONS).
 
 ## Notes of 2026-12-05
 
@@ -296,8 +298,8 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   the tester kit's `ccboard-debug.command`), but nothing gathers the logs. Proposed: the
   command inside the app, so it works without `cargo install`:
   `/Applications/ccboard.app/Contents/MacOS/ccboard debug on` (the next start writes the
-  log) and `… ccboard debug send` (a zip of the last 10 runs on the Desktop: ids and times,
-  never conversation text); the troubleshooting help says "cannot open the app? run these
+  log) and `… ccboard debug send` (a zip of the kept runs on the Desktop: ids and times,
+  never conversation text; built 2026-12-09, checked by the owner); the troubleshooting help says "cannot open the app? run these
   two and send the zip".
 - **What the log should also say (owner, 2026-12-08: machine info, CPU, memory, sizes;
   never the conversation).** Built in this order:
@@ -326,14 +328,6 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   paths beyond `~`. Session ids, counts, sizes and times only; a test checks the log for
   content, as the real-logs survey checks its own output. Size: about 20 lines a start and
   60 short lines an hour.
-
-## 21. Turning the debug log on should offer to restart (owner's idea)
-
-- **Wanted:** Help → Debug log asks "Turn on the debug log? ccboard restarts to start
-  it" and, on yes, restarts the app. Today it ticks and says "from the next start".
-- **Built (2026-12-09):** ticking it asks (Restart now / Later); Restart now is Tauri's
-  `request_restart`, a normal quit (server stopped, run marked clean, single-instance lock
-  released) then a start. Turning it off only notifies. Left: the owner's check.
 
 ## 22. A new session: no question, and its row comes on the left
 
@@ -391,20 +385,6 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   ended conversation; closing the one on the board shows the newest running session; a
   resume makes it live again; a `/clear` continuation leaves no tab. **Open:** what a +
   would do (open a session not running, as a tab? something else?): the owner's answer.
-
-## 25. "Follow newest session" and "Follow all" are confusing; how to follow one
-
-- **Seen:** `F` moved to the newest B session; the owner wanted another one and was not
-  sure how, nor what "Follow all" does.
-- **Today:** a strip row, or Sessions → Follow (a running session), follows a chosen one;
-  "Follow all" (`f`) is about scrolling: every paused pane follows its newest entry again,
-  nothing to do with sessions.
-- **Done (2026-12-09):** the panes' action renamed Catch up: key id `catch_up` (a saved
-  `follow` change still applies), View → Catch up (every pane), the marker "catching up in
-  N s", Settings → Catch up after, help "Catching up"; the pane prop `atLatest` (board,
-  built-in panes, SDK 0.2.0). Unchanged: the `follow.*` settings, `follow=any`.
-- **Wanted:** names that say so (e.g. "Resume scrolling in all panes" for `f`), and an
-  obvious way to put a chosen session on the board (the tabs of note 24).
 
 ## 26. Someday: better notifications (owner, 2026-12-08)
 
@@ -498,111 +478,6 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   on in the release workflow only, so building from source needs no key; a build from
   source does not check. SECURITY.md would list it under "What it sends".
 
-## 33. The build of PR #25 (d1e9977): following still wrong in the app (2026-12-09)
-
-- **Seen (owner, not yet worked on):**
-  - Settings were `switch` and `ask`; the owner set both to `ask`.
-  - The app opens on an **empty board**; Sessions → this session then shows it live.
-  - **`F` does nothing**: no change, no notice, nothing visible.
-  - The lock toggles 🔒 ↔ 🔓 when clicked, but a lock does not survive a restart: locked,
-    quit, reopen: not on the locked session. Unlocked on the empty board, then this
-    session picked and locked, quit, reopen: not following it either.
-  - Several sessions started after this one (other folders) make staying on this one hard.
-- **The debug log of that start** (only its first lines were sent): `commit="d1e9977"`
-  (the right build); `settings at start … lock_saved=true last_saved=false`; the hub
-  follows `11bd9009…` (this session) at start; `board: first list` with the board already
-  on it; `board: lock restored id="11bd9009…"`. Then nothing more in what was sent: no
-  `board:` line for `F` or the lock clicks.
-- **To look at, from that:** whether the board's `log` lines stop after start (the
-  rest of the log will say: if `F` and the clicks left no `board:` line, the keys or the
-  frames did not reach the server); whether "empty board" is this session's size (a very
-  long session can take a while to draw: 9.7); why a lock saved (`lock_saved=true`,
-  restored) did not show as 🔒 or keep the board there after the restart.
-- **Asked:** the whole debug log of the test once the owner is done.
-- **The owner's full test (2026-12-09, same build), with its log:**
-  - Pass: a new session asks (3), locked too (4); a tab click never locks (5); `F` goes to
-    the newest, once it is **Shift+F** (lowercase `f` is the panes' "follow again": note
-    25); a background end keeps its ENDED tab (7); `claude` again in the folder makes a
-    new tab and does not take the board, which the owner likes (9); back to live returns
-    to the right session (10); a restart reopens on the session shown last, locked or not
-    (11, 12; the log has `lock restored` each time).
-  - **Bug:** after **stay** on an ended tab, going back to it asks "This session ended ·
-    go to … · stay" again (the log: `ended: stay` three times for one session). Stay should
-    be remembered for that session. Fixed 2026-12-09 (`stayed` in the store).
-  - **Question for the owner:** locked on A, a click on B's tab lets the lock go, so A is
-    🔓 on return. That is the rule built (a pick lets the lock go); the owner expected the
-    lock to stay with A. Alternative: the lock stays on its session while you look at
-    others, shown again on return, and still only stops automatic moves.
-  - **Decided by the owner, 2026-12-09:** the lock stays with its session (looking at
-    another tab does not let it go; the advisor agreed). What a lock stops is decided by
-    the session **on the board**: on an unlocked session the window still moves by itself
-    (`switch` on a new session, the end's `switch`), even while another tab is locked
-    (owner: yes). **Open:** one lock per window (locking B unlocks A) or one per tab
-    (both stay locked); suggested: one per tab. Not built yet.
-  - **Superseded the same day: what the owner meant by a lock** (note 12 read as "freeze
-    the window"; the owner meant "the tab I keep watching"). With both settings on `ask`
-    the window never moves by itself anyway, so the 🔓/🔒 toggle duplicates the settings
-    and goes. In its place, a **pinned tab** (📌, one per window; the advisor agreed):
-    another tab, Sessions → Follow or Switch show that session, and after **N seconds
-    with no click, key or scroll on the board** the window returns to the pinned one
-    (owner: 1a). **N = 60 s** by default (owner: perhaps 90; a zoomed pane is read without
-    scrolling), a setting next to "Follow again after", reusing that idle mechanism.
-    **`F` unpins** (owner: yes). The pinned session ending keeps its ENDED tab and the
-    return still goes there; a continuation moves the pin; a restart opens on the pinned
-    session while it runs, else on the last shown. Built 2026-12-09 (a pin whose session no
-    longer runs is forgotten at a restart); Home (note 35) after the owner's test of it.
-  - **Kept as built for the owner's test (2026-12-09):** a pinned window follows the
-    settings like any other (with `switch` it moves to a new session, then comes back
-    after N s), not "the pin blocks the move"; to revisit after the test if wanted.
-  - **Next, after the test (decided, not built): a countdown and its pop-up.** While the
-    board shows another tab and the return is on, the strip says "📌 back to <pinned> in
-    45 s", counting down and back to N on a click, key or scroll; hidden in a replay or
-    with a screen open. A click opens a pop-up under the strip: a checkbox "Come back to
-    the pinned tab" (off: no return at all; the pin still marks the tab, opens it at a
-    restart and moves with a continuation), the seconds, and "Go back now". While open,
-    the countdown freezes and nothing returns; Escape or a click outside closes it. Two
-    settings, `follow.return` (on) and `follow.return_seconds` (60), also in Settings,
-    where the return is turned back on (owner: a). The strip reads the same deadline the
-    return fires on. Cost measured with `make measure`, with and without, for the owner.
-    Built 2026-12-09 at the owner's word. `make measure` does not see the web view (where
-    the count runs), so the cost was timed in the board's tests instead: about 0.03 ms of
-    work a tick, no memory growth over an hour of ticks.
-  - **Still open:** the empty board at some starts (the hub already on the session and the
-    lock restored, yet nothing shown until Sessions → Follow).
-    **Worked around 2026-12-09:** in the log, the empty starts were those where the hub's
-    pick was already the session and the board did not subscribe again; every start that
-    followed by id (`why="restore"`) showed it. The board now follows its session by id
-    at every start (the last shown while it runs, else the hub's pick: `why="start"`), at
-    the cost of one more load. A hub test shows the pick does send the session and its
-    events, so the cause is not confirmed; `board: shows session=… loading=… events=…`
-    in the debug log says what the board held if it ever happens again.
-  - Step 13 (the resume) not run: resuming this very session from another process would
-    have two Claude processes writing one log; to be done with a throwaway session.
-
-## 34. `claude --resume` leaves empty ENDED tabs; two resumes of one session look like one
-
-- **Seen (owner, 2026-12-09, step 13 with a throwaway session):** the same session resumed
-  in two Terminals (`claude --resume 10c6b110-…` twice, the same id) showed as one tab,
-  its conversation the two runs mixed; and closed sessions "popped up" as ENDED tabs.
-- **Read in the log:**
-  - Two processes on one session id write **one log** (Claude Code's doing): ccboard
-    shows that log as it is, and lists running sessions by id, so one tab for two
-    processes. Idea: say so on the tab (×2).
-  - Each `claude --resume` first runs under a **temporary session id** (the picker), for a
-    few seconds, then switches to the picked one: `added e360add9 … same_folder=true` at
-    14:15:22, gone at 14:15:25; the same for `680d02f4` and `03a580f9`. ccboard took each
-    as a new session (asked) and then as one that ended (an ENDED tab).
-- **Fix direction (owner to decide):** (b) a session that ends without ever having a log
-  (no prompt: the picker, or `claude` opened and closed) is not asked about and leaves no
-  tab; the hub knows whether its log exists and can say so in the `live` frame; and (a)
-  a session whose process goes on under another id is a continuation for any tab, not
-  only the board's (the `/clear` rule), where the pids allow it.
-- **Decided by the owner, 2026-12-09:** (b) and (a), as suggested. Built the same day: the
-  hub's `live` frame says `has_log`; a session is asked about and gets its tab once it has
-  a log; one that never had one leaves no ENDED tab; the same-folder continuation needs a
-  log, the same-process one does not, and a process going on under another id leaves no
-  ENDED tab for any tab. `F` and "go to" pass over a session without a log.
-
 ## 35. A "Home" tab: every session at a glance, and tabs opened from the board (owner, 2026-12-09)
 
 - **Wanted (owner):** a Home tab with the information of every session open, from which a
@@ -612,7 +487,7 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
 - **Today:** the rows are the running sessions and the ENDED ones kept; there is no empty
   tab and no `+`; following a session that is not a row goes through Sessions (`s`), and a
   replay takes over the board instead of opening a tab.
-- **To discuss** before the pinned tab (note 33) is built: what Home shows, how a tab is
+- **To discuss** before the pinned tab (built 2026-12-09): what Home shows, how a tab is
   opened from it, whether a replay is a tab, and how Home and the pin relate.
 - **Decided by the owner, 2026-12-09 (not built):**
   - **Home (🏠)** is the first tab, always there, not a session: cards for the running
@@ -628,7 +503,7 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
     and the id are already stored and shown (archive, index, pointers; the Sessions
     screen); this only puts them in the clipboard on a click, as `y` does. ccboard never
     runs `claude`.
-  - **The pin (note 33):** with nothing pinned, the window stays where it is; Home cannot
+  - **The pin (built 2026-12-09):** with nothing pinned, the window stays where it is; Home cannot
     be pinned.
   - **The menu-bar dot with several sessions** (today it shows one, the most recently
     active followed): by default **the most urgent**, in the owner's order: orange (needs

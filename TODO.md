@@ -58,23 +58,23 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   setup) (owner-notes.md 20). Done 2026-12-09. Left of note 20: one file per start with
   the last 10 kept, `ccboard debug on/send`, and the heartbeat.
 - Accepted by the owner (2026-12-09), to start **only when the owner asks**, in this order:
-- [x] **A pinned tab instead of the lock** (owner, 2026-12-09; owner-notes.md 33): the window
+- [x] **A pinned tab instead of the lock** (owner, 2026-12-09; note 33, done): the window
   returns to it after 60 s without activity on the board; `F` unpins. Built 2026-12-09;
   the owner tests it (with the three bug fixes) before Home is built. Checked by the owner
   2026-12-09 in the build of PR #26 (note 37).
-- [x] **The pin's countdown and pop-up** (owner-notes.md 33). Done 2026-12-09, in the same
+- [x] **The pin's countdown and pop-up** (note 33, done). Done 2026-12-09, in the same
   build as the pin for the owner's test; measured: ~0.03 ms a tick, no memory growth.
 - [ ] **Home** (note 35): the first tab, cards of every session; + goes there; × hides a
   running tab; replays as tabs; Copy resume command; the menu-bar dot. The owner tested
   the pin (2026-12-09): Home is next after the two small steps below. Restate the design
   to the owner and confirm before any code; stop when Home is first visible.
-- [x] **Bug:** "stay" on an ended tab is asked again on return (owner-notes.md 33). Fixed
+- [x] **Bug:** "stay" on an ended tab is asked again on return (note 33, done). Fixed
   2026-12-09: the board remembers the sessions answered "stay". Checked by the owner
   2026-12-09.
 - [x] **Note 34:** no tab for a session that never had a log; continuations for any tab.
   Done 2026-12-09 (`has_log` in the `live` frame). Checked by the owner 2026-12-09: the
   picker leaves no tab, a resume with a prompt reconnects with its history.
-- [x] **Bug:** an empty board at some starts (owner-notes.md 33). Worked around 2026-12-09:
+- [x] **Bug:** an empty board at some starts (note 33, done). Worked around 2026-12-09:
   the board follows its session by id at every start (the owner's log: empty on the hub's
   pick, fine by id); the cause is not confirmed, a `board: shows` line now says what the
   board held. Checked by the owner 2026-12-09 over several restarts: no empty board.
@@ -178,7 +178,7 @@ Steps of the old PLAN section 14; each one's full text is in
 - [x] **1. The app froze while quitting, and the Mac with it** (2026-11-29). Fixed in code
   2026-11-30 (the server stops within 2 s). Closed 2026-12-08: the owner quit with Cmd+Q on
   a live session and it closed quickly, and reopened on that session. The whole-Mac freeze
-  was never explained; reopen this if it comes back.
+  was never explained; reopen this if it comes back. Detail: [archive/issues.md](docs/archive/issues.md).
 
 ## Backlog: the owner's notes of 2026-12-05
 
@@ -221,16 +221,11 @@ worked on yet):
 20. The debug log: done 2026-12-09 (one file per run, kept 7 days / 50 MB in Settings;
     `ccboard debug on|off|send`; crashes; the header; following lines; a heartbeat once a
     minute). Left: the notice decision lines.
-21. Built 2026-12-09: turning the debug log on asks to restart the app (Restart now /
-    Later), and does. The owner's check in the app is left.
 22. Fixed 2026-12-08/09 (the first list kept; a locked window asks; rows oldest first):
     the owner's check in the app is left (start `claude` in another folder, type a prompt:
     it asks).
 23. Done 2026-12-08: a session followed before its log exists is read once the log comes.
 24. Done 2026-12-09: an ended session's tab stays until closed with ×. Open: a +.
-25. "Follow newest session" and "Follow all" are confusing; a clear way to follow one.
-    Done 2026-12-09: the panes' action is Catch up (`catch_up`, `f`; View → Catch up
-    (every pane)), their state `atLatest`; "follow" is only for sessions.
 26. Someday: better notifications: their text, colours, different sounds; and the plain
     "Claude needs your approval" that follows the dangerous-command one (a duplicate).
 27. Someday: a tour on first launch (the board darkened but one part, step by step);
@@ -251,13 +246,6 @@ worked on yet):
     the only) way to get alerts off the Mac.
 32. Updates: the owner chose for v1 (2026-12-09) a Help item that opens the releases page
     in the browser (built 2026-12-09); someday, perhaps an opt-in, signed update check.
-33. **The build of PR #25** (owner's full test, 2026-12-09). All its items were fixed and
-    checked by the owner in the build of PR #26 (note 37): stay, the pin, the empty board,
-    the resume.
-34. `claude --resume` leaves empty ENDED tabs (the picker runs under a temporary session
-    id); two resumes of one session show as one tab (one log; a "×2" idea). The owner
-    chose the fix (2026-12-09): no tab for a session that never had a log, and
-    continuations for any tab. Built 2026-12-09; checked by the owner 2026-12-09.
 35. A "Home" tab (owner, 2026-12-09; decided, not built): cards of every session, tabs
     opened from it, + goes there; × hides a running tab; replays as tabs; "Copy resume
     command" on ended ones; the menu-bar dot shows the most urgent (or a slice per session).

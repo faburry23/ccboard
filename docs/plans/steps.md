@@ -187,7 +187,8 @@ only when the owner schedules them (TODO.md), in any order, each on its own.
   `menu::tests::the_app_side_items_send_no_hash` (the new id). **Help (rule 13):**
   `90-troubleshooting.md` "The debug log" and "Testing ccboard for someone else";
   `40-screens.md` the Help menu's items. **Done when:** on the owner's Mac, Help → Debug
-  log ticks, a restart writes `debug.log` and Help → Open debug log opens it; `make tester`
+  log ticks, a restart writes `debug.log` (since note 20: this run's file in `debug-logs`;
+  checked by the owner 2026-12-09) and Help → Open debug log opens it; `make tester`
   gives a zip; on a Mac without Rust the two scripts run from the unzipped folder and the
   CSV has rows for `ccboard-app` and `claude`.
 
