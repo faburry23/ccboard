@@ -1,8 +1,8 @@
 // The strip across the top (PLAN 3.2): the state's icon and word in its colour, how
 // long in that state, what Claude is doing, the project and the turn. Idle looks idle:
 // nothing moves unless Claude is working. While a running Claude Code session is not the
-// one on the board, one row per running session below it; a click on a row locks the
-// window onto that session (FLW-4).
+// one on the board, one row per running session below it; a click on a row puts that
+// session on the board, and 📌 pins it (owner, 2026-12-09; the lock of FLW-4 is gone).
 import { useEffect, useRef, useState } from "react";
 
 import { hint } from "../lib/keys";
@@ -95,7 +95,7 @@ export function returnSettings(settings: Record<string, unknown>): {
     seconds: Number.isFinite(n) && n > 0 ? n : RETURN_DEFAULT,
   };
 }
-/** The session the window last showed: a restart reopens on it while it runs, locked or
+/** The session the window last showed: a restart reopens on it while it runs, pinned or
  * not (owner, 2026-12-09). */
 export const LAST_KEY = "follow.last";
 
@@ -201,9 +201,8 @@ export function answerNew(
 }
 
 /** A session started that does not carry on this window's (FLW-5c): `on_new_session`
- * says what to do. A lock means "do not move me by yourself", not "do not tell me"
- * (owner, 2026-12-08): a locked window asks, also where `switch` would have moved it. A
- * replay or an empty board does nothing. The newest one asks, replacing an older
+ * says what to do, pinned or not (the pin only brings the window back later). A replay
+ * or an empty board does nothing. The newest one asks, replacing an older
  * question. */
 function started(added: string[], send: (f: ClientFrame) => void): string {
   const s = useBoard.getState();
@@ -223,8 +222,8 @@ function started(added: string[], send: (f: ClientFrame) => void): string {
 
 /** The session on the board ended in a `live` list (FLW-5d). `switch` moves to the
  * running one most recently active, saying so for a few seconds; `ask` and `stay` leave
- * the board on it (the banner asks or only says so); a locked window is never moved by
- * itself, so it asks (owner, 2026-12-08). Nothing else running: every setting stays. */
+ * the board on it (the banner asks or only says so), pinned or not. Nothing else
+ * running: every setting stays. */
 function endedOnBoard(id: string, send: (f: ClientFrame) => void): boolean {
   const s = useBoard.getState();
   if (followChoice(s.settings, ON_SESSION_END) !== "switch") return false;
@@ -333,7 +332,7 @@ export function newestStarted(live: LiveSession[]): LiveSession | null {
 }
 
 /** "Follow newest" (`F`): the board picks the running session started last itself and
- * follows it, letting a lock go. Never the hub's `any`, which picks once at start and
+ * follows it, and unpins. Never the hub's `any`, which picks once at start and
  * stays (FLW-3): asking it went back to that pick, even ended (owner's test,
  * 2026-12-09). With no running session listed, the hub's pick is all there is. */
 export function followNewest(send: (f: ClientFrame) => void): void {

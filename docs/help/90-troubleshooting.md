@@ -55,7 +55,7 @@ backtrace; and a run that never quit (a crash, a kill, the Mac shut down) is nam
 next start: "an earlier run ended without quitting". Lines starting `board:` say why the window
 did what it did: the running sessions it saw, whether a new one counted as a continuation
 (same process, same folder: yes or no, never the folder), whether it asked, switched or
-stayed, a lock put back or let go (`F`).
+stayed, the pin put back or let go (`F`).
 
 ## Testing ccboard for someone else
 

@@ -69,9 +69,9 @@ docs rules; they were not applied. So, at every commit, not only at the end of a
 - [ ] **Note 22** a new session neither asks nor switches. Cause found and fixed 2026-12-08:
   the board wiped the hub's first list of running sessions, so a new session became the
   baseline. Left: the owner checks it in the app (start `claude` in another folder: it
-  asks). The owner's decision is built (2026-12-08): a locked window still asks, and asks
-  instead of switching; the lock shows as 🔒; rows oldest on the left. Left: the owner's
-  check in the app; if it still does not ask, the debug lines (next) say why.
+  asks). Rows oldest on the left. (The lock it mentioned then is gone: the pin replaced
+  it, and the settings apply pinned or not.) Left: the owner's check in the app; if it
+  still does not ask, the debug log's `board:` lines say why.
 - [x] **Following decided on the board** (2026-12-09, from the owner's debug log): `F`, back
   to live and the restart pick the session themselves, not the hub's `any`; the lock is a
   🔓/🔒 toggle that never moves; a pick does not lock. The owner checks it in the app.

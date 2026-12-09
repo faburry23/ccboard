@@ -12,7 +12,7 @@ import { WsTransport, takeToken, wsUrl } from "./transport/ws";
 const transport = new WsTransport({
   url: wsUrl(),
   token: takeToken(),
-  // the lock is a setting, not known yet: the strip puts it back (FLW-4)
+  // the pin is a setting, not known yet: the strip puts it back
   subscribe: liveSubscribe(null),
   // web page panes' webviews left from before (a reload, a lost connection): gone; the
   // panes on the board show theirs again once the connection is open (step 4.3)
