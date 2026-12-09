@@ -331,6 +331,9 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
 
 - **Wanted:** Help → Debug log asks "Turn on the debug log? ccboard restarts to start
   it" and, on yes, restarts the app. Today it ticks and says "from the next start".
+- **Built (2026-12-09):** ticking it asks (Restart now / Later); Restart now is Tauri's
+  `request_restart`, a normal quit (server stopped, run marked clean, single-instance lock
+  released) then a start. Turning it off only notifies. Left: the owner's check.
 
 ## 22. A new session: no question, and its row comes on the left
 

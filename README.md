@@ -60,9 +60,9 @@ The release builds are not signed yet, so each system objects once:
 - [docs/SECURITY.md](docs/SECURITY.md): everything ccboard reads, writes, deletes and
   listens on, and what it never does. `ccboard audit` prints it with your real paths.
 - [docs/USER_PANES.md](docs/USER_PANES.md): write your own pane.
-- Something wrong? In the app, Help → Debug log (from the next start), quit and open it
-  again, then Help → Open debug log. From a terminal, start ccboard with `CCBOARD_DEBUG=1`
-  in the environment; the file is `debug.log` in its data folder
+- Something wrong? In the app, Help → Debug log (from the next start), and Restart now,
+  then Help → Open debug log. From a terminal, start ccboard with `CCBOARD_DEBUG=1`
+  in the environment; the files are in `debug-logs` in its data folder
   (`~/Library/Application Support/ccboard` on macOS). It holds ids, paths and errors,
   never your session's content.
 - Giving it to someone to test? `make tester` makes a zip with the app, the steps

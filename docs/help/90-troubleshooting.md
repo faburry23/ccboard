@@ -26,8 +26,8 @@ printed, or the desktop app.
 
 ## The debug log
 
-In the desktop app: Help → Debug log (from the next start), then quit ccboard and open it
-again. Help → Open debug log shows this run's file; untick the item to stop writing it from
+In the desktop app: Help → Debug log (from the next start); it asks to restart ccboard,
+since the log starts with the app: **Restart now** (or Later: from the next start). Help → Open debug log shows this run's file; untick the item to stop writing it from
 the next start. From a terminal, `CCBOARD_DEBUG=1` in the environment does the same for that
 run. The logs are in `debug-logs` in the data folder (on macOS `~/Library/Application
 Support/ccboard/debug-logs`): one file per run of the app or `ccboard serve`, and

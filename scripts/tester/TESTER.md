@@ -47,8 +47,8 @@ ordinary work tells more than an hour of poking, but please poke too.
 Send a short note of what you did, what you expected and what happened, with:
 
 - **A screenshot**, when it is something you can see.
-- **The debug log.** Turn it on with **Help → Debug log (from the next start)**, quit
-  ccboard and open it again, make the problem happen again, then **Help → Open debug log**
+- **The debug log.** Turn it on with **Help → Debug log (from the next start)** and
+  answer **Restart now**, make the problem happen again, then **Help → Open debug log**
   and send that file. (Or double-click `ccboard-debug.command` in this folder: it opens
   the app with the log on for that run.) The log holds ids, file paths, counts and error
   messages, never what you or Claude wrote.

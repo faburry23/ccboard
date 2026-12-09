@@ -11,6 +11,7 @@ use tauri::menu::{
     AboutMetadata, CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu,
 };
 use tauri::{AppHandle, Manager, Runtime};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -224,16 +225,9 @@ fn act<R: Runtime>(app: &AppHandle<R>, id: &str) {
                 let _ = item.0.set_checked(tick);
             }
             match written {
-                Ok(()) => {
-                    notify(
-                        app,
-                        if on {
-                            "debug log on from the next start of ccboard · Help → Open debug log shows it"
-                        } else {
-                            "debug log off from the next start of ccboard"
-                        },
-                    );
-                }
+                // the log starts with the process: offer to restart now (owner's note 21)
+                Ok(()) if on => ask_restart(app),
+                Ok(()) => notify(app, "debug log off from the next start of ccboard"),
                 Err(e) => {
                     tracing::warn!(error = %e, "menu: the debug log flag was not written");
                     notify(
@@ -248,6 +242,36 @@ fn act<R: Runtime>(app: &AppHandle<R>, id: &str) {
         _ => {} // the tray's own items and the system's
     }
 }
+
+/// The debug log was just turned on: restart now, or keep it for the next start. A
+/// restart is a quit (the server stopped, the run marked clean) and a fresh start.
+fn ask_restart<R: Runtime>(app: &AppHandle<R>) {
+    let app = app.clone();
+    let asker = app.clone();
+    asker
+        .dialog()
+        .message(RESTART_ASK)
+        .title("Turn on the debug log?")
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Restart now".into(),
+            "Later".into(),
+        ))
+        .show(move |now| {
+            if now {
+                tracing::info!("menu: restarting for the debug log");
+                app.request_restart();
+            } else {
+                notify(
+                    &app,
+                    "debug log on from the next start of ccboard · Help → Open debug log shows it",
+                );
+            }
+        });
+}
+
+/// What the restart question says.
+const RESTART_ASK: &str = "The debug log starts when ccboard starts. Restart ccboard now? \
+                           The board comes back on the session it shows.";
 
 /// The tick the Debug log item must show after a click that asked for `on`: `on` when
 /// the flag file was written, else what it was before (the menu has already flipped it;

@@ -208,7 +208,8 @@ worked on yet):
 20. The debug log: done 2026-12-09 (one file per run, kept 7 days / 50 MB in Settings;
     `ccboard debug on|off|send`; crashes; the header; following lines; a heartbeat once a
     minute). Left: the notice decision lines.
-21. Turning the debug log on asks to restart the app, and does (owner's idea).
+21. Built 2026-12-09: turning the debug log on asks to restart the app (Restart now /
+    Later), and does. The owner's check in the app is left.
 22. Fixed 2026-12-08/09 (the first list kept; a locked window asks; rows oldest first;
     the lock a toggle): the owner's check in the app is left.
 23. Done 2026-12-08: a session followed before its log exists is read once the log comes.
