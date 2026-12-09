@@ -31,10 +31,9 @@ carries its documents (CLAUDE.md, "Before each commit, the docs checklist").
 5. Commit subjects: `Follow: FLW-4a <what>`, `Notes: 6 <what>`, `Deps: notify 9 <what>`. Body:
    what was done, what the tests cover, what was left out and why. End with the
    attribution line the session's reminder gives.
-6. **Commit after each green step; do not push until the owner says so** (owner,
-   2026-12-08: a push to `dev` while a pull request is open restarts its CI). CI runs only
-   on a pull request from `dev` to `main`, opened when the owner asks. **Never push to
-   `main`, never merge: the owner merges** (a merge commit, never a squash).
+6. **Commit after each green step; push only when the owner says so**, and then push and
+   open the pull request from `dev` to `main` together (CLAUDE.md, "Work on `dev`"). Never
+   push to `main`; merge only when the owner says so (a merge commit, never a squash).
 7. **Stop and write to the owner** (in your reply, not in a file) when: a Done-when item
    cannot be met after a real try; a test fails sometimes; a real log differs from
    `docs/LOG_FORMAT.md`; a step says "owner decides"; you would need to read anything under

@@ -9,8 +9,8 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 
 The owner found on 2026-12-09 that a whole session kept only this file and the owner's
 notes current, while `docs/plans/next.md` and CLAUDE.md still said to push after each
-commit (a rule the owner replaced on 2026-12-08: commit at every step, push only when the
-owner asks), a closed issue stayed open and done notes stayed. CLAUDE.md had the
+commit (a rule the owner replaced: commit at every step; push only when the owner asks,
+and a push opens the pull request with it; merge only when told), a closed issue stayed open and done notes stayed. CLAUDE.md had the
 docs rules; they were not applied. So, at every commit, not only at the end of a session:
 
 1. **Re-read CLAUDE.md** "The documents", "Before each commit, the docs checklist" and
@@ -21,8 +21,8 @@ docs rules; they were not applied. So, at every commit, not only at the end of a
    was chosen; `docs/help/` if the user sees it; `CHANGELOG.md` if a user would notice.
 3. **`docs/plans/`, every file, not only owner-notes:**
    - `next.md`: its order matches "Next for Claude" below; a done phase's section is
-     deleted; its working rules match the owner's (push only when asked; the owner
-     merges).
+     deleted; its working rules match CLAUDE.md's (push only when asked, and then push
+     and open the pull request together; merge only when told).
    - `steps.md`: a done step is deleted (its record goes to `docs/archive/phases.md`).
    - `owner-notes.md`: a note done and checked by the owner is deleted; links to it fixed.
    - `issues.md`: an issue the owner confirmed gone moves to `docs/archive/issues.md`.
