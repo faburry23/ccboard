@@ -130,7 +130,15 @@
 }
 .strip-question + .strip-notice,
 .strip-question + .strip-where,
-.strip-notice + .strip-where {
+.strip-notice + /* the window's lock (FLW-4): plain, clickable to let go */
+.strip-lock {
+  font: inherit;
+  background: none;
+  border: none;
+  padding: 0 4px 0 0;
+  cursor: pointer;
+}
+.strip-where {
   margin-left: 12px;
 }
 .strip-where {

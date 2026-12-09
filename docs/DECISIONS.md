@@ -685,3 +685,8 @@ One line per decision the plan did not make: date, step, decision, why.
   `redact.py` matched in any case, so a declaration in code (`tokens: bool,`) read as a
   secret whose value was its type. A mixed-case name (`export Api_Key=…`) is no longer
   this rule's; lower-case `key: value` stays with `secret-field` and the random-token rule.
+- 2026-12-08 · owner · A lock means "do not move me by yourself", not "do not tell me":
+  a locked window asks about a new session (with `ask`, and instead of moving with
+  `switch`); `stay` keeps only the row. Replaces FLW-5c's "with a lock, nothing", under
+  which one click on a row silenced every later new session. The lock shows as 🔒 (the
+  strip and its row; a click lets go), and the rows run oldest first, like tabs.

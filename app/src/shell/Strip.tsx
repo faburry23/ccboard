@@ -136,16 +136,18 @@ export function answerNew(
 }
 
 /** A session started that does not carry on this window's (FLW-5c): `on_new_session`
- * says what to do. A locked window, a replay or an empty board does nothing: the user
- * chose what is on it, and its strip row is there. The newest one asks, replacing an
- * older question. */
+ * says what to do. A lock means "do not move me by yourself", not "do not tell me"
+ * (owner, 2026-12-08): a locked window asks, also where `switch` would have moved it. A
+ * replay or an empty board does nothing. The newest one asks, replacing an older
+ * question. */
 function started(added: string[], send: (f: ClientFrame) => void): void {
   const s = useBoard.getState();
   const id = added[added.length - 1];
-  if (id == null || s.pinned != null || s.replaying || !s.session) return;
+  if (id == null || s.replaying || !s.session) return;
   const choice = followChoice(s.settings, ON_NEW_SESSION);
-  if (choice === "switch") follow(id, send);
-  else if (choice === "ask") useBoard.setState({ asking: id });
+  if (choice === "stay") return;
+  if (choice === "switch" && s.pinned == null) follow(id, send);
+  else useBoard.setState({ asking: id });
 }
 
 /** The session on the board ended in a `live` list (FLW-5d). `switch` moves to the
@@ -216,6 +218,11 @@ export function followNewest(send: (f: ClientFrame) => void): void {
   notify("following the newest session");
 }
 
+/** The rows' order: oldest on the left, a new session added on the right, like tabs
+ * (owner, 2026-12-08; the hub lists the newest first). */
+export const byStart = (live: LiveSession[]) =>
+  [...live].sort((a, b) => (a.started ?? 0) - (b.started ?? 0));
+
 /** Rows show while a running session is not the one on the board (FLW-4). */
 export const showsRows = (live: LiveSession[], current: string | null) =>
   live.some((r) => r.id !== current);
@@ -226,6 +233,7 @@ export const showsRows = (live: LiveSession[], current: string | null) =>
 export function SessionRows({ now }: { now: number }) {
   const live = useBoard((s) => s.live);
   const current = useBoard((s) => s.session?.id ?? null);
+  const pinned = useBoard((s) => s.pinned);
   const saved = useBoard((s) => lockOf(s.settings));
   const api = useBoardApi();
   // at start and after a reconnect the page follows live: back onto the saved lock while
@@ -245,9 +253,10 @@ export function SessionRows({ now }: { now: number }) {
   };
   return (
     <div className="strip-rows" aria-label="running sessions">
-      {live.map((r) => {
+      {byStart(live).map((r) => {
         const [icon, word] = WORDS[r.state] ?? WORDS.not_running;
         const here = r.id === current;
+        const locked = r.id === pinned;
         return (
           <button
             type="button"
@@ -268,6 +277,15 @@ export function SessionRows({ now }: { now: number }) {
               · {projectOf(r.cwd) || r.id.slice(0, 8)}
             </span>
             {here ? <span className="dim"> · on the board</span> : null}
+            {locked ? (
+              <span
+                className="strip-row-lock"
+                title="the window is locked on it"
+              >
+                {" "}
+                🔒
+              </span>
+            ) : null}
           </button>
         );
       })}
@@ -331,6 +349,29 @@ export function EndedBanner() {
         </>
       ) : null}
     </div>
+  );
+}
+
+/** 🔒 before the project while the window is locked on the session it shows (FLW-4):
+ * it says so plainly, and a click lets go, as `F` does (owner, 2026-12-08: there was no
+ * way to see whether `F` had worked). */
+function LockButton() {
+  const locked = useBoard(
+    (s) => s.pinned != null && s.pinned === s.session?.id && !s.replaying,
+  );
+  const keys = useUi((s) => s.keys);
+  const api = useBoardApi();
+  if (!locked) return null;
+  return (
+    <button
+      type="button"
+      className="strip-lock"
+      aria-label="locked on this session"
+      title={`Locked on this session: the window does not move by itself. Click (or ${hint("follow_newest", keys)}) to follow the newest session.`}
+      onClick={() => followNewest(api.send)}
+    >
+      🔒
+    </button>
   );
 }
 
@@ -419,6 +460,7 @@ export function Strip() {
         <NewSessionQuestion />
         {notice ? <span className="strip-notice">{notice}</span> : null}
         <span className="strip-where">
+          <LockButton />
           {none
             ? "No Claude Code session found in a project yet. Run `ccboard init` to install the hook, or start Claude Code."
             : project

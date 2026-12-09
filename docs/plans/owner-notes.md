@@ -359,8 +359,12 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
 - **Decided by the owner, 2026-12-08:** a lock means "do not move me by yourself", not
   "do not tell me". A locked window: `ask` asks (Switch moves the lock to the new
   session); `switch` asks instead of moving; `stay` does nothing but the row. And the
-  rows run oldest on the left, a new session added on the right. To build: one step after
-  note 20's first two (changes FLW-5c's "with a lock, nothing"; a Decisions line).
+  rows run oldest on the left, a new session added on the right. Built the same day,
+  with a 🔒 on the locked session (the strip and its row; a click lets go: the owner had
+  no way to see whether `F` had worked).
+- **Still not asking after `F`, in the app with the welcome fix (2026-12-08):** a second
+  cause the tests do not show; the following-decision lines in the debug log are next, to
+  see what the board saw.
 - **The order:** the hub lists running sessions newest first
   (`follow::live_sessions`, sorted by `started`, descending), and the strip draws them in
   that order. **Wanted:** like tabs: the oldest on the left, a new one added on the right.

@@ -582,8 +582,13 @@ test("switch: the window follows it without a lock; stay: only its row (FLW-5c)"
   ).not.toBeNull();
 });
 
-test("a locked window is not asked, whatever the setting (FLW-5c)", () => {
-  for (const choice of ["ask", "switch"]) {
+test("a locked window still asks, and asks instead of switching; stay is quiet (owner, 2026-12-08)", () => {
+  // a lock means "do not move me by yourself", not "do not tell me"
+  for (const [choice, asks] of [
+    ["ask", true],
+    ["switch", true],
+    ["stay", false],
+  ] as const) {
     const { t, sent } = board();
     act(() =>
       t.push(
@@ -591,12 +596,52 @@ test("a locked window is not asked, whatever the setting (FLW-5c)", () => {
       ),
     );
     act(() => t.push(live([demo])));
+    expect(useBoard.getState().pinned).toBe("mixed");
     const before = subs(sent).length;
     act(() => t.push(live([demo, api1])));
-    expect(subs(sent).length).toBe(before);
-    expect(question()).toBeNull();
+    expect(subs(sent).length, choice).toBe(before); // never moved by itself
+    expect(question() != null, choice).toBe(asks);
+    if (asks) {
+      // Switch moves the lock to the new session
+      fireEvent.click(screen.getByText("Switch"));
+      expect(useBoard.getState().pinned).toBe("api1");
+    }
     reset();
   }
+});
+
+test("rows run oldest on the left, a new session added on the right (owner, 2026-12-08)", () => {
+  const { t } = board();
+  // the hub lists the newest first
+  act(() =>
+    t.push(
+      live([
+        { ...api1, started: NOW - 10 },
+        { ...demo, started: NOW - 5000 },
+        { ...web1, started: NOW - 900 },
+      ]),
+    ),
+  );
+  const order = Array.from(document.querySelectorAll(".strip-row")).map((r) =>
+    r.getAttribute("data-session"),
+  );
+  expect(order).toEqual(["mixed", "web1", "api1"]);
+});
+
+test("the lock shows as 🔒 on the strip and its row; a click lets go, as F does (owner, 2026-12-08)", () => {
+  const { t, sent } = board();
+  act(() => t.push(settings({ "follow.lock": "mixed" })));
+  act(() => t.push(live([demo, api1])));
+  const lock = () => screen.queryByLabelText("locked on this session");
+  expect(lock()).not.toBeNull();
+  expect(
+    document.querySelector('.strip-row[data-session="mixed"]')?.textContent,
+  ).toContain("🔒");
+  fireEvent.click(lock()!);
+  expect(useBoard.getState().pinned).toBeNull();
+  expect(puts(sent).pop()).toEqual({ "follow.lock": null });
+  expect(lock()).toBeNull();
+  expect(document.querySelector(".strip-row")?.textContent).not.toContain("🔒");
 });
 
 // ---- FLW-5d: the session on the board ends ------------------------------------------
