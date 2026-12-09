@@ -228,6 +228,20 @@ export function useFollowPolicy(): void {
   const api = useBoardApi();
   // the connection's first list is what runs, not what started (FLW-5b): say which it
   // was, the baseline every later change is measured against (owner's note 22)
+  // what the board holds once a session has arrived (owner's note 33: an empty board at
+  // some starts): the session, still loading or not, how many events
+  const shownId = useBoard((s) => s.session?.id ?? null);
+  const loading = useBoard((s) => s.loading);
+  useEffect(() => {
+    if (shownId == null) return;
+    const s = useBoard.getState();
+    trace(api.send, "shows", {
+      session: shownId,
+      loading,
+      events: s.events.length,
+      replaying: s.replaying != null,
+    });
+  }, [shownId, loading, api]);
   useEffect(() => {
     if (!known) return;
     const s = useBoard.getState();
@@ -353,13 +367,17 @@ export function SessionRows({ now }: { now: number }) {
     const runs = (id: string | null) =>
       id != null && s.live.some((r) => r.id === id);
     const lock = lockOf(s.settings);
-    const target = lastOf(s.settings) ?? lock;
+    // the session last shown while it runs, else the hub's pick; followed by its id even
+    // when the hub picked it already: the owner's board stayed empty on the hub's pick at
+    // some starts and showed at once when followed by id (the owner's log, 2026-12-09)
+    const saved = [lastOf(s.settings), lock].find((id) => runs(id)) ?? null;
+    const target = saved ?? s.session?.id ?? null;
     if (lock != null && !runs(lock)) {
       trace(api.send, "lock forgotten: not running", { id: lock });
       saveLock(null, api.send);
     }
-    if (!runs(target) || target == null) return;
-    if (target !== s.session?.id) follow(target, api.send, "restore");
+    if (target == null) return;
+    follow(target, api.send, saved ? "restore" : "start");
     if (lock === target) {
       trace(api.send, "lock restored", { id: lock });
       useBoard.setState({ pinned: lock });

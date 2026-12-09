@@ -715,3 +715,8 @@ One line per decision the plan did not make: date, step, decision, why.
   "Check for updates…", that opens the releases page in the system browser, so ccboard
   itself makes no request (not built yet). An opt-in, signed updater (off by default,
   like the webhook) is backlog note 32.
+- 2026-12-09 · owner's note 33 · At every start the board follows its session by id (the
+  last shown while it runs, else the hub's pick), even when the hub picked that session
+  already: the owner's board stayed empty at starts on the hub's pick and showed at once
+  when followed by id. One more load at start; the cause is not confirmed, and a
+  `board: shows` debug line records what the board held.

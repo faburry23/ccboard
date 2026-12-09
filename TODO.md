@@ -65,7 +65,10 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   2026-12-09: the board remembers the sessions answered "stay".
 - [x] **Note 34:** no tab for a session that never had a log; continuations for any tab.
   Done 2026-12-09 (`has_log` in the `live` frame). The owner checks a resume in the app.
-- [ ] **Bug:** an empty board at some starts (owner-notes.md 33).
+- [x] **Bug:** an empty board at some starts (owner-notes.md 33). Worked around 2026-12-09:
+  the board follows its session by id at every start (the owner's log: empty on the hub's
+  pick, fine by id); the cause is not confirmed, a `board: shows` line now says what the
+  board held. The owner checks a few restarts.
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
 - [ ] **React 18 → 19, react-markdown 10** (§10; same as below). Owner checks the board after.
 - After these, ask the owner which backlog item comes next.

@@ -528,6 +528,13 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
     a real "Home" tab first (note 35).
   - **Still open:** the empty board at some starts (the hub already on the session and the
     lock restored, yet nothing shown until Sessions → Follow).
+    **Worked around 2026-12-09:** in the log, the empty starts were those where the hub's
+    pick was already the session and the board did not subscribe again; every start that
+    followed by id (`why="restore"`) showed it. The board now follows its session by id
+    at every start (the last shown while it runs, else the hub's pick: `why="start"`), at
+    the cost of one more load. A hub test shows the pick does send the session and its
+    events, so the cause is not confirmed; `board: shows session=… loading=… events=…`
+    in the debug log says what the board held if it ever happens again.
   - Step 13 (the resume) not run: resuming this very session from another process would
     have two Claude processes writing one log; to be done with a throwaway session.
 

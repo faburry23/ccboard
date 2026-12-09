@@ -75,6 +75,7 @@
   crash's backtrace, and says when an earlier run ended without quitting.
 - The debug log says why the window followed a session, asked, or let go, and lists the
   running sessions as they change (ids and yes/no only).
+- The app no longer opens on an empty board at some starts.
 - `claude --resume` no longer leaves empty ENDED tabs behind, and a session is asked about
   and gets its tab once it has a first prompt.
 - "Stay" on an ended session is remembered: going back to its tab no longer asks again.

@@ -189,9 +189,21 @@ test("at start, a saved lock whose session does not run is forgotten (FLW-4)", (
   // nothing listed yet: kept until a list says it does not run
   expect(puts(sent)).toEqual([]);
   act(() => t.push(two));
-  expect(puts(sent)).toEqual([{ "follow.lock": null }]);
-  expect(useBoard.getState().settings).toEqual({});
-  expect(subs(sent)).toEqual([]);
+  // forgotten; the board follows the hub's pick by its id (owner's note 33)
+  expect(puts(sent)).toEqual([
+    { "follow.lock": null },
+    { "follow.last": "mixed" },
+  ]);
+  expect(useBoard.getState().settings).toEqual({ "follow.last": "mixed" });
+  expect(subs(sent)).toEqual([
+    {
+      type: "subscribe",
+      sub: "main",
+      project: null,
+      session: "mixed",
+      history: "all",
+    },
+  ]);
   expect(useBoard.getState().pinned).toBeNull();
 });
 
@@ -554,6 +566,7 @@ test("a new session elsewhere, or the first list after a reconnect, is no contin
   const { t, sent } = board();
   act(() => t.push(settings({ "follow.on_new_session": "stay" })));
   act(() => t.push(live([mixedAt(7)])));
+  sent.splice(0); // the start's own subscribe by id
   act(() =>
     t.push(
       live([
@@ -588,6 +601,8 @@ function started(values: Record<string, unknown>) {
   const b = board();
   act(() => b.t.push(settings(values)));
   act(() => b.t.push(live([demo])));
+  // what the start sent (following the session by its id): not what these tests check
+  b.sent.splice(0);
   act(() => b.t.push(live([demo, api1])));
   return b;
 }
@@ -718,6 +733,8 @@ function ends(values: Record<string, unknown>, others = [api1]) {
       ]),
     ),
   );
+  // what the start sent (following the session by its id): not what these tests check
+  b.sent.splice(0);
   act(() => b.t.push(live(others)));
   return b;
 }
@@ -823,7 +840,10 @@ test("each live change says what the board saw and did, with no folder in it (no
   act(() => b.t.push(live([demo])));
   act(() => void fireEvent.keyDown(window, { key: "F" }));
   expect(b.sent.filter((f) => f.type === "log").map((f) => f.what)).toEqual([
-    // the rows' effect runs before the strip's; F lets the lock go and follows the newest
+    // what it shows, the start following it by id, the lock put back; F lets the lock go
+    // and follows the newest
+    "shows",
+    "follow",
     "lock restored",
     "first list",
     "follow newest",
