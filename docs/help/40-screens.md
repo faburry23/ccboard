@@ -75,8 +75,10 @@ browser tab downloads the file.
 
 ccboard (About, Settings…, Quit), File (Export…, Sessions…, Search…, Close Window), Edit, View (Zoom
 pane, Pane menu…, Layouts with Saved layouts…, Follow all, Follow newest session, Copy board as text, Theme, Density), Window and Help (ccboard Help,
-Keys, Open data folder, Open debug log, Debug log (from the next start), Install hook…).
-Every item does what its key does.
+Keys, Open data folder, Open debug log, Debug log (from the next start), Install hook…,
+Check for updates…). Every item does what its key does. Check for updates… opens the
+releases page in your browser, where the newest version is; ccboard itself never asks
+the internet.
 
 ## The menu bar icon (desktop app)
 

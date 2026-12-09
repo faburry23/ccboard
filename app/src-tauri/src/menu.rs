@@ -22,9 +22,20 @@ use crate::tray;
 const DATA_FOLDER: &str = "menu:data-folder";
 const DEBUG_LOG: &str = "menu:debug-log";
 const DEBUG_FLAG: &str = "menu:debug-flag";
-/// Every item the app acts on itself (no hash): those three and the hook's (9.6c).
+/// Check for updates…: the releases page in the system browser, so ccboard itself asks
+/// nothing (DECISIONS 2026-12-09; an updater is backlog note 32).
+const UPDATES: &str = "menu:updates";
+/// Where the releases are.
+pub const RELEASES: &str = "https://github.com/faburry23/ccboard/releases";
+/// Every item the app acts on itself (no hash): those four and the hook's (9.6c).
 #[cfg(test)]
-const APP_SIDE: [&str; 4] = [DATA_FOLDER, DEBUG_LOG, DEBUG_FLAG, crate::hook_menu::ID];
+const APP_SIDE: [&str; 5] = [
+    DATA_FOLDER,
+    DEBUG_LOG,
+    DEBUG_FLAG,
+    UPDATES,
+    crate::hook_menu::ID,
+];
 
 /// The tick item for the debug log flag, kept to follow the file.
 struct FlagItem<R: Runtime>(CheckMenuItem<R>);
@@ -182,6 +193,10 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     help_refs.push(&log);
     help_refs.push(&flag);
     help_refs.push(&hook);
+    let sep5 = line()?;
+    let updates = MenuItem::with_id(app, UPDATES, "Check for updates…", true, None::<&str>)?;
+    help_refs.push(&sep5);
+    help_refs.push(&updates);
     let help = Submenu::with_items(app, "Help", true, &help_refs)?;
 
     let menu = Menu::with_items(app, &[&ccboard, &file, &edit, &view, &window, &help])?;
@@ -238,6 +253,11 @@ fn act<R: Runtime>(app: &AppHandle<R>, id: &str) {
             }
         }
         crate::hook_menu::ID => crate::hook_menu::act(app),
+        UPDATES => {
+            if let Err(e) = app.opener().open_url(RELEASES, None::<&str>) {
+                tracing::warn!(error = %e, "menu: the releases page did not open");
+            }
+        }
         hash if hash.starts_with('#') => tray::show(app, Some(hash)),
         _ => {} // the tray's own items and the system's
     }

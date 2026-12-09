@@ -71,6 +71,8 @@
   `API_TOKEN=…` and the like still are.
 - Closing a resumed copy of a session no longer hides the original, still running in
   another terminal.
+- Help → Check for updates… opens the releases page in the browser (ccboard asks nothing
+  itself).
 - Turning on Help → Debug log offers to restart ccboard now, so the log starts at once.
 - Settings → Webhook URL has a Send a test button: it posts a test message to the address
   typed and says how it went ("sent (200)", or the error); the help has the ntfy steps.

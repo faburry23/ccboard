@@ -475,8 +475,8 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
 
 - **Not for v1:** the app checking GitHub by itself would break "it sends nothing you did
   not set up". For v1 the owner chose (2026-12-09) a Help item, "Check for updates…",
-  that opens the releases page in the browser, so ccboard itself asks nothing; not built
-  yet (owner: only noted).
+  that opens the releases page in the browser, so ccboard itself asks nothing; built
+  2026-12-09 (Help → Check for updates…).
 - **If wanted later:** a setting "Check for updates", off by default, and a "Check now":
   only then the app asks GitHub for the release list, and installs only updates signed
   with the owner's key (Tauri's updater; the private key and its password as GitHub
