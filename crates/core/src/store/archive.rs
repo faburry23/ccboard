@@ -72,6 +72,9 @@ pub struct Recorder {
     task_files: BTreeSet<PathBuf>,
     /// A line longer than [`CHUNK`] was met and logged (once).
     long_line_seen: bool,
+    /// "Another records this session" was logged (once: it is tried every 2 s, and the
+    /// owner's log filled with it; owner's note 30).
+    busy_said: bool,
 }
 
 impl Recorder {
@@ -88,6 +91,7 @@ impl Recorder {
             owner: false,
             stopped: None,
             lock: None,
+            busy_said: false,
             next_try: None,
             next_copies: None,
             adapter: ClaudeAdapter::new(),
@@ -163,7 +167,9 @@ impl Recorder {
             }
         };
         if file.try_lock().is_err() {
-            tracing::debug!(session = %self.session_id, "archive: another process records this session");
+            if !std::mem::replace(&mut self.busy_said, true) {
+                tracing::debug!(session = %self.session_id, "archive: another follower records this session (said once)");
+            }
             return false;
         }
         self.lock = Some(file);

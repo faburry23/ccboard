@@ -77,6 +77,121 @@ pub fn open_run(app: &Path, commit: &str, command: &str) -> Vec<Unfinished> {
     out
 }
 
+/// The debug log's folder: one file per run of the app or `serve`, and `commands.log`
+/// shared by the short commands (owner's note 20).
+pub const LOGS: &str = "debug-logs";
+/// The short commands' file, cut back to its last [`COMMANDS_MAX`] bytes.
+pub const COMMANDS_LOG: &str = "commands.log";
+/// How much of `commands.log` is kept.
+pub const COMMANDS_MAX: u64 = 1_000_000;
+/// The retention's settings and defaults (Settings → Keep debug logs; owner, 2026-12-09):
+/// runs older than this many days, then the oldest beyond this many MB, go at a start.
+pub const KEEP_DAYS: &str = "debug.keep_days";
+/// The size cap's setting.
+pub const KEEP_MB: &str = "debug.keep_mb";
+/// The defaults: a week, 50 MB (an active day writes well under 1 MB).
+pub const KEEP_DAYS_DEFAULT: f64 = 7.0;
+/// The size cap's default.
+pub const KEEP_MB_DEFAULT: f64 = 50.0;
+
+/// The file this run writes: its own for the app and `serve`, named by its start (so
+/// names sort by time), else `commands.log`.
+pub fn log_path(app: &Path, command: &str, now: f64) -> PathBuf {
+    let dir = app.join(LOGS);
+    if !marks(command) {
+        return dir.join(COMMANDS_LOG);
+    }
+    let stamp: String = crate::store::search::iso(now)
+        .chars()
+        .take(19)
+        .map(|c| if c == ':' { '-' } else { c })
+        .collect();
+    dir.join(format!("{stamp}-{}.log", std::process::id()))
+}
+
+/// A run's file, as the retention sees it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LogFile {
+    /// Its name in the folder.
+    pub name: String,
+    /// Its modification time, in s since 1970.
+    pub mtime: f64,
+    /// Its size.
+    pub bytes: u64,
+}
+
+/// Which run files to delete: those older than `days`, then the oldest until the folder
+/// is within `max_bytes`; never `current` nor `commands.log`. Pure, so its tests set
+/// every time.
+pub fn prune(files: &[LogFile], now: f64, days: f64, max_bytes: u64, current: &str) -> Vec<String> {
+    let mut runs: Vec<&LogFile> = files.iter().filter(|f| f.name != COMMANDS_LOG).collect();
+    runs.sort_by(|a, b| a.mtime.total_cmp(&b.mtime));
+    let mut out = Vec::new();
+    let mut total: u64 = runs.iter().map(|f| f.bytes).sum();
+    for f in &runs {
+        if f.name == current {
+            continue;
+        }
+        if now - f.mtime > days * 86_400.0 || total > max_bytes {
+            out.push(f.name.clone());
+            total = total.saturating_sub(f.bytes);
+        }
+    }
+    out
+}
+
+/// The retention's limits, from the settings (best effort: the defaults otherwise).
+pub fn retention(app: &Path) -> (f64, f64) {
+    let values = crate::store::db::open(&crate::store::db_path(app))
+        .ok()
+        .and_then(|c| crate::store::settings::get_all(&c).ok())
+        .unwrap_or_default();
+    let get = |k: &str, d: f64| {
+        values
+            .get(k)
+            .and_then(Value::as_f64)
+            .filter(|v| *v > 0.0)
+            .unwrap_or(d)
+    };
+    (
+        get(KEEP_DAYS, KEEP_DAYS_DEFAULT),
+        get(KEEP_MB, KEEP_MB_DEFAULT),
+    )
+}
+
+/// Apply the retention to the folder, the current run kept; `commands.log` cut back.
+pub fn prune_logs(app: &Path, current: &Path) {
+    let dir = app.join(LOGS);
+    let (days, mb) = retention(app);
+    let files: Vec<LogFile> = std::fs::read_dir(&dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let meta = e.metadata().ok()?;
+            meta.is_file().then(|| LogFile {
+                name: e.file_name().to_string_lossy().into_owned(),
+                mtime: crate::paths::secs(meta.modified()),
+                bytes: meta.len(),
+            })
+        })
+        .collect();
+    let current = current
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    for name in prune(&files, now_secs(), days, (mb * 1e6) as u64, &current) {
+        let _ = std::fs::remove_file(dir.join(name));
+    }
+    let commands = dir.join(COMMANDS_LOG);
+    if std::fs::metadata(&commands).is_ok_and(|m| m.len() > COMMANDS_MAX)
+        && let Ok(text) = std::fs::read(&commands)
+    {
+        let keep = &text[text.len() - COMMANDS_MAX as usize..];
+        let _ = std::fs::write(&commands, keep);
+    }
+}
+
 /// This run quits cleanly: its mark goes. A run that never gets here is reported by the
 /// next start as "ended without quitting".
 pub fn close_run(app: &Path) {
@@ -160,6 +275,50 @@ mod tests {
         close_run(&app);
         assert!(!mark(&app, std::process::id()).exists());
         std::fs::remove_dir_all(&app).unwrap();
+    }
+
+    #[test]
+    fn the_retention_keeps_a_week_then_a_size_never_the_current_run() {
+        let day = 86_400.0;
+        let now = 100.0 * day;
+        let f = |name: &str, age_days: f64, mb: u64| LogFile {
+            name: name.into(),
+            mtime: now - age_days * day,
+            bytes: mb * 1_000_000,
+        };
+        let files = [
+            f("a.log", 9.0, 1),  // older than a week
+            f("b.log", 3.0, 30), // the oldest within the week
+            f("c.log", 2.0, 15),
+            f("d.log", 1.0, 10),
+            f("now.log", 8.0, 99), // the current run: never, though old and big
+            f(COMMANDS_LOG, 30.0, 1),
+        ];
+        // a week: a goes; then 30 + 15 + 10 + 99 is over 50 MB: b, c, d go, oldest first
+        assert_eq!(
+            prune(&files, now, 7.0, 50_000_000, "now.log"),
+            ["a.log", "b.log", "c.log", "d.log"]
+        );
+        // a roomier cap: only the week's limit bites
+        assert_eq!(prune(&files, now, 7.0, 500_000_000, "now.log"), ["a.log"]);
+        // the commands' file is never a run
+        assert!(!prune(&files, now, 0.5, 0, "now.log").contains(&COMMANDS_LOG.to_string()));
+    }
+
+    #[test]
+    fn a_run_has_its_own_file_and_a_short_command_shares_one() {
+        let app = Path::new("/x");
+        let run = log_path(app, "", 0.0);
+        assert!(run.starts_with("/x/debug-logs"));
+        let name = run.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(
+            name.starts_with("1970-01-01T00-00-00-") && name.ends_with(".log"),
+            "{name}"
+        );
+        assert_eq!(
+            log_path(app, "status", 0.0),
+            Path::new("/x/debug-logs/commands.log")
+        );
     }
 
     #[test]

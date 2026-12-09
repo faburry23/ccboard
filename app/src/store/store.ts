@@ -70,9 +70,9 @@ export interface BoardState {
   olderEvents: number;
   /** Every Claude Code session running now (3.2): the strip's rows. */
   live: LiveSession[];
-  /** The window's lock (FLW-4): the session a strip row put on the board. Kept when that
-   * session ends; cleared by "follow newest" or another pick. Null while following live.
-   * Saved as the `follow.lock` setting (Strip.tsx). */
+  /** The pinned tab (owner, 2026-12-09): the session the window comes back to after a
+   * while on another. Kept when it ends; cleared by 📌, `F` or × on its tab. Saved as the
+   * `follow.pin` setting (Strip.tsx). */
   pinned: string | null;
   /** The session on the board, when a `live` list stopped naming it while the board
    * showed it (FLW-4b): the strip's "This session ended" banner. */
@@ -81,9 +81,14 @@ export interface BoardState {
   liveKnown: boolean;
   /** The newest `live` frame's change, when it changed something (FLW-5). */
   liveChange: LiveChange | null;
+  /** How the settings screen's "Send a test" went (owner's note 31). */
+  webhookTest: { ok: boolean; message: string } | null;
   /** Tabs of sessions that ended, kept until closed with × (owner's note 24): as they
    * were last listed, `not_running`. Not reset on a reconnect. */
   endedTabs: LiveSession[];
+  /** The ended sessions the user said "stay" to: their banner does not come back when
+   * their tab is shown again (the owner's test, 2026-12-09). Kept until the app quits. */
+  stayed: string[];
   /** The session shown before a replay opened: "back to live" returns there (owner,
    * 2026-12-09; it went to the hub's pick, even ended). */
   returnTo: string | null;
@@ -179,10 +184,12 @@ export const initialState = (): BoardState => ({
   ended: null,
   liveKnown: false,
   liveChange: null,
+  webhookTest: null,
   asking: null,
   returnTo: null,
   settingsLoaded: false,
   endedTabs: [],
+  stayed: [],
   session: null,
   meta: {},
   none: null,

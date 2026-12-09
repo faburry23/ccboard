@@ -12,7 +12,7 @@ export interface VirtualListProps<T> {
   items: T[];
   render: (item: T, index: number) => ReactNode;
   keyOf: (item: T, index: number) => string;
-  following: boolean;
+  atLatest: boolean;
   dividerAt: number | null;
   onScrollUp(): void;
   onBottom(): void;
@@ -35,7 +35,7 @@ export function VirtualList<T>({
   items,
   render,
   keyOf,
-  following,
+  atLatest,
   dividerAt,
   onScrollUp,
   onBottom,
@@ -55,9 +55,9 @@ export function VirtualList<T>({
     overscan: 8,
   });
   useEffect(() => {
-    if (following && items.length > 0)
+    if (atLatest && items.length > 0)
       v.scrollToIndex(items.length - 1, { align: "end" });
-  }, [following, items.length, v]);
+  }, [atLatest, items.length, v]);
   useEffect(() => {
     if (reveal != null && reveal >= 0)
       v.scrollToIndex(reveal, { align: revealAlign });

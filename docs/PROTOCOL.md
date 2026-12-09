@@ -87,6 +87,7 @@ in [the event model](SPEC.md#appendix-a--events).
 | `shell` | `action: "open_url"\|"save"\|"page"`, `args` | native actions through the Shell trait (`page`: a web page pane's webview, step 4.3); `pong` when done, `error` `bad_shell` when refused |
 | `ping` | | every 20 s |
 | `log` | `what`, `data?` (ids, counts, yes/no) | a line for the debug log from the board (why it followed, asked, let go; owner's note 20); kept short and plain by the hub, no reply |
+| `webhook_test` | `url` | Settings → Send a test (owner's note 31): the server posts `{"event":"test","session":"","turn":0,"state":"test","kind":null}` to `url` (5 s at most) and answers `webhook_test`; a host without network code answers that it has none |
 
 ## Server to client
 
@@ -125,7 +126,8 @@ in [the event model](SPEC.md#appendix-a--events).
 | `export` | `session`, `format`, `name`, `content` | reply to `export` |
 | `error` | `code`, `message`, `sub?` | non-fatal |
 | `pong` | | |
-| `live` | `sessions[{id, cwd, state, since?, started?, pid?}]` | every Claude Code session running now, newest first (3.2): a live process and no ended mark from the hook newer than its start; `pid` is the process (a `/clear` keeps it, with a new `id`); on change, and on connecting when there are any; the strip shows a row per session when there are several |
+| `live` | `sessions[{id, cwd, state, since?, started?, pid?, has_log}]` | every Claude Code session running now, newest first (3.2): a live process and no ended mark from the hook newer than its start; `pid` is the process (a `/clear` keeps it, with a new `id`); `has_log`: its log exists (none until a first prompt; never for `claude --resume`'s picker, note 34); on change, and on connecting when there are any; the strip shows a tab per session that has a log |
+| `webhook_test` | `ok`, `message` | the answer to `webhook_test`, to that client only: `ok` when the address answered 2xx; `message` "sent (STATUS)", or the error with only the address's scheme and host |
 
 ## HTTP
 

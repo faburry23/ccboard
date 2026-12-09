@@ -19,6 +19,24 @@ export interface KeyDef {
   fixed?: boolean;
 }
 
+/** Key ids renamed before v1, old to new: a saved change under the old id still applies
+ * (DECISIONS 2026-12-09: "follow" is the sessions' word, the panes' action is catch_up). */
+const RENAMED: Record<string, string> = { follow: "catch_up" };
+
+/** The saved key changes with renamed ids moved to their new id (a change already saved
+ * under the new id wins). */
+export function migrateKeys(
+  changes: Record<string, string>,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [id, key] of Object.entries(changes)) {
+    const now = RENAMED[id];
+    if (now == null) out[id] = key;
+    else if (!(now in changes)) out[now] = key;
+  }
+  return out;
+}
+
 export const DEFAULT_KEYS: KeyDef[] = [
   {
     id: "zoom",
@@ -46,15 +64,15 @@ export const DEFAULT_KEYS: KeyDef[] = [
     scope: "board",
   },
   {
-    id: "follow",
+    id: "catch_up",
     key: "f",
-    what: "follow again in every paused pane",
+    what: "catch up: every paused pane back to the latest",
     scope: "board",
   },
   {
     id: "follow_newest",
     key: "F",
-    what: "follow the newest session (forget the window's lock)",
+    what: "follow the newest session (and unpin)",
     scope: "board",
   },
   {

@@ -169,7 +169,8 @@ export type ServerFrame =
     }
   | { type: "error"; code: string; message: string; sub?: string }
   | { type: "pong" }
-  | { type: "live"; sessions: LiveSession[] };
+  | { type: "live"; sessions: LiveSession[] }
+  | { type: "webhook_test"; ok: boolean; message: string };
 
 /** A Claude Code session running now (3.2): the strip's rows. */
 export interface LiveSession {
@@ -180,7 +181,14 @@ export interface LiveSession {
   started?: number | null;
   /** The Claude Code process: a `/clear` keeps it and changes the id. */
   pid?: number | null;
+  /** Its log exists (a first prompt was typed); false for `claude --resume`'s picker, which
+   * never has one (owner's note 34). Absent from an older server: taken as true. */
+  has_log?: boolean;
 }
+
+/** A running session that has a conversation: one without a log is not asked about, gets
+ * no tab and leaves no ENDED tab (owner's note 34). */
+export const hasLog = (r: LiveSession) => r.has_log !== false;
 
 export type ClientFrame = { type: string; [field: string]: unknown };
 

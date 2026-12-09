@@ -60,7 +60,7 @@ test("settings: changing a key updates its hint; a clash is refused with its rea
     values: { keys: { zoom: "q" } },
   });
   // the paused marker's hint follows the follow key
-  fireEvent.click(document.querySelector('[data-key="follow"] button')!);
+  fireEvent.click(document.querySelector('[data-key="catch_up"] button')!);
   key("x"); // the commands pane's failures-only key: one would hide the other
   expect(document.querySelector(".keys-why")?.textContent).toContain(
     "x is failures_only",
@@ -120,6 +120,27 @@ test("settings: the webhook URL is saved when it is http or https (step 6.2)", (
     type: "settings_put",
     values: { webhook_url: "https://ntfy.sh/mine" },
   });
+});
+
+test("settings: Send a test posts the address typed and shows the answer (owner's note 31)", () => {
+  const { t, sent } = board();
+  key(",");
+  const box = screen.getByLabelText("webhook_url");
+  fireEvent.change(box, { target: { value: " https://ntfy.sh/mine " } });
+  fireEvent.click(screen.getByRole("button", { name: "Send a test" }));
+  expect(sent.filter((f) => f.type === "webhook_test").pop()).toEqual({
+    type: "webhook_test",
+    url: "https://ntfy.sh/mine",
+  });
+  expect(screen.getByLabelText("webhook test").textContent).toContain(
+    "sending…",
+  );
+  act(() => t.push({ type: "webhook_test", ok: false, message: "sent (403)" }));
+  const shown = screen.getByLabelText("webhook test");
+  expect(shown.textContent).toContain("sent (403)");
+  expect(shown.className).toBe("test-failed");
+  act(() => t.push({ type: "webhook_test", ok: true, message: "sent (200)" }));
+  expect(screen.getByLabelText("webhook test").className).toBe("dim");
 });
 
 test("sessions: the table filters through the server; a row opens a replay", () => {

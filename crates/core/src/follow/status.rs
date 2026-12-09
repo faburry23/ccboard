@@ -315,10 +315,33 @@ pub struct LiveSession {
     pub started: Option<i64>,
     /// The Claude Code process (a `/clear` keeps it and changes the id).
     pub pid: Option<u32>,
+    /// Its log exists: a session gets one at its first prompt; `claude --resume`'s picker
+    /// runs under a temporary id that never has one (owner's note 34). The board asks
+    /// about a session, and gives it a tab, only once it has a log.
+    pub has_log: bool,
 }
 
 /// Every Claude Code session running now (`<claude dir>/sessions/<pid>.json` with a live
 /// pid, and no ended mark newer than its start), newest start first, one per session id
+/// Whether session `id`, started in `cwd`, has a log yet: where Claude Code writes it
+/// (`projects/<the folder, encoded>/<id>.jsonl`), or where the hook's pointer says.
+fn has_log(dirs: &Dirs, id: &str, cwd: Option<&str>) -> bool {
+    let by_folder = cwd.is_some_and(|c| {
+        let folder = super::locator::encode_project(Path::new(c));
+        dirs.claude
+            .join("projects")
+            .join(folder)
+            .join(format!("{id}.jsonl"))
+            .exists()
+    });
+    by_folder
+        || std::fs::read(dirs.app.join("sessions").join(format!("{id}.json")))
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+            .and_then(|p| p.get("transcript_path")?.as_str().map(PathBuf::from))
+            .is_some_and(|t| t.exists())
+}
+
 /// (the newest file's).
 pub fn live_sessions(dirs: &Dirs) -> Vec<LiveSession> {
     let mut out: Vec<(i64, LiveSession)> = Vec::new();
@@ -360,6 +383,7 @@ pub fn live_sessions(dirs: &Dirs) -> Vec<LiveSession> {
             since: live.since,
             started,
             pid: live.pid,
+            has_log: has_log(dirs, id, d.get("cwd").and_then(Value::as_str)),
         };
         match out.iter_mut().find(|(_, s)| s.id == session.id) {
             Some(seen) if updated(&d) > seen.0 => *seen = (updated(&d), session),

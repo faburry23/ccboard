@@ -167,7 +167,7 @@ function Full(props: PaneProps) {
   useFindCount(findTexts, props);
   // the divider stays until it has scrolled off the top (additions 4; BRD-11)
   const [top, setTop] = useState(0);
-  const divider = useNewDivider(shown.length, props.following, top);
+  const divider = useNewDivider(shown.length, props.atLatest, top);
   const { reveal, flash, mine } = useJump(shown, props.selection);
   const current = currentOf(
     shown,
@@ -201,7 +201,7 @@ function Full(props: PaneProps) {
       <VirtualList
         items={shown}
         keyOf={(w) => w.call_id}
-        following={props.following}
+        atLatest={props.atLatest}
         dividerAt={divider}
         onTop={setTop}
         reveal={reveal}

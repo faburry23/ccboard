@@ -60,7 +60,7 @@ test("a filter keeps the pane paused past the countdown; f leaves it; Escape cle
   expect(screen.getByText("⏸ paused · filter active, Esc")).toBeTruthy();
   act(() => void vi.advanceTimersByTime(30_000));
   expect(screen.getByText("⏸ paused · filter active, Esc")).toBeTruthy();
-  act(() => paneAction("follow", ""));
+  act(() => paneAction("catch_up", ""));
   expect(screen.getByText("⏸ paused · filter active, Esc")).toBeTruthy();
   fireEvent.keyDown(screen.getByLabelText("filter"), { key: "Escape" });
   expect(screen.queryByText(/paused/)).toBeNull();

@@ -12,7 +12,7 @@ import { useNeedle } from "./find";
 export const FOLLOW_AGAIN_SECONDS = 20;
 
 export interface FollowState {
-  following: boolean;
+  atLatest: boolean;
   /** Seconds left before following again (while paused). */
   left: number;
   pause(): void;
@@ -25,25 +25,25 @@ export function useFollowState(
   /** An active filter keeps the pane paused: no countdown (the reference). */
   filtering = false,
 ): FollowState {
-  const [following, setFollowing] = useState(true);
+  const [atLatest, setAtLatest] = useState(true);
   const [touched, setTouched] = useState(0);
   const [left, setLeft] = useState(seconds);
-  const follow = useCallback(() => setFollowing(true), []);
+  const follow = useCallback(() => setAtLatest(true), []);
   const pause = useCallback(() => {
-    setFollowing(false);
+    setAtLatest(false);
     setTouched((n) => n + 1);
   }, []);
   useEffect(() => {
-    if (following || filtering) return;
+    if (atLatest || filtering) return;
     setLeft(seconds);
     const tick = setInterval(() => setLeft((l) => Math.max(0, l - 1)), 1000);
-    const back = setTimeout(() => setFollowing(true), seconds * 1000);
+    const back = setTimeout(() => setAtLatest(true), seconds * 1000);
     return () => {
       clearInterval(tick);
       clearTimeout(back);
     };
-  }, [following, touched, seconds, filtering]);
-  return { following, left, pause, follow };
+  }, [atLatest, touched, seconds, filtering]);
+  return { atLatest, left, pause, follow };
 }
 
 /** Where the "── new ──" divider goes: the first entry that arrived while paused. Not
@@ -54,14 +54,14 @@ export function useFollowState(
  * review 2026-12-05). */
 export function useNewDivider(
   count: number,
-  following: boolean,
+  atLatest: boolean,
   top: number,
 ): number | null {
   // entries that arrive while the window is in the background are new too (the reference)
   const away = useUi((s) => !s.windowVisible);
   const replaying = useBoard((s) => s.replaying != null);
   const needle = useNeedle();
-  const looking = (following && !away) || replaying;
+  const looking = (atLatest && !away) || replaying;
   const atPause = useRef<number | null>(null);
   const [from, setFrom] = useState<number | null>(null);
   // the divider of a pause that ended, kept while it is still on screen

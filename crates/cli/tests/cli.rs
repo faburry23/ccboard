@@ -120,10 +120,35 @@ fn status_without_a_session() {
 }
 
 #[test]
-fn the_debug_log_is_written_only_when_asked() {
-    // review.md B.1: PLAN 11's <app dir>/debug.log, only with CCBOARD_DEBUG=1
+fn debug_on_off_and_send_work_without_the_app() {
+    // owner's note 20: an app that cannot open; the flag, and the logs gathered to send
     let env = Env::new();
-    let log = env.app().join("debug.log");
+    let (out, code) = stdout(env.cmd().args(["debug", "on"]));
+    assert_eq!(code, 0, "{out}");
+    assert!(env.app().join("debug-log.on").exists());
+    // a run writes something to send
+    stdout(env.cmd().arg("status"));
+    std::fs::create_dir_all(env.root.join("Desktop")).unwrap();
+    let (out, code) = stdout(env.cmd().args(["debug", "send"]));
+    assert_eq!(code, 0, "{out}");
+    let sent: Vec<String> = std::fs::read_dir(env.root.join("Desktop"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert!(sent[0].starts_with("ccboard-debug-"), "{sent:?}");
+    assert!(out.contains(&sent[0]), "{out}");
+    let (_, code) = stdout(env.cmd().args(["debug", "off"]));
+    assert_eq!(code, 0);
+    assert!(!env.app().join("debug-log.on").exists());
+}
+
+#[test]
+fn the_debug_log_is_written_only_when_asked() {
+    // review.md B.1: PLAN 11's debug log, only with CCBOARD_DEBUG=1; a short command
+    // writes `debug-logs/commands.log` (owner's note 20: the app and serve, one file a run)
+    let env = Env::new();
+    let log = env.app().join("debug-logs/commands.log");
     let (_, code) = stdout(env.cmd().arg("status"));
     assert_eq!(code, 5);
     assert!(!log.exists(), "nothing without the variable");

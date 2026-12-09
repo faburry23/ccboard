@@ -80,7 +80,8 @@ pub fn canonical(path: &Path) -> std::io::Result<PathBuf> {
     })
 }
 
-/// The debug log's file name in the app folder.
+/// The debug log's single file before note 20 (one file per run since, under
+/// `debug-logs/`): still gathered by `ccboard debug send` when it is there.
 pub const DEBUG_LOG: &str = "debug.log";
 /// The flag file that turns the debug log on at the next start without the environment
 /// variable (the app's Help → Debug log, 9.13): its presence is the setting. A file, not
@@ -93,19 +94,32 @@ pub fn debug_wanted(app: &Path) -> bool {
     std::env::var_os("CCBOARD_DEBUG").is_some_and(|v| v == "1") || app.join(DEBUG_FLAG).exists()
 }
 
+/// This run's debug log file, once [`debug_log`] opened one.
+static CURRENT_LOG: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// This run's debug log file, when the log is on (Help → Open debug log).
+pub fn current_debug_log() -> Option<&'static Path> {
+    CURRENT_LOG.get().map(PathBuf::as_path)
+}
+
 /// When the debug log is wanted (`debug_wanted`), send this process's `tracing` messages
-/// to `<app>/debug.log` (appended; PLAN 11). Otherwise nothing is installed and nothing
+/// to its file under `<app>/debug-logs/` (the app and `serve`: one file per run; a short
+/// command: `commands.log`; owner's note 20). Otherwise nothing is installed and nothing
 /// is written. True when the log is on. Call it once, first thing in a binary, with the
-/// build's git commit; call [`crate::diag::close_run`] when it quits cleanly.
+/// build's git commit; call [`crate::diag::close_run`] when it quits cleanly. Old runs go
+/// by the retention (Settings → Keep debug logs) at the start.
 pub fn debug_log(app: &Path, commit: &str) -> bool {
     if !debug_wanted(app) {
         return false;
     }
-    let _ = std::fs::create_dir_all(app);
+    let args: Vec<String> = std::env::args().skip(1).take(2).collect();
+    let command = args.join(" ");
+    let path = crate::diag::log_path(app, &command, now_secs());
+    let _ = std::fs::create_dir_all(path.parent().unwrap_or(app));
     let Ok(file) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(app.join(DEBUG_LOG))
+        .open(&path)
     else {
         return false;
     };
@@ -117,8 +131,8 @@ pub fn debug_log(app: &Path, commit: &str) -> bool {
     if tracing::subscriber::set_global_default(subscriber).is_err() {
         return false;
     }
-    let args: Vec<String> = std::env::args().skip(1).take(2).collect();
-    let command = args.join(" ");
+    let _ = CURRENT_LOG.set(path.clone());
+    crate::diag::prune_logs(app, &path);
     tracing::info!(
         version = crate::VERSION,
         commit,

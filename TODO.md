@@ -57,6 +57,23 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   "ended without quitting" mark; a header at every start (build and commit, machine,
   setup) (owner-notes.md 20). Done 2026-12-09. Left of note 20: one file per start with
   the last 10 kept, `ccboard debug on/send`, and the heartbeat.
+- Accepted by the owner (2026-12-09), to start **only when the owner asks**, in this order:
+- [x] **A pinned tab instead of the lock** (owner, 2026-12-09; owner-notes.md 33): the window
+  returns to it after 60 s without activity on the board; `F` unpins. Built 2026-12-09;
+  the owner tests it (with the three bug fixes) before Home is built.
+- [x] **The pin's countdown and pop-up** (owner-notes.md 33). Done 2026-12-09, in the same
+  build as the pin for the owner's test; measured: ~0.03 ms a tick, no memory growth.
+- [ ] **Home** (note 35): the first tab, cards of every session; + goes there; × hides a
+  running tab; replays as tabs; Copy resume command; the menu-bar dot. After the owner's
+  test of the pin.
+- [x] **Bug:** "stay" on an ended tab is asked again on return (owner-notes.md 33). Fixed
+  2026-12-09: the board remembers the sessions answered "stay".
+- [x] **Note 34:** no tab for a session that never had a log; continuations for any tab.
+  Done 2026-12-09 (`has_log` in the `live` frame). The owner checks a resume in the app.
+- [x] **Bug:** an empty board at some starts (owner-notes.md 33). Worked around 2026-12-09:
+  the board follows its session by id at every start (the owner's log: empty on the hub's
+  pick, fine by id); the cause is not confirmed, a `board: shows` line now says what the
+  board held. The owner checks a few restarts.
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
 - [ ] **React 18 → 19, react-markdown 10** (§10; same as below). Owner checks the board after.
 - After these, ask the owner which backlog item comes next.
@@ -98,7 +115,7 @@ Steps of the old PLAN section 14; each one's full text is in
   `rm -rf ~/ccboard-check-does-not-exist` (no prompt): the "ccboard found something"
   notification shows, not only the errors pane's ☠.
 - [ ] **9.1** menu bar and help: every item does something visible (Settings…, Export…,
-  Sessions…, Zoom pane, Pane menu…, Follow all, each layout, theme and density; About shows
+  Sessions…, Zoom pane, Pane menu…, Catch up (every pane), each layout, theme and density; About shows
   the version; Close Window hides to the tray); `?` and Help → ccboard Help open the help,
   Help → Keys opens it at the keys table; Help → Open data folder; Help → Open debug log.
 - [ ] **9.2** attention: "Remind me after Claude waited" at 1 minute with the window hidden
@@ -160,7 +177,7 @@ Not planned yet unless said. Each note's detail (where, what was seen, what is w
 3. Tests that depend on time or memory: count the work; the live heap, not RSS.
 4. Done 2026-12-08: background agents launched without `run_in_background` show running.
 5. Done 2026-12-08: `server_tool_use` and `*_tool_result` blocks are known to the adapter.
-6. A dangerous command behind a prompt is announced only after it ran.
+6. Done 2026-12-08: closed by the owner's check (the danger comes before the approval).
 7. The risk rules: an Advanced settings section to turn them off, change levels, add more.
    Since note 8 (2026-12-08), a lower-case `password: hunter22` or `password=hunter22`
    (a YAML or config file printed by a command) is found by no rule; a switch for a
@@ -188,17 +205,18 @@ From the test of the `dev` build, 2026-12-07 (same file, notes 18 and 19):
 
 From the test of the app after #23, 2026-12-08 (same file, notes 20 to 25; noted, not
 worked on yet):
-20. The debug log keeps every run since November: one file per start, the last 10 kept;
-    `ccboard debug on` / `ccboard debug send` for an app that cannot open; and more in
-    it: crashes with their backtrace, a header (build, machine, setup), a heartbeat (CPU,
-    memory, sizes), and why it followed or notified. Never conversation content.
-21. Turning the debug log on asks to restart the app, and does (owner's idea).
-22. A new session did not ask, nor switch with "switch" set, even after `F` (the lock is
-    not the whole story: the question may be cut off in the strip's one line, or taken
-    as a continuation); rows should run oldest to newest, left to right, like tabs.
+20. The debug log: done 2026-12-09 (one file per run, kept 7 days / 50 MB in Settings;
+    `ccboard debug on|off|send`; crashes; the header; following lines; a heartbeat once a
+    minute). Left: the notice decision lines.
+21. Built 2026-12-09: turning the debug log on asks to restart the app (Restart now /
+    Later), and does. The owner's check in the app is left.
+22. Fixed 2026-12-08/09 (the first list kept; a locked window asks; rows oldest first;
+    the lock a toggle): the owner's check in the app is left.
 23. Done 2026-12-08: a session followed before its log exists is read once the log comes.
 24. Done 2026-12-09: an ended session's tab stays until closed with ×. Open: a +.
 25. "Follow newest session" and "Follow all" are confusing; a clear way to follow one.
+    Done 2026-12-09: the panes' action is Catch up (`catch_up`, `f`; View → Catch up
+    (every pane)), their state `atLatest`; "follow" is only for sessions.
 26. Someday: better notifications: their text, colours, different sounds; and the plain
     "Claude needs your approval" that follows the dangerous-command one (a duplicate).
 27. Someday: a tour on first launch (the board darkened but one part, step by step);
@@ -207,8 +225,29 @@ worked on yet):
     menus, the notifications); once the screens settle, around v1.
 29. Done 2026-12-08: a resumed copy of a session that ends no longer hides the original
     (the `.ended` mark names the process that ended). The owner checks it in the app.
-30. The debug log fills with "another process records this session" (likely the same
-    session followed twice, `any` and by id); check after the following fix.
+30. The debug log filled with "another process records this session": said once per
+    session since 2026-12-09; the cause (the same session followed twice, `any` and by id,
+    for the 30 s an idle follower lives) is left.
+31. The webhook never worked for the owner (ntfy) and nothing tells a user how to use it:
+    find out why, then keep it, made usable (a test button, an ntfy example, the help), or
+    take it out. Settings → Send a test and the ntfy steps in the help built 2026-12-09;
+    the owner's try with ntfy, then keep or take out, is left.
+32. Updates: the owner chose for v1 (2026-12-09) a Help item that opens the releases page
+    in the browser (built 2026-12-09); someday, perhaps an opt-in, signed update check.
+33. **The build of PR #25** (owner's full test, 2026-12-09): most steps pass. Left: stay
+    on an ended tab is asked again on return (bug); does a lock stay with its session when
+    you look at another tab (owner's call); an empty board at some starts; the resume test
+    with a throwaway session. `F` is Shift+F (note 25).
+34. `claude --resume` leaves empty ENDED tabs (the picker runs under a temporary session
+    id); two resumes of one session show as one tab (one log; a "×2" idea). The owner
+    chose the fix (2026-12-09): no tab for a session that never had a log, and
+    continuations for any tab. Built 2026-12-09; the owner's check is left.
+35. A "Home" tab (owner, 2026-12-09; decided, not built): cards of every session, tabs
+    opened from it, + goes there; × hides a running tab; replays as tabs; "Copy resume
+    command" on ended ones; the menu-bar dot shows the most urgent (or a slice per session).
+36. `serve` and Tailscale from the desktop app: no menu for it; the command is inside
+    the app. Noted (owner, 2026-12-09); the help's line on the command inside the app
+    written 2026-12-09 (help 70); a menu item is still only an idea.
 
 ## Deferred by the owner
 

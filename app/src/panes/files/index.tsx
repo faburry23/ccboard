@@ -335,7 +335,7 @@ function Full(props: PaneProps) {
           <VirtualList
             items={list}
             keyOf={(r) => `${r.kind}:${r.path}`}
-            following={false}
+            atLatest={false}
             dividerAt={null}
             onScrollUp={() => {}}
             onBottom={() => {}}

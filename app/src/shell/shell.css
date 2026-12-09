@@ -129,6 +129,32 @@
   font-size: 0.5em;
   color: var(--accent);
 }
+/* the pin's countdown in the strip, and its pop-up under it (owner, 2026-12-09) */
+.strip-return {
+  font: inherit;
+  font-size: 0.5em;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.pin-pop {
+  position: absolute;
+  z-index: 20;
+  margin: 2px 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: calc(var(--fs-strip) * 0.45);
+}
+.pin-pop input[type="number"] {
+  width: 5em;
+}
 /* a new session started (FLW-5c) */
 .strip-question {
   margin-left: auto;
@@ -359,6 +385,9 @@
 }
 .dim {
   color: var(--fg-muted);
+}
+.test-failed {
+  color: var(--find-danger);
 }
 .note {
   color: var(--fg-muted);

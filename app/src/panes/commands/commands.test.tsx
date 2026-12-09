@@ -134,7 +134,7 @@ test("following pauses on a click and resumes on f; new entries go under the div
   one();
   render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
   fireEvent.click(document.querySelector('[data-call="toolu_grep"]')!);
-  expect(screen.getByText(/paused · following again in 20 s/)).toBeTruthy();
+  expect(screen.getByText(/paused · catching up in 20 s/)).toBeTruthy();
   act(() =>
     transport.push({
       type: "state",
@@ -178,7 +178,7 @@ test("following comes back by itself after 20 s without interaction", () => {
   render(<Shell sizes={{ "": { w: 900, h: 600 } }} />);
   fireEvent.click(document.querySelector('[data-call="toolu_grep"]')!);
   act(() => void vi.advanceTimersByTime(19_000));
-  expect(screen.getByText(/following again in 1 s/)).toBeTruthy();
+  expect(screen.getByText(/catching up in 1 s/)).toBeTruthy();
   act(() => void vi.advanceTimersByTime(1_000));
   expect(screen.queryByText(/paused/)).toBeNull();
 });

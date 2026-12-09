@@ -155,7 +155,8 @@ export function boardKey(
       closePane();
       return true;
     case "back":
-      if (ui.menu) useUi.setState({ menu: false });
+      if (ui.pinPop) useUi.setState({ pinPop: false });
+      else if (ui.menu) useUi.setState({ menu: false });
       else if (ui.screen != null) useUi.setState({ screen: null });
       else if (ui.zoomed != null) useUi.setState({ zoomed: null });
       else useUi.setState({ filters: { ...ui.filters, [ui.focused]: "" } });
@@ -268,7 +269,7 @@ export function paneAction(action: string, focused: string): void {
     return;
   }
   const selector =
-    action === "follow" ? ".leaf" : `.leaf[data-path="${focused}"]`;
+    action === "catch_up" ? ".leaf" : `.leaf[data-path="${focused}"]`;
   document
     .querySelectorAll(selector)
     .forEach((leaf) => sendPaneKey(leaf, action));
@@ -436,10 +437,10 @@ export function Shell({
         }
       }
       if (name === "End") {
-        // End (fixed): the focused pane follows again (f does every pane)
+        // End (fixed): the focused pane catches up (f does every pane)
         document
           .querySelectorAll(`.leaf[data-path="${ui.focused}"]`)
-          .forEach((leaf) => sendPaneKey(leaf, "follow"));
+          .forEach((leaf) => sendPaneKey(leaf, "catch_up"));
         e.preventDefault();
         return;
       }

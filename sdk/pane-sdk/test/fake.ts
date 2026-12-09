@@ -24,7 +24,7 @@ export function fakeBoard() {
         zoomed: false,
         selection: null,
         filter: "",
-        following: true,
+        atLatest: true,
       },
       slices: { turns: { entries: [{ turn: 1 }] } },
       events: [],

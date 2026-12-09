@@ -708,3 +708,53 @@ One line per decision the plan did not make: date, step, decision, why.
   not in the core: a commit would otherwise recompile the core and everything above it.
   "Ended without quitting" is one mark per process under `<app dir>/debug-runs/`, so the
   app and `ccboard serve` running together never take each other's.
+- 2026-12-09 · owner · No Apple code signing (it needs the paid developer account; macOS
+  asks once, "Open Anyway", as the README says) and no updater for v1: an app that checks
+  GitHub by itself would break SECURITY.md's "it sends nothing you did not set up" (the
+  webhook is the one thing sent, and only when set). Chosen for v1 instead: a Help item,
+  "Check for updates…", that opens the releases page in the system browser, so ccboard
+  itself makes no request (not built yet). An opt-in, signed updater (off by default,
+  like the webhook) is backlog note 32.
+- 2026-12-09 · owner's note 33 · At every start the board follows its session by id (the
+  last shown while it runs, else the hub's pick), even when the hub picked that session
+  already: the owner's board stayed empty at starts on the hub's pick and showed at once
+  when followed by id. One more load at start; the cause is not confirmed, and a
+  `board: shows` debug line records what the board held.
+- 2026-12-09 · owner · The lock (FLW-4, then the 🔓/🔒 toggle of d019c32) becomes a pinned
+  tab: by "lock a window onto a session" (note 12) the owner meant "the tab I keep
+  watching", and the plan read "freeze the window"; with both settings on `ask` the window
+  never moves by itself anyway, so the toggle only duplicated them. One tab is pinned
+  (`follow.pin`; `follow.lock` is ignored); after `follow.return_seconds` (60) elsewhere
+  with no click, key or scroll on the board the window goes back to it, not during a
+  replay or with a screen open; a pick never unpins; `F` and × on it do. A pin whose
+  session no longer runs is forgotten at a restart (its ENDED tab does not outlive the
+  app; chosen here, the owner's decision being silent on it).
+- 2026-12-09 · owner · The pin's countdown keeps the seconds left in the UI store, one tick
+  a second only while it counts, so the strip shows the very count the return fires on;
+  the pop-up, a screen or the pane menu open freezes it. Measured: about 0.03 ms of work
+  a tick and no memory growth over an hour of ticks (jsdom, the whole board rendered).
+  `follow.return` turns the return off without unpinning; it is turned back on in Settings.
+- 2026-12-09 · owner's note 20 · The debug log is one file per run of the app or `serve`
+  under `<app dir>/debug-logs/`, and the short commands share `commands.log` (cut to 1 MB),
+  so a `ccboard status` never pushes a run out. Retention by age and size, not by count
+  (the owner and the advisor: a count says nothing of how much is kept): runs older than 7
+  days, then the oldest beyond 50 MB, at each start, never the current run; both in
+  Settings, stated in the help and SECURITY. `ccboard debug send` copies what is there and
+  zips it with macOS's own `ditto` (no zip library; a folder elsewhere). The archive's
+  "another follower records this session" is said once per session (note 30).
+- 2026-12-09 · owner's note 20 · The debug log's heartbeat (once a minute, only while the
+  log is on): the hub's clients, followed sessions, its own memory, and per followed
+  session its log's size, how far it is read and the events held; no CPU (`make measure`
+  sees it better from outside). About 290 KB a day, well within the 7-day / 50 MB policy.
+- 2026-12-09 · owner's note 25 · "Follow" is the sessions' word only (which session the
+  board shows). The panes' "back to the latest" is Catch up: key id `catch_up` (a saved
+  `follow` key change is moved at read time), View → Catch up (every pane), the pane state
+  prop `atLatest` (board and SDK 0.2.0, no alias: no pane outside the owner's exists).
+  Renamed before v1; the settings `follow.*` and `follow=any` keep their names.
+- 2026-12-09 · owner's note 31 · The webhook test is a frame pair (`webhook_test` both
+  ways): the hub hands it to the shell on a thread of its own (the hub never waits), the
+  server posts the alerts' shape with `event`/`state` "test", 5 s at most, and answers the
+  status (a refusal is an answer) or the error with the scheme and host only.
+- 2026-12-09 · owner's note 21 · Restart now is Tauri's `request_restart`: the normal quit
+  (server stopped, run marked clean, single-instance lock released), then `open -n` of the
+  bundle; turning the log off only notifies (nothing to start).

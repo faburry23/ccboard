@@ -11,6 +11,7 @@ use tauri::menu::{
     AboutMetadata, CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu,
 };
 use tauri::{AppHandle, Manager, Runtime};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -21,9 +22,20 @@ use crate::tray;
 const DATA_FOLDER: &str = "menu:data-folder";
 const DEBUG_LOG: &str = "menu:debug-log";
 const DEBUG_FLAG: &str = "menu:debug-flag";
-/// Every item the app acts on itself (no hash): those three and the hook's (9.6c).
+/// Check for updates…: the releases page in the system browser, so ccboard itself asks
+/// nothing (DECISIONS 2026-12-09; an updater is backlog note 32).
+const UPDATES: &str = "menu:updates";
+/// Where the releases are.
+pub const RELEASES: &str = "https://github.com/faburry23/ccboard/releases";
+/// Every item the app acts on itself (no hash): those four and the hook's (9.6c).
 #[cfg(test)]
-const APP_SIDE: [&str; 4] = [DATA_FOLDER, DEBUG_LOG, DEBUG_FLAG, crate::hook_menu::ID];
+const APP_SIDE: [&str; 5] = [
+    DATA_FOLDER,
+    DEBUG_LOG,
+    DEBUG_FLAG,
+    UPDATES,
+    crate::hook_menu::ID,
+];
 
 /// The tick item for the debug log flag, kept to follow the file.
 struct FlagItem<R: Runtime>(CheckMenuItem<R>);
@@ -41,7 +53,11 @@ pub fn items() -> Vec<(&'static str, String, String)> {
         ("File", "Save layout as…".into(), "#menu/save_layout".into()),
         ("View", "Zoom pane".into(), "#key/zoom".into()),
         ("View", "Pane menu…".into(), "#key/pane_menu".into()),
-        ("View", "Follow all".into(), "#key/follow".into()),
+        (
+            "View",
+            "Catch up (every pane)".into(),
+            "#key/catch_up".into(),
+        ),
         (
             "View",
             "Follow newest session".into(),
@@ -181,6 +197,10 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     help_refs.push(&log);
     help_refs.push(&flag);
     help_refs.push(&hook);
+    let sep5 = line()?;
+    let updates = MenuItem::with_id(app, UPDATES, "Check for updates…", true, None::<&str>)?;
+    help_refs.push(&sep5);
+    help_refs.push(&updates);
     let help = Submenu::with_items(app, "Help", true, &help_refs)?;
 
     let menu = Menu::with_items(app, &[&ccboard, &file, &edit, &view, &window, &help])?;
@@ -196,9 +216,12 @@ fn act<R: Runtime>(app: &AppHandle<R>, id: &str) {
     match id {
         DATA_FOLDER => open(app, &dir),
         DEBUG_LOG => {
-            let log = dir.join(ccboard_core::paths::DEBUG_LOG);
-            if log.exists() {
-                open(app, &log);
+            // this run's file (one per run since note 20), else the folder of runs
+            let logs = dir.join(ccboard_core::diag::LOGS);
+            if let Some(log) = ccboard_core::paths::current_debug_log() {
+                open(app, log);
+            } else if logs.is_dir() {
+                open(app, &logs);
             } else {
                 notify(
                     app,
@@ -221,16 +244,9 @@ fn act<R: Runtime>(app: &AppHandle<R>, id: &str) {
                 let _ = item.0.set_checked(tick);
             }
             match written {
-                Ok(()) => {
-                    notify(
-                        app,
-                        if on {
-                            "debug log on from the next start of ccboard · Help → Open debug log shows it"
-                        } else {
-                            "debug log off from the next start of ccboard"
-                        },
-                    );
-                }
+                // the log starts with the process: offer to restart now (owner's note 21)
+                Ok(()) if on => ask_restart(app),
+                Ok(()) => notify(app, "debug log off from the next start of ccboard"),
                 Err(e) => {
                     tracing::warn!(error = %e, "menu: the debug log flag was not written");
                     notify(
@@ -241,10 +257,45 @@ fn act<R: Runtime>(app: &AppHandle<R>, id: &str) {
             }
         }
         crate::hook_menu::ID => crate::hook_menu::act(app),
+        UPDATES => {
+            if let Err(e) = app.opener().open_url(RELEASES, None::<&str>) {
+                tracing::warn!(error = %e, "menu: the releases page did not open");
+            }
+        }
         hash if hash.starts_with('#') => tray::show(app, Some(hash)),
         _ => {} // the tray's own items and the system's
     }
 }
+
+/// The debug log was just turned on: restart now, or keep it for the next start. A
+/// restart is a quit (the server stopped, the run marked clean) and a fresh start.
+fn ask_restart<R: Runtime>(app: &AppHandle<R>) {
+    let app = app.clone();
+    let asker = app.clone();
+    asker
+        .dialog()
+        .message(RESTART_ASK)
+        .title("Turn on the debug log?")
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Restart now".into(),
+            "Later".into(),
+        ))
+        .show(move |now| {
+            if now {
+                tracing::info!("menu: restarting for the debug log");
+                app.request_restart();
+            } else {
+                notify(
+                    &app,
+                    "debug log on from the next start of ccboard · Help → Open debug log shows it",
+                );
+            }
+        });
+}
+
+/// What the restart question says.
+const RESTART_ASK: &str = "The debug log starts when ccboard starts. Restart ccboard now? \
+                           The board comes back on the session it shows.";
 
 /// The tick the Debug log item must show after a click that asked for `on`: `on` when
 /// the flag file was written, else what it was before (the menu has already flipped it;

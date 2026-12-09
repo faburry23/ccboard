@@ -563,6 +563,12 @@ impl Follower {
         self.history.iter()
     }
 
+    /// How far into its log this follower has read, in bytes (the debug log's heartbeat:
+    /// the log's size minus this is how far behind it is).
+    pub fn read_bytes(&self) -> u64 {
+        self.tailer.offset
+    }
+
     /// How many events are kept now.
     pub fn kept(&self) -> usize {
         self.history.len()

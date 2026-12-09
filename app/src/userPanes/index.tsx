@@ -47,7 +47,7 @@ function propsData(p: PaneProps) {
     zoomed: p.zoomed,
     selection: p.selection,
     filter: p.filter,
-    following: p.following,
+    atLatest: p.atLatest,
   };
 }
 

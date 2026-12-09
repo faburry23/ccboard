@@ -300,8 +300,8 @@ function Full(props: PaneProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel]);
   useEffect(() => {
-    if (props.following && history) setHistory(null);
-  }, [props.following, history]);
+    if (props.atLatest && history) setHistory(null);
+  }, [props.atLatest, history]);
   const keys = useUi((s) => s.keys);
   // older events than the board holds: dropped by its own ring, or left out of the
   // server's first page (9.7b); [ and ] or a click in turns bring a turn back
@@ -333,7 +333,7 @@ function Full(props: PaneProps) {
   );
   const [top, setTop] = useState(0);
   // the divider stays until it has scrolled off the top (additions 4; BRD-11)
-  const divider = useNewDivider(shown.length, props.following, top);
+  const divider = useNewDivider(shown.length, props.atLatest, top);
   const { reveal, flash, mine } = useJump(shown, props.selection);
   const prompts = shown.filter((r) => r.kind === "prompt");
   // 9.9b: the filter's matches in turn; a match in a long prompt opens it
@@ -395,7 +395,7 @@ function Full(props: PaneProps) {
       {history ? (
         <button type="button" className="history-note" onClick={props.follow}>
           ⟲ history from turn {history.turn} (older than shown) · ▼ back to
-          live: click here or press {hint("follow", keys)}
+          live: click here or press {hint("catch_up", keys)}
         </button>
       ) : cut ? (
         <div className="dim">
@@ -419,7 +419,7 @@ function Full(props: PaneProps) {
       <VirtualList
         items={shown}
         keyOf={(r) => r.key}
-        following={props.following}
+        atLatest={props.atLatest}
         dividerAt={divider}
         reveal={find.reveal ?? reveal ?? goto}
         revealKey={props.selection}

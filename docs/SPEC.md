@@ -117,12 +117,15 @@ If a step seems to need one of these, stop and ask the owner.
   colour, how long in that state, what Claude is doing right now (the running
   command, the file being edited, or "thinking"), the project name, the turn number.
   While a running session is not the one on the board, one row per running session, the
-  oldest on the left; clicking a row puts that session on the board. A session that ends
+  oldest on the left, each once it has a conversation (a log: `claude --resume`'s picker never
+  gets one, note 34); clicking a row puts that session on the board. A session that ends
   keeps its row, marked ended, until closed with × (owner's note 24). A restart reopens on
-  the session shown last while it runs. The lock is a toggle before the project (🔓 / 🔒,
-  also on its row): it never moves the window, and a locked window is never moved by
-  itself (a new session and an end ask); picking another session lets it go; "follow
-  newest" (`F`) shows the running session started last and unlocks. "Back to live" returns
+  the session shown last while it runs. One tab can be pinned (📌 before the project,
+  and on its tab): after `follow.return_seconds` (60) on another tab with no click, key or
+  scroll on the board, the window goes back to it (not during a replay or with a screen
+  open), the strip counting down ("📌 back to <project> in 45 s"; a click opens a pop-up:
+  the return on or off, the seconds, Go back now); "follow newest" (`F`) shows the running session started last and unpins; × on
+  the pinned tab unpins; a restart opens on the pinned session while it runs. "Back to live" returns
   to the session shown before the replay. When
   the session on the board ends, the strip says "This session ended · go to <project> ·
   stay" (the running session most recently active), or "This session ended" alone. What the
@@ -154,7 +157,7 @@ These behaviours come from the reference and must be kept the same:
 - **Following.** The pane scrolls to the newest entry while Claude works. It pauses
   when the user scrolls up, clicks, expands an entry, filters, or when a selection
   arrives from another pane. A "paused" marker appears at the bottom: "⏸ paused ·
-  following again in 20 s · click or press f". It follows again after 20 s without
+  catching up in 20 s · click or press f". It catches up after 20 s without
   interaction, on `End` or `f`, on a click on the marker, or when scrolled to the
   bottom. Entries that arrive while paused start under a thin "── new ──" divider.
 - **History.** A list pane shows what its slice keeps, the newest 5,000 entries
@@ -184,8 +187,8 @@ and every hint in the interface shows the current key. Defaults:
 | `zoom` | `z` | zoom the focused pane / back | board |
 | `back` | `Escape` | leave zoom, clear filter, close dialogs | board (fixed, not changeable) |
 | `prev_turn` / `next_turn` | `[` / `]` | move the selection one turn | board |
-| `follow` | `f` | follow again in every paused pane | board |
-| `follow_newest` | `F` | follow the newest session, forgetting the window's lock (FLW-4) | board |
+| `catch_up` | `f` | catch up: every paused pane back to the latest | board |
+| `follow_newest` | `F` | follow the newest session, and unpin (owner, 2026-12-09) | board |
 | `filter` | `/` | filter box in the focused pane | board |
 | `copy` / `copy_more` | `y` / `Y` | copy the entry / its output or diff | board |
 | `mark` / `next_mark` | `b` / `B` | bookmark / next bookmark | board |
@@ -261,8 +264,9 @@ fixes the review of 2026-11-26 asked for):
   table to that day.
 - **The menu bar** (phase 9, desktop app): ccboard (About, Settings…, Quit), File
   (Export…, Sessions…, Close Window), Edit (the system's), View (Zoom pane, Pane menu…,
-  Layouts, Follow all, Follow newest session, Theme, Density), Window (the system's), Help (ccboard Help, Keys,
-  Open data folder, Open debug log, Install hook… — step 9.6, optional). Every item does
+  Layouts, Catch up (every pane), Follow newest session, Theme, Density), Window (the system's), Help (ccboard Help, Keys,
+  Open data folder, Open debug log, Install hook… — step 9.6, optional; Check for
+  updates…, which opens the releases page in the browser: ccboard itself asks nothing). Every item does
   what the key does.
 
 ### 3.7 Tray and notifications (desktop app only)
@@ -708,6 +712,8 @@ ending in `_API_KEY`, and never runs `claude`. Git commands are read-only: `stat
 | `follow_again_seconds` | 20 | |
 | `follow.on_new_session` | `ask` | `switch`, `ask`, `stay`: another session starts while the window shows one (FLW-5) |
 | `follow.on_session_end` | `ask` | `switch`, `ask`, `stay`: the session on the board ends while another runs (FLW-5) |
+| `follow.return` | on | come back to the pinned tab at all (the pin's pop-up, and here) |
+| `follow.return_seconds` | 60 | back to the pinned tab after this long elsewhere with no click, key or scroll |
 | `notify.approval`, `notify.question`, `notify.finished`, `notify.finding` | on, on, on, on | |
 | `launch_at_login` | off | desktop only |
 | `recording` | on | the archive and index |
@@ -1133,7 +1139,7 @@ PLAN 3.3 has the list; these are the details the reference settled:
 - Following is an explicit state per pane, not read from the scroll position.
 - **Pause** on: scrolling up (wheel, PageUp, Home, arrow up), clicking or focusing an
   entry, expanding, a selection arriving from another pane, a filter being set, `[`/`]`.
-- **Follow again** on: `End` (the focused pane) or `f` (every paused pane), a click on the
+- **Catch up** (follow again) on: `End` (the focused pane) or `f` (every paused pane), a click on the
   paused marker, 20 s without interaction (the follow-again setting; each interaction
   restarts the countdown), or when the user scrolls **down** to the bottom (`_resume_at_
   bottom`: scrolling down arms it; reaching the bottom follows). An **active filter keeps
@@ -1143,7 +1149,7 @@ PLAN 3.3 has the list; these are the details the reference settled:
   is paused **or the window is in the background** (`app_blurred`: `document.
   visibilityState`/`blur` here); it is removed once the pane follows again and the
   divider has scrolled off the top. Not during replay.
-- The paused marker text: "⏸ paused · following again in N s · click or press f" (the
+- The paused marker text: "⏸ paused · catching up in N s · click or press f" (the
   current key); with a filter: "⏸ paused · filter active, Esc".
 - Entries that arrive while following: the pane sticks to the bottom; a result that makes
   an existing block taller also scrolls to the bottom.

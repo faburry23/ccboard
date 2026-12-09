@@ -10,6 +10,7 @@ import {
   current,
   hint,
   keyName,
+  migrateKeys,
   shown,
 } from "../lib/keys";
 import { localTime, money, parseTs, size } from "../lib/format";
@@ -26,6 +27,9 @@ import {
   FOLLOW_CHOICES,
   ON_NEW_SESSION,
   ON_SESSION_END,
+  RETURN_DEFAULT,
+  RETURN_KEY,
+  RETURN_ON_KEY,
   follow,
   followNewest,
   trace,
@@ -42,6 +46,8 @@ export const DEFAULTS: Record<string, unknown> = {
   follow_again_seconds: 20,
   [ON_NEW_SESSION]: "ask",
   [ON_SESSION_END]: "ask",
+  [RETURN_KEY]: RETURN_DEFAULT,
+  [RETURN_ON_KEY]: true,
   "notify.approval": true,
   "notify.question": true,
   "notify.finished": true,
@@ -56,6 +62,8 @@ export const DEFAULTS: Record<string, unknown> = {
   recording: true,
   archive_days: 90,
   archive_max_mb: 2000,
+  "debug.keep_days": 7,
+  "debug.keep_mb": 50,
   keys: {},
 };
 
@@ -73,10 +81,12 @@ export function applySettings(values: Record<string, unknown>): void {
     fontMono: String(setting(values, "font_mono") ?? ""),
     scale: clampScale(Number(setting(values, "ui_scale")) || 1),
     followAgainSeconds: Number(setting(values, "follow_again_seconds")) || 20,
-    keys: (setting<Record<string, string>>(values, "keys") ?? {}) as Record<
-      string,
-      string
-    >,
+    keys: migrateKeys(
+      (setting<Record<string, string>>(values, "keys") ?? {}) as Record<
+        string,
+        string
+      >,
+    ),
   });
 }
 
@@ -486,6 +496,14 @@ function Settings() {
   const scale = useUi((s) => s.scale);
   const values = useBoard((s) => s.settings);
   const save = useSave();
+  const api = useBoardApi();
+  // Send a test (owner's note 31): the address typed, saved or not
+  const webhookBox = useRef<HTMLInputElement>(null);
+  const tested = useBoard((s) => s.webhookTest);
+  const [testing, setTesting] = useState(false);
+  useEffect(() => {
+    if (tested) setTesting(false);
+  }, [tested]);
   const set = (key: string, value: unknown) => {
     const next = { ...values, [key]: value };
     applySettings(next);
@@ -584,8 +602,16 @@ function Settings() {
             </td>
           </tr>
           <tr>
-            <th>Follow again after (s)</th>
+            <th>Catch up after (s)</th>
             <td>{number("follow_again_seconds", 1)}</td>
+          </tr>
+          <tr>
+            <th>Come back to the pinned tab</th>
+            <td>{toggle(RETURN_ON_KEY)}</td>
+          </tr>
+          <tr>
+            <th>Back to the pinned tab after (s)</th>
+            <td>{number(RETURN_KEY, 10)}</td>
           </tr>
           <tr>
             <th>When a new session starts</th>
@@ -638,6 +664,7 @@ function Settings() {
             <th>Webhook URL</th>
             <td>
               <input
+                ref={webhookBox}
                 type="url"
                 aria-label="webhook_url"
                 placeholder="https://… (empty: none)"
@@ -648,6 +675,29 @@ function Settings() {
                     set("webhook_url", url);
                 }}
               />
+              <button
+                type="button"
+                disabled={testing}
+                onClick={() => {
+                  const url = webhookBox.current?.value.trim() ?? "";
+                  if (url === "") return;
+                  useBoard.setState({ webhookTest: null });
+                  setTesting(true);
+                  api.send({ type: "webhook_test", url });
+                }}
+              >
+                Send a test
+              </button>
+              {(testing || tested) && (
+                <span
+                  className={tested && !tested.ok ? "test-failed" : "dim"}
+                  role="status"
+                  aria-label="webhook test"
+                >
+                  {" "}
+                  {tested ? tested.message : "sending…"}
+                </span>
+              )}
               <span className="dim">
                 {" "}
                 the same four events, posted as JSON: the state only, never the
@@ -678,6 +728,14 @@ function Settings() {
           <tr>
             <th>Keep the archive (MB)</th>
             <td>{number("archive_max_mb")}</td>
+          </tr>
+          <tr>
+            <th>Keep debug logs (days; the current run is always kept)</th>
+            <td>{number("debug.keep_days", 1)}</td>
+          </tr>
+          <tr>
+            <th>Keep debug logs (MB)</th>
+            <td>{number("debug.keep_mb", 1)}</td>
           </tr>
         </tbody>
       </table>

@@ -45,7 +45,7 @@ export interface PaneProps {
   /** What the filter box's counter shows ("3 of 12"); null when the pane has no count
    * (9.9b). A pane that never calls it shows no counter. */
   setFound(found: Found | null): void;
-  following: boolean;
+  atLatest: boolean;
   pause(): void;
   follow(): void;
   /** The leaf's own settings, saved with the layout (the web page pane's address). */

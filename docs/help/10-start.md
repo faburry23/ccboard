@@ -48,28 +48,38 @@ at a time within the focused pane (the next command, the next change), keeping i
 it sends the entry the focused pane is on to the other panes, exactly (a click does the
 same with the mouse). A turn the pane has nothing of lands on the last entry before it.
 
-## Following
+## Catching up
 
-While Claude works each pane follows the newest entry. Scroll up and the pane pauses; the
-strip says how many are paused. {key:follow} follows again everywhere, `End` in the
-focused pane. After a while without a key or a scroll the panes follow again by themselves
-(Settings → Follow again after).
+While Claude works each pane stays at the latest entry. Scroll up and the pane pauses; the
+strip says how many are paused. {key:catch_up} catches up everywhere (View → Catch up
+(every pane)), `End` in the focused pane. After a while without a key or a scroll the
+panes catch up by themselves (Settings → Catch up after). "Follow" is the word for the
+session the board shows ([which session](#which-session-the-board-shows)).
 
 ## Which session the board shows
 
 At start the window shows the session it showed last, while that one still runs; else the
 running one most recently active. A click on a strip row, or **Follow** in Sessions
-({key:sessions}), puts that session on the board. The rows run oldest on the left, a new
+({key:sessions}), puts that session on the board. A session gets its row once you typed its
+first prompt (so `claude --resume`'s list of sessions leaves nothing behind). The rows run
+oldest on the left, a new
 session added on the right. When a session ends its row stays, marked **ENDED**, until you
 close it with **×**: a click on it shows its conversation; closing the one on the board
 puts the newest running session there. After a replay, "back to live" returns to the
 session you were on.
 
-**The lock** is a toggle before the project's name: **🔓** locks the window on the session
-it shows, **🔒** (also on its row) unlocks. Neither moves the window. Locked, the window
-never moves by itself: a new session asks, and so does an end, whatever the settings say.
-Picking another session lets the lock go. {key:follow_newest} (View → Follow newest session
-in the desktop app) puts the running session started last on the board, and unlocks.
+**The pinned tab** is the session you keep watching. **📌** before the project's name pins
+the session on the board (its tab shows 📌 too); click it again to unpin. Look at another
+tab, and after a minute with no click, key or scroll on the board (Settings → Back to the
+pinned tab after), the window comes back to the pinned one; not during a replay, nor while
+a screen or the pane menu is open. Meanwhile the strip counts down, "📌 back to <project>
+in 45 s", starting again at each click, key or scroll; a click on it opens a small window
+under the strip: **Come back to the pinned tab** (untick it and the window never comes
+back by itself; tick it again in Settings), the seconds, and **Go back now**. One tab is pinned at a time; pinning another moves it.
+At the next start the app opens on the pinned session while it still runs. Closing the
+pinned tab with × unpins. {key:follow_newest} (View → Follow newest session in the desktop
+app) puts the running session started last on the board, and unpins. Whether the window
+moves by itself on a new session or an end is the two settings below, pinned or not.
 
 Two settings say what the window does by itself (Settings, each **switch**, **ask** or
 **stay**; both **ask** unless you change them):
@@ -81,7 +91,8 @@ Two settings say what the window does by itself (Settings, each **switch**, **as
 - **When the session on the board ends** while another runs: *ask* says "This session
   ended · go to <project> · stay" (the running session most recently active); *switch* moves there and the strip says "<old> ended, now <new>" for a moment;
   *stay* keeps the ended conversation on the board, to read and scroll, with "This session
-  ended". With nothing else running, every setting stays.
+  ended". Once you answered **stay** for a session, its tab says ENDED and it is not asked
+  again. With nothing else running, every setting stays.
 
 A session that carries on the one on the board is followed at once, whatever the settings:
 after `/clear` (the same Claude Code, a new session), or `claude` started again in the same

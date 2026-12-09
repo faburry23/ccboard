@@ -8,6 +8,7 @@ import {
 import { applyDelta, fromSnapshot } from "./slices";
 import {
   SLICES,
+  hasLog,
   type BoardEvent,
   type LiveSession,
   type ServerFrame,
@@ -280,6 +281,8 @@ export function applyFrame(
         endedTabs: keptTabs(s, f.sessions, change),
       };
     }
+    case "webhook_test":
+      return { ...touched, webhookTest: { ok: f.ok, message: f.message } };
     default:
       return touched; // welcome, pong, replies a screen asked for, unknown types
   }
@@ -312,19 +315,30 @@ function endedOnArrival(s: BoardState, id: string): string | null {
  * folder while it does not run (`/exit`, then `claude` there again). */
 function liveChange(s: BoardState, now: LiveSession[]): LiveChange | null {
   if (!s.liveKnown) return null;
-  const fresh = now.filter((r) => !s.live.some((p) => p.id === r.id));
-  if (fresh.length === 0) return null;
+  // new to the list at all (a /clear's new id counts at once), and new with a log: a
+  // session is "started" when it has a conversation (owner's note 34)
+  const freshAll = now.filter((r) => !s.live.some((p) => p.id === r.id));
+  const wasLogged = (id: string) =>
+    s.live.some((p) => p.id === id && hasLog(p));
+  const freshLogged = now.filter((r) => hasLog(r) && !wasLogged(r.id));
+  if (freshAll.length === 0 && freshLogged.length === 0) return null;
   const mine = s.replaying ? s.pinned : (s.session?.id ?? null);
   const before = s.live.find((r) => r.id === mine);
   const running = mine != null && now.some((r) => r.id === mine);
   const cwd = before?.cwd ?? (s.session?.id === mine ? s.session?.cwd : null);
   const byPid =
-    before?.pid != null ? fresh.find((r) => r.pid === before.pid) : undefined;
-  const byDir = cwd ? fresh.find((r) => r.cwd === cwd) : undefined;
+    before?.pid != null
+      ? freshAll.find((r) => r.pid === before.pid)
+      : undefined;
+  // the same folder only with a log: `claude --resume`'s picker there is not the work
+  // carrying on (owner's note 34, the advisor's reading of the log)
+  const byDir = cwd ? freshLogged.find((r) => r.cwd === cwd) : undefined;
   const continued =
     mine != null && !running ? ((byPid ?? byDir)?.id ?? null) : null;
   return {
-    added: fresh.map((r) => r.id).filter((id) => id !== continued),
+    added: freshLogged
+      .map((r) => r.id)
+      .filter((id) => id !== continued && id !== s.session?.id),
     continued,
     ended: null,
     why: {
@@ -347,8 +361,12 @@ function keptTabs(
 ): LiveSession[] {
   const runs = (id: string) => now.some((r) => r.id === id);
   const carried = change?.continued ? change.why?.board : null;
+  // no tab for a session that never had a conversation, nor for one whose process goes
+  // on under another id (a /clear or a resume, for any tab: owner's note 34)
+  const goesOn = (r: LiveSession) =>
+    r.pid != null && now.some((n) => n.pid === r.pid);
   const left = s.live
-    .filter((r) => !runs(r.id) && r.id !== carried)
+    .filter((r) => !runs(r.id) && r.id !== carried && hasLog(r) && !goesOn(r))
     .map((r) => ({ ...r, state: "not_running" as const }));
   const kept = s.endedTabs.filter(
     (t) => !runs(t.id) && !left.some((r) => r.id === t.id),

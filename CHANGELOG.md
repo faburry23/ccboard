@@ -71,16 +71,37 @@
   `API_TOKEN=…` and the like still are.
 - Closing a resumed copy of a session no longer hides the original, still running in
   another terminal.
+- The panes' "Follow all" is now **Catch up** (View → Catch up (every pane), `f`; the
+  marker says "catching up in N s"), so "follow" means only which session the board
+  shows. A changed key for it is kept. Your own panes: `props.following` is now
+  `props.atLatest` (`@ccboard/pane-sdk` 0.2.0).
+- The help says how to run `ccboard serve` (and `--tailscale`) from the command inside the
+  desktop app.
+- Help → Check for updates… opens the releases page in the browser (ccboard asks nothing
+  itself).
+- Turning on Help → Debug log offers to restart ccboard now, so the log starts at once.
+- Settings → Webhook URL has a Send a test button: it posts a test message to the address
+  typed and says how it went ("sent (200)", or the error); the help has the ntfy steps.
+- The debug log has a heartbeat once a minute (windows, sessions followed, memory, how far
+  each session's log is read).
+- The debug log keeps one file per run, deleting runs older than 7 days and beyond 50 MB
+  (Settings → Keep debug logs); `ccboard debug on | off | send` turns it on and gathers it
+  into a zip on the Desktop when the app does not open.
 - The debug log starts with the build (version and commit) and the machine, records a
   crash's backtrace, and says when an earlier run ended without quitting.
 - The debug log says why the window followed a session, asked, or let go, and lists the
   running sessions as they change (ids and yes/no only).
+- The app no longer opens on an empty board at some starts.
+- `claude --resume` no longer leaves empty ENDED tabs behind, and a session is asked about
+  and gets its tab once it has a first prompt.
+- "Stay" on an ended session is remembered: going back to its tab no longer asks again.
 - A session that ends keeps its tab, marked ENDED, until you close it with ×, so its
   conversation stays a click away.
-- The lock is a toggle before the project (🔓 / 🔒) that never moves the window; picking a
-  session no longer locks it; a locked window is never moved by itself (it asks). `F`
-  shows the newest running session, back to live returns to where you were, and a
-  restart reopens on the session shown last. The rows run oldest on the left.
+- A pinned tab (📌): look at another session, and after a minute without touching the
+  board the window comes back to the pinned one; the strip counts down, and a click on the
+  count opens its options (on or off, the seconds, Go back now). `F` shows the newest running session and
+  unpins; back to live returns to where you were; a restart reopens on the pinned session
+  (or the one shown last). The rows run oldest on the left.
 - A new session in another folder now asks (or switches, as set) also right after the app
   starts or reconnects; the first list of running sessions was being lost.
 - A new Claude Code session followed before its first prompt (by a strip row, Follow,

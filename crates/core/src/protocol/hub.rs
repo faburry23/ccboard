@@ -77,6 +77,48 @@ fn log_settings(db: Option<&rusqlite::Connection>) {
     );
 }
 
+/// How often the debug log's heartbeat is written.
+pub const HEARTBEAT_EVERY: Duration = Duration::from_secs(60);
+
+/// What a heartbeat says (owner's note 20): ids, counts and sizes only.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Beat {
+    /// Clients connected (windows, browser tabs).
+    pub clients: usize,
+    /// Sessions followed.
+    pub followers: usize,
+    /// This process's memory, in MB.
+    pub rss_mb: u64,
+    /// Each followed session.
+    pub sessions: Vec<BeatSession>,
+}
+
+/// One followed session in a heartbeat.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BeatSession {
+    /// Its id.
+    pub id: String,
+    /// Its log's size, in MB.
+    pub log_mb: f64,
+    /// How much of its log is not read yet, in KB.
+    pub behind_kb: u64,
+    /// The events held for it.
+    pub events: usize,
+}
+
+/// This process's resident memory, in MB (0 when it cannot be read).
+fn own_rss_mb() -> u64 {
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+    let pid = Pid::from_u32(std::process::id());
+    let mut system = System::new();
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[pid]),
+        true,
+        ProcessRefreshKind::nothing().with_memory(),
+    );
+    system.process(pid).map_or(0, |p| p.memory() / 1_000_000)
+}
+
 /// The debug line for a board's `log` frame: `what` and its facts, kept short and plain
 /// so nothing of a session can ride along: strings, numbers, bools and lists of them, a
 /// string cut at [`BOARD_TEXT_MAX`] characters, at most [`BOARD_KEYS_MAX`] facts and 8
@@ -212,6 +254,8 @@ pub(super) struct Inner {
     live: Vec<crate::follow::LiveSession>,
     /// When they are looked at next.
     next_live: Option<Instant>,
+    /// When the debug log's heartbeat is written next (owner's note 20).
+    next_heartbeat: Option<Instant>,
     /// Followers built on workers for a tick's switch, to install (review PRO-6).
     built_tx: Sender<Built>,
     built_rx: Receiver<Built>,
@@ -250,6 +294,7 @@ impl Hub {
             notifiers: BTreeMap::new(),
             live: Vec::new(),
             next_live: None,
+            next_heartbeat: None,
             built_tx,
             built_rx,
             history_tx,
@@ -519,6 +564,11 @@ impl Hub {
     pub fn clients(&self) -> usize {
         self.lock().clients.len()
     }
+
+    /// The heartbeat's facts now (what the debug log's heartbeat line says).
+    pub fn beat(&self) -> Beat {
+        self.lock().beat()
+    }
 }
 
 /// The entry key for a subscription target.
@@ -708,9 +758,32 @@ impl Inner {
         }
     }
 
+    /// Post a test message to a webhook address (owner's note 31) on a thread of its own,
+    /// so the hub never waits for the network, and answer that client with how it went.
+    fn webhook_test(&mut self, id: u64, url: String) {
+        let Some(tx) = self.clients.get(&id).map(|c| c.tx.clone()) else {
+            return;
+        };
+        let shell = self.cfg.shell.clone();
+        std::thread::spawn(move || {
+            let frame = match shell.webhook_test(url.trim()) {
+                Ok(status) => ServerFrame::WebhookTest {
+                    ok: (200..300).contains(&status),
+                    message: format!("sent ({status})"),
+                },
+                Err(message) => ServerFrame::WebhookTest { ok: false, message },
+            };
+            if let Ok(text) = serde_json::to_string(&frame) {
+                // a closed window or a full queue loses the answer, nothing else
+                let _ = tx.try_send(text);
+            }
+        });
+    }
+
     fn handle(&mut self, id: u64, frame: ClientFrame) {
         match frame {
             ClientFrame::Ping => self.send(id, &ServerFrame::Pong),
+            ClientFrame::WebhookTest { url } => self.webhook_test(id, url),
             ClientFrame::Log { what, data } => {
                 tracing::debug!(target: "board", client = id, "{}", board_line(&what, &data));
             }
@@ -1303,6 +1376,7 @@ impl Inner {
         }
         self.system_sample(now);
         self.live_sessions(now);
+        self.heartbeat(now);
         match self.next_clean {
             None => self.next_clean = Some(now + CLEAN_FIRST),
             Some(t) if now >= t => {
@@ -1310,6 +1384,54 @@ impl Inner {
                 self.clean();
             }
             Some(_) => {}
+        }
+    }
+
+    /// The debug log's heartbeat, once a minute and only while the log is on (owner's note
+    /// 20): the hub's side of what the board shows, so an empty board can be told from a
+    /// hub with nothing to give or one still reading a long log. It only reads.
+    fn heartbeat(&mut self, now: Instant) {
+        if !tracing::enabled!(tracing::Level::DEBUG) || self.next_heartbeat.is_some_and(|t| now < t)
+        {
+            return;
+        }
+        self.next_heartbeat = Some(now + HEARTBEAT_EVERY);
+        let beat = self.beat();
+        tracing::debug!(
+            clients = beat.clients,
+            followers = beat.followers,
+            rss_mb = beat.rss_mb,
+            sessions = %beat
+                .sessions
+                .iter()
+                .map(|s| format!("{}:log_mb={:.1}:behind_kb={}:events={}", s.id, s.log_mb, s.behind_kb, s.events))
+                .collect::<Vec<_>>()
+                .join(","),
+            "heartbeat"
+        );
+    }
+
+    /// The heartbeat's facts, read now.
+    fn beat(&self) -> Beat {
+        let sessions = self
+            .entries
+            .values()
+            .filter_map(|e| {
+                let f = e.follower.as_ref()?;
+                let size = std::fs::metadata(&f.session().path).map_or(0, |m| m.len());
+                Some(BeatSession {
+                    id: f.session().session_id.clone(),
+                    log_mb: size as f64 / 1e6,
+                    behind_kb: size.saturating_sub(f.read_bytes()) / 1000,
+                    events: f.history().count(),
+                })
+            })
+            .collect::<Vec<_>>();
+        Beat {
+            clients: self.clients.len(),
+            followers: sessions.len(),
+            rss_mb: own_rss_mb(),
+            sessions,
         }
     }
 

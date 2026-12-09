@@ -97,7 +97,7 @@ function Leaf({
   const filter = useUi((s) => s.filters[path] ?? "");
   // the filter box's counter, as the pane reports it (9.9b)
   const [found, setFound] = useState<Found | null>(null);
-  const { following, left, pause, follow } = useFollowState(
+  const { atLatest, left, pause, follow } = useFollowState(
     seconds,
     filter !== "",
   );
@@ -105,7 +105,7 @@ function Leaf({
     // the strip counts the paused panes ("⏸ 2 panes paused · f")
     useUi.setState((s) => {
       const paused = new Set(s.paused);
-      if (following) paused.delete(path);
+      if (atLatest) paused.delete(path);
       else paused.add(path);
       return { paused };
     });
@@ -115,7 +115,7 @@ function Leaf({
         paused.delete(path);
         return { paused };
       });
-  }, [following, path]);
+  }, [atLatest, path]);
   const [target] = useState(() => new EventTarget());
   const filtering = useRef(false);
   filtering.current = filter !== "";
@@ -141,7 +141,7 @@ function Leaf({
   useEffect(() => {
     // f follows every paused pane except one with a filter: Escape clears that first
     const on = (e: Event) => {
-      if ((e as CustomEvent).detail !== "follow" || filtering.current) return;
+      if ((e as CustomEvent).detail !== "catch_up" || filtering.current) return;
       follow();
       // already following (a click here pauses nothing): still go to the newest
       ref.current
@@ -198,7 +198,7 @@ function Leaf({
                 requestHistory: api.history,
                 filter,
                 setFound,
-                following,
+                atLatest,
                 pause,
                 follow,
                 args,
@@ -263,11 +263,11 @@ function Leaf({
               ) : null}
             </div>
           ) : null}
-          {!following && !tile ? (
+          {!atLatest && !tile ? (
             <button type="button" className="paused-marker" onClick={follow}>
               {filter
                 ? "⏸ paused · filter active, Esc"
-                : `⏸ paused · following again in ${left} s · click or press ${hint("follow", keys)}`}
+                : `⏸ paused · catching up in ${left} s · click or press ${hint("catch_up", keys)}`}
             </button>
           ) : null}
         </LeafArgs.Provider>

@@ -32,4 +32,13 @@ away: 2 turns finished, 1 question". Leave either time empty for none.
 
 Settings → Webhook URL: ccboard posts the same events to that address as JSON
 (`event`, `session`, `turn`, `state`, `kind`), from the server, never with the session's
-content. Leave it empty for none.
+content. Leave it empty for none. **Send a test** posts
+`{"event":"test","session":"","turn":0,"state":"test","kind":null}` to the address in the
+box (saved or not) and says how it went: "sent (200)" when it arrived, another status when
+the address refused it, or the error (the address never shown past its host).
+
+**To your phone with ntfy:** install the ntfy app and subscribe to a topic with a name
+nobody would guess (`ccboard-` and random letters: anyone who knows it can read it). Type
+`https://ntfy.sh/<that topic>` in Webhook URL, then Send a test: the phone shows the JSON
+as the message. The webhook gets every event, whatever the Notify settings and the quiet
+hours (those are for the system notifications).

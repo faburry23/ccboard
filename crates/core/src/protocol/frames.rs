@@ -331,6 +331,13 @@ pub enum ClientFrame {
         #[serde(default)]
         data: serde_json::Map<String, Value>,
     },
+    /// Post one test message to a webhook address and say how it went (owner's note 31:
+    /// the webhook never reached the owner's phone). The server posts, never the core;
+    /// the answer is `webhook_test`.
+    WebhookTest {
+        /// The address to try (the one typed, saved or not).
+        url: String,
+    },
     /// A frame type this server does not know (ignored).
     #[serde(other)]
     Unknown,
@@ -699,6 +706,14 @@ pub enum ServerFrame {
         /// The sessions, newest first.
         sessions: Vec<LiveSession>,
     },
+    /// How a `webhook_test` went: the HTTP status, or the error (the address's secret
+    /// parts never in it).
+    WebhookTest {
+        /// The post was answered with a 2xx status.
+        ok: bool,
+        /// What to show: "sent (200)", or the error.
+        message: String,
+    },
     /// A frame type this client does not know (ignored).
     #[serde(other)]
     Unknown,
@@ -736,7 +751,7 @@ fn main_sub() -> String {
 }
 
 /// The `type` names of every client frame.
-pub const CLIENT_TYPES: [&str; 36] = [
+pub const CLIENT_TYPES: [&str; 37] = [
     "hello",
     "subscribe",
     "unsubscribe",
@@ -773,10 +788,11 @@ pub const CLIENT_TYPES: [&str; 36] = [
     "shell",
     "ping",
     "log",
+    "webhook_test",
 ];
 
 /// The `type` names of every server frame.
-pub const SERVER_TYPES: [&str; 34] = [
+pub const SERVER_TYPES: [&str; 35] = [
     "welcome",
     "session",
     "none",
@@ -811,4 +827,5 @@ pub const SERVER_TYPES: [&str; 34] = [
     "error",
     "pong",
     "live",
+    "webhook_test",
 ];

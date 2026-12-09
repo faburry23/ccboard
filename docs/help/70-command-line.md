@@ -22,5 +22,22 @@
 - `config`: `config export <file>` writes your settings and saved layouts to a file,
   `config import <file>` merges one back (it shows the changes and asks).
 - `measure`: CPU and memory of every ccboard process and Claude Code for a while.
+- `debug`: `debug on` / `debug off` turns the debug log on or off from the next start,
+  `debug send` gathers it into a zip on the Desktop (Troubleshooting).
 
 `ccboard --help` lists them all, including one that imports an earlier tool's archive.
+
+## With only the desktop app
+
+The command is inside the app. In Terminal, on macOS:
+```
+/Applications/ccboard.app/Contents/MacOS/ccboard serve
+```
+prints an address with its token: open it in a browser on this Mac. To open the board from
+your other devices on your own tailnet (Tailscale installed and logged in here):
+```
+/Applications/ccboard.app/Contents/MacOS/ccboard serve --tailscale --allow you@example.com
+```
+`--allow` limits it to your Tailscale login; without it, anyone on your tailnet who has the
+address can open it. It runs while the Terminal window is open; `Ctrl+C` stops it. The app's
+own window keeps working meanwhile.
