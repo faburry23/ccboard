@@ -87,6 +87,9 @@ folder at all, the system's temp folder (never Claude Code's). Nothing else is w
   (approval, question, finished, finding, idle, task). Nothing else of the session; the session field
   is the session's id. The posts come from the server (`ccboard-serve`), never from the
   core.
+- Only when you click Settings → Send a test: one post of
+  `{"event":"test","session":"","turn":0,"state":"test","kind":null}` to the address in
+  the box.
 
 ## What never happens
 

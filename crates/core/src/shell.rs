@@ -79,6 +79,12 @@ pub trait Shell: Send + Sync {
     /// default): the desktop app turns its login item on or off and its tray's item
     /// follows. Others do nothing (review BRD-2).
     fn launch_at_login(&self, _on: bool) {}
+    /// Post one test message to a webhook address (owner's note 31) and return the HTTP
+    /// status, or the error with the address's secret parts left out. Blocks up to 5 s:
+    /// the hub calls it from a thread of its own. Hosts without network code say so.
+    fn webhook_test(&self, _url: &str) -> Result<u16, String> {
+        Err("no webhook here: run the app or `ccboard serve`".into())
+    }
 }
 
 /// What the tray shows of the newest live session (phase 9.2c): its state, since when,

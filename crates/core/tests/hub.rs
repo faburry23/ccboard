@@ -2786,3 +2786,91 @@ fn recording_forced_off_stays_off_whatever_the_settings_say() {
     assert!(!s.dirs.app.join("archive/s1.jsonl").exists());
     drain(&rx);
 }
+
+/// A host whose webhook test answers 200 for one address and fails for the others.
+struct Poster;
+
+impl Shell for Poster {
+    fn notify(&self, _title: &str, _body: &str, _session: &str, _turn: u32) {}
+    fn open_url(&self, _url: &str) {}
+    fn set_tray(&self, _info: &ccboard_core::shell::TrayInfo) {}
+    fn save_file(&self, _name: &str, _content: &[u8]) -> std::io::Result<Option<PathBuf>> {
+        Ok(None)
+    }
+    fn webhook_test(&self, url: &str) -> Result<u16, String> {
+        match url {
+            "https://ntfy.sh/ok" => Ok(200),
+            "https://ntfy.sh/no" => Ok(403),
+            _ => Err("could not connect to https://example.org".into()),
+        }
+    }
+}
+
+#[test]
+fn a_webhook_test_answers_the_client_that_asked() {
+    // owner's note 31: Settings → Send a test, so a webhook that never arrives says why
+    let s = setup();
+    let hub = Hub::new(HubConfig {
+        dirs: s.dirs.clone(),
+        project: s.project.clone(),
+        record: false,
+        forced_off: false,
+        shell: Arc::new(Poster),
+    });
+    let (id, rx) = hub.connect();
+    let (other, other_rx) = hub.connect();
+    drain(&rx);
+    drain(&other_rx);
+    let answer = |url: &str| {
+        hub.receive(id, &json!({"type": "webhook_test", "url": url}).to_string());
+        let mut got = Vec::new();
+        wait_until(
+            || {
+                got.extend(drain(&rx));
+                !got.is_empty()
+            },
+            Duration::from_secs(10),
+            "the answer",
+        );
+        got.remove(0)
+    };
+    assert_eq!(
+        answer(" https://ntfy.sh/ok "),
+        json!({"type": "webhook_test", "ok": true, "message": "sent (200)"})
+    );
+    assert_eq!(
+        answer("https://ntfy.sh/no"),
+        json!({"type": "webhook_test", "ok": false, "message": "sent (403)"})
+    );
+    let failed = answer("https://example.org/x");
+    assert_eq!(failed["ok"], false);
+    assert_eq!(
+        failed["message"],
+        "could not connect to https://example.org"
+    );
+    assert!(drain(&other_rx).is_empty(), "only the client that asked");
+    let _ = other;
+}
+
+#[test]
+fn a_host_without_network_says_so() {
+    let s = setup();
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    drain(&rx);
+    hub.receive(
+        id,
+        r#"{"type": "webhook_test", "url": "https://ntfy.sh/x"}"#,
+    );
+    let mut got = Vec::new();
+    wait_until(
+        || {
+            got.extend(drain(&rx));
+            !got.is_empty()
+        },
+        Duration::from_secs(10),
+        "the answer",
+    );
+    assert_eq!(got[0]["ok"], false);
+    assert!(got[0]["message"].as_str().unwrap().contains("no webhook"));
+}

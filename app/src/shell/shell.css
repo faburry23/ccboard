@@ -386,6 +386,9 @@
 .dim {
   color: var(--fg-muted);
 }
+.test-failed {
+  color: var(--find-danger);
+}
 .note {
   color: var(--fg-muted);
   font-style: italic;

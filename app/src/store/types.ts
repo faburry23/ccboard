@@ -169,7 +169,8 @@ export type ServerFrame =
     }
   | { type: "error"; code: string; message: string; sub?: string }
   | { type: "pong" }
-  | { type: "live"; sessions: LiveSession[] };
+  | { type: "live"; sessions: LiveSession[] }
+  | { type: "webhook_test"; ok: boolean; message: string };
 
 /** A Claude Code session running now (3.2): the strip's rows. */
 export interface LiveSession {

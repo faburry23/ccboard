@@ -81,6 +81,8 @@ export interface BoardState {
   liveKnown: boolean;
   /** The newest `live` frame's change, when it changed something (FLW-5). */
   liveChange: LiveChange | null;
+  /** How the settings screen's "Send a test" went (owner's note 31). */
+  webhookTest: { ok: boolean; message: string } | null;
   /** Tabs of sessions that ended, kept until closed with × (owner's note 24): as they
    * were last listed, `not_running`. Not reset on a reconnect. */
   endedTabs: LiveSession[];
@@ -182,6 +184,7 @@ export const initialState = (): BoardState => ({
   ended: null,
   liveKnown: false,
   liveChange: null,
+  webhookTest: null,
   asking: null,
   returnTo: null,
   settingsLoaded: false,

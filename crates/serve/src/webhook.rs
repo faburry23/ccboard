@@ -101,6 +101,43 @@ impl Shell for WebhookShell {
     fn launch_at_login(&self, on: bool) {
         self.inner.launch_at_login(on);
     }
+    fn webhook_test(&self, url: &str) -> Result<u16, String> {
+        test_post(url)
+    }
+}
+
+/// The test message: the alerts' shape, with `event` and `state` "test".
+pub const TEST_BODY: &str = r#"{"event":"test","session":"","turn":0,"state":"test","kind":null}"#;
+
+/// Post [`TEST_BODY`] to `url` and return the status, whatever it is; an error never
+/// shows the address's secret parts (only its scheme and host).
+pub fn test_post(url: &str) -> Result<u16, String> {
+    let host = shown_host(url);
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("the address must start with https:// or http://".into());
+    }
+    let agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(5)))
+        .http_status_as_error(false)
+        .build()
+        .new_agent();
+    let sent = agent
+        .post(url)
+        .header("Content-Type", "application/json")
+        .header("User-Agent", "ccboard")
+        .send(TEST_BODY);
+    match sent {
+        Ok(r) => {
+            let status = r.status().as_u16();
+            tracing::debug!(to = %host, status, "webhook test posted");
+            Ok(status)
+        }
+        Err(e) => {
+            let message = e.to_string().replace(url, &host);
+            tracing::warn!(to = %host, error = %message, "webhook test failed");
+            Err(message)
+        }
+    }
 }
 
 #[cfg(test)]

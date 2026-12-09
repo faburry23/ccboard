@@ -146,6 +146,9 @@ fn every_client_frame() -> Vec<ClientFrame> {
                 .unwrap()
                 .clone(),
         },
+        ClientFrame::WebhookTest {
+            url: "https://ntfy.sh/x".into(),
+        },
     ]
 }
 
@@ -353,6 +356,10 @@ fn every_server_frame() -> Vec<ServerFrame> {
                 has_log: true,
             }],
         },
+        ServerFrame::WebhookTest {
+            ok: true,
+            message: "sent (200)".into(),
+        },
     ]
 }
 
@@ -413,6 +420,7 @@ fn place(frame: &ServerFrame) -> Option<usize> {
         ServerFrame::Error { .. } => 31,
         ServerFrame::Pong => 32,
         ServerFrame::Live { .. } => 33,
+        ServerFrame::WebhookTest { .. } => 34,
         ServerFrame::Unknown => return None,
     })
 }

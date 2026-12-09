@@ -227,7 +227,8 @@ worked on yet):
     for the 30 s an idle follower lives) is left.
 31. The webhook never worked for the owner (ntfy) and nothing tells a user how to use it:
     find out why, then keep it, made usable (a test button, an ntfy example, the help), or
-    take it out.
+    take it out. Settings → Send a test and the ntfy steps in the help built 2026-12-09;
+    the owner's try with ntfy, then keep or take out, is left.
 32. Updates: the owner chose for v1 (2026-12-09) a Help item that opens the releases page
     in the browser (not built); someday, perhaps an opt-in, signed update check.
 33. **The build of PR #25** (owner's full test, 2026-12-09): most steps pass. Left: stay

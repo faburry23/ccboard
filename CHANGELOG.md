@@ -71,6 +71,8 @@
   `API_TOKEN=…` and the like still are.
 - Closing a resumed copy of a session no longer hides the original, still running in
   another terminal.
+- Settings → Webhook URL has a Send a test button: it posts a test message to the address
+  typed and says how it went ("sent (200)", or the error); the help has the ntfy steps.
 - The debug log has a heartbeat once a minute (windows, sessions followed, memory, how far
   each session's log is read).
 - The debug log keeps one file per run, deleting runs older than 7 days and beyond 50 MB

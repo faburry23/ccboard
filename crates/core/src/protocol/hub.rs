@@ -758,9 +758,32 @@ impl Inner {
         }
     }
 
+    /// Post a test message to a webhook address (owner's note 31) on a thread of its own,
+    /// so the hub never waits for the network, and answer that client with how it went.
+    fn webhook_test(&mut self, id: u64, url: String) {
+        let Some(tx) = self.clients.get(&id).map(|c| c.tx.clone()) else {
+            return;
+        };
+        let shell = self.cfg.shell.clone();
+        std::thread::spawn(move || {
+            let frame = match shell.webhook_test(url.trim()) {
+                Ok(status) => ServerFrame::WebhookTest {
+                    ok: (200..300).contains(&status),
+                    message: format!("sent ({status})"),
+                },
+                Err(message) => ServerFrame::WebhookTest { ok: false, message },
+            };
+            if let Ok(text) = serde_json::to_string(&frame) {
+                // a closed window or a full queue loses the answer, nothing else
+                let _ = tx.try_send(text);
+            }
+        });
+    }
+
     fn handle(&mut self, id: u64, frame: ClientFrame) {
         match frame {
             ClientFrame::Ping => self.send(id, &ServerFrame::Pong),
+            ClientFrame::WebhookTest { url } => self.webhook_test(id, url),
             ClientFrame::Log { what, data } => {
                 tracing::debug!(target: "board", client = id, "{}", board_line(&what, &data));
             }

@@ -160,3 +160,65 @@ fn every_shell_method_reaches_the_host() {
         ]
     );
 }
+
+/// One request answered with `status`; the body it carried comes back on the channel.
+fn endpoint(status: &'static str) -> (String, std::sync::mpsc::Receiver<String>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/s3cret-topic", listener.local_addr().unwrap());
+    let (got, received) = channel();
+    std::thread::spawn(move || {
+        let (mut conn, _) = listener.accept().unwrap();
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 4096];
+        loop {
+            let n = conn.read(&mut chunk).unwrap();
+            buf.extend_from_slice(&chunk[..n]);
+            let text = String::from_utf8_lossy(&buf).to_string();
+            if let Some(end) = text.find("\r\n\r\n") {
+                let length: usize = text[..end]
+                    .lines()
+                    .find_map(|l| {
+                        let (k, v) = l.split_once(':')?;
+                        k.eq_ignore_ascii_case("content-length")
+                            .then(|| v.trim().parse().ok())?
+                    })
+                    .unwrap_or(0);
+                if buf.len() >= end + 4 + length {
+                    let body = String::from_utf8_lossy(&buf[end + 4..end + 4 + length]).to_string();
+                    let reply = format!("HTTP/1.1 {status}\r\ncontent-length: 0\r\n\r\n");
+                    let _ = conn.write_all(reply.as_bytes());
+                    got.send(body).unwrap();
+                    return;
+                }
+            }
+        }
+    });
+    (url, received)
+}
+
+#[test]
+fn the_test_post_says_the_status_whatever_it_is() {
+    let (url, received) = endpoint("200 OK");
+    assert_eq!(ccboard_serve::webhook::test_post(&url), Ok(200));
+    let body: Value =
+        serde_json::from_str(&received.recv_timeout(Duration::from_secs(10)).unwrap()).unwrap();
+    assert_eq!(
+        body,
+        json!({"event": "test", "session": "", "turn": 0, "state": "test", "kind": null})
+    );
+    // a refusal is an answer, not an error: the board shows it
+    let (url, _received) = endpoint("403 Forbidden");
+    assert_eq!(ccboard_serve::webhook::test_post(&url), Ok(403));
+}
+
+#[test]
+fn a_failed_test_post_never_shows_the_secret() {
+    // a port nobody listens on
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/s3cret-topic", listener.local_addr().unwrap());
+    drop(listener);
+    let err = ccboard_serve::webhook::test_post(&url).unwrap_err();
+    assert!(!err.contains("s3cret"), "{err}");
+    let err = ccboard_serve::webhook::test_post("ntfy.sh/s3cret").unwrap_err();
+    assert!(err.contains("https://"), "{err}");
+}

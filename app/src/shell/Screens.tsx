@@ -493,6 +493,14 @@ function Settings() {
   const scale = useUi((s) => s.scale);
   const values = useBoard((s) => s.settings);
   const save = useSave();
+  const api = useBoardApi();
+  // Send a test (owner's note 31): the address typed, saved or not
+  const webhookBox = useRef<HTMLInputElement>(null);
+  const tested = useBoard((s) => s.webhookTest);
+  const [testing, setTesting] = useState(false);
+  useEffect(() => {
+    if (tested) setTesting(false);
+  }, [tested]);
   const set = (key: string, value: unknown) => {
     const next = { ...values, [key]: value };
     applySettings(next);
@@ -653,6 +661,7 @@ function Settings() {
             <th>Webhook URL</th>
             <td>
               <input
+                ref={webhookBox}
                 type="url"
                 aria-label="webhook_url"
                 placeholder="https://… (empty: none)"
@@ -663,6 +672,29 @@ function Settings() {
                     set("webhook_url", url);
                 }}
               />
+              <button
+                type="button"
+                disabled={testing}
+                onClick={() => {
+                  const url = webhookBox.current?.value.trim() ?? "";
+                  if (url === "") return;
+                  useBoard.setState({ webhookTest: null });
+                  setTesting(true);
+                  api.send({ type: "webhook_test", url });
+                }}
+              >
+                Send a test
+              </button>
+              {(testing || tested) && (
+                <span
+                  className={tested && !tested.ok ? "test-failed" : "dim"}
+                  role="status"
+                  aria-label="webhook test"
+                >
+                  {" "}
+                  {tested ? tested.message : "sending…"}
+                </span>
+              )}
               <span className="dim">
                 {" "}
                 the same four events, posted as JSON: the state only, never the

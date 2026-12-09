@@ -281,6 +281,8 @@ export function applyFrame(
         endedTabs: keptTabs(s, f.sessions, change),
       };
     }
+    case "webhook_test":
+      return { ...touched, webhookTest: { ok: f.ok, message: f.message } };
     default:
       return touched; // welcome, pong, replies a screen asked for, unknown types
   }

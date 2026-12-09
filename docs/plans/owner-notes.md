@@ -463,6 +463,10 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
 - **Wanted:** decide to keep it or take it out; if kept, make it usable without knowing
   it: a test button, an example for ntfy (the topic URL, the app on the phone), a line in
   the menu or Settings that says what it is for, the help with the steps.
+- **Built (2026-12-09):** Settings → Send a test (frames `webhook_test` both ways; the
+  server posts from a thread of the hub's, 5 s at most, and answers the status or the
+  error with the host only), and the ntfy steps in help 50-notifications.md. Left: the
+  owner tries it with ntfy; then keep it or take it out.
 
 ## 32. Someday: an opt-in update check (owner, 2026-12-09)
 
