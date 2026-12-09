@@ -54,9 +54,11 @@ The stack is final: Rust core, Tauri 2 shell, React board, one WebSocket transpo
   plain instruction ("do X", "fix Y") is permission to start.
 - **One step = one commit**, subject starting with the step id, tests included, its
   line ticked in `TODO.md` in the same commit. `make lint && make test` must exit 0 first.
-- **Work on `dev`.** Commit and push there; `main` changes only through a pull request
-  from `dev`, which is where CI runs (Linux, macOS, Windows). Merge with a merge commit,
-  never squash, so each step keeps its commit.
+- **Work on `dev`.** Commit there at every step; **push only when the owner says so**
+  (owner, 2026-12-08: pushes while a pull request was open restarted CI again and again).
+  `main` changes only through a pull request from `dev`, opened when the owner asks, which
+  is where CI runs (Linux, macOS, Windows). The owner merges, with a merge commit, never
+  a squash, so each step keeps its commit.
 - **Never open real logs or archives**: nothing under `~/.claude/projects`,
   `~/.claude/ccview`, `~/.claude/sessions`, or this app's data directory. They hold
   secrets and are huge. Use `tests/fixtures/` for everything. The only exception is the

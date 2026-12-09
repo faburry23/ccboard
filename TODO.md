@@ -8,9 +8,10 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 ## Before every commit, Claude: keep every file current (read this each time)
 
 The owner found on 2026-12-09 that a whole session kept only this file and the owner's
-notes current while `docs/plans/next.md` still said to push after each commit (against
-the owner's rule), a closed issue stayed open and done notes stayed. CLAUDE.md had the
-rules; they were not applied. So, at every commit, not only at the end of a session:
+notes current, while `docs/plans/next.md` and CLAUDE.md still said to push after each
+commit (a rule the owner replaced on 2026-12-08: commit at every step, push only when the
+owner asks), a closed issue stayed open and done notes stayed. CLAUDE.md had the
+docs rules; they were not applied. So, at every commit, not only at the end of a session:
 
 1. **Re-read CLAUDE.md** "The documents", "Before each commit, the docs checklist" and
    "Rules that are never broken". The owner's word in this conversation wins over any
