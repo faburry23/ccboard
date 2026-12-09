@@ -508,6 +508,12 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
     🔓 on return. That is the rule built (a pick lets the lock go); the owner expected the
     lock to stay with A. Alternative: the lock stays on its session while you look at
     others, shown again on return, and still only stops automatic moves.
+  - **Decided by the owner, 2026-12-09:** the lock stays with its session (looking at
+    another tab does not let it go; the advisor agreed). What a lock stops is decided by
+    the session **on the board**: on an unlocked session the window still moves by itself
+    (`switch` on a new session, the end's `switch`), even while another tab is locked
+    (owner: yes). **Open:** one lock per window (locking B unlocks A) or one per tab
+    (both stay locked); suggested: one per tab. Not built yet.
   - **Still open:** the empty board at some starts (the hub already on the session and the
     lock restored, yet nothing shown until Sessions → Follow).
   - Step 13 (the resume) not run: resuming this very session from another process would
