@@ -61,6 +61,8 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 - [x] **A pinned tab instead of the lock** (owner, 2026-12-09; owner-notes.md 33): the window
   returns to it after 60 s without activity on the board; `F` unpins. Built 2026-12-09;
   the owner tests it (with the three bug fixes) before Home is built.
+- [ ] **The pin's countdown and pop-up** (owner-notes.md 33): after the owner's test of the
+  pin; with `make measure` numbers.
 - [ ] **Home** (note 35): the first tab, cards of every session; + goes there; × hides a
   running tab; replays as tabs; Copy resume command; the menu-bar dot. After the owner's
   test of the pin.

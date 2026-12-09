@@ -526,6 +526,19 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
     return still goes there; a continuation moves the pin; a restart opens on the pinned
     session while it runs, else on the last shown. Built 2026-12-09 (a pin whose session no
     longer runs is forgotten at a restart); Home (note 35) after the owner's test of it.
+  - **Kept as built for the owner's test (2026-12-09):** a pinned window follows the
+    settings like any other (with `switch` it moves to a new session, then comes back
+    after N s), not "the pin blocks the move"; to revisit after the test if wanted.
+  - **Next, after the test (decided, not built): a countdown and its pop-up.** While the
+    board shows another tab and the return is on, the strip says "📌 back to <pinned> in
+    45 s", counting down and back to N on a click, key or scroll; hidden in a replay or
+    with a screen open. A click opens a pop-up under the strip: a checkbox "Come back to
+    the pinned tab" (off: no return at all; the pin still marks the tab, opens it at a
+    restart and moves with a continuation), the seconds, and "Go back now". While open,
+    the countdown freezes and nothing returns; Escape or a click outside closes it. Two
+    settings, `follow.return` (on) and `follow.return_seconds` (60), also in Settings,
+    where the return is turned back on (owner: a). The strip reads the same deadline the
+    return fires on. Cost measured with `make measure`, with and without, for the owner.
   - **Still open:** the empty board at some starts (the hub already on the session and the
     lock restored, yet nothing shown until Sessions → Follow).
     **Worked around 2026-12-09:** in the log, the empty starts were those where the hub's
