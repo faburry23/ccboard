@@ -5,6 +5,33 @@ Detail lives in the file an item links to; when an item is done, tick it (or del
 the same commit. What each document is for: CLAUDE.md, "The documents". Work happens on
 `dev`; `main` changes through a pull request.
 
+## Before every commit, Claude: keep every file current (read this each time)
+
+The owner found on 2026-12-09 that a whole session kept only this file and the owner's
+notes current while `docs/plans/next.md` still said to push after each commit (against
+the owner's rule), a closed issue stayed open and done notes stayed. CLAUDE.md had the
+rules; they were not applied. So, at every commit, not only at the end of a session:
+
+1. **Re-read CLAUDE.md** "The documents", "Before each commit, the docs checklist" and
+   "Rules that are never broken". The owner's word in this conversation wins over any
+   file; a file that says otherwise is fixed in the same commit.
+2. **The checklist, every line, every time:** this file (tick, add, or delete a done
+   line); `docs/SPEC.md` if behaviour changed; one `docs/DECISIONS.md` line if something
+   was chosen; `docs/help/` if the user sees it; `CHANGELOG.md` if a user would notice.
+3. **`docs/plans/`, every file, not only owner-notes:**
+   - `next.md`: its order matches "Next for Claude" below; a done phase's section is
+     deleted; its working rules match the owner's (push only when asked; the owner
+     merges).
+   - `steps.md`: a done step is deleted (its record goes to `docs/archive/phases.md`).
+   - `owner-notes.md`: a note done and checked by the owner is deleted; links to it fixed.
+   - `issues.md`: an issue the owner confirmed gone moves to `docs/archive/issues.md`.
+   - A plan file whose work is all done moves to `docs/archive/` with the archive header.
+4. **The owner's checks:** when the owner reports a test, record each result here the
+   same day (ticked, or what is left), not only in the notes.
+5. **Before saying "done" to the owner,** run
+   `git diff --stat origin/dev` and look at each plan file once: is anything in it no
+   longer true?
+
 ## Next for Claude, in order
 
 - [x] **FLW-4 The window's lock** (owner's notes 12 and 13): [archive/follow.md](docs/archive/follow.md),
