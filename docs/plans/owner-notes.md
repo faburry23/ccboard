@@ -562,3 +562,24 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   replay takes over the board instead of opening a tab.
 - **To discuss** before the pinned tab (note 33) is built: what Home shows, how a tab is
   opened from it, whether a replay is a tab, and how Home and the pin relate.
+- **Decided by the owner, 2026-12-09 (not built):**
+  - **Home (🏠)** is the first tab, always there, not a session: cards for the running
+    sessions (a first version, to adjust once the owner sees it: project, state in its
+    colour with how long, turn, cost, a session waiting for you highlighted); the ones
+    ended today (Open, Replay); a search to open an older one. **+** goes to Home.
+  - **Tabs:** a running session gets its tab by itself (a setting "New sessions: open a
+    tab / Home only" only if someone asks); **× on a running tab hides it** until opened
+    again from Home; **a replay is a tab** (▶) instead of taking the board over.
+  - **Copy resume command** on an ENDED tab and Home's ended cards: copies
+    `cd "<the session's folder>" && claude --resume <id>`, which works from any Terminal
+    (`--resume` finds a session only in its own folder). Within the promise: the folder
+    and the id are already stored and shown (archive, index, pointers; the Sessions
+    screen); this only puts them in the clipboard on a click, as `y` does. ccboard never
+    runs `claude`.
+  - **The pin (note 33):** with nothing pinned, the window stays where it is; Home cannot
+    be pinned.
+  - **The menu-bar dot with several sessions** (today it shows one, the most recently
+    active followed): by default **the most urgent**, in the owner's order: orange (needs
+    approval or input) > green (your turn: one finished) > blue (working) > grey; as an
+    option in Settings, **one slice per session** (up to 3; more: the most urgent colour
+    and a number), the icon drawn by the app instead of its five PNGs.

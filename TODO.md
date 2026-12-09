@@ -228,8 +228,9 @@ worked on yet):
     id); two resumes of one session show as one tab (one log; a "×2" idea). The owner
     chose the fix (2026-12-09): no tab for a session that never had a log, and
     continuations for any tab. Not built yet.
-35. A "Home" tab: every session at a glance, tabs opened from it (owner, 2026-12-09); to
-    discuss.
+35. A "Home" tab (owner, 2026-12-09; decided, not built): cards of every session, tabs
+    opened from it, + goes there; × hides a running tab; replays as tabs; "Copy resume
+    command" on ended ones; the menu-bar dot shows the most urgent (or a slice per session).
 
 ## Deferred by the owner
 
