@@ -682,4 +682,12 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   highlight to the turn on screen, not only a click.
 - **Mind:** a selection arriving pauses the other panes (SPEC 3.3); a selection that
   follows the scroll must not pause them, or every scroll would pause the board.
+- **The strip's count (owner, 2026-12-09):** "1 pane paused", "2 panes paused", "5 panes
+  paused" reads as if panes pause together and the number were off. They pause one by
+  one (SPEC 3.3): scrolling up pauses that pane, a selection pauses the list panes that
+  show it, a filter its own pane; so every number is real, but none helps: `f` catches up
+  all of them, and a visible pane shows its own marker. Proposed (advisor), not decided:
+  drop the number ("⏸ paused · f", a click catches up all), and help 10-start
+  "Catching up" says pausing is per pane. Board-wide pausing (one scroll pauses all) would
+  be a SPEC 3.3 change, larger, not proposed.
 

@@ -256,7 +256,8 @@ worked on yet):
     moves; the paused tile is by design. Left for the owner: a new session right after
     start, running `serve`.
 38. Catching up selects the last turn (the turns pane highlights it); scrolling a pane
-    such as messages moves the turns pane's highlight with it (owner, 2026-12-09).
+    such as messages moves the turns pane's highlight with it (owner, 2026-12-09). Also:
+    the strip's "N panes paused" confuses; proposed, drop the number.
 
 ## Deferred by the owner
 
