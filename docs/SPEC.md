@@ -123,7 +123,8 @@ If a step seems to need one of these, stop and ask the owner.
   the session shown last while it runs. One tab can be pinned (📌 before the project,
   and on its tab): after `follow.return_seconds` (60) on another tab with no click, key or
   scroll on the board, the window goes back to it (not during a replay or with a screen
-  open); "follow newest" (`F`) shows the running session started last and unpins; × on
+  open), the strip counting down ("📌 back to <project> in 45 s"; a click opens a pop-up:
+  the return on or off, the seconds, Go back now); "follow newest" (`F`) shows the running session started last and unpins; × on
   the pinned tab unpins; a restart opens on the pinned session while it runs. "Back to live" returns
   to the session shown before the replay. When
   the session on the board ends, the strip says "This session ended · go to <project> ·
@@ -710,6 +711,7 @@ ending in `_API_KEY`, and never runs `claude`. Git commands are read-only: `stat
 | `follow_again_seconds` | 20 | |
 | `follow.on_new_session` | `ask` | `switch`, `ask`, `stay`: another session starts while the window shows one (FLW-5) |
 | `follow.on_session_end` | `ask` | `switch`, `ask`, `stay`: the session on the board ends while another runs (FLW-5) |
+| `follow.return` | on | come back to the pinned tab at all (the pin's pop-up, and here) |
 | `follow.return_seconds` | 60 | back to the pinned tab after this long elsewhere with no click, key or scroll |
 | `notify.approval`, `notify.question`, `notify.finished`, `notify.finding` | on, on, on, on | |
 | `launch_at_login` | off | desktop only |

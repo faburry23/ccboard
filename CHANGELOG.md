@@ -82,7 +82,8 @@
 - A session that ends keeps its tab, marked ENDED, until you close it with ×, so its
   conversation stays a click away.
 - A pinned tab (📌): look at another session, and after a minute without touching the
-  board the window comes back to the pinned one. `F` shows the newest running session and
+  board the window comes back to the pinned one; the strip counts down, and a click on the
+  count opens its options (on or off, the seconds, Go back now). `F` shows the newest running session and
   unpins; back to live returns to where you were; a restart reopens on the pinned session
   (or the one shown last). The rows run oldest on the left.
 - A new session in another folder now asks (or switches, as set) also right after the app

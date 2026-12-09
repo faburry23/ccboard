@@ -155,7 +155,8 @@ export function boardKey(
       closePane();
       return true;
     case "back":
-      if (ui.menu) useUi.setState({ menu: false });
+      if (ui.pinPop) useUi.setState({ pinPop: false });
+      else if (ui.menu) useUi.setState({ menu: false });
       else if (ui.screen != null) useUi.setState({ screen: null });
       else if (ui.zoomed != null) useUi.setState({ zoomed: null });
       else useUi.setState({ filters: { ...ui.filters, [ui.focused]: "" } });

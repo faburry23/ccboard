@@ -539,6 +539,9 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
     settings, `follow.return` (on) and `follow.return_seconds` (60), also in Settings,
     where the return is turned back on (owner: a). The strip reads the same deadline the
     return fires on. Cost measured with `make measure`, with and without, for the owner.
+    Built 2026-12-09 at the owner's word. `make measure` does not see the web view (where
+    the count runs), so the cost was timed in the board's tests instead: about 0.03 ms of
+    work a tick, no memory growth over an hour of ticks.
   - **Still open:** the empty board at some starts (the hub already on the session and the
     lock restored, yet nothing shown until Sessions → Follow).
     **Worked around 2026-12-09:** in the log, the empty starts were those where the hub's

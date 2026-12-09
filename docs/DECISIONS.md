@@ -729,3 +729,8 @@ One line per decision the plan did not make: date, step, decision, why.
   replay or with a screen open; a pick never unpins; `F` and × on it do. A pin whose
   session no longer runs is forgotten at a restart (its ENDED tab does not outlive the
   app; chosen here, the owner's decision being silent on it).
+- 2026-12-09 · owner · The pin's countdown keeps the seconds left in the UI store, one tick
+  a second only while it counts, so the strip shows the very count the return fires on;
+  the pop-up, a screen or the pane menu open freezes it. Measured: about 0.03 ms of work
+  a tick and no memory growth over an hour of ticks (jsdom, the whole board rendered).
+  `follow.return` turns the return off without unpinning; it is turned back on in Settings.

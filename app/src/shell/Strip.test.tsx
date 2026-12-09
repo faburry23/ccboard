@@ -1011,7 +1011,9 @@ test("a tab whose process goes on under another id leaves no ENDED tab (note 34)
 // ---- the pin's return (owner, 2026-12-09) -----------------------------------------------
 
 function pinnedOnMixed(values: Record<string, unknown> = {}) {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+  });
   const b = board();
   act(() => b.t.push(settings({ "follow.pin": "mixed", ...values })));
   act(() => b.t.push(live([demo, api1])));
@@ -1074,4 +1076,51 @@ test("× on the pinned tab, once ended, unpins: no return (owner, 2026-12-09)", 
   expect(useBoard.getState().pinned).toBeNull();
   act(() => void vi.advanceTimersByTime(120_000));
   expect(subs(sent)).toEqual([]);
+});
+
+// ---- the countdown and its pop-up (owner, 2026-12-09) -------------------------------------
+
+const countdown = () => screen.queryByLabelText("back to the pinned tab");
+
+test("the countdown shows the seconds the return fires on, and starts again on a key", () => {
+  pinnedOnMixed();
+  expect(countdown()?.textContent).toBe("📌 back to demo in 60 s");
+  act(() => void vi.advanceTimersByTime(1_000));
+  expect(countdown()?.textContent).toBe("📌 back to demo in 59 s");
+  act(() => void fireEvent.keyDown(window, { key: "Shift" }));
+  expect(countdown()?.textContent).toBe("📌 back to demo in 60 s");
+  act(() => useUi.setState({ screen: "settings" }));
+  expect(countdown()).toBeNull();
+});
+
+test("the pop-up: unticking stops the return; the seconds change the wait; Go back now; Escape closes", () => {
+  const { sent } = pinnedOnMixed();
+  fireEvent.click(countdown()!);
+  expect(screen.getByRole("dialog", { name: "the pinned tab" })).toBeTruthy();
+  // while it is open the count waits
+  act(() => void vi.advanceTimersByTime(120_000));
+  expect(subs(sent)).toEqual([]);
+  // the seconds, saved when the field is left
+  const field = screen.getByLabelText("seconds") as HTMLInputElement;
+  fireEvent.change(field, { target: { value: "90" } });
+  fireEvent.blur(field);
+  expect(puts(sent)).toContainEqual({ "follow.return_seconds": 90 });
+  act(() => void fireEvent.keyDown(window, { key: "Escape" }));
+  expect(screen.queryByRole("dialog", { name: "the pinned tab" })).toBeNull();
+  expect(countdown()?.textContent).toBe("📌 back to demo in 90 s");
+  // Go back now
+  fireEvent.click(countdown()!);
+  fireEvent.click(screen.getByText("Go back now"));
+  expect(subs(sent).pop()).toMatchObject({ session: "mixed" });
+});
+
+test("the return turned off in the pop-up: no countdown, no return; the pin stays", () => {
+  const { sent } = pinnedOnMixed();
+  fireEvent.click(countdown()!);
+  fireEvent.click(screen.getByLabelText("Come back to the pinned tab"));
+  expect(puts(sent)).toContainEqual({ "follow.return": false });
+  expect(countdown()).toBeNull();
+  act(() => void vi.advanceTimersByTime(120_000));
+  expect(subs(sent)).toEqual([]);
+  expect(useBoard.getState().pinned).toBe("mixed");
 });

@@ -79,6 +79,22 @@ export const PIN_KEY = "follow.pin";
  * before the window goes back to the pinned tab. */
 export const RETURN_KEY = "follow.return_seconds";
 export const RETURN_DEFAULT = 60;
+/** Whether the window comes back to the pinned tab at all (owner, 2026-12-09: the pop-up's
+ * checkbox); off, the pin still marks the tab, opens it at a restart and moves with a
+ * continuation. Turned back on in Settings. */
+export const RETURN_ON_KEY = "follow.return";
+
+/** The return's settings: on (the default) and how many seconds. */
+export function returnSettings(settings: Record<string, unknown>): {
+  on: boolean;
+  seconds: number;
+} {
+  const n = Number(settings[RETURN_KEY]);
+  return {
+    on: settings[RETURN_ON_KEY] !== false,
+    seconds: Number.isFinite(n) && n > 0 ? n : RETURN_DEFAULT,
+  };
+}
 /** The session the window last showed: a restart reopens on it while it runs, locked or
  * not (owner, 2026-12-09). */
 export const LAST_KEY = "follow.last";
@@ -560,39 +576,150 @@ function PinButton() {
 }
 
 /** The return to the pinned tab (owner, 2026-12-09): while the board shows another
- * session, the window goes back to the pinned one after `follow.return_seconds` (60)
- * with no click, key or scroll on the board; not during a replay, nor while a screen or
- * the pane menu is open. */
+ * session and the return is on, the window goes back to the pinned one after
+ * `follow.return_seconds` (60) with no click, key or scroll on the board; not during a
+ * replay, nor while a screen, the pane menu or the pin's pop-up is open (the count stays
+ * where it was). The count is kept in `returnLeft`, so the strip shows the very seconds
+ * the return fires on; one tick a second, only while it counts. */
 function usePinReturn(send: (f: ClientFrame) => void): void {
   const pinned = useBoard((s) => s.pinned);
   const shown = useBoard((s) => s.session?.id ?? null);
   const replaying = useBoard((s) => s.replaying != null);
-  const seconds = useBoard((s) => {
-    const n = Number(s.settings[RETURN_KEY]);
-    return Number.isFinite(n) && n > 0 ? n : RETURN_DEFAULT;
-  });
-  const covered = useUi((s) => s.menu || s.screen != null);
-  const away = pinned != null && shown != null && shown !== pinned;
-  // the latest send, without restarting the wait at every render (a live frame re-renders)
+  const on = useBoard((s) => returnSettings(s.settings).on);
+  const seconds = useBoard((s) => returnSettings(s.settings).seconds);
+  const covered = useUi((s) => s.menu || s.screen != null || s.pinPop);
+  const away = on && pinned != null && shown != null && shown !== pinned;
+  // the latest send, without restarting the count at every render (a live frame re-renders)
   const sendRef = useRef(send);
   sendRef.current = send;
+  // a new count when the board leaves the pinned tab, when the seconds change, after a
+  // replay; kept while covered
+  useEffect(() => {
+    useUi.setState({ returnLeft: away && !replaying ? seconds : null });
+  }, [away, replaying, seconds, pinned]);
   useEffect(() => {
     if (!away || replaying || covered || pinned == null) return;
-    let timer = window.setTimeout(back, seconds * 1000);
-    function back() {
-      follow(pinned as string, sendRef.current, "return");
-    }
-    const again = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(back, seconds * 1000);
-    };
+    const tick = window.setInterval(() => {
+      const left = (useUi.getState().returnLeft ?? seconds) - 1;
+      if (left > 0) {
+        useUi.setState({ returnLeft: left });
+        return;
+      }
+      useUi.setState({ returnLeft: null });
+      follow(pinned, sendRef.current, "return");
+    }, 1000);
+    const again = () => useUi.setState({ returnLeft: seconds });
     const kinds = ["pointerdown", "keydown", "wheel"] as const;
     kinds.forEach((k) => window.addEventListener(k, again, true));
     return () => {
-      window.clearTimeout(timer);
+      window.clearInterval(tick);
       kinds.forEach((k) => window.removeEventListener(k, again, true));
     };
   }, [away, replaying, covered, pinned, seconds]);
+}
+
+/** "📌 back to <pinned> in 45 s" while the board shows another tab and the return is on
+ * (owner, 2026-12-09); a click opens the pin's pop-up. Hidden in a replay or with a screen
+ * open. */
+function ReturnCountdown() {
+  const left = useUi((s) => s.returnLeft);
+  const hidden = useUi((s) => s.menu || s.screen != null);
+  const target = useBoard((s) => {
+    const all = [...s.live, ...s.endedTabs];
+    const r = all.find((x) => x.id === s.pinned);
+    return r ? projectOf(r.cwd) || r.id.slice(0, 8) : (s.pinned ?? "");
+  });
+  if (left == null || hidden) return null;
+  return (
+    <button
+      type="button"
+      className="strip-return"
+      aria-label="back to the pinned tab"
+      title="Settings → Back to the pinned tab after; click for the options"
+      onClick={() => useUi.setState((u) => ({ pinPop: !u.pinPop }))}
+    >
+      📌 back to {target} in {left} s
+    </button>
+  );
+}
+
+/** The pin's pop-up, under the strip (owner, 2026-12-09): the return on or off, its
+ * seconds, and "Go back now". The same settings as the Settings screen's rows. Escape or a
+ * click outside closes it; while open, the count waits. */
+function PinPopup() {
+  const open = useUi((s) => s.pinPop);
+  const on = useBoard((s) => returnSettings(s.settings).on);
+  const seconds = useBoard((s) => returnSettings(s.settings).seconds);
+  const pinned = useBoard((s) => s.pinned);
+  const api = useBoardApi();
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      const at = e.target as Node | null;
+      if (box.current?.contains(at)) return;
+      if ((at as HTMLElement | null)?.closest?.(".strip-return")) return;
+      useUi.setState({ pinPop: false });
+    };
+    window.addEventListener("pointerdown", outside, true);
+    return () => window.removeEventListener("pointerdown", outside, true);
+  }, [open]);
+  if (!open) return null;
+  const put = (values: Record<string, unknown>) => {
+    useBoard.setState((s) => ({ settings: { ...s.settings, ...values } }));
+    api.send({ type: "settings_put", values });
+  };
+  return (
+    <div
+      className="pin-pop"
+      ref={box}
+      role="dialog"
+      aria-label="the pinned tab"
+    >
+      <label>
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => {
+            put({ [RETURN_ON_KEY]: e.target.checked });
+            if (!e.target.checked) useUi.setState({ pinPop: false });
+          }}
+        />{" "}
+        Come back to the pinned tab
+      </label>
+      <label>
+        after{" "}
+        <input
+          key={seconds}
+          type="number"
+          aria-label="seconds"
+          min={10}
+          step={1}
+          defaultValue={seconds}
+          onBlur={(e) => {
+            const n = Number(e.target.value);
+            if (Number.isInteger(n) && n >= 10) {
+              if (n !== seconds) put({ [RETURN_KEY]: n });
+            } else e.target.value = String(seconds);
+          }}
+          onKeyDown={(e) => {
+            e.stopPropagation(); // typing is not board keys
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+        />{" "}
+        seconds
+      </label>
+      <button
+        type="button"
+        onClick={() => {
+          useUi.setState({ pinPop: false, returnLeft: null });
+          if (pinned) follow(pinned, api.send, "go back now");
+        }}
+      >
+        Go back now
+      </button>
+    </div>
+  );
 }
 
 export function Strip() {
@@ -678,6 +805,7 @@ export function Strip() {
             {hint("follow", keys)}
           </button>
         ) : null}
+        <ReturnCountdown />
         <NewSessionQuestion />
         {notice ? <span className="strip-notice">{notice}</span> : null}
         <span className="strip-where">
@@ -689,6 +817,7 @@ export function Strip() {
               : ""}
         </span>
       </div>
+      <PinPopup />
       <EndedBanner />
       <SessionRows now={now} />
     </>

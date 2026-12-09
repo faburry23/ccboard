@@ -71,7 +71,10 @@ session you were on.
 the session on the board (its tab shows 📌 too); click it again to unpin. Look at another
 tab, and after a minute with no click, key or scroll on the board (Settings → Back to the
 pinned tab after), the window comes back to the pinned one; not during a replay, nor while
-a screen or the pane menu is open. One tab is pinned at a time; pinning another moves it.
+a screen or the pane menu is open. Meanwhile the strip counts down, "📌 back to <project>
+in 45 s", starting again at each click, key or scroll; a click on it opens a small window
+under the strip: **Come back to the pinned tab** (untick it and the window never comes
+back by itself; tick it again in Settings), the seconds, and **Go back now**. One tab is pinned at a time; pinning another moves it.
 At the next start the app opens on the pinned session while it still runs. Closing the
 pinned tab with × unpins. {key:follow_newest} (View → Follow newest session in the desktop
 app) puts the running session started last on the board, and unpins. Whether the window

@@ -46,6 +46,11 @@ export interface UiState {
   jumpTo: { session: string; turn: number; after: number } | null;
   /** The pane menu is open (additions.md 6). */
   menu: boolean;
+  /** The pin's pop-up is open (under the countdown; owner, 2026-12-09): the return waits. */
+  pinPop: boolean;
+  /** Seconds before the window goes back to the pinned tab, while it shows another and the
+   * return is on; null otherwise. The strip shows it; the return fires at 0. */
+  returnLeft: number | null;
   /** The step the pane menu opens at (the menu bar's Save layout as… / Load layout…). */
   menuStep: "name" | "layout" | null;
   /** A saved layout asked from the server, applied when its frame arrives. */
@@ -76,6 +81,8 @@ export const initialUi = (): UiState => ({
   helpAt: null,
   jumpTo: null,
   menu: false,
+  pinPop: false,
+  returnLeft: null,
   menuStep: null,
   pendingLayout: null,
   layoutWait: false,
