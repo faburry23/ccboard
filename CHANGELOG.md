@@ -71,6 +71,8 @@
   `API_TOKEN=…` and the like still are.
 - Closing a resumed copy of a session no longer hides the original, still running in
   another terminal.
+- The debug log starts with the build (version and commit) and the machine, records a
+  crash's backtrace, and says when an earlier run ended without quitting.
 - The debug log says why the window followed a session, asked, or let go, and lists the
   running sessions as they change (ids and yes/no only).
 - A session that ends keeps its tab, marked ENDED, until you close it with ×, so its

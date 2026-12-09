@@ -703,3 +703,8 @@ One line per decision the plan did not make: date, step, decision, why.
   to that first pick, even ended (the owner's debug log). The lock is a toggle the user
   sets (🔓/🔒), never moves the window, and a pick no longer locks: replaces FLW-4 items 1
   and 5. `any` is left for the very first pick at start.
+- 2026-12-09 · owner's note 20 · The debug log's header names the build's git commit, read
+  by build scripts in the two programs that write the log (`crates/cli`, `app/src-tauri`),
+  not in the core: a commit would otherwise recompile the core and everything above it.
+  "Ended without quitting" is one mark per process under `<app dir>/debug-runs/`, so the
+  app and `ccboard serve` running together never take each other's.

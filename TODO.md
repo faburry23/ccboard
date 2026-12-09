@@ -53,9 +53,10 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 - [x] **Note 24** rows as tabs: an ended session's tab stays, marked ended, until closed
   with × (owner-notes.md 24). Done 2026-12-09. Left: what **+** would do (the owner's
   answer); the owner's check in the app.
-- [ ] **Note 20, steps 1 and 2** the debug log: a crash handler with the backtrace and an
+- [x] **Note 20, steps 1 and 2** the debug log: a crash handler with the backtrace and an
   "ended without quitting" mark; a header at every start (build and commit, machine,
-  setup) (owner-notes.md 20).
+  setup) (owner-notes.md 20). Done 2026-12-09. Left of note 20: one file per start with
+  the last 10 kept, `ccboard debug on/send`, and the heartbeat.
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
 - [ ] **React 18 → 19, react-markdown 10** (§10; same as below). Owner checks the board after.
 - After these, ask the owner which backlog item comes next.

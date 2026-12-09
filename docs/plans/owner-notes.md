@@ -297,6 +297,8 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   two and send the zip".
 - **What the log should also say (owner, 2026-12-08: machine info, CPU, memory, sizes;
   never the conversation).** Built in this order:
+  (Steps 1 and 2 done 2026-12-09: `core::diag`; the commit from the binaries' build
+  scripts; the app adds the web view and the hook, the hub the settings.)
   1. **Crashes:** a panic handler writes the panic and its backtrace to `debug.log` before
      the app dies; a run that did not quit cleanly is marked "ended without quitting" at
      the next start.

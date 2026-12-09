@@ -104,6 +104,12 @@ pub const ROWS: &[Row] = &[
     ),
     row(
         Read,
+        "`<app dir>/debug-runs/<pid>.json`",
+        "",
+        "while the debug log is on, at start: the marks of earlier runs, to say which ended without quitting",
+    ),
+    row(
+        Read,
         "`~/.claude/settings.json`",
         "",
         "the desktop app, at start and when you click its Help → … hook item, and `ccboard init` before adding the hook: only whether ccboard's hook is registered, and where",
@@ -208,7 +214,13 @@ pub const ROWS: &[Row] = &[
         Write,
         "`<app dir>/debug.log`",
         "only when `CCBOARD_DEBUG=1`, or Help → Debug log is ticked",
-        "debug messages: ids, paths, counts and errors, never session content",
+        "debug messages: ids, paths, counts and errors, never session content; at start the build's version and commit and the machine (system, processor, cores, memory); a crash's panic and backtrace",
+    ),
+    row(
+        Write,
+        "`<app dir>/debug-runs/<pid>.json`",
+        "while the debug log is on: at start, removed at a clean quit; an earlier run's is removed once reported",
+        "this run's process id, start time, version, commit and command",
     ),
     row(
         Write,

@@ -47,6 +47,36 @@ pub const IDLE_CLOSE: Duration = Duration::from_secs(30);
 pub const STATUS_EVERY: Duration = Duration::from_secs(5);
 /// A client silent for this long is dropped.
 pub const SILENCE_MAX: Duration = Duration::from_secs(60);
+/// The settings that change what the app does by itself, for the debug log's header
+/// (owner's note 20): the two follow choices, whether a lock or a last session is saved,
+/// quiet hours, recording. Yes/no and choices only.
+fn log_settings(db: Option<&rusqlite::Connection>) {
+    let Some(values) = db.and_then(|c| crate::store::settings::get_all(c).ok()) else {
+        return;
+    };
+    let text = |k: &str| {
+        values
+            .get(k)
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
+    let set = |k: &str| values.get(k).is_some_and(|v| !v.is_null() && v != "");
+    let recording = values
+        .get("recording")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(true);
+    tracing::info!(
+        on_new_session = text(crate::follow::ON_NEW_SESSION),
+        on_session_end = text(crate::follow::ON_SESSION_END),
+        lock_saved = set("follow.lock"),
+        last_saved = set("follow.last"),
+        quiet_hours = set(super::notify::QUIET_FROM),
+        recording,
+        "settings at start"
+    );
+}
+
 /// The debug line for a board's `log` frame: `what` and its facts, kept short and plain
 /// so nothing of a session can ride along: strings, numbers, bools and lists of them, a
 /// string cut at [`BOARD_TEXT_MAX`] characters, at most [`BOARD_KEYS_MAX`] facts and 8
@@ -204,6 +234,7 @@ impl Hub {
         let db = crate::store::db::open(&crate::store::db_path(&cfg.dirs.app))
             .map_err(|e| tracing::warn!(error = %e, "cannot open the database"))
             .ok();
+        log_settings(db.as_ref());
         let inner = Inner {
             cfg,
             clients: BTreeMap::new(),
