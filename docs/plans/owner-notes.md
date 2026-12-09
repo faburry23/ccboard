@@ -454,6 +454,11 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   30 s later, when that idle entry closes (e.g. 13:55:17 to 13:55:47). One recording; the
   message wrongly says "another process". Fix later: record from one entry only, or say it
   once.
+- **The two fixes (explained to the owner, 2026-12-09):** at each start the log is read
+  twice, and held twice in memory, for about 30 s; nothing is lost. (A) the hub sees it
+  already follows that session's log and shares one follower between the two entries;
+  (B) the board subscribes by id from the start, so the hub never picks one by itself.
+  **Before working on it: ask the advisor which option is better** (owner, 2026-12-09).
 
 ## 31. The webhook never worked for the owner, and nothing tells a user how to use it
 
@@ -758,4 +763,9 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   Files and Folders. Signing would keep the answer across updates (backlog, with 32).
 - **Linux and Windows:** no such question for the user's folders (a sandboxed Flatpak or
   Snap would be different; ccboard ships neither).
+- **As explained to the owner (2026-12-09), for the discussion later:** it cannot be
+  automated, and on the Mac it will ask at each install of a new build; once granted it
+  works. What is possible: the reason in the question (one line in the app's config), a
+  help line, perhaps a menu item opening System Settings → Privacy → Files and Folders;
+  signing would keep the answer across updates. To discuss with the owner before any work.
 

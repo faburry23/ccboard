@@ -227,7 +227,8 @@ worked on yet):
     (the `.ended` mark names the process that ended). The owner checks it in the app.
 30. The debug log filled with "another process records this session": said once per
     session since 2026-12-09; the cause (the same session followed twice, `any` and by id,
-    for the 30 s an idle follower lives) is left.
+    for the 30 s an idle follower lives) is left. Two fixes noted (share the follower, or
+    the board subscribes by id from the start): ask the advisor which before starting.
 31. The webhook never worked for the owner (ntfy) and nothing tells a user how to use it:
     find out why, then keep it, made usable (a test button, an ntfy example, the help), or
     take it out. Settings → Send a test and the ntfy steps in the help built 2026-12-09;
