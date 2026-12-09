@@ -685,3 +685,26 @@ One line per decision the plan did not make: date, step, decision, why.
   `redact.py` matched in any case, so a declaration in code (`tokens: bool,`) read as a
   secret whose value was its type. A mixed-case name (`export Api_Key=…`) is no longer
   this rule's; lower-case `key: value` stays with `secret-field` and the random-token rule.
+- 2026-12-08 · owner · A lock means "do not move me by yourself", not "do not tell me":
+  a locked window asks about a new session (with `ask`, and instead of moving with
+  `switch`); `stay` keeps only the row. Replaces FLW-5c's "with a lock, nothing", under
+  which one click on a row silenced every later new session. The lock shows as 🔒 (the
+  strip and its row; a click lets go), and the rows run oldest first, like tabs.
+- 2026-12-08 · owner's note 29 · The `.ended` mark names the processes above the hook
+  (up to 4, from `sysinfo`), not only the time: a mark is the session id's, and a session
+  resumed in a second process, that copy closed, hid the first process still running. A
+  live process counts as ended only when the mark names it; the hook reads nothing of
+  Claude Code's to know which (its ancestors include the Claude Code process, with or
+  without a shell between). A mark with only a time keeps FLW-2's rule.
+- 2026-12-09 · owner · Following is decided on the board, not by the hub's `any`: `F`, back
+  to live and the restart pick the session themselves (the running one started last; the
+  one shown before the replay; the one shown last, saved as `follow.last`). FLW-3 made
+  `any` pick once and stay, and FLW-4 still asked it for "the newest", so `F` went back
+  to that first pick, even ended (the owner's debug log). The lock is a toggle the user
+  sets (🔓/🔒), never moves the window, and a pick no longer locks: replaces FLW-4 items 1
+  and 5. `any` is left for the very first pick at start.
+- 2026-12-09 · owner's note 20 · The debug log's header names the build's git commit, read
+  by build scripts in the two programs that write the log (`crates/cli`, `app/src-tauri`),
+  not in the core: a commit would otherwise recompile the core and everything above it.
+  "Ended without quitting" is one mark per process under `<app dir>/debug-runs/`, so the
+  app and `ccboard serve` running together never take each other's.

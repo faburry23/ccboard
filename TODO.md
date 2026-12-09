@@ -18,18 +18,45 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 - [x] **Merge `dev` into `main`** (next.md §3): merged by the owner 2026-12-08 (`0bc7920`),
   CI green on the three systems; `dev` fast-forwarded to it. The owner merges; no new pull
   request until the owner asks.
-- [ ] **Note 6** a dangerous command behind a prompt is announced before the approval (§4).
-  **Waiting on the owner (2026-12-08):** the race in §4 is not it (a test shows the hub
-  already handles it); two causes are left, see owner-notes.md note 6.
+- [x] **Note 6** a dangerous command behind a prompt is announced before the approval (§4).
+  Closed by the owner's check 2026-12-08 in the app after #23: "Claude needs your approval ·
+  Needs approval · a dangerous command (commands pane)" came first, then a plain "Claude
+  needs your approval" (a duplicate the owner does not mind: backlog note 26). No code
+  change was needed; the hub test from 469ac94 guards it.
 - [x] **Note 5** `server_tool_use` and `advisor_tool_result` blocks known to the adapter (§5).
   Done 2026-12-08; the real-logs survey is green again (79 logs, 0 with problems).
 - [x] **Note 4** a background agent launched without `run_in_background` shows running (§6).
   Done 2026-12-08: known by `toolUseResult.isAsync` or its launch text. Checked by the
   owner in the app the same day (a background agent showed running, then done).
 - [x] **Note 8** `secret-assignment` no longer reports code declarations (§7). Done
-  2026-12-08: the name is matched in upper case only (Decisions log).
+  2026-12-08: the name is matched in upper case only (Decisions log). Checked by the owner
+  in the app: `tokens: bool,`, `password: String,`, `API_TOKEN=abc123` gave one finding.
 - [x] **Note 9** Install hook… from outside /Applications: owner decides refuse or ask (§8).
   Done 2026-12-08: the owner chose ask; "Install anyway" or "Cancel", macOS only.
+- Then, before the upgrades (the owner's order, 2026-12-08: fix what breaks following first):
+- [x] **Note 23** (bug) a session followed before its log exists never shows anything: the
+  locator looks for the log again until it appears. Done 2026-12-08; the owner checks it
+  in the app: a new `claude`, followed before its first prompt, fills the panes once it
+  starts. `claude --resume` not working that day: to retry with this fix.
+- [ ] **Note 22** a new session neither asks nor switches. Cause found and fixed 2026-12-08:
+  the board wiped the hub's first list of running sessions, so a new session became the
+  baseline. Left: the owner checks it in the app (start `claude` in another folder: it
+  asks). The owner's decision is built (2026-12-08): a locked window still asks, and asks
+  instead of switching; the lock shows as 🔒; rows oldest on the left. Left: the owner's
+  check in the app; if it still does not ask, the debug lines (next) say why.
+- [x] **Following decided on the board** (2026-12-09, from the owner's debug log): `F`, back
+  to live and the restart pick the session themselves, not the hub's `any`; the lock is a
+  🔓/🔒 toggle that never moves; a pick does not lock. The owner checks it in the app.
+- [x] **Note 20, the following decisions** in the debug log (the owner moved it first,
+  2026-12-08: "not even able to know if F is working"): the board's `log` frame and the
+  hub's list of running sessions. Done 2026-12-08.
+- [x] **Note 24** rows as tabs: an ended session's tab stays, marked ended, until closed
+  with × (owner-notes.md 24). Done 2026-12-09. Left: what **+** would do (the owner's
+  answer); the owner's check in the app.
+- [x] **Note 20, steps 1 and 2** the debug log: a crash handler with the backtrace and an
+  "ended without quitting" mark; a header at every start (build and commit, machine,
+  setup) (owner-notes.md 20). Done 2026-12-09. Left of note 20: one file per start with
+  the last 10 kept, `ccboard debug on/send`, and the heartbeat.
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
 - [ ] **React 18 → 19, react-markdown 10** (§10; same as below). Owner checks the board after.
 - After these, ask the owner which backlog item comes next.
@@ -161,19 +188,33 @@ From the test of the `dev` build, 2026-12-07 (same file, notes 18 and 19):
 
 From the test of the app after #23, 2026-12-08 (same file, notes 20 to 25; noted, not
 worked on yet):
-20. The debug log keeps every run since November; keep only the last run or two.
+20. The debug log keeps every run since November: one file per start, the last 10 kept;
+    `ccboard debug on` / `ccboard debug send` for an app that cannot open; and more in
+    it: crashes with their backtrace, a header (build, machine, setup), a heartbeat (CPU,
+    memory, sizes), and why it followed or notified. Never conversation content.
 21. Turning the debug log on asks to restart the app, and does (owner's idea).
-22. A new session did not ask, nor switch with "switch" set (likely: a saved lock stops
-    both for good); rows should run oldest to newest, left to right, like tabs.
-23. **Bug:** a session followed before its log exists never shows events (the locator
-    resolves the id once); also not in Sessions. `claude --resume` not working: to retry.
-24. An ended session's row goes after Stay: rows as tabs, kept until closed with ×.
+22. A new session did not ask, nor switch with "switch" set, even after `F` (the lock is
+    not the whole story: the question may be cut off in the strip's one line, or taken
+    as a continuation); rows should run oldest to newest, left to right, like tabs.
+23. Done 2026-12-08: a session followed before its log exists is read once the log comes.
+24. Done 2026-12-09: an ended session's tab stays until closed with ×. Open: a +.
 25. "Follow newest session" and "Follow all" are confusing; a clear way to follow one.
+26. Someday: better notifications: their text, colours, different sounds; and the plain
+    "Claude needs your approval" that follows the dangerous-command one (a duplicate).
+27. Someday: a tour on first launch (the board darkened but one part, step by step);
+    skippable, again from Help → Tour. Before note 28.
+28. Someday: Spanish, and everything ready for other languages (the board, the help, the
+    menus, the notifications); once the screens settle, around v1.
+29. Done 2026-12-08: a resumed copy of a session that ends no longer hides the original
+    (the `.ended` mark names the process that ended). The owner checks it in the app.
+30. The debug log fills with "another process records this session" (likely the same
+    session followed twice, `any` and by id); check after the following fix.
 
 ## Deferred by the owner
 
 - [ ] **The Web page pane** (4.3, B.15a–c): turned off by the owner 2026-12-08 (YouTube no
-  longer plays in an embedded webview; a site in a small pane is not usable). The code and
+  longer plays in an embedded webview; a site in a small pane is not usable; checked in the
+  app: the pane menu no longer offers it). The code and
   its tests stay; `PAGE_PANE` in `app/src/panes/page/index.tsx` turns it back on, and then
   these two checks come back:
   - **4.3 Web panes.** Built (the child webview, B.15a–d). Done when, for the owner: a

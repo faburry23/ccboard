@@ -131,10 +131,20 @@ fn the_debug_log_is_written_only_when_asked() {
     assert_eq!(code, 5);
     let text = std::fs::read_to_string(&log).unwrap();
     assert!(text.contains("debug log started"), "{text}");
+    // the header (owner's note 20): the build's commit and the machine; a clean end leaves
+    // no run mark, so the next start reports no unfinished run
+    assert!(
+        text.contains("commit=") && text.contains("machine"),
+        "{text}"
+    );
+    assert!(text.contains("cores=") && text.contains("arch="), "{text}");
+    let runs = env.app().join(ccboard_core::diag::RUNS);
+    assert_eq!(std::fs::read_dir(&runs).unwrap().count(), 0, "a clean end");
     // appended, never replaced
     stdout(env.cmd().env("CCBOARD_DEBUG", "1").arg("status"));
     let again = std::fs::read_to_string(&log).unwrap();
     assert_eq!(again.matches("debug log started").count(), 2);
+    assert!(!again.contains("ended without quitting"), "{again}");
     // the hook stays silent and opens nothing
     let mut hook = env.cmd();
     hook.env("CCBOARD_DEBUG", "1")
@@ -579,7 +589,17 @@ fn session_end_writes_its_mark_and_leaves_the_pointer() {
     hook(&env, &end);
     let mark = env.app().join("sessions/s1.ended");
     let text = std::fs::read_to_string(&mark).unwrap();
-    assert!(text.trim().parse::<f64>().is_ok(), "the time: {text:?}");
+    let written: Value = serde_json::from_str(&text).unwrap();
+    assert!(written["time"].as_f64().is_some(), "the time: {text:?}");
+    // the processes above the hook: this test ran it, so it is one of them (owner's note
+    // 29: the Claude Code process that ran the hook is one of them in a real run)
+    let pids: Vec<u64> = written["pids"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_u64)
+        .collect();
+    assert!(pids.contains(&u64::from(std::process::id())), "{text}");
     assert!(env.app().join("wake").exists());
     assert_eq!(std::fs::read(&pointer).unwrap(), before);
     assert_eq!(ccboard_core::paths::mtime(&pointer), 1_000.0);

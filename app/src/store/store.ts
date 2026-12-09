@@ -48,6 +48,14 @@ export interface LiveChange {
   continued: string | null;
   /** The session on the board, ended in this list (FLW-5d). */
   ended: string | null;
+  /** Why it is a continuation or not, for the debug log (note 20): yes/no only. */
+  why?: {
+    board: string | null;
+    board_running: boolean;
+    same_pid: boolean;
+    same_folder: boolean;
+    folder_known: boolean;
+  };
 }
 
 export interface BoardState {
@@ -73,6 +81,14 @@ export interface BoardState {
   liveKnown: boolean;
   /** The newest `live` frame's change, when it changed something (FLW-5). */
   liveChange: LiveChange | null;
+  /** Tabs of sessions that ended, kept until closed with × (owner's note 24): as they
+   * were last listed, `not_running`. Not reset on a reconnect. */
+  endedTabs: LiveSession[];
+  /** The session shown before a replay opened: "back to live" returns there (owner,
+   * 2026-12-09; it went to the hub's pick, even ended). */
+  returnTo: string | null;
+  /** This connection's settings have arrived: a restart's restore waits for them. */
+  settingsLoaded: boolean;
   /** The new session the strip asks about (FLW-5c `ask`), until answered, it ends, or
    * the board shows it. One at a time. */
   asking: string | null;
@@ -164,6 +180,9 @@ export const initialState = (): BoardState => ({
   liveKnown: false,
   liveChange: null,
   asking: null,
+  returnTo: null,
+  settingsLoaded: false,
+  endedTabs: [],
   session: null,
   meta: {},
   none: null,

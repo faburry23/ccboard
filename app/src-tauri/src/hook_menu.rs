@@ -308,6 +308,12 @@ pub fn check_moved<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
     std::thread::spawn(move || {
         let registered = read().ok().and_then(|v| hook_setup::registered(&v));
+        // for the debug log's header (owner's note 20): where the hook points, what it lacks
+        tracing::info!(
+            hook = label(state(registered.as_ref(), &program())),
+            missing = ?registered.as_ref().map(|h| h.missing.clone()),
+            "the hook at start"
+        );
         if let Some(text) = registered.as_ref().and_then(notice) {
             notify(&app, text);
         }

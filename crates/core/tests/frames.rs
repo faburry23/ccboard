@@ -139,6 +139,13 @@ fn every_client_frame() -> Vec<ClientFrame> {
             args: json!({"url": "https://example.com"}),
         },
         ClientFrame::Ping,
+        ClientFrame::Log {
+            what: "lock".into(),
+            data: json!({"id": "s1", "locked": true})
+                .as_object()
+                .unwrap()
+                .clone(),
+        },
     ]
 }
 

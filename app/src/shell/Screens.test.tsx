@@ -203,11 +203,13 @@ test("sessions: the table filters through the server; a row opens a replay", () 
   expect(document.querySelector(".replay-bar")?.textContent).toContain(
     "replay done",
   );
+  // back to the session shown when the replay opened (owner, 2026-12-09)
   fireEvent.click(screen.getByText("back to live"));
   expect(sent.pop()).toEqual({
     type: "subscribe",
     sub: "main",
     project: null,
+    session: "mixed",
     history: "all",
   });
   expect(document.querySelector(".replay-bar")).toBeNull();
@@ -737,7 +739,7 @@ test("sessions: a running session is followed, not replayed; Replay stays (FLW-4
     session: "run1",
     history: "all",
   });
-  expect(useBoard.getState().pinned).toBe("run1");
+  expect(useBoard.getState().pinned).toBeNull(); // following is not locking (2026-12-09)
   expect(useUi.getState().screen).toBeNull();
   // Replay on the running one replays it
   open();

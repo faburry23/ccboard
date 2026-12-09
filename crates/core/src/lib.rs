@@ -3,6 +3,7 @@
 #![warn(missing_docs)]
 
 pub mod adapter;
+pub mod diag;
 pub mod export;
 pub mod follow;
 pub mod footprint;

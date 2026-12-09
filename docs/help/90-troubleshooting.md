@@ -31,7 +31,13 @@ again. Help → Open debug log shows the file; untick the item to stop writing i
 next start. From a terminal, `CCBOARD_DEBUG=1` in the environment does the same for that
 run. The file is `debug.log` in the data folder (on macOS `~/Library/Application
 Support/ccboard`). It holds ids, paths, counts and errors, never your session's content,
-so it is safe to send with a problem report.
+so it is safe to send with a problem report. Each start begins with the version and the
+build's commit, and the machine (system, processor, memory); a crash leaves its panic and
+backtrace; and a run that never quit (a crash, a kill, the Mac shut down) is named at the
+next start: "an earlier run ended without quitting". Lines starting `board:` say why the window
+did what it did: the running sessions it saw, whether a new one counted as a continuation
+(same process, same folder: yes or no, never the folder), whether it asked, switched or
+stayed, a lock put back or let go (`F`).
 
 ## Testing ccboard for someone else
 

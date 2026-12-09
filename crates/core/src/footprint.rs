@@ -94,13 +94,19 @@ pub const ROWS: &[Row] = &[
         Read,
         "`<app dir>/sessions/<session-id>.ended`",
         "",
-        "only whether it exists and its modification time: the hook saw that session end, so it is not running",
+        "its modification time and the process ids in it: the hook saw that session end in one of those processes, so that process's run of it is not running",
     ),
     row(
         Read,
         "`<app dir>/debug-log.on`",
         "",
         "at every start: only whether it exists",
+    ),
+    row(
+        Read,
+        "`<app dir>/debug-runs/<pid>.json`",
+        "",
+        "while the debug log is on, at start: the marks of earlier runs, to say which ended without quitting",
     ),
     row(
         Read,
@@ -196,7 +202,7 @@ pub const ROWS: &[Row] = &[
         Write,
         "`<app dir>/sessions/<session-id>.ended`",
         "when the hook runs at a session's end (`/exit`, `/clear`, logout); removed when that session resumes, with its pointer, or once it is a week old",
-        "the time the session ended, nothing else",
+        "the time the session ended, and the ids of the processes above the hook (numbers only; one is the Claude Code process that ended)",
     ),
     row(
         Write,
@@ -208,7 +214,13 @@ pub const ROWS: &[Row] = &[
         Write,
         "`<app dir>/debug.log`",
         "only when `CCBOARD_DEBUG=1`, or Help → Debug log is ticked",
-        "debug messages: ids, paths, counts and errors, never session content",
+        "debug messages: ids, paths, counts and errors, never session content; at start the build's version and commit and the machine (system, processor, cores, memory); a crash's panic and backtrace",
+    ),
+    row(
+        Write,
+        "`<app dir>/debug-runs/<pid>.json`",
+        "the desktop app and `ccboard serve`, while the debug log is on: at start, removed at a clean quit; an earlier run's is removed once reported",
+        "this run's process id, start time, version, commit and command",
     ),
     row(
         Write,

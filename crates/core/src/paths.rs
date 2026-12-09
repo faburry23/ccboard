@@ -95,8 +95,9 @@ pub fn debug_wanted(app: &Path) -> bool {
 
 /// When the debug log is wanted (`debug_wanted`), send this process's `tracing` messages
 /// to `<app>/debug.log` (appended; PLAN 11). Otherwise nothing is installed and nothing
-/// is written. True when the log is on. Call it once, first thing in a binary.
-pub fn debug_log(app: &Path) -> bool {
+/// is written. True when the log is on. Call it once, first thing in a binary, with the
+/// build's git commit; call [`crate::diag::close_run`] when it quits cleanly.
+pub fn debug_log(app: &Path, commit: &str) -> bool {
     if !debug_wanted(app) {
         return false;
     }
@@ -117,12 +118,40 @@ pub fn debug_log(app: &Path) -> bool {
         return false;
     }
     let args: Vec<String> = std::env::args().skip(1).take(2).collect();
+    let command = args.join(" ");
     tracing::info!(
         version = crate::VERSION,
+        commit,
         pid = std::process::id(),
-        command = args.join(" "),
+        command,
         "debug log started"
     );
+    // the header (owner's note 20): the machine, and the runs that never quit
+    let m = crate::diag::machine();
+    let get = |k: &str| {
+        m.iter()
+            .find(|(n, _)| *n == k)
+            .map_or("", |(_, v)| v.as_str())
+    };
+    tracing::info!(
+        os = get("os"),
+        arch = get("arch"),
+        cpu = get("cpu"),
+        cores = get("cores"),
+        memory_gb = get("memory_gb"),
+        "machine"
+    );
+    for run in crate::diag::open_run(app, commit, &command) {
+        tracing::warn!(
+            pid = run.pid,
+            started = run.started,
+            version = run.version,
+            commit = run.commit,
+            command = run.command,
+            "an earlier run ended without quitting (a crash, a kill, or the Mac shut down)"
+        );
+    }
+    crate::diag::log_panics();
     true
 }
 

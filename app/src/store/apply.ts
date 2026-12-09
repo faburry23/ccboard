@@ -60,7 +60,7 @@ export function applyFrame(
           markList: [],
           marksLoaded: false,
           generation: s.generation + 1,
-          ended: lockGone(s, f.session.id),
+          ended: endedOnArrival(s, f.session.id),
           asking: s.asking === f.session.id ? null : s.asking,
         };
       }
@@ -167,7 +167,7 @@ export function applyFrame(
         marksLoaded: true,
       };
     case "settings":
-      return { ...touched, settings: f.values };
+      return { ...touched, settings: f.values, settingsLoaded: true };
     case "panes":
       return { ...touched, userPanes: f.panes };
     case "pane_reload":
@@ -271,11 +271,13 @@ export function applyFrame(
             ? {
                 added: change?.added ?? [],
                 continued: change?.continued ?? null,
+                why: change?.why,
                 ended: endedHere,
               }
             : null,
         asking: f.sessions.some((r) => r.id === s.asking) ? s.asking : null,
         ended,
+        endedTabs: keptTabs(s, f.sessions, change),
       };
     }
     default:
@@ -294,10 +296,12 @@ function endedNow(s: BoardState, now: LiveSession[]): string | null {
   return runs(now, s.ended) ? null : s.ended;
 }
 
-/** Back on the window's lock while its session does not run (back to live from a
- * replay, FLW-4d): ended, so the banner says so. Any other session: not ended. */
-function lockGone(s: BoardState, id: string): string | null {
-  if (s.replaying || s.pinned !== id) return null;
+/** A session put on the board while it does not run (back to live to a session that
+ * ended meanwhile, a tab of one just closed): ended, so the banner says so. Not for a
+ * replay's own session, nor before the running sessions are known (an older Claude Code
+ * writes no live files). */
+function endedOnArrival(s: BoardState, id: string): string | null {
+  if (s.replaying || !s.liveKnown) return null;
   return s.live.some((r) => r.id === id) ? null : id;
 }
 
@@ -312,17 +316,44 @@ function liveChange(s: BoardState, now: LiveSession[]): LiveChange | null {
   if (fresh.length === 0) return null;
   const mine = s.replaying ? s.pinned : (s.session?.id ?? null);
   const before = s.live.find((r) => r.id === mine);
-  let continued: string | null = null;
-  if (mine != null && !now.some((r) => r.id === mine)) {
-    const cwd = before?.cwd ?? (s.session?.id === mine ? s.session.cwd : null);
-    const byPid =
-      before?.pid != null ? fresh.find((r) => r.pid === before.pid) : undefined;
-    const byDir = cwd ? fresh.find((r) => r.cwd === cwd) : undefined;
-    continued = (byPid ?? byDir)?.id ?? null;
-  }
+  const running = mine != null && now.some((r) => r.id === mine);
+  const cwd = before?.cwd ?? (s.session?.id === mine ? s.session?.cwd : null);
+  const byPid =
+    before?.pid != null ? fresh.find((r) => r.pid === before.pid) : undefined;
+  const byDir = cwd ? fresh.find((r) => r.cwd === cwd) : undefined;
+  const continued =
+    mine != null && !running ? ((byPid ?? byDir)?.id ?? null) : null;
   return {
     added: fresh.map((r) => r.id).filter((id) => id !== continued),
     continued,
     ended: null,
+    why: {
+      board: mine,
+      board_running: running,
+      same_pid: byPid != null,
+      same_folder: byDir != null,
+      folder_known: Boolean(cwd),
+    },
   };
+}
+
+/** The ended sessions' tabs after this list (owner's note 24): a session that left it
+ * stays as a tab, marked not running, until closed; one running again (a resume) is a
+ * live tab again. A continuation's old id is not kept: the work carries on in the new one. */
+function keptTabs(
+  s: BoardState,
+  now: LiveSession[],
+  change: LiveChange | null,
+): LiveSession[] {
+  const runs = (id: string) => now.some((r) => r.id === id);
+  const carried = change?.continued ? change.why?.board : null;
+  const left = s.live
+    .filter((r) => !runs(r.id) && r.id !== carried)
+    .map((r) => ({ ...r, state: "not_running" as const }));
+  const kept = s.endedTabs.filter(
+    (t) => !runs(t.id) && !left.some((r) => r.id === t.id),
+  );
+  return kept.length === s.endedTabs.length && left.length === 0
+    ? s.endedTabs
+    : [...kept, ...left];
 }

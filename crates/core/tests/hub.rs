@@ -141,6 +141,71 @@ fn a_new_client_gets_welcome_then_session_snapshot_slices_and_status() {
 }
 
 #[test]
+fn a_session_followed_before_its_log_exists_is_read_once_the_log_comes() {
+    // owner's note 23: the board subscribes a new session by id as soon as it runs, and
+    // Claude Code writes its log only when the conversation starts; the hub followed a
+    // path that never existed, so the session said "working" and no pane moved
+    let s = setup();
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    hub.receive(
+        id,
+        &json!({"type": "subscribe", "sub": "main", "project": null, "session": "late1", "history": "all"})
+            .to_string(),
+    );
+    let start = Instant::now();
+    hub.tick_at(start);
+    drain(&rx);
+    s.log("mixed.jsonl", "late1");
+    // the next look finds it: its turns arrive
+    let frames = tick_until(&hub, &rx, start + Duration::from_secs(2), "snapshot");
+    let snapshot = frames.iter().rfind(|f| f["type"] == "snapshot").unwrap();
+    assert!(
+        !snapshot["events"].as_array().unwrap().is_empty(),
+        "the log's events: {snapshot}"
+    );
+}
+
+#[test]
+fn a_board_log_line_keeps_short_plain_facts_only() {
+    // owner's note 20: the board says why it followed or asked; nothing of a session
+    use ccboard_core::protocol::hub::{BOARD_TEXT_MAX, board_line};
+    let data = json!({
+        "added": ["s2", "s3"],
+        "locked": true,
+        "count": 2,
+        "long": "x".repeat(500),
+        "nested": {"prompt": "rm -rf ~/secret-project"},
+        "mixed": ["a", {"text": "secret"}, 3]
+    });
+    let line = board_line("live change", data.as_object().unwrap());
+    assert!(line.starts_with("board: live change "), "{line}");
+    assert!(
+        line.contains(r#"added=["s2","s3"]"#) && line.contains("locked=true"),
+        "{line}"
+    );
+    assert!(line.contains(r#"mixed=["a",3]"#), "{line}");
+    assert!(
+        line.contains(&format!("long={:?}", "x".repeat(BOARD_TEXT_MAX))),
+        "{line}"
+    );
+    assert!(
+        !line.contains("secret") && !line.contains("nested"),
+        "{line}"
+    );
+    // the hub takes the frame and answers nothing
+    let s = setup();
+    let hub = s.hub(false);
+    let (id, rx) = hub.connect();
+    drain(&rx);
+    hub.receive(
+        id,
+        &json!({"type": "log", "what": "lock", "data": {"id": "s1"}}).to_string(),
+    );
+    assert_eq!(types(&drain(&rx)), Vec::<String>::new());
+}
+
+#[test]
 fn the_slow_client_is_dropped_and_the_fast_one_gets_every_frame() {
     let s = setup();
     let log = s.log("mixed.jsonl", "s1");

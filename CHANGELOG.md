@@ -69,6 +69,22 @@
   Cancel): the hook would point into a folder that can change.
 - A line of code such as `tokens: bool,` is no longer reported (or redacted) as a secret;
   `API_TOKEN=…` and the like still are.
+- Closing a resumed copy of a session no longer hides the original, still running in
+  another terminal.
+- The debug log starts with the build (version and commit) and the machine, records a
+  crash's backtrace, and says when an earlier run ended without quitting.
+- The debug log says why the window followed a session, asked, or let go, and lists the
+  running sessions as they change (ids and yes/no only).
+- A session that ends keeps its tab, marked ENDED, until you close it with ×, so its
+  conversation stays a click away.
+- The lock is a toggle before the project (🔓 / 🔒) that never moves the window; picking a
+  session no longer locks it; a locked window is never moved by itself (it asks). `F`
+  shows the newest running session, back to live returns to where you were, and a
+  restart reopens on the session shown last. The rows run oldest on the left.
+- A new session in another folder now asks (or switches, as set) also right after the app
+  starts or reconnects; the first list of running sessions was being lost.
+- A new Claude Code session followed before its first prompt (by a strip row, Follow,
+  Switch, or after `/clear`) now fills the board once it starts, instead of staying empty.
 - A background agent launched without `run_in_background` (newer Claude Code) shows as
   running in the agents pane until it ends, not as done at once.
 - A tool the API runs itself (the advisor) shows in messages as "used advisor", and no

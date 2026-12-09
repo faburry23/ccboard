@@ -60,7 +60,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    ccboard_core::paths::debug_log(&ccboard_core::paths::app_dir());
+    let app_dir = ccboard_core::paths::app_dir();
+    if ccboard_core::paths::debug_log(&app_dir, env!("CCBOARD_COMMIT")) {
+        // the app's part of the header (owner's note 20)
+        let webview = tauri::webview_version().unwrap_or_default();
+        tracing::info!(webview, "the board's web view");
+    }
     tauri::Builder::default()
         // one instance: a second launch shows the first one's window
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -107,6 +112,9 @@ pub fn run() {
                     });
                     let _ = stopped.recv_timeout(std::time::Duration::from_secs(2));
                 }
+                // a clean quit: the next start does not report this run as one that
+                // never quit (owner's note 20)
+                ccboard_core::diag::close_run(&ccboard_core::paths::app_dir());
             }
             _ => {}
         });

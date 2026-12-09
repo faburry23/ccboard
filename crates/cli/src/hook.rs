@@ -133,18 +133,26 @@ fn record_late(dirs: &Dirs, payload: &Value) {
     let _ = write_atomic(&path, pointer.to_string().as_bytes());
 }
 
-/// On SessionEnd: `sessions/<id>.ended`, holding the time. The pointer is not touched.
+/// On SessionEnd: `sessions/<id>.ended`, holding the time and the processes above the
+/// hook, one of them the Claude Code process that ended: a session resumed in a second
+/// process ends there only (owner's note 29). The pointer is not touched.
 fn mark_ended(dirs: &Dirs, payload: &Value) {
     let Some(id) = session_id(payload) else {
         return;
     };
     let dir = dirs.app.join("sessions");
     let _ = std::fs::create_dir_all(&dir);
+    let pids = ccboard_core::follow::status::ancestors(ANCESTORS);
+    let mark = json!({"time": now_secs(), "pids": pids});
     let _ = write_atomic(
         &dir.join(format!("{id}.ended")),
-        format!("{}\n", now_secs()).as_bytes(),
+        mark.to_string().as_bytes(),
     );
 }
+
+/// How many processes above the hook its ended mark names: Claude Code, perhaps a shell
+/// between, and a margin.
+const ANCESTORS: usize = 4;
 
 fn stem(path: &Path) -> String {
     path.file_stem()

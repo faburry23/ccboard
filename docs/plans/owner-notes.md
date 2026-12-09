@@ -89,58 +89,6 @@ seen, and what is wanted.
   allocations) rather than seconds; the 9.7 fix itself was "every event cloned into the
   ring before it is trimmed", a count.
 
-## 6. A dangerous command behind a permission prompt is announced only after it ran
-
-- **Seen (2026-12-05, B.17's check):** Claude ran `rm -rf ~/ccboard-check-does-not-exist` (the
-  folder does not exist); the owner's permission rules ask before any `rm -rf`, even in
-  auto mode. Two macOS notifications came: first the approval, then, only after the owner
-  had agreed and it had run, "ccboard found something" (a dangerous command). The danger
-  should have been said *before* approving: that is when it is useful.
-- **The design** (`crates/core/src/protocol/notify.rs`, `Notifier`): a danger finding about
-  a call with no result yet is held; if a permission prompt opens for that call, the
-  approval notification says "Needs approval · a dangerous command (commands pane)" and
-  nothing more is sent; with no prompt, "ccboard found something" goes when the result
-  comes (or at once when it already came, B.17). Within one tick the order is right:
-  `Hub::tick_entry` gives the notifier the batch's events (the finding is held) before
-  `send_status` asks for the approval notice (`n.status(…, f.waiting_on(), …)`).
-- **Likely cause, a race between two files:** the prompt reaches ccboard through Claude
-  Code's live status file (and the hook's wake) a moment before the call's line reaches
-  the session log. In that tick the notifier sends a plain "Claude needs your approval"
-  (no held finding yet; `waiting_on()` does not know the call, so the key is the
-  prompt's time), and marks that prompt as told. The next tick reads the call, the
-  finding is held "until its result", and it goes out once the owner has approved and
-  the command has run. Plausible, not yet proven: the debug log
-  (`CCBOARD_DEBUG=1`) or a test that feeds the status before the call would settle it.
-- **Wanted:** the warning before the approval. **For the fixer:** when a danger finding
-  arrives for a call that has no result while the live state is `NeedsApproval`, send
-  "Needs approval · a dangerous command" at once instead of holding it (once per call, so
-  a prompt that did carry it sends nothing more). A hub test: status `waiting` /
-  `permission prompt` first, the risky call's line one tick later; the danger is
-  notified before any result, and only once.
-- **Tested 2026-12-08: not that race.** `crates/core/tests/hub.rs`
-  `a_prompt_seen_before_its_dangerous_call_is_announced_before_the_approval` feeds the
-  prompt first and the call one tick later: the hub already says "Needs approval · a
-  dangerous command" before the result (the call changes the strip's "doing", so that tick
-  sends the status again, keyed by the call, and it takes the held finding). It passes on
-  the code as it is. Two causes are left, and only a real run tells which:
-  1. Claude Code writes the call's line to the log only after the prompt is answered:
-     then nothing ccboard reads names the command before the approval (the status file
-     says only "permission prompt"), and this cannot be fixed here.
-  2. The risky call came with another call in the same message: "the call Claude waits
-     on" (`Follower::waiting_on`, the newest without a result) is the other one, the
-     prompt's key does not match, and the finding waits for its result.
-  What narrows it: the owner's second notification was "ccboard found something", the
-  notice `Notifier::events()` sends only when a held danger finding's call gets its result.
-  So while the state was `NeedsApproval` and the finding was held, `status()` never ran
-  with that call's id: the call's line came after the answer (1), or `waiting_on()` named
-  another call (2). It was not sent and missed.
-  To tell them apart: a `CCBOARD_DEBUG=1` line per notice decision (finding held or sent,
-  status sent with its call id) and the owner's `rm -rf` check once more; owner decides.
-- **What ccboard cannot do:** it is read-only toward Claude Code, so it can never stop a
-  command; with no prompt (auto mode, no rule asking), the command runs at once and the
-  warning can only come as it runs or after (B.17). Preventing it is Claude Code's
-  permission rules' job, as the owner's `rm -rf` rule does.
-
 ## 7. The risk rules: turn them off, downgrade or upgrade them, and find the file at all
 
 - **Seen:** Help → Open data folder shows `archive`, `sessions`, `ccboard.sqlite` (with its
@@ -337,9 +285,43 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
 - **Seen:** `debug.log` held runs from 2026-11-30 to 2026-12-08. For a crash today, the
   November lines only get in the way.
 - **Today:** `ccboard_core::paths` appends to one file for ever.
-- **Idea:** each start begins a new file, and the previous run is kept beside it (as
-  `debug.previous.log`): a crash and the restart after it are both there, nothing older.
-  Or a size cap. Owner to pick.
+- **Wanted (owner):** one file per start, the last **10** runs kept (5 at least), so an
+  app that crashes several times before anyone can export shows every one of them.
+- **And when the app cannot even open:** the switch already works without the app (the
+  file `debug-log.on` in the data folder, or `CCBOARD_DEBUG=1` on the app's program, or
+  the tester kit's `ccboard-debug.command`), but nothing gathers the logs. Proposed: the
+  command inside the app, so it works without `cargo install`:
+  `/Applications/ccboard.app/Contents/MacOS/ccboard debug on` (the next start writes the
+  log) and `… ccboard debug send` (a zip of the last 10 runs on the Desktop: ids and times,
+  never conversation text); the troubleshooting help says "cannot open the app? run these
+  two and send the zip".
+- **What the log should also say (owner, 2026-12-08: machine info, CPU, memory, sizes;
+  never the conversation).** Built in this order:
+  (Steps 1 and 2 done 2026-12-09: `core::diag`; the commit from the binaries' build
+  scripts; the app adds the web view and the hook, the hub the settings.)
+  1. **Crashes:** a panic handler writes the panic and its backtrace to `debug.log` before
+     the app dies; a run that did not quit cleanly is marked "ended without quitting" at
+     the next start.
+  2. **A header at every start:** the version **and git commit** (which build is this?);
+     macOS version, Apple silicon or Intel, CPU model and cores, total memory, WebKit
+     version; the Claude Code versions seen; where the hook points and which events it
+     lacks (paths with `~`, never the user's name); the settings that change behaviour
+     (the two follow choices, whether a lock is saved, quiet hours, recording).
+  3. **A heartbeat once a minute** (only while the log is on): the app's CPU and memory,
+     the board's (WebKit's) memory, windows connected, sessions followed, events held, the
+     database's and archive's sizes, and per followed session its log size (bytes, lines),
+     turns and how far behind the end ccboard is. The system pane's sampler is reused.
+  4. **Why, not only what** (the following part done 2026-12-08, first: the board's
+     `log` frame, filtered by the hub to short plain facts, and the hub's "running
+     sessions changed"; the notice part and connections are still to do): a line per following decision (start, lock put back, row,
+     Follow, continuation, switch, the question answered: the board decides these, so it
+     sends the server a small "log" frame, a new client frame for PROTOCOL.md); a line per
+     notice decision (finding held, sent, carried by an approval, with the call id: the line
+     note 6 lacked); connections opened and lost with their codes.
+- **Never in it:** prompts, answers, commands, file names or contents, session titles,
+  paths beyond `~`. Session ids, counts, sizes and times only; a test checks the log for
+  content, as the real-logs survey checks its own output. Size: about 20 lines a start and
+  60 short lines an hour.
 
 ## 21. Turning the debug log on should offer to restart (owner's idea)
 
@@ -363,28 +345,33 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   session whatever the setting. That fits the lock as the cause; `F` then a new session
   would confirm it. A proposal for the owner: a lock still asks, and only stops the
   automatic switch.
+- **Then the owner pressed `F` and started a new session: still no question.** So the lock
+  is not the whole story. Two causes left, from the code: (a) the question is cut off: it
+  is drawn in the strip's one line, which never wraps and hides what overflows, and while
+  the board's session works the strip also shows what Claude is doing (a long command
+  pushes the question past the right edge); (b) a continuation: a new session in the
+  **same folder** as the board's, once that one does not run, is followed without a
+  question, and `F` may have put an ended session on the board. Asked of the owner: was
+  the board's session working; which folder; did the board move.
+- **Found and fixed 2026-12-08 (a third cause, the real one):** the hub sends the running
+  sessions right after its welcome, but the board reset its list in Shell's effect, which
+  React runs after the connection's first frames: that first list was wiped, so the next
+  one, with the new session in it, was taken as the baseline and nothing asked or
+  switched, lock or not, at every start and reconnect. The reset now happens as the
+  connection opens (`transport/connect.ts`), before any frame. A Strip test reproduces
+  it (the list with the welcome kept; a session started after asks).
+- **Decided by the owner, 2026-12-08:** a lock means "do not move me by yourself", not
+  "do not tell me". A locked window: `ask` asks (Switch moves the lock to the new
+  session); `switch` asks instead of moving; `stay` does nothing but the row. And the
+  rows run oldest on the left, a new session added on the right. Built the same day,
+  with a 🔒 on the locked session (the strip and its row; a click lets go: the owner had
+  no way to see whether `F` had worked).
+- **Still not asking after `F`, in the app with the welcome fix (2026-12-08):** a second
+  cause the tests do not show; the following-decision lines in the debug log are next, to
+  see what the board saw.
 - **The order:** the hub lists running sessions newest first
   (`follow::live_sessions`, sorted by `started`, descending), and the strip draws them in
   that order. **Wanted:** like tabs: the oldest on the left, a new one added on the right.
-
-## 23. Bug: a session followed before its log exists never shows anything
-
-- **Seen:** a new `claude` in B after the first B session ended: the strip said it was
-  working and when it finished, but no pane changed; picking it again did not help; it was
-  not in Sessions (`s`) either. Resuming the first B session (`/resume` inside Claude
-  Code) worked. `claude --resume` did not (not explained yet; to retry).
-- **Likely cause:** Claude Code writes a session's log only once the conversation starts,
-  but the board now subscribes to a session by its id as soon as it appears in `live`
-  (FLW-5's continuation, Switch, a strip row, Sessions → Follow). The hub's locator
-  resolves an id once (`Locator::explicit`, from `poll`'s `Target::Explicit` arm): with no
-  `<id>.jsonl` yet it keeps the bare id as the path and never looks again, so the follower
-  tails a file that does not exist. The status still works (it comes from Claude Code's
-  status file by session id), which matches "working, but no pane reacts". Picking it
-  again reuses the same hub entry (`session:<id>`), so it stays broken until the entry
-  closes. Sessions lists the archive, which has nothing of a session whose log was never
-  read: likely why the newest B did not show there.
-- **Fix direction (not done):** an explicit target looks for its log again while the path
-  does not exist; a test with a live session whose log appears a tick later.
 
 ## 24. Tabs: an ended session's row goes, so Stay cannot be come back to
 
@@ -393,6 +380,10 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
 - **Wanted:** the rows behave like tabs: an ended session stays as a tab (marked ended)
   until closed with ×; moving to another tab keeps it, hidden; perhaps a + for a new one.
   With notes 10, 17 and 18 (windows, split views).
+- **Built 2026-12-09:** ended tabs kept (not across a restart) until ×; a click shows the
+  ended conversation; closing the one on the board shows the newest running session; a
+  resume makes it live again; a `/clear` continuation leaves no tab. **Open:** what a +
+  would do (open a session not running, as a tab? something else?): the owner's answer.
 
 ## 25. "Follow newest session" and "Follow all" are confusing; how to follow one
 
@@ -403,3 +394,47 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   nothing to do with sessions.
 - **Wanted:** names that say so (e.g. "Resume scrolling in all panes" for `f`), and an
   obvious way to put a chosen session on the board (the tabs of note 24).
+
+## 26. Someday: better notifications (owner, 2026-12-08)
+
+- **Wanted, some day:** notifications that read better, with colours and a different sound
+  per kind (an approval, a question, a finished turn, a dangerous command).
+- **Seen with note 6's check (closed):** a dangerous command behind a prompt now gives
+  "Claude needs your approval · Needs approval · a dangerous command (commands pane)"
+  **before** the approval, then a second, plain "Claude needs your approval". The owner
+  does not mind the duplicate; it belongs here, with the rest of the notifications' look.
+
+## 27. Someday: a tour on first launch (owner, 2026-12-08)
+
+- **Wanted:** the classic first-run tour: the board darkened except one part, a short
+  text, a button to go on; it shows where things are.
+- **As discussed:** 5 to 7 steps: the strip (Claude's state), a pane's title row (its
+  menu), `Ctrl+p` (the pane menu), a strip row (following and locking a session), Sessions
+  (`s`), Settings (`,`), Help (`?`). Once, on the first launch; skippable at every step;
+  again from Help → Tour. No new library: the darkening is CSS around the element shown.
+  A step whose part is not on screen (the user's own layout) is skipped; with no session
+  yet, it starts with "run `claude` in a project". Before note 28: it helps testers now,
+  and its texts would be among the first translated.
+
+## 28. Someday: Spanish, and everything ready for other languages (owner, 2026-12-08)
+
+- **Wanted:** the app in Spanish, built so another language is only its texts.
+- **As discussed:** the texts live in four places, each needing a catalogue with keys: the
+  board (React), the help pages (`docs/help/es/`, the same pages), the native menus and
+  dialogs (`app/src-tauri`), the notifications (`crates/core`). A language setting
+  (the system's by default) and a test that every key exists in every language. A library
+  such as `react-i18next` would be a new dependency (a Decisions line); a small catalogue
+  of our own would do.
+- **When:** once the screens settle (around v1): the texts still change often, and
+  translating now means translating twice. Meanwhile, sentences are not built from
+  fragments (`"New session in " + project`), which do not translate.
+
+## 30. The debug log fills with "another process records this session"
+
+- **Seen (the owner's debug log, 2026-12-09):** `archive: another process records this
+  session session=<id>` every 2 seconds for the session on the board.
+- **Likely cause:** the app followed the same session twice, once through the hub's `any`
+  and once by its id; each entry has a recorder, the second cannot take the archive's lock
+  and logs it. The message says "another process" though it is the same one.
+- **To check:** after the following fix (the board no longer asks for `any` after start),
+  whether it still appears; then one recorder per session, or the message said once.

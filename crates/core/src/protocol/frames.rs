@@ -321,6 +321,16 @@ pub enum ClientFrame {
     },
     /// Keep the connection alive (every 20 s).
     Ping,
+    /// A line for the debug log from the board: why it followed a session, asked, or let
+    /// go (owner's note 20). Ids, counts and yes/no only; the hub keeps short scalar
+    /// values and drops the rest ([`super::hub::board_line`]). No reply.
+    Log {
+        /// What happened ("live change", "lock", …).
+        what: String,
+        /// Its facts.
+        #[serde(default)]
+        data: serde_json::Map<String, Value>,
+    },
     /// A frame type this server does not know (ignored).
     #[serde(other)]
     Unknown,
@@ -726,7 +736,7 @@ fn main_sub() -> String {
 }
 
 /// The `type` names of every client frame.
-pub const CLIENT_TYPES: [&str; 35] = [
+pub const CLIENT_TYPES: [&str; 36] = [
     "hello",
     "subscribe",
     "unsubscribe",
@@ -762,6 +772,7 @@ pub const CLIENT_TYPES: [&str; 35] = [
     "system_off",
     "shell",
     "ping",
+    "log",
 ];
 
 /// The `type` names of every server frame.

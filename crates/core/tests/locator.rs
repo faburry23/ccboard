@@ -349,6 +349,26 @@ fn explicit_session_id() {
 }
 
 #[test]
+fn an_explicit_session_whose_log_comes_later_is_found_then() {
+    // owner's note 23: the board follows a new session by its id as soon as it runs, and
+    // Claude Code writes the log only once the conversation starts; the id was resolved
+    // once, to a path that never exists, so nothing was ever read
+    let s = setup();
+    let mut locator = s.locator(Target::Explicit("fresh1".into()));
+    let before = locator.poll().unwrap();
+    assert!(!before.path.exists(), "no log yet: {:?}", before.path);
+    let p = s.log(&s.folder("A"), "fresh1", None);
+    let after = locator.poll().unwrap();
+    assert_eq!(
+        (after.path, after.session_id),
+        (p.clone(), "fresh1".to_string())
+    );
+    // found once, it stays: another log starting with the id does not move it
+    s.log(&s.folder("B"), "fresh1", None);
+    assert_eq!(locator.poll().unwrap().path, p);
+}
+
+#[test]
 fn project_folder_under_another_name_is_found_by_cwd() {
     let s = setup();
     let proj = s.folder("work/app");
@@ -502,6 +522,23 @@ fn an_ended_session_is_not_picked_while_its_process_lives() {
     // a mark older than the process's start (a resume in a new process) does not count
     s.ended("e", NOW - 150.0);
     assert_eq!(pick(&s).session_id, "e");
+    // a mark naming another process (a resumed copy that ended, owner's note 29): this
+    // one still runs; naming this process, it ended
+    let mark = s.dirs.app.join("sessions/e.ended");
+    std::fs::write(
+        &mark,
+        json!({"time": NOW - 5.0, "pids": [999_999_998u32]}).to_string(),
+    )
+    .unwrap();
+    set_mtime(&mark, NOW - 5.0);
+    assert_eq!(pick(&s).session_id, "e", "another process ended");
+    std::fs::write(
+        &mark,
+        json!({"time": NOW - 5.0, "pids": [std::process::id()]}).to_string(),
+    )
+    .unwrap();
+    set_mtime(&mark, NOW - 5.0);
+    assert_eq!(pick(&s).path, other, "this process ended");
     // with nothing else there, the ended one is still followed
     s.ended("e", NOW - 5.0);
     std::fs::remove_file(&other).unwrap();

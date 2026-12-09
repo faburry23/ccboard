@@ -143,9 +143,8 @@ fn run(command: Command) -> anyhow::Result<u8> {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     // the hook must stay silent and under 50 ms: it never opens the debug log
-    if !matches!(cli.command, Command::Hook(_)) {
-        ccboard_core::paths::debug_log(&ccboard_core::paths::app_dir());
-    }
+    let logging = !matches!(cli.command, Command::Hook(_))
+        && ccboard_core::paths::debug_log(&ccboard_core::paths::app_dir(), env!("CCBOARD_COMMIT"));
     // `status` says Claude's state in its exit code, 1 being "your turn": its errors exit
     // 6, every other command's 1 (review SYS-19)
     let failed = if matches!(cli.command, Command::Status(_)) {
@@ -153,12 +152,17 @@ fn main() -> ExitCode {
     } else {
         1
     };
-    match run(cli.command) {
+    let code = match run(cli.command) {
         Ok(code) => ExitCode::from(code),
         Err(err) => {
             tracing::warn!(error = format!("{err:#}"), "command failed");
             eprintln!("ccboard: {err:#}");
             ExitCode::from(failed)
         }
+    };
+    // a clean end: the next start does not report this run as one that never quit
+    if logging {
+        ccboard_core::diag::close_run(&ccboard_core::paths::app_dir());
     }
+    code
 }

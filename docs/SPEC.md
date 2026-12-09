@@ -116,9 +116,14 @@ If a step seems to need one of these, stop and ask the owner.
 - **The strip** (top, full width, large type): a state icon and word in the state's
   colour, how long in that state, what Claude is doing right now (the running
   command, the file being edited, or "thinking"), the project name, the turn number.
-  While a running session is not the one on the board, one row per running session;
-  clicking a row locks the window onto that session: it stays there when the session ends
-  and after a restart while it runs, until "follow newest" (`F`) or another pick. When
+  While a running session is not the one on the board, one row per running session, the
+  oldest on the left; clicking a row puts that session on the board. A session that ends
+  keeps its row, marked ended, until closed with × (owner's note 24). A restart reopens on
+  the session shown last while it runs. The lock is a toggle before the project (🔓 / 🔒,
+  also on its row): it never moves the window, and a locked window is never moved by
+  itself (a new session and an end ask); picking another session lets it go; "follow
+  newest" (`F`) shows the running session started last and unlocks. "Back to live" returns
+  to the session shown before the replay. When
   the session on the board ends, the strip says "This session ended · go to <project> ·
   stay" (the running session most recently active), or "This session ended" alone. What the
   window does by itself on a new session or an end is two settings (section 12, FLW-5): a
