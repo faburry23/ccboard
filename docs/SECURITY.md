@@ -42,7 +42,7 @@ If `CLAUDE_CONFIG_DIR` is set, ccboard reads under that folder instead of `~/.cl
 | `<app dir>/sessions/<session-id>.ended` | when the hook runs at a session's end (`/exit`, `/clear`, logout); removed when that session resumes, with its pointer, or once it is a week old | the time the session ended, and the ids of the processes above the hook (numbers only; one is the Claude Code process that ended) |
 | `<app dir>/wake` | when the hook runs | touched so the board refreshes at once |
 | `<app dir>/debug.log` | only when `CCBOARD_DEBUG=1`, or Help → Debug log is ticked | debug messages: ids, paths, counts and errors, never session content; at start the build's version and commit and the machine (system, processor, cores, memory); a crash's panic and backtrace |
-| `<app dir>/debug-runs/<pid>.json` | while the debug log is on: at start, removed at a clean quit; an earlier run's is removed once reported | this run's process id, start time, version, commit and command |
+| `<app dir>/debug-runs/<pid>.json` | the desktop app and `ccboard serve`, while the debug log is on: at start, removed at a clean quit; an earlier run's is removed once reported | this run's process id, start time, version, commit and command |
 | `<app dir>/debug-log.on` | when you tick the app's Help → Debug log (removed when you untick it) | turns the debug log on at the next start |
 | `<app dir>/server.json` | while a server runs (removed when it stops) | its port and process id, for `ccboard audit` |
 | `<app dir>/panes/<id>/` and its `ccboard-install.json` | `ccboard panes install` or the board's install | a copy of the pane's folder, and the permissions you accepted for it |

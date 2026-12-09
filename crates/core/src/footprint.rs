@@ -219,7 +219,7 @@ pub const ROWS: &[Row] = &[
     row(
         Write,
         "`<app dir>/debug-runs/<pid>.json`",
-        "while the debug log is on: at start, removed at a clean quit; an earlier run's is removed once reported",
+        "the desktop app and `ccboard serve`, while the debug log is on: at start, removed at a clean quit; an earlier run's is removed once reported",
         "this run's process id, start time, version, commit and command",
     ),
     row(

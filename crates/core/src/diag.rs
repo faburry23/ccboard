@@ -32,8 +32,15 @@ fn mark(app: &Path, pid: u32) -> PathBuf {
     app.join(RUNS).join(format!("{pid}.json"))
 }
 
-/// Mark this run as open, and return the earlier runs whose process is gone though they
-/// never quit (a crash, a kill, the Mac shut down): their marks are taken away.
+/// Whether a run is long enough to mark: the app (no command) and `serve`. A short command
+/// (`status`, `sessions | head` cut by its pipe) ending early is no crash worth naming.
+pub fn marks(command: &str) -> bool {
+    command.is_empty() || command.split_whitespace().next() == Some("serve")
+}
+
+/// Mark this run as open (when [`marks`] says so), and return the earlier runs whose
+/// process is gone though they never quit (a crash, a kill, the Mac shut down): their
+/// marks are taken away.
 pub fn open_run(app: &Path, commit: &str, command: &str) -> Vec<Unfinished> {
     let me = std::process::id();
     let dir = app.join(RUNS);
@@ -62,9 +69,11 @@ pub fn open_run(app: &Path, commit: &str, command: &str) -> Vec<Unfinished> {
         });
         let _ = std::fs::remove_file(&path);
     }
-    let this = json!({"pid": me, "started": now_secs(), "version": crate::VERSION,
-                      "commit": commit, "command": command});
-    let _ = std::fs::write(mark(app, me), this.to_string());
+    if marks(command) {
+        let this = json!({"pid": me, "started": now_secs(), "version": crate::VERSION,
+                          "commit": commit, "command": command});
+        let _ = std::fs::write(mark(app, me), this.to_string());
+    }
     out
 }
 
@@ -149,6 +158,16 @@ mod tests {
         );
         // a clean quit leaves nothing to report
         close_run(&app);
+        assert!(!mark(&app, std::process::id()).exists());
+        std::fs::remove_dir_all(&app).unwrap();
+    }
+
+    #[test]
+    fn only_the_app_and_serve_leave_a_mark() {
+        assert!(marks("") && marks("serve") && marks("serve --port 0"));
+        assert!(!marks("status") && !marks("sessions"));
+        let app = dir("short");
+        assert!(open_run(&app, "x", "status").is_empty());
         assert!(!mark(&app, std::process::id()).exists());
         std::fs::remove_dir_all(&app).unwrap();
     }
