@@ -895,3 +895,29 @@ test("an ended tab running again (a resume) is a live tab; a continuation leaves
   );
   expect(useBoard.getState().endedTabs.map((r) => r.id)).toEqual([]);
 });
+
+// ---- the owner's test of PR #25: stay is remembered ----------------------------------
+
+test("stay on an ended session is not asked again when its tab is shown again (owner, 2026-12-09)", () => {
+  const { t } = board();
+  act(() =>
+    t.push(
+      live([
+        { ...demo, started: 1 },
+        { ...api1, started: 2 },
+      ]),
+    ),
+  );
+  // the session on the board ends, and the owner stays
+  act(() => t.push(live([{ ...api1, started: 2 }])));
+  expect(banner()?.textContent).toContain("This session ended");
+  fireEvent.click(screen.getByText("stay"));
+  expect(banner()).toBeNull();
+  // to the running one, and back to the ended tab: its conversation, no question
+  fireEvent.click(tab("api1")!);
+  act(() => t.push(sessionFrame("api1", "/Users/dev/api")));
+  fireEvent.click(tab("mixed")!);
+  act(() => t.push(sessionFrame("mixed", "/Users/dev/demo")));
+  expect(useBoard.getState().session?.id).toBe("mixed");
+  expect(banner()).toBeNull();
+});

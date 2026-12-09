@@ -81,7 +81,8 @@ Two settings say what the window does by itself (Settings, each **switch**, **as
 - **When the session on the board ends** while another runs: *ask* says "This session
   ended · go to <project> · stay" (the running session most recently active); *switch* moves there and the strip says "<old> ended, now <new>" for a moment;
   *stay* keeps the ended conversation on the board, to read and scroll, with "This session
-  ended". With nothing else running, every setting stays.
+  ended". Once you answered **stay** for a session, its tab says ENDED and it is not asked
+  again. With nothing else running, every setting stays.
 
 A session that carries on the one on the board is followed at once, whatever the settings:
 after `/clear` (the same Claude Code, a new session), or `claude` started again in the same

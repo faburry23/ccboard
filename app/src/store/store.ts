@@ -84,6 +84,9 @@ export interface BoardState {
   /** Tabs of sessions that ended, kept until closed with × (owner's note 24): as they
    * were last listed, `not_running`. Not reset on a reconnect. */
   endedTabs: LiveSession[];
+  /** The ended sessions the user said "stay" to: their banner does not come back when
+   * their tab is shown again (the owner's test, 2026-12-09). Kept until the app quits. */
+  stayed: string[];
   /** The session shown before a replay opened: "back to live" returns there (owner,
    * 2026-12-09; it went to the hub's pick, even ended). */
   returnTo: string | null;
@@ -183,6 +186,7 @@ export const initialState = (): BoardState => ({
   returnTo: null,
   settingsLoaded: false,
   endedTabs: [],
+  stayed: [],
   session: null,
   meta: {},
   none: null,

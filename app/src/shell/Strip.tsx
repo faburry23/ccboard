@@ -453,8 +453,12 @@ export function newestRunning(
  * running one most recently active (locking onto it), or stay. With none running, or
  * under `stay`, the words alone; under `switch` the window has moved (FLW-5d). */
 export function EndedBanner() {
+  // not again for a session the user already said "stay" to: its tab says ENDED
   const ended = useBoard((s) =>
-    s.ended != null && s.ended === s.session?.id && !s.replaying
+    s.ended != null &&
+    s.ended === s.session?.id &&
+    !s.replaying &&
+    !s.stayed.includes(s.ended)
       ? s.ended
       : null,
   );
@@ -486,7 +490,10 @@ export function EndedBanner() {
             type="button"
             onClick={() => {
               trace(api.send, "ended: stay", { id: ended });
-              useBoard.setState({ ended: null });
+              useBoard.setState((s) => ({
+                ended: null,
+                stayed: [...s.stayed, ended],
+              }));
             }}
           >
             stay

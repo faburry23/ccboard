@@ -61,7 +61,8 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 - [ ] **A pinned tab instead of the lock** (owner, 2026-12-09; owner-notes.md 33): the window
   returns to it after 60 s without activity on the board; `F` unpins. To discuss with the
   owner's "Home" tab (note 35) before building.
-- [ ] **Bug:** "stay" on an ended tab is asked again on return (owner-notes.md 33).
+- [x] **Bug:** "stay" on an ended tab is asked again on return (owner-notes.md 33). Fixed
+  2026-12-09: the board remembers the sessions answered "stay".
 - [ ] **Note 34:** no tab for a session that never had a log; continuations for any tab.
 - [ ] **Bug:** an empty board at some starts (owner-notes.md 33).
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).

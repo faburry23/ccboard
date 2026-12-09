@@ -503,7 +503,7 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
     (11, 12; the log has `lock restored` each time).
   - **Bug:** after **stay** on an ended tab, going back to it asks "This session ended ·
     go to … · stay" again (the log: `ended: stay` three times for one session). Stay should
-    be remembered for that session.
+    be remembered for that session. Fixed 2026-12-09 (`stayed` in the store).
   - **Question for the owner:** locked on A, a click on B's tab lets the lock go, so A is
     🔓 on return. That is the rule built (a pick lets the lock go); the owner expected the
     lock to stay with A. Alternative: the lock stays on its session while you look at

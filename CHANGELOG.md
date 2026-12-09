@@ -75,6 +75,7 @@
   crash's backtrace, and says when an earlier run ended without quitting.
 - The debug log says why the window followed a session, asked, or let go, and lists the
   running sessions as they change (ids and yes/no only).
+- "Stay" on an ended session is remembered: going back to its tab no longer asks again.
 - A session that ends keeps its tab, marked ENDED, until you close it with ×, so its
   conversation stays a click away.
 - The lock is a toggle before the project (🔓 / 🔒) that never moves the window; picking a
