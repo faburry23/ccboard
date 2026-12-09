@@ -10,6 +10,7 @@ import {
   current,
   hint,
   keyName,
+  migrateKeys,
   shown,
 } from "../lib/keys";
 import { localTime, money, parseTs, size } from "../lib/format";
@@ -80,10 +81,12 @@ export function applySettings(values: Record<string, unknown>): void {
     fontMono: String(setting(values, "font_mono") ?? ""),
     scale: clampScale(Number(setting(values, "ui_scale")) || 1),
     followAgainSeconds: Number(setting(values, "follow_again_seconds")) || 20,
-    keys: (setting<Record<string, string>>(values, "keys") ?? {}) as Record<
-      string,
-      string
-    >,
+    keys: migrateKeys(
+      (setting<Record<string, string>>(values, "keys") ?? {}) as Record<
+        string,
+        string
+      >,
+    ),
   });
 }
 
@@ -599,7 +602,7 @@ function Settings() {
             </td>
           </tr>
           <tr>
-            <th>Follow again after (s)</th>
+            <th>Catch up after (s)</th>
             <td>{number("follow_again_seconds", 1)}</td>
           </tr>
           <tr>

@@ -71,6 +71,10 @@
   `API_TOKEN=…` and the like still are.
 - Closing a resumed copy of a session no longer hides the original, still running in
   another terminal.
+- The panes' "Follow all" is now **Catch up** (View → Catch up (every pane), `f`; the
+  marker says "catching up in N s"), so "follow" means only which session the board
+  shows. A changed key for it is kept. Your own panes: `props.following` is now
+  `props.atLatest` (`@ccboard/pane-sdk` 0.2.0).
 - The help says how to run `ccboard serve` (and `--tailscale`) from the command inside the
   desktop app.
 - Help → Check for updates… opens the releases page in the browser (ccboard asks nothing

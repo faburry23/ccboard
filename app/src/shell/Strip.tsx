@@ -798,11 +798,11 @@ export function Strip() {
             onClick={() =>
               document
                 .querySelectorAll(".leaf")
-                .forEach((leaf) => sendPaneKey(leaf, "follow"))
+                .forEach((leaf) => sendPaneKey(leaf, "catch_up"))
             }
           >
             ⏸ {paused} pane{paused === 1 ? "" : "s"} paused ·{" "}
-            {hint("follow", keys)}
+            {hint("catch_up", keys)}
           </button>
         ) : null}
         <ReturnCountdown />

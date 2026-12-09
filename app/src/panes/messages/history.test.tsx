@@ -47,7 +47,7 @@ test("an older turn is loaded, shown detached, and End goes back to live", async
   expect(asked).toEqual([1]);
   expect(screen.getByText("Fix the greeting and run the tests")).toBeTruthy();
   expect(screen.queryByText("also update the README")).toBeNull();
-  act(() => paneAction("follow", ""));
+  act(() => paneAction("catch_up", ""));
   expect(screen.queryByText(/history from turn/)).toBeNull();
   expect(screen.getByText("also update the README")).toBeTruthy();
 });

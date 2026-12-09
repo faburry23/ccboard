@@ -157,7 +157,7 @@ These behaviours come from the reference and must be kept the same:
 - **Following.** The pane scrolls to the newest entry while Claude works. It pauses
   when the user scrolls up, clicks, expands an entry, filters, or when a selection
   arrives from another pane. A "paused" marker appears at the bottom: "⏸ paused ·
-  following again in 20 s · click or press f". It follows again after 20 s without
+  catching up in 20 s · click or press f". It catches up after 20 s without
   interaction, on `End` or `f`, on a click on the marker, or when scrolled to the
   bottom. Entries that arrive while paused start under a thin "── new ──" divider.
 - **History.** A list pane shows what its slice keeps, the newest 5,000 entries
@@ -187,7 +187,7 @@ and every hint in the interface shows the current key. Defaults:
 | `zoom` | `z` | zoom the focused pane / back | board |
 | `back` | `Escape` | leave zoom, clear filter, close dialogs | board (fixed, not changeable) |
 | `prev_turn` / `next_turn` | `[` / `]` | move the selection one turn | board |
-| `follow` | `f` | follow again in every paused pane | board |
+| `catch_up` | `f` | catch up: every paused pane back to the latest | board |
 | `follow_newest` | `F` | follow the newest session, and unpin (owner, 2026-12-09) | board |
 | `filter` | `/` | filter box in the focused pane | board |
 | `copy` / `copy_more` | `y` / `Y` | copy the entry / its output or diff | board |
@@ -264,7 +264,7 @@ fixes the review of 2026-11-26 asked for):
   table to that day.
 - **The menu bar** (phase 9, desktop app): ccboard (About, Settings…, Quit), File
   (Export…, Sessions…, Close Window), Edit (the system's), View (Zoom pane, Pane menu…,
-  Layouts, Follow all, Follow newest session, Theme, Density), Window (the system's), Help (ccboard Help, Keys,
+  Layouts, Catch up (every pane), Follow newest session, Theme, Density), Window (the system's), Help (ccboard Help, Keys,
   Open data folder, Open debug log, Install hook… — step 9.6, optional; Check for
   updates…, which opens the releases page in the browser: ccboard itself asks nothing). Every item does
   what the key does.
@@ -1139,7 +1139,7 @@ PLAN 3.3 has the list; these are the details the reference settled:
 - Following is an explicit state per pane, not read from the scroll position.
 - **Pause** on: scrolling up (wheel, PageUp, Home, arrow up), clicking or focusing an
   entry, expanding, a selection arriving from another pane, a filter being set, `[`/`]`.
-- **Follow again** on: `End` (the focused pane) or `f` (every paused pane), a click on the
+- **Catch up** (follow again) on: `End` (the focused pane) or `f` (every paused pane), a click on the
   paused marker, 20 s without interaction (the follow-again setting; each interaction
   restarts the countdown), or when the user scrolls **down** to the bottom (`_resume_at_
   bottom`: scrolling down arms it; reaching the bottom follows). An **active filter keeps
@@ -1149,7 +1149,7 @@ PLAN 3.3 has the list; these are the details the reference settled:
   is paused **or the window is in the background** (`app_blurred`: `document.
   visibilityState`/`blur` here); it is removed once the pane follows again and the
   divider has scrolled off the top. Not during replay.
-- The paused marker text: "⏸ paused · following again in N s · click or press f" (the
+- The paused marker text: "⏸ paused · catching up in N s · click or press f" (the
   current key); with a filter: "⏸ paused · filter active, Esc".
 - Entries that arrive while following: the pane sticks to the bottom; a result that makes
   an existing block taller also scrolls to the bottom.

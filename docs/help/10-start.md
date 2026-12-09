@@ -48,12 +48,13 @@ at a time within the focused pane (the next command, the next change), keeping i
 it sends the entry the focused pane is on to the other panes, exactly (a click does the
 same with the mouse). A turn the pane has nothing of lands on the last entry before it.
 
-## Following
+## Catching up
 
-While Claude works each pane follows the newest entry. Scroll up and the pane pauses; the
-strip says how many are paused. {key:follow} follows again everywhere, `End` in the
-focused pane. After a while without a key or a scroll the panes follow again by themselves
-(Settings → Follow again after).
+While Claude works each pane stays at the latest entry. Scroll up and the pane pauses; the
+strip says how many are paused. {key:catch_up} catches up everywhere (View → Catch up
+(every pane)), `End` in the focused pane. After a while without a key or a scroll the
+panes catch up by themselves (Settings → Catch up after). "Follow" is the word for the
+session the board shows ([which session](#which-session-the-board-shows)).
 
 ## Which session the board shows
 

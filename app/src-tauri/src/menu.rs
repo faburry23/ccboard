@@ -53,7 +53,11 @@ pub fn items() -> Vec<(&'static str, String, String)> {
         ("File", "Save layout as…".into(), "#menu/save_layout".into()),
         ("View", "Zoom pane".into(), "#key/zoom".into()),
         ("View", "Pane menu…".into(), "#key/pane_menu".into()),
-        ("View", "Follow all".into(), "#key/follow".into()),
+        (
+            "View",
+            "Catch up (every pane)".into(),
+            "#key/catch_up".into(),
+        ),
         (
             "View",
             "Follow newest session".into(),

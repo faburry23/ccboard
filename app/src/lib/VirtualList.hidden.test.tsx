@@ -72,7 +72,7 @@ test("a hidden list keeps its last rows instead of drawing every one", async () 
       items={items}
       keyOf={(x) => x}
       render={(x) => <span>{x}</span>}
-      following={false}
+      atLatest={false}
       dividerAt={null}
       onScrollUp={() => {}}
       onBottom={() => {}}
@@ -112,7 +112,7 @@ test("a hidden list keeps its last rows instead of drawing every one", async () 
       items={items.slice(0, 105)}
       keyOf={(x) => x}
       render={(x) => <span>{x}</span>}
-      following={false}
+      atLatest={false}
       dividerAt={null}
       onScrollUp={() => {}}
       onBottom={() => {}}
@@ -125,7 +125,7 @@ test("a hidden list keeps its last rows instead of drawing every one", async () 
       items={[]}
       keyOf={(x) => x}
       render={(x) => <span>{x}</span>}
-      following={false}
+      atLatest={false}
       dividerAt={null}
       onScrollUp={() => {}}
       onBottom={() => {}}

@@ -209,7 +209,7 @@ or bundle it with your own tools; a pane may load only its own files.
 import { connect, render } from "./pane-sdk.js";
 
 const pane = await connect();     // hello, then the board's init; pings answered for you
-pane.id; pane.props;              // {mode, size: {w, h}, visible, focused, zoomed, selection, filter, following}
+pane.id; pane.props;              // {mode, size: {w, h}, visible, focused, zoomed, selection, filter, atLatest}
 pane.slices.turns;                // the slices the manifest lists, as they are now
 pane.events; pane.status; pane.session;
 
@@ -260,7 +260,7 @@ From the board:
 | type | fields | |
 |---|---|---|
 | `init` | `pane`, `props`, `slices`, `events`, `status`, `session` | the answer to `hello`, and again when the board shows another session: start over from it (the SDK does, and calls your listeners) |
-| `props` | `props: {mode, size: {w, h}, visible, focused, zoomed, selection, filter, following}` | when any changes (`size`: the pane's CSS px, title row included) |
+| `props` | `props: {mode, size: {w, h}, visible, focused, zoomed, selection, filter, atLatest}` | when any changes (`size`: the pane's CSS px, title row included; `atLatest`: the pane is not paused, `following` before SDK 0.2.0) |
 | `slice` | `name`, `value` | a slice whenever it changes: a list slice as `{entries: [...], ...its other fields}`, the others as they are |
 | `events` | `events` | new events (when `slices` has `events`) |
 | `status` | `status` | Claude's state (when `slices` has `status`) |

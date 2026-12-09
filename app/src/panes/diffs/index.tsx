@@ -406,7 +406,7 @@ function Full(props: PaneProps) {
   const preview = usePreview();
   const [top, setTop] = useState(0);
   // the divider stays until it has scrolled off the top (additions 4; BRD-11)
-  const divider = useNewDivider(shown.length, props.following, top);
+  const divider = useNewDivider(shown.length, props.atLatest, top);
   // a file selected elsewhere (the files pane): its last change; else the general rule
   const { reveal, flash, mine, missing } = useJump(
     shown,
@@ -547,7 +547,7 @@ function Full(props: PaneProps) {
       <VirtualList
         items={shown}
         keyOf={(d) => d.call_id}
-        following={props.following}
+        atLatest={props.atLatest}
         dividerAt={divider}
         reveal={find.reveal ?? reveal ?? goto}
         revealKey={props.selection}

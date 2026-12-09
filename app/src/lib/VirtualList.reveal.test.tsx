@@ -30,7 +30,7 @@ test("a new selection on the same row reveals it again; a render alone does not 
       items={items}
       keyOf={(it) => it}
       render={(it) => <div>{it}</div>}
-      following={false}
+      atLatest={false}
       dividerAt={null}
       onScrollUp={() => {}}
       onBottom={() => {}}

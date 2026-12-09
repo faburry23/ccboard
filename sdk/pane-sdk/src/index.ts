@@ -41,7 +41,8 @@ export interface Props {
   zoomed: boolean;
   selection: Selection | null;
   filter: string;
-  following: boolean;
+  /** The pane shows the latest entries (not paused); `following` before 0.2.0. */
+  atLatest: boolean;
 }
 
 /**
@@ -187,7 +188,7 @@ export function connect(channel: Channel = windowChannel()): Promise<Pane> {
         zoomed: false,
         selection: null,
         filter: "",
-        following: true,
+        atLatest: true,
       },
       slices: {},
       events: [],

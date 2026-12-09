@@ -746,3 +746,8 @@ One line per decision the plan did not make: date, step, decision, why.
   log is on): the hub's clients, followed sessions, its own memory, and per followed
   session its log's size, how far it is read and the events held; no CPU (`make measure`
   sees it better from outside). About 290 KB a day, well within the 7-day / 50 MB policy.
+- 2026-12-09 · owner's note 25 · "Follow" is the sessions' word only (which session the
+  board shows). The panes' "back to the latest" is Catch up: key id `catch_up` (a saved
+  `follow` key change is moved at read time), View → Catch up (every pane), the pane state
+  prop `atLatest` (board and SDK 0.2.0, no alias: no pane outside the owner's exists).
+  Renamed before v1; the settings `follow.*` and `follow=any` keep their names.

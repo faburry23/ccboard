@@ -91,7 +91,7 @@ function Full(props: PaneProps) {
   const scale = Math.max(1, ...timing.map(span));
   // the divider stays until it has scrolled off the top (additions 4; BRD-11)
   const [top, setTop] = useState(0);
-  const divider = useNewDivider(timing.length, props.following, top);
+  const divider = useNewDivider(timing.length, props.atLatest, top);
   const { reveal, flash, mine } = useJump(timing, props.selection);
   if (timing.length === 0) return <div className="dim">No turns yet</div>;
   const work = timing.reduce((n, t) => n + span(t), 0);
@@ -109,7 +109,7 @@ function Full(props: PaneProps) {
       <VirtualList
         items={timing}
         keyOf={(t) => String(t.turn)}
-        following={props.following}
+        atLatest={props.atLatest}
         dividerAt={divider}
         onTop={setTop}
         reveal={reveal}

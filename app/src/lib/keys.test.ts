@@ -9,6 +9,7 @@ import {
   hint,
   isFixedKey,
   keyName,
+  migrateKeys,
   type KeyDef,
 } from "./keys";
 
@@ -21,15 +22,15 @@ const defs: KeyDef[] = [
 
 describe("clash rules", () => {
   test("1: the same scope may not share a key", () => {
-    expect(clash("follow", "z", {})).toMatch(/already zoom/);
+    expect(clash("catch_up", "z", {})).toMatch(/already zoom/);
     expect(clash("files_view", "t", {})).toMatch(/already files_touched/);
     expect(clash("toggle_done", "t", {})).toBeNull(); // other panes: they never have focus together
   });
 
   test("2: a board key may not equal a pane or entries key", () => {
-    expect(clash("follow", "d", {})).toMatch(/would hide/);
+    expect(clash("catch_up", "d", {})).toMatch(/would hide/);
     expect(clash("files_touched", "e", {})).toMatch(/would hide/);
-    expect(clash("follow", "Enter", {})).toMatch(/would hide/);
+    expect(clash("catch_up", "Enter", {})).toMatch(/would hide/);
   });
 
   test("3: an entries key may not equal a pane key", () => {
@@ -60,7 +61,7 @@ describe("clash rules", () => {
       "Shift+ArrowDown",
     ]) {
       expect(isFixedKey(key)).toBe(true);
-      expect(clash("follow", key, {})).toMatch(/kept for the board/);
+      expect(clash("catch_up", key, {})).toMatch(/kept for the board/);
     }
     expect(clash("back", "q", {})).toMatch(/cannot be changed/);
     expect(isFixedKey("z")).toBe(false);
@@ -68,8 +69,8 @@ describe("clash rules", () => {
 
   test("a changed key frees its old one", () => {
     const changes = { zoom: "Z" };
-    expect(clash("follow", "z", changes)).toBeNull();
-    expect(clash("follow", "Z", changes)).toMatch(/already zoom/);
+    expect(clash("catch_up", "z", changes)).toBeNull();
+    expect(clash("catch_up", "Z", changes)).toMatch(/already zoom/);
   });
 });
 
@@ -78,8 +79,8 @@ test("current keys, hints, what is stored", () => {
   expect(current("zoom", { zoom: "Z" })).toBe("Z");
   expect(hint("focus_left", {})).toBe("Alt+←");
   expect(
-    changesToStore({ zoom: "z", follow: "j", back: "q", nope: "x" }),
-  ).toEqual({ follow: "j" });
+    changesToStore({ zoom: "z", catch_up: "j", back: "q", nope: "x" }),
+  ).toEqual({ catch_up: "j" });
 });
 
 test("key names from keyboard events and the action they trigger", () => {
@@ -108,4 +109,16 @@ test("key names from keyboard events and the action they trigger", () => {
   expect(actionFor("t", {}, "commands")).toBeNull();
   expect(actionFor("z", {}, "files")).toBe("zoom");
   expect(actionFor("Enter", {}, null)).toBe("expand");
+});
+
+test("a key change saved under the old id follow applies to catch_up (owner's note 25)", () => {
+  expect(migrateKeys({ follow: "g", zoom: "x" })).toEqual({
+    catch_up: "g",
+    zoom: "x",
+  });
+  // one saved under the new id already wins
+  expect(migrateKeys({ follow: "g", catch_up: "h" })).toEqual({
+    catch_up: "h",
+  });
+  expect(migrateKeys({})).toEqual({});
 });

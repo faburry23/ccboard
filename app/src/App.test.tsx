@@ -750,7 +750,7 @@ test("End makes the focused pane follow again", () => {
   );
   act(() => useUi.setState({ focused: "ff" }));
   act(() => void fireEvent.keyDown(window, { key: "End" }));
-  expect(got).toEqual(["follow"]);
+  expect(got).toEqual(["catch_up"]);
 });
 
 test("#sessions in the address opens the sessions screen (the tray's menu)", () => {

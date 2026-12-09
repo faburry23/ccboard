@@ -19,7 +19,7 @@ const props = (extra: Record<string, unknown>) => ({
   zoomed: false,
   selection: null,
   filter: "",
-  following: true,
+  atLatest: true,
   ...extra,
 });
 const reply = (board: ReturnType<typeof fakeBoard>, type: string, value: unknown) => {

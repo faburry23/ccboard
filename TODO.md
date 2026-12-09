@@ -215,6 +215,8 @@ worked on yet):
 23. Done 2026-12-08: a session followed before its log exists is read once the log comes.
 24. Done 2026-12-09: an ended session's tab stays until closed with ×. Open: a +.
 25. "Follow newest session" and "Follow all" are confusing; a clear way to follow one.
+    Done 2026-12-09: the panes' action is Catch up (`catch_up`, `f`; View → Catch up
+    (every pane)), their state `atLatest`; "follow" is only for sessions.
 26. Someday: better notifications: their text, colours, different sounds; and the plain
     "Claude needs your approval" that follows the dangerous-command one (a duplicate).
 27. Someday: a tour on first launch (the board darkened but one part, step by step);

@@ -252,7 +252,7 @@ function Full(props: PaneProps) {
   usePaneKey("ack", () => ack(shown.map((x) => String(x.id))));
   // the divider stays until it has scrolled off the top (additions 4; BRD-11)
   const [top, setTop] = useState(0);
-  const divider = useNewDivider(shown.length, props.following, top);
+  const divider = useNewDivider(shown.length, props.atLatest, top);
   const { reveal, flash, mine } = useJump(shown, props.selection);
   // 9.9b: the filter's matches in turn
   const find = useFind({
@@ -364,7 +364,7 @@ function Full(props: PaneProps) {
       <VirtualList
         items={shown}
         keyOf={(x) => String(x.id)}
-        following={props.following}
+        atLatest={props.atLatest}
         dividerAt={divider}
         onTop={setTop}
         reveal={find.reveal ?? reveal ?? goto}

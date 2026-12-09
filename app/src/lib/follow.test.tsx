@@ -18,21 +18,21 @@ function divider(top?: number) {
   return renderHook(
     ({
       count,
-      following,
+      atLatest,
       top,
     }: {
       count: number;
-      following: boolean;
+      atLatest: boolean;
       filter: string;
       top?: number;
-    }) => useNewDivider(count, following, top ?? 0),
+    }) => useNewDivider(count, atLatest, top ?? 0),
     {
       initialProps: {
         count: 10,
-        following: true,
+        atLatest: true,
         filter: "",
         ...(top != null ? { top } : {}),
-      } as { count: number; following: boolean; filter: string; top?: number },
+      } as { count: number; atLatest: boolean; filter: string; top?: number },
       wrapper: ({ children }: { children: ReactNode }) => (
         <Needle.Provider value={filterNow}>{children}</Needle.Provider>
       ),
@@ -43,51 +43,51 @@ let filterNow = "";
 
 test("paused, a new entry gets the divider above it", () => {
   const h = divider();
-  h.rerender({ count: 10, following: false, filter: "" });
-  h.rerender({ count: 11, following: false, filter: "" });
+  h.rerender({ count: 10, atLatest: false, filter: "" });
+  h.rerender({ count: 11, atLatest: false, filter: "" });
   expect(h.result.current).toBe(10);
 });
 
 test("no divider during a replay (additions 4, BRD-11)", () => {
   useBoard.setState({ replaying: { session: "s1", speed: 1 } });
   const h = divider();
-  h.rerender({ count: 10, following: false, filter: "" });
-  h.rerender({ count: 11, following: false, filter: "" });
+  h.rerender({ count: 10, atLatest: false, filter: "" });
+  h.rerender({ count: 11, atLatest: false, filter: "" });
   expect(h.result.current).toBeNull();
 });
 
 test("clearing a filter is not new entries (BRD-11)", () => {
   filterNow = "make";
   const h = divider();
-  h.rerender({ count: 3, following: false, filter: "make" }); // filtered, paused
+  h.rerender({ count: 3, atLatest: false, filter: "make" }); // filtered, paused
   filterNow = "";
-  h.rerender({ count: 10, following: false, filter: "" }); // Escape: the whole list
+  h.rerender({ count: 10, atLatest: false, filter: "" }); // Escape: the whole list
   expect(h.result.current).toBeNull();
-  h.rerender({ count: 11, following: false, filter: "" }); // then one really new
+  h.rerender({ count: 11, atLatest: false, filter: "" }); // then one really new
   expect(h.result.current).toBe(10);
   filterNow = "";
 });
 
 test("with the first row on screen known, the divider stays until it scrolls off the top (BRD-11)", () => {
   const h = divider(0);
-  h.rerender({ count: 10, following: false, filter: "", top: 0 });
-  h.rerender({ count: 12, following: false, filter: "", top: 0 });
+  h.rerender({ count: 10, atLatest: false, filter: "", top: 0 });
+  h.rerender({ count: 12, atLatest: false, filter: "", top: 0 });
   expect(h.result.current).toBe(10);
   // following again, the divider still on screen: it stays
-  h.rerender({ count: 12, following: true, filter: "", top: 3 });
+  h.rerender({ count: 12, atLatest: true, filter: "", top: 3 });
   expect(h.result.current).toBe(10);
   // scrolled past it: gone
-  h.rerender({ count: 12, following: true, filter: "", top: 11 });
+  h.rerender({ count: 12, atLatest: true, filter: "", top: 11 });
   expect(h.result.current).toBeNull();
 });
 
 test("a lingering divider gives way to the next pause's new entries (BRD-11)", () => {
   const h = divider(0);
-  h.rerender({ count: 10, following: false, filter: "", top: 0 });
-  h.rerender({ count: 12, following: false, filter: "", top: 0 });
-  h.rerender({ count: 12, following: true, filter: "", top: 0 }); // lingers at 10
+  h.rerender({ count: 10, atLatest: false, filter: "", top: 0 });
+  h.rerender({ count: 12, atLatest: false, filter: "", top: 0 });
+  h.rerender({ count: 12, atLatest: true, filter: "", top: 0 }); // lingers at 10
   expect(h.result.current).toBe(10);
-  h.rerender({ count: 12, following: false, filter: "", top: 0 }); // paused again
-  h.rerender({ count: 15, following: false, filter: "", top: 0 });
+  h.rerender({ count: 12, atLatest: false, filter: "", top: 0 }); // paused again
+  h.rerender({ count: 15, atLatest: false, filter: "", top: 0 });
   expect(h.result.current).toBe(12);
 });

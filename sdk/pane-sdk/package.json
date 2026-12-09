@@ -1,6 +1,6 @@
 {
   "name": "@ccboard/pane-sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Write your own ccboard panes: the bridge to the board, typed.",
   "license": "MIT",
   "type": "module",

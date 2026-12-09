@@ -399,6 +399,10 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
 - **Today:** a strip row, or Sessions → Follow (a running session), follows a chosen one;
   "Follow all" (`f`) is about scrolling: every paused pane follows its newest entry again,
   nothing to do with sessions.
+- **Done (2026-12-09):** the panes' action renamed Catch up: key id `catch_up` (a saved
+  `follow` change still applies), View → Catch up (every pane), the marker "catching up in
+  N s", Settings → Catch up after, help "Catching up"; the pane prop `atLatest` (board,
+  built-in panes, SDK 0.2.0). Unchanged: the `follow.*` settings, `follow=any`.
 - **Wanted:** names that say so (e.g. "Resume scrolling in all panes" for `f`), and an
   obvious way to put a chosen session on the board (the tabs of note 24).
 

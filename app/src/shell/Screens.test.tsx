@@ -60,7 +60,7 @@ test("settings: changing a key updates its hint; a clash is refused with its rea
     values: { keys: { zoom: "q" } },
   });
   // the paused marker's hint follows the follow key
-  fireEvent.click(document.querySelector('[data-key="follow"] button')!);
+  fireEvent.click(document.querySelector('[data-key="catch_up"] button')!);
   key("x"); // the commands pane's failures-only key: one would hide the other
   expect(document.querySelector(".keys-why")?.textContent).toContain(
     "x is failures_only",
