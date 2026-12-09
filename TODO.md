@@ -60,20 +60,32 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 - Accepted by the owner (2026-12-09), to start **only when the owner asks**, in this order:
 - [x] **A pinned tab instead of the lock** (owner, 2026-12-09; owner-notes.md 33): the window
   returns to it after 60 s without activity on the board; `F` unpins. Built 2026-12-09;
-  the owner tests it (with the three bug fixes) before Home is built.
+  the owner tests it (with the three bug fixes) before Home is built. Checked by the owner
+  2026-12-09 in the build of PR #26 (note 37).
 - [x] **The pin's countdown and pop-up** (owner-notes.md 33). Done 2026-12-09, in the same
   build as the pin for the owner's test; measured: ~0.03 ms a tick, no memory growth.
 - [ ] **Home** (note 35): the first tab, cards of every session; + goes there; × hides a
-  running tab; replays as tabs; Copy resume command; the menu-bar dot. After the owner's
-  test of the pin.
+  running tab; replays as tabs; Copy resume command; the menu-bar dot. The owner tested
+  the pin (2026-12-09): Home is next after the two small steps below. Restate the design
+  to the owner and confirm before any code; stop when Home is first visible.
 - [x] **Bug:** "stay" on an ended tab is asked again on return (owner-notes.md 33). Fixed
-  2026-12-09: the board remembers the sessions answered "stay".
+  2026-12-09: the board remembers the sessions answered "stay". Checked by the owner
+  2026-12-09.
 - [x] **Note 34:** no tab for a session that never had a log; continuations for any tab.
-  Done 2026-12-09 (`has_log` in the `live` frame). The owner checks a resume in the app.
+  Done 2026-12-09 (`has_log` in the `live` frame). Checked by the owner 2026-12-09: the
+  picker leaves no tab, a resume with a prompt reconnects with its history.
 - [x] **Bug:** an empty board at some starts (owner-notes.md 33). Worked around 2026-12-09:
   the board follows its session by id at every start (the owner's log: empty on the hub's
   pick, fine by id); the cause is not confirmed, a `board: shows` line now says what the
-  board held. The owner checks a few restarts.
+  board held. Checked by the owner 2026-12-09 over several restarts: no empty board.
+- Then, in this order (the owner, 2026-12-09):
+- [ ] **Note 37** the zip of `ccboard debug send` holds macOS `._` files: `ditto --norsrc`
+  in crates/cli/src/debug.rs.
+- [ ] **Note 39** Help → Save debug logs…: `debug send` from the menu, a save dialog for
+  where the zip goes.
+- [ ] (Home, above.)
+- [ ] **Note 38** the linked board: one place in time, one paused state for the reading
+  panes, "⏸ paused · f to catch up"; four steps; ask the owner before rewriting SPEC 3.3.
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
 - [ ] **React 18 → 19, react-markdown 10** (§10; same as below). Owner checks the board after.
 - After these, ask the owner which backlog item comes next.
@@ -106,7 +118,8 @@ Steps of the old PLAN section 14; each one's full text is in
   docs/USER_PANES.md without reading the app's code.
 - [ ] **9.13 Tester kit.** `make tester` gives the zip (13 MB, checked 2026-12-04). After
   the owner checks below: Help →
-  Debug log ticks and a restart writes debug.log; unzip the kit on a Mac without Rust (or a
+  Debug log ticks and a restart writes this run's file in debug-logs (checked by the owner
+  2026-12-09); unzip the kit on a Mac without Rust (or a
   fresh user) and double-click both `.command` files; then send the zip with TESTER.md.
 
 ## Owner checks (built and tested; only you can check these, in the built app)
@@ -145,7 +158,8 @@ Steps of the old PLAN section 14; each one's full text is in
 - [ ] **9.8** panes that fit: cost smallest and zoomed, system zoomed, no pane spills on the
   iPad screen.
 - [ ] **9.9** find in a pane: the Done-when ([archive/phases.md](docs/archive/phases.md), 9.9) on the Mac (zoomed messages and commands).
-- [ ] **FLW-4** the window's lock, in the built app: click a strip row, then `/exit` that
+- [x] **FLW-4** (the lock, since replaced by the pin): the pin checked by the owner
+  2026-12-09 (note 37). The old steps, for the record: click a strip row, then `/exit` that
   session: the board stays and the strip says "This session ended · go to … · stay"; Sessions
   → Follow on a running session follows it live; replay another, "back to live" comes back to
   the locked one; quit and reopen while it runs: the app opens on it; `F` lets go.
@@ -210,8 +224,9 @@ worked on yet):
     minute). Left: the notice decision lines.
 21. Built 2026-12-09: turning the debug log on asks to restart the app (Restart now /
     Later), and does. The owner's check in the app is left.
-22. Fixed 2026-12-08/09 (the first list kept; a locked window asks; rows oldest first;
-    the lock a toggle): the owner's check in the app is left.
+22. Fixed 2026-12-08/09 (the first list kept; a locked window asks; rows oldest first):
+    the owner's check in the app is left (start `claude` in another folder, type a prompt:
+    it asks).
 23. Done 2026-12-08: a session followed before its log exists is read once the log comes.
 24. Done 2026-12-09: an ended session's tab stays until closed with ×. Open: a +.
 25. "Follow newest session" and "Follow all" are confusing; a clear way to follow one.
@@ -237,14 +252,13 @@ worked on yet):
     the only) way to get alerts off the Mac.
 32. Updates: the owner chose for v1 (2026-12-09) a Help item that opens the releases page
     in the browser (built 2026-12-09); someday, perhaps an opt-in, signed update check.
-33. **The build of PR #25** (owner's full test, 2026-12-09): most steps pass. Left: stay
-    on an ended tab is asked again on return (bug); does a lock stay with its session when
-    you look at another tab (owner's call); an empty board at some starts; the resume test
-    with a throwaway session. `F` is Shift+F (note 25).
+33. **The build of PR #25** (owner's full test, 2026-12-09). All its items were fixed and
+    checked by the owner in the build of PR #26 (note 37): stay, the pin, the empty board,
+    the resume.
 34. `claude --resume` leaves empty ENDED tabs (the picker runs under a temporary session
     id); two resumes of one session show as one tab (one log; a "×2" idea). The owner
     chose the fix (2026-12-09): no tab for a session that never had a log, and
-    continuations for any tab. Built 2026-12-09; the owner's check is left.
+    continuations for any tab. Built 2026-12-09; checked by the owner 2026-12-09.
 35. A "Home" tab (owner, 2026-12-09; decided, not built): cards of every session, tabs
     opened from it, + goes there; × hides a running tab; replays as tabs; "Copy resume
     command" on ended ones; the menu-bar dot shows the most urgent (or a slice per session).
