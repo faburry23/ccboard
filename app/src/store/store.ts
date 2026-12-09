@@ -70,9 +70,9 @@ export interface BoardState {
   olderEvents: number;
   /** Every Claude Code session running now (3.2): the strip's rows. */
   live: LiveSession[];
-  /** The window's lock (FLW-4): the session a strip row put on the board. Kept when that
-   * session ends; cleared by "follow newest" or another pick. Null while following live.
-   * Saved as the `follow.lock` setting (Strip.tsx). */
+  /** The pinned tab (owner, 2026-12-09): the session the window comes back to after a
+   * while on another. Kept when it ends; cleared by 📌, `F` or × on its tab. Saved as the
+   * `follow.pin` setting (Strip.tsx). */
   pinned: string | null;
   /** The session on the board, when a `live` list stopped naming it while the board
    * showed it (FLW-4b): the strip's "This session ended" banner. */
