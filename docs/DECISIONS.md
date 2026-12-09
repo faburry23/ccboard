@@ -708,3 +708,10 @@ One line per decision the plan did not make: date, step, decision, why.
   not in the core: a commit would otherwise recompile the core and everything above it.
   "Ended without quitting" is one mark per process under `<app dir>/debug-runs/`, so the
   app and `ccboard serve` running together never take each other's.
+- 2026-12-09 · owner · No Apple code signing (it needs the paid developer account; macOS
+  asks once, "Open Anyway", as the README says) and no updater for v1: an app that checks
+  GitHub by itself would break SECURITY.md's "it sends nothing you did not set up" (the
+  webhook is the one thing sent, and only when set). Chosen for v1 instead: a Help item,
+  "Check for updates…", that opens the releases page in the system browser, so ccboard
+  itself makes no request (not built yet). An opt-in, signed updater (off by default,
+  like the webhook) is backlog note 32.
