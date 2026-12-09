@@ -438,6 +438,11 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   and logs it. The message says "another process" though it is the same one.
 - **To check:** after the following fix (the board no longer asks for `any` after start),
   whether it still appears; then one recorder per session, or the message said once.
+- **Confirmed by the owner's log (2026-12-09), harmless:** the lines start when the board
+  subscribes a session by id that the hub's start-up `any` entry also follows, and stop
+  30 s later, when that idle entry closes (e.g. 13:55:17 to 13:55:47). One recording; the
+  message wrongly says "another process". Fix later: record from one entry only, or say it
+  once.
 
 ## 31. The webhook never worked for the owner, and nothing tells a user how to use it
 
@@ -489,3 +494,21 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   long session can take a while to draw: 9.7); why a lock saved (`lock_saved=true`,
   restored) did not show as 🔒 or keep the board there after the restart.
 - **Asked:** the whole debug log of the test once the owner is done.
+- **The owner's full test (2026-12-09, same build), with its log:**
+  - Pass: a new session asks (3), locked too (4); a tab click never locks (5); `F` goes to
+    the newest, once it is **Shift+F** (lowercase `f` is the panes' "follow again": note
+    25); a background end keeps its ENDED tab (7); `claude` again in the folder makes a
+    new tab and does not take the board, which the owner likes (9); back to live returns
+    to the right session (10); a restart reopens on the session shown last, locked or not
+    (11, 12; the log has `lock restored` each time).
+  - **Bug:** after **stay** on an ended tab, going back to it asks "This session ended ·
+    go to … · stay" again (the log: `ended: stay` three times for one session). Stay should
+    be remembered for that session.
+  - **Question for the owner:** locked on A, a click on B's tab lets the lock go, so A is
+    🔓 on return. That is the rule built (a pick lets the lock go); the owner expected the
+    lock to stay with A. Alternative: the lock stays on its session while you look at
+    others, shown again on return, and still only stops automatic moves.
+  - **Still open:** the empty board at some starts (the hub already on the session and the
+    lock restored, yet nothing shown until Sessions → Follow).
+  - Step 13 (the resume) not run: resuming this very session from another process would
+    have two Claude processes writing one log; to be done with a throwaway session.

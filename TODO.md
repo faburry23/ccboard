@@ -213,8 +213,10 @@ worked on yet):
     take it out.
 32. Updates: the owner chose for v1 (2026-12-09) a Help item that opens the releases page
     in the browser (not built); someday, perhaps an opt-in, signed update check.
-33. **The build of PR #25:** the app opens on an empty board, `F` does nothing, a lock does
-    not survive a restart. Noted, not worked on; the whole debug log asked for.
+33. **The build of PR #25** (owner's full test, 2026-12-09): most steps pass. Left: stay
+    on an ended tab is asked again on return (bug); does a lock stay with its session when
+    you look at another tab (owner's call); an empty board at some starts; the resume test
+    with a throwaway session. `F` is Shift+F (note 25).
 
 ## Deferred by the owner
 
