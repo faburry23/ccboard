@@ -78,12 +78,11 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   the board follows its session by id at every start (the owner's log: empty on the hub's
   pick, fine by id); the cause is not confirmed, a `board: shows` line now says what the
   board held. Checked by the owner 2026-12-09 over several restarts: no empty board.
-- Then, in this order (the owner, 2026-12-09):
+- Then, in this order (the owner, 2026-12-09; Home, above, comes after these two):
 - [ ] **Note 37** the zip of `ccboard debug send` holds macOS `._` files: `ditto --norsrc`
   in crates/cli/src/debug.rs.
 - [ ] **Note 39** Help → Save debug logs…: `debug send` from the menu, a save dialog for
   where the zip goes.
-- [ ] (Home, above.)
 - [ ] **Note 38** the linked board: one place in time, one paused state for the reading
   panes, "⏸ paused · f to catch up"; four steps; ask the owner before rewriting SPEC 3.3.
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
