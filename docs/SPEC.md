@@ -120,10 +120,11 @@ If a step seems to need one of these, stop and ask the owner.
   oldest on the left, each once it has a conversation (a log: `claude --resume`'s picker never
   gets one, note 34); clicking a row puts that session on the board. A session that ends
   keeps its row, marked ended, until closed with × (owner's note 24). A restart reopens on
-  the session shown last while it runs. The lock is a toggle before the project (🔓 / 🔒,
-  also on its row): it never moves the window, and a locked window is never moved by
-  itself (a new session and an end ask); picking another session lets it go; "follow
-  newest" (`F`) shows the running session started last and unlocks. "Back to live" returns
+  the session shown last while it runs. One tab can be pinned (📌 before the project,
+  and on its tab): after `follow.return_seconds` (60) on another tab with no click, key or
+  scroll on the board, the window goes back to it (not during a replay or with a screen
+  open); "follow newest" (`F`) shows the running session started last and unpins; × on
+  the pinned tab unpins; a restart opens on the pinned session while it runs. "Back to live" returns
   to the session shown before the replay. When
   the session on the board ends, the strip says "This session ended · go to <project> ·
   stay" (the running session most recently active), or "This session ended" alone. What the
@@ -186,7 +187,7 @@ and every hint in the interface shows the current key. Defaults:
 | `back` | `Escape` | leave zoom, clear filter, close dialogs | board (fixed, not changeable) |
 | `prev_turn` / `next_turn` | `[` / `]` | move the selection one turn | board |
 | `follow` | `f` | follow again in every paused pane | board |
-| `follow_newest` | `F` | follow the newest session, forgetting the window's lock (FLW-4) | board |
+| `follow_newest` | `F` | follow the newest session, and unpin (owner, 2026-12-09) | board |
 | `filter` | `/` | filter box in the focused pane | board |
 | `copy` / `copy_more` | `y` / `Y` | copy the entry / its output or diff | board |
 | `mark` / `next_mark` | `b` / `B` | bookmark / next bookmark | board |
@@ -709,6 +710,7 @@ ending in `_API_KEY`, and never runs `claude`. Git commands are read-only: `stat
 | `follow_again_seconds` | 20 | |
 | `follow.on_new_session` | `ask` | `switch`, `ask`, `stay`: another session starts while the window shows one (FLW-5) |
 | `follow.on_session_end` | `ask` | `switch`, `ask`, `stay`: the session on the board ends while another runs (FLW-5) |
+| `follow.return_seconds` | 60 | back to the pinned tab after this long elsewhere with no click, key or scroll |
 | `notify.approval`, `notify.question`, `notify.finished`, `notify.finding` | on, on, on, on | |
 | `launch_at_login` | off | desktop only |
 | `recording` | on | the archive and index |

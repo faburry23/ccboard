@@ -58,9 +58,12 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   setup) (owner-notes.md 20). Done 2026-12-09. Left of note 20: one file per start with
   the last 10 kept, `ccboard debug on/send`, and the heartbeat.
 - Accepted by the owner (2026-12-09), to start **only when the owner asks**, in this order:
-- [ ] **A pinned tab instead of the lock** (owner, 2026-12-09; owner-notes.md 33): the window
-  returns to it after 60 s without activity on the board; `F` unpins. To discuss with the
-  owner's "Home" tab (note 35) before building.
+- [x] **A pinned tab instead of the lock** (owner, 2026-12-09; owner-notes.md 33): the window
+  returns to it after 60 s without activity on the board; `F` unpins. Built 2026-12-09;
+  the owner tests it (with the three bug fixes) before Home is built.
+- [ ] **Home** (note 35): the first tab, cards of every session; + goes there; × hides a
+  running tab; replays as tabs; Copy resume command; the menu-bar dot. After the owner's
+  test of the pin.
 - [x] **Bug:** "stay" on an ended tab is asked again on return (owner-notes.md 33). Fixed
   2026-12-09: the board remembers the sessions answered "stay".
 - [x] **Note 34:** no tab for a session that never had a log; continuations for any tab.

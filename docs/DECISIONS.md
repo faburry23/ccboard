@@ -720,3 +720,12 @@ One line per decision the plan did not make: date, step, decision, why.
   already: the owner's board stayed empty at starts on the hub's pick and showed at once
   when followed by id. One more load at start; the cause is not confirmed, and a
   `board: shows` debug line records what the board held.
+- 2026-12-09 · owner · The lock (FLW-4, then the 🔓/🔒 toggle of d019c32) becomes a pinned
+  tab: by "lock a window onto a session" (note 12) the owner meant "the tab I keep
+  watching", and the plan read "freeze the window"; with both settings on `ask` the window
+  never moves by itself anyway, so the toggle only duplicated them. One tab is pinned
+  (`follow.pin`; `follow.lock` is ignored); after `follow.return_seconds` (60) elsewhere
+  with no click, key or scroll on the board the window goes back to it, not during a
+  replay or with a screen open; a pick never unpins; `F` and × on it do. A pin whose
+  session no longer runs is forgotten at a restart (its ENDED tab does not outlive the
+  app; chosen here, the owner's decision being silent on it).

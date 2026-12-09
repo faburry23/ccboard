@@ -67,11 +67,15 @@ close it with **×**: a click on it shows its conversation; closing the one on t
 puts the newest running session there. After a replay, "back to live" returns to the
 session you were on.
 
-**The lock** is a toggle before the project's name: **🔓** locks the window on the session
-it shows, **🔒** (also on its row) unlocks. Neither moves the window. Locked, the window
-never moves by itself: a new session asks, and so does an end, whatever the settings say.
-Picking another session lets the lock go. {key:follow_newest} (View → Follow newest session
-in the desktop app) puts the running session started last on the board, and unlocks.
+**The pinned tab** is the session you keep watching. **📌** before the project's name pins
+the session on the board (its tab shows 📌 too); click it again to unpin. Look at another
+tab, and after a minute with no click, key or scroll on the board (Settings → Back to the
+pinned tab after), the window comes back to the pinned one; not during a replay, nor while
+a screen or the pane menu is open. One tab is pinned at a time; pinning another moves it.
+At the next start the app opens on the pinned session while it still runs. Closing the
+pinned tab with × unpins. {key:follow_newest} (View → Follow newest session in the desktop
+app) puts the running session started last on the board, and unpins. Whether the window
+moves by itself on a new session or an end is the two settings below, pinned or not.
 
 Two settings say what the window does by itself (Settings, each **switch**, **ask** or
 **stay**; both **ask** unless you change them):

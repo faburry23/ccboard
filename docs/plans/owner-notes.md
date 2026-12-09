@@ -524,8 +524,8 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
     scrolling), a setting next to "Follow again after", reusing that idle mechanism.
     **`F` unpins** (owner: yes). The pinned session ending keeps its ENDED tab and the
     return still goes there; a continuation moves the pin; a restart opens on the pinned
-    session while it runs, else on the last shown. Not built: the owner wants to discuss
-    a real "Home" tab first (note 35).
+    session while it runs, else on the last shown. Built 2026-12-09 (a pin whose session no
+    longer runs is forgotten at a restart); Home (note 35) after the owner's test of it.
   - **Still open:** the empty board at some starts (the hub already on the session and the
     lock restored, yet nothing shown until Sessions → Follow).
     **Worked around 2026-12-09:** in the log, the empty starts were those where the hub's

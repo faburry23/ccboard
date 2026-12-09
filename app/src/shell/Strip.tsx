@@ -70,19 +70,24 @@ export function trace(
   send({ type: "log", what, data });
 }
 
-/** The setting that keeps the window's lock across restarts (FLW-4). A setting, not
- * `localStorage`: the app's server takes a free port at each start, so the page's origin,
- * and its storage, change every time (Decisions log). */
-export const LOCK_KEY = "follow.lock";
+/** The setting that keeps the pinned tab across restarts (owner, 2026-12-09: the tab the
+ * owner keeps watching; the window comes back to it). A setting, not `localStorage`: the
+ * app's server takes a free port at each start, so the page's origin, and its storage,
+ * change every time (Decisions log). `follow.lock`, the toggle before it, is ignored. */
+export const PIN_KEY = "follow.pin";
+/** How long the board may show another session, with no click, key or scroll on it,
+ * before the window goes back to the pinned tab. */
+export const RETURN_KEY = "follow.return_seconds";
+export const RETURN_DEFAULT = 60;
 /** The session the window last showed: a restart reopens on it while it runs, locked or
  * not (owner, 2026-12-09). */
 export const LAST_KEY = "follow.last";
 
 const savedOf = (settings: Record<string, unknown>, key: string) =>
   typeof settings[key] === "string" ? (settings[key] as string) : null;
-/** The saved lock, if any. */
-export const lockOf = (settings: Record<string, unknown>) =>
-  savedOf(settings, LOCK_KEY);
+/** The pinned session, if any. */
+export const pinOf = (settings: Record<string, unknown>) =>
+  savedOf(settings, PIN_KEY);
 /** The session last shown, if any. */
 export const lastOf = (settings: Record<string, unknown>) =>
   savedOf(settings, LAST_KEY);
@@ -102,22 +107,18 @@ function save(
   send({ type: "settings_put", values: { [key]: id } });
 }
 
-const saveLock = (id: string | null, send: (f: ClientFrame) => void) =>
-  save(LOCK_KEY, id, send);
+const savePin = (id: string | null, send: (f: ClientFrame) => void) =>
+  save(PIN_KEY, id, send);
 
 /** Put a session on the board: a tab, Follow, Switch, go to, `F`, a continuation, the
- * restart. It never locks (owner, 2026-12-09: a pick is not a lock); moving to another
- * session than the locked one lets the lock go. */
+ * restart, the return to the pin. The pin stays where it is (owner, 2026-12-09). */
 export function follow(
   id: string,
   send: (f: ClientFrame) => void,
   why: string,
 ): void {
-  const { pinned } = useBoard.getState();
   trace(send, "follow", { id, why });
-  const away = pinned != null && pinned !== id;
-  useBoard.setState({ replaying: null, ...(away ? { pinned: null } : {}) });
-  if (away) saveLock(null, send);
+  useBoard.setState({ replaying: null });
   save(LAST_KEY, id, send);
   send({
     type: "subscribe",
@@ -128,40 +129,41 @@ export function follow(
   });
 }
 
-/** The 🔒 toggle, locking: the window stays on the session it shows; it never moves it
- * (FLW-4, as the owner decided 2026-12-08 and 2026-12-09). */
-export function lockHere(send: (f: ClientFrame) => void): void {
+/** 📌 pins the session on the board: the tab the window comes back to (one per window;
+ * pinning another moves it). It never moves the window itself. */
+export function pinHere(send: (f: ClientFrame) => void): void {
   const id = useBoard.getState().session?.id;
   if (!id) return;
-  trace(send, "lock", { id });
+  trace(send, "pin", { id });
   useBoard.setState({ pinned: id });
-  saveLock(id, send);
+  savePin(id, send);
 }
 
-/** The 🔒 toggle, letting go: the window stays where it is, and may move by itself again. */
-export function unlock(send: (f: ClientFrame) => void): void {
-  trace(send, "unlock", { id: useBoard.getState().pinned });
+/** 📌 again, `F`, or × on the pinned tab: no pin; the window stays where it is. */
+export function unpin(send: (f: ClientFrame) => void): void {
+  trace(send, "unpin", { id: useBoard.getState().pinned });
   useBoard.setState({ pinned: null });
-  saveLock(null, send);
+  savePin(null, send);
 }
 
-/** A continuation of the window's session (FLW-5b) is followed whatever the settings,
- * and a lock moves with it; during a replay only the lock and the way back move. */
-function carryOn(to: string, send: (f: ClientFrame) => void): void {
+/** A continuation of the window's session (FLW-5b) is followed whatever the settings;
+ * the pin moves with it when it was on the session carried on, and so does the way back
+ * from a replay. */
+function carryOn(
+  from: string | null,
+  to: string,
+  send: (f: ClientFrame) => void,
+): void {
   const { pinned, replaying, returnTo } = useBoard.getState();
+  if (pinned != null && pinned === from) {
+    useBoard.setState({ pinned: to });
+    savePin(to, send);
+  }
   if (replaying) {
-    if (pinned != null) {
-      useBoard.setState({ pinned: to });
-      saveLock(to, send);
-    }
-    if (returnTo != null) useBoard.setState({ returnTo: to });
+    if (returnTo === from) useBoard.setState({ returnTo: to });
     return;
   }
   follow(to, send, "continuation");
-  if (pinned != null) {
-    useBoard.setState({ pinned: to });
-    saveLock(to, send);
-  }
 }
 
 /** The question's third answer, "New window", waits for more than one window (owner's
@@ -195,7 +197,7 @@ function started(added: string[], send: (f: ClientFrame) => void): string {
   if (!s.session) return "nothing: no session on the board";
   const choice = followChoice(s.settings, ON_NEW_SESSION);
   if (choice === "stay") return "nothing: stay";
-  if (choice === "switch" && s.pinned == null) {
+  if (choice === "switch") {
     follow(id, send, "setting: switch");
     return "switched";
   }
@@ -210,7 +212,6 @@ function started(added: string[], send: (f: ClientFrame) => void): string {
 function endedOnBoard(id: string, send: (f: ClientFrame) => void): boolean {
   const s = useBoard.getState();
   if (followChoice(s.settings, ON_SESSION_END) !== "switch") return false;
-  if (s.pinned != null) return false;
   const next = newestRunning(s.live, id);
   if (!next) return false;
   useBoard.setState({ ended: null });
@@ -248,7 +249,7 @@ export function useFollowPolicy(): void {
     trace(api.send, "first list", {
       sessions: s.live.map((r) => r.id),
       board: s.session?.id ?? null,
-      locked: s.pinned,
+      pinned: s.pinned,
     });
   }, [known, api]);
   useEffect(() => {
@@ -259,11 +260,12 @@ export function useFollowPolicy(): void {
       continued: change.continued,
       ended: change.ended,
       ...change.why,
-      locked: s.pinned,
+      pinned: s.pinned,
       on_new_session: followChoice(s.settings, ON_NEW_SESSION),
       on_session_end: followChoice(s.settings, ON_SESSION_END),
     };
-    if (change.continued) carryOn(change.continued, api.send);
+    if (change.continued)
+      carryOn(change.why?.board ?? null, change.continued, api.send);
     // moved on: the sessions that started are not asked about in the same breath
     if (change.ended && endedOnBoard(change.ended, api.send)) {
       trace(api.send, "live change", { ...facts, outcome: "moved on: ended" });
@@ -321,8 +323,8 @@ export function newestStarted(live: LiveSession[]): LiveSession | null {
 export function followNewest(send: (f: ClientFrame) => void): void {
   const s = useBoard.getState();
   const newest = newestStarted(s.live);
-  trace(send, "follow newest", { had_lock: s.pinned, to: newest?.id ?? null });
-  if (s.pinned != null) unlock(send);
+  trace(send, "follow newest", { had_pin: s.pinned, to: newest?.id ?? null });
+  if (s.pinned != null) unpin(send);
   if (newest) follow(newest.id, send, "newest");
   else {
     useBoard.setState({ replaying: null });
@@ -366,22 +368,23 @@ export function SessionRows({ now }: { now: number }) {
     if (s.replaying) return;
     const runs = (id: string | null) =>
       id != null && s.live.some((r) => r.id === id);
-    const lock = lockOf(s.settings);
-    // the session last shown while it runs, else the hub's pick; followed by its id even
-    // when the hub picked it already: the owner's board stayed empty on the hub's pick at
-    // some starts and showed at once when followed by id (the owner's log, 2026-12-09)
-    const saved = [lastOf(s.settings), lock].find((id) => runs(id)) ?? null;
+    const pin = pinOf(s.settings);
+    // the pinned session while it runs, else the last shown, else the hub's pick (owner,
+    // 2026-12-09); followed by its id even when the hub picked it already: the owner's
+    // board stayed empty on the hub's pick at some starts and showed at once by id
+    const saved = [pin, lastOf(s.settings)].find((id) => runs(id)) ?? null;
     const target = saved ?? s.session?.id ?? null;
-    if (lock != null && !runs(lock)) {
-      trace(api.send, "lock forgotten: not running", { id: lock });
-      saveLock(null, api.send);
+    // a pin whose session no longer runs is forgotten at a restart: its ENDED tab does
+    // not outlive the app, and coming back to it would land on a session with no tab
+    if (pin != null && runs(pin)) {
+      trace(api.send, "pin restored", { id: pin });
+      useBoard.setState({ pinned: pin });
+    } else if (pin != null) {
+      trace(api.send, "pin forgotten: not running", { id: pin });
+      savePin(null, api.send);
     }
     if (target == null) return;
     follow(target, api.send, saved ? "restore" : "start");
-    if (lock === target) {
-      trace(api.send, "lock restored", { id: lock });
-      useBoard.setState({ pinned: lock });
-    }
   }, [known, api]);
   // a running session gets a tab once it has a conversation (owner's note 34)
   const tabs = byStart([...live.filter(hasLog), ...endedTabs]);
@@ -397,7 +400,7 @@ export function SessionRows({ now }: { now: number }) {
           ? ["○", "ENDED"]
           : (WORDS[r.state] ?? WORDS.not_running);
         const here = r.id === current;
-        const locked = r.id === pinned;
+        const isPin = r.id === pinned;
         const row = (
           <button
             type="button"
@@ -418,13 +421,10 @@ export function SessionRows({ now }: { now: number }) {
               · {projectOf(r.cwd) || r.id.slice(0, 8)}
             </span>
             {here ? <span className="dim"> · on the board</span> : null}
-            {locked ? (
-              <span
-                className="strip-row-lock"
-                title="the window is locked on it"
-              >
+            {isPin ? (
+              <span className="strip-row-lock" title="the pinned tab">
                 {" "}
-                🔒
+                📌
               </span>
             ) : null}
           </button>
@@ -456,6 +456,7 @@ export function closeTab(id: string, send: (f: ClientFrame) => void): void {
   const s = useBoard.getState();
   trace(send, "close tab", { id, on_board: s.session?.id === id });
   useBoard.setState({ endedTabs: s.endedTabs.filter((t) => t.id !== id) });
+  if (s.pinned === id) unpin(send); // the pinned tab closed: no pin (owner, 2026-12-09)
   if (s.session?.id !== id) return;
   const next = newestStarted(s.live);
   if (next) follow(next.id, send, "tab closed");
@@ -530,36 +531,73 @@ export function EndedBanner() {
   );
 }
 
-/** The lock, a toggle before the project (owner, 2026-12-09): 🔓 locks the window on
- * the session it shows, 🔒 lets go; neither moves the window. Locked, it is never moved
- * by itself (a new session asks, an end asks). */
-function LockButton() {
+/** 📌 before the project (owner, 2026-12-09): pins the session on the board, the tab the
+ * window comes back to after a while elsewhere; again, unpins. Dim when the session shown
+ * is not the pinned one. */
+function PinButton() {
   const shown = useBoard((s) =>
     s.session && !s.replaying ? s.session.id : null,
   );
-  const locked = useBoard((s) => s.pinned != null && s.pinned === shown);
+  const pinnedHere = useBoard((s) => s.pinned != null && s.pinned === shown);
   const api = useBoardApi();
   if (shown == null) return null;
   return (
     <button
       type="button"
-      className={`strip-lock${locked ? " locked" : ""}`}
-      aria-label={locked ? "locked on this session" : "lock on this session"}
-      aria-pressed={locked}
+      className={`strip-lock${pinnedHere ? " locked" : ""}`}
+      aria-label={pinnedHere ? "pinned tab" : "pin this tab"}
+      aria-pressed={pinnedHere}
       title={
-        locked
-          ? "Locked: the window does not move by itself. Click to unlock; it stays here."
-          : "Lock the window on this session: it will not move by itself."
+        pinnedHere
+          ? "Pinned: after a while on another tab the window comes back here. Click to unpin."
+          : "Pin this tab: after a while on another tab, the window comes back here."
       }
-      onClick={() => (locked ? unlock(api.send) : lockHere(api.send))}
+      onClick={() => (pinnedHere ? unpin(api.send) : pinHere(api.send))}
     >
-      {locked ? "🔒" : "🔓"}
+      📌
     </button>
   );
 }
 
+/** The return to the pinned tab (owner, 2026-12-09): while the board shows another
+ * session, the window goes back to the pinned one after `follow.return_seconds` (60)
+ * with no click, key or scroll on the board; not during a replay, nor while a screen or
+ * the pane menu is open. */
+function usePinReturn(send: (f: ClientFrame) => void): void {
+  const pinned = useBoard((s) => s.pinned);
+  const shown = useBoard((s) => s.session?.id ?? null);
+  const replaying = useBoard((s) => s.replaying != null);
+  const seconds = useBoard((s) => {
+    const n = Number(s.settings[RETURN_KEY]);
+    return Number.isFinite(n) && n > 0 ? n : RETURN_DEFAULT;
+  });
+  const covered = useUi((s) => s.menu || s.screen != null);
+  const away = pinned != null && shown != null && shown !== pinned;
+  // the latest send, without restarting the wait at every render (a live frame re-renders)
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => {
+    if (!away || replaying || covered || pinned == null) return;
+    let timer = window.setTimeout(back, seconds * 1000);
+    function back() {
+      follow(pinned as string, sendRef.current, "return");
+    }
+    const again = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(back, seconds * 1000);
+    };
+    const kinds = ["pointerdown", "keydown", "wheel"] as const;
+    kinds.forEach((k) => window.addEventListener(k, again, true));
+    return () => {
+      window.clearTimeout(timer);
+      kinds.forEach((k) => window.removeEventListener(k, again, true));
+    };
+  }, [away, replaying, covered, pinned, seconds]);
+}
+
 export function Strip() {
   useFollowPolicy();
+  usePinReturn(useBoardApi().send);
   const status = useBoard((s) => s.status);
   const session = useBoard((s) => s.session);
   const meta = useBoard((s) => s.meta);
@@ -643,7 +681,7 @@ export function Strip() {
         <NewSessionQuestion />
         {notice ? <span className="strip-notice">{notice}</span> : null}
         <span className="strip-where">
-          <LockButton />
+          <PinButton />
           {none
             ? "No Claude Code session found in a project yet. Run `ccboard init` to install the hook, or start Claude Code."
             : project

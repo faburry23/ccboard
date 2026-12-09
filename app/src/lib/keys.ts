@@ -54,7 +54,7 @@ export const DEFAULT_KEYS: KeyDef[] = [
   {
     id: "follow_newest",
     key: "F",
-    what: "follow the newest session (forget the window's lock)",
+    what: "follow the newest session (and unpin)",
     scope: "board",
   },
   {

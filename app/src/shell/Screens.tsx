@@ -26,6 +26,8 @@ import {
   FOLLOW_CHOICES,
   ON_NEW_SESSION,
   ON_SESSION_END,
+  RETURN_DEFAULT,
+  RETURN_KEY,
   follow,
   followNewest,
   trace,
@@ -42,6 +44,7 @@ export const DEFAULTS: Record<string, unknown> = {
   follow_again_seconds: 20,
   [ON_NEW_SESSION]: "ask",
   [ON_SESSION_END]: "ask",
+  [RETURN_KEY]: RETURN_DEFAULT,
   "notify.approval": true,
   "notify.question": true,
   "notify.finished": true,
@@ -586,6 +589,10 @@ function Settings() {
           <tr>
             <th>Follow again after (s)</th>
             <td>{number("follow_again_seconds", 1)}</td>
+          </tr>
+          <tr>
+            <th>Back to the pinned tab after (s)</th>
+            <td>{number(RETURN_KEY, 10)}</td>
           </tr>
           <tr>
             <th>When a new session starts</th>
