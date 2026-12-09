@@ -388,3 +388,28 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   "Claude needs your approval · Needs approval · a dangerous command (commands pane)"
   **before** the approval, then a second, plain "Claude needs your approval". The owner
   does not mind the duplicate; it belongs here, with the rest of the notifications' look.
+
+## 27. Someday: a tour on first launch (owner, 2026-12-08)
+
+- **Wanted:** the classic first-run tour: the board darkened except one part, a short
+  text, a button to go on; it shows where things are.
+- **As discussed:** 5 to 7 steps: the strip (Claude's state), a pane's title row (its
+  menu), `Ctrl+p` (the pane menu), a strip row (following and locking a session), Sessions
+  (`s`), Settings (`,`), Help (`?`). Once, on the first launch; skippable at every step;
+  again from Help → Tour. No new library: the darkening is CSS around the element shown.
+  A step whose part is not on screen (the user's own layout) is skipped; with no session
+  yet, it starts with "run `claude` in a project". Before note 28: it helps testers now,
+  and its texts would be among the first translated.
+
+## 28. Someday: Spanish, and everything ready for other languages (owner, 2026-12-08)
+
+- **Wanted:** the app in Spanish, built so another language is only its texts.
+- **As discussed:** the texts live in four places, each needing a catalogue with keys: the
+  board (React), the help pages (`docs/help/es/`, the same pages), the native menus and
+  dialogs (`app/src-tauri`), the notifications (`crates/core`). A language setting
+  (the system's by default) and a test that every key exists in every language. A library
+  such as `react-i18next` would be a new dependency (a Decisions line); a small catalogue
+  of our own would do.
+- **When:** once the screens settle (around v1): the texts still change often, and
+  translating now means translating twice. Meanwhile, sentences are not built from
+  fragments (`"New session in " + project`), which do not translate.

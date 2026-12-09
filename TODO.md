@@ -189,6 +189,10 @@ worked on yet):
 25. "Follow newest session" and "Follow all" are confusing; a clear way to follow one.
 26. Someday: better notifications: their text, colours, different sounds; and the plain
     "Claude needs your approval" that follows the dangerous-command one (a duplicate).
+27. Someday: a tour on first launch (the board darkened but one part, step by step);
+    skippable, again from Help → Tour. Before note 28.
+28. Someday: Spanish, and everything ready for other languages (the board, the help, the
+    menus, the notifications); once the screens settle, around v1.
 
 ## Deferred by the owner
 
