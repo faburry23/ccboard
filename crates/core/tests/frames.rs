@@ -350,6 +350,7 @@ fn every_server_frame() -> Vec<ServerFrame> {
                 since: Some(1),
                 started: Some(0),
                 pid: Some(42),
+                has_log: true,
             }],
         },
     ]

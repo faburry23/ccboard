@@ -125,7 +125,7 @@ in [the event model](SPEC.md#appendix-a--events).
 | `export` | `session`, `format`, `name`, `content` | reply to `export` |
 | `error` | `code`, `message`, `sub?` | non-fatal |
 | `pong` | | |
-| `live` | `sessions[{id, cwd, state, since?, started?, pid?}]` | every Claude Code session running now, newest first (3.2): a live process and no ended mark from the hook newer than its start; `pid` is the process (a `/clear` keeps it, with a new `id`); on change, and on connecting when there are any; the strip shows a row per session when there are several |
+| `live` | `sessions[{id, cwd, state, since?, started?, pid?, has_log}]` | every Claude Code session running now, newest first (3.2): a live process and no ended mark from the hook newer than its start; `pid` is the process (a `/clear` keeps it, with a new `id`); `has_log`: its log exists (none until a first prompt; never for `claude --resume`'s picker, note 34); on change, and on connecting when there are any; the strip shows a tab per session that has a log |
 
 ## HTTP
 

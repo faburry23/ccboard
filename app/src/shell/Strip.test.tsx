@@ -921,3 +921,78 @@ test("stay on an ended session is not asked again when its tab is shown again (o
   expect(useBoard.getState().session?.id).toBe("mixed");
   expect(banner()).toBeNull();
 });
+
+// ---- note 34: no conversation, no tab ---------------------------------------------------
+
+test("claude --resume's picker (a session with no log) is not asked about, gets no tab, leaves no ENDED tab (note 34)", () => {
+  const { t, sent } = board();
+  act(() => t.push(live([{ ...demo, started: 1 }])));
+  const picker = {
+    id: "picker1",
+    cwd: "/Users/dev/api",
+    state: "your_turn",
+    started: 5,
+    pid: 41,
+    has_log: false,
+  };
+  act(() => t.push(live([{ ...demo, started: 1 }, picker])));
+  expect(question()).toBeNull();
+  expect(tab("picker1")).toBeNull();
+  // it goes (the resumed session is listed under another process): nothing is left
+  act(() => t.push(live([{ ...demo, started: 1 }])));
+  expect(tab("picker1")).toBeNull();
+  expect(useBoard.getState().endedTabs).toEqual([]);
+  expect(subs(sent)).toEqual([]);
+});
+
+test("a fresh session is asked about once it has a log (note 34)", () => {
+  const { t } = board();
+  act(() => t.push(live([{ ...demo, started: 1 }])));
+  const fresh = { ...api1, started: 5, has_log: false };
+  act(() => t.push(live([{ ...demo, started: 1 }, fresh])));
+  expect(question()).toBeNull();
+  act(() =>
+    t.push(
+      live([
+        { ...demo, started: 1 },
+        { ...fresh, has_log: true },
+      ]),
+    ),
+  );
+  expect(question()?.textContent).toContain("New session in api");
+  expect(tab("api1")).not.toBeNull();
+});
+
+test("the picker in the ended session's folder does not carry it on; the resumed log does (note 34)", () => {
+  const { t, sent } = board();
+  act(() => t.push(live([{ ...demo, started: 1, pid: 7 }])));
+  act(() => t.push(live([]))); // the session on the board ends
+  const picker = { ...demo, id: "picker2", pid: 8, has_log: false };
+  act(() => t.push(live([picker])));
+  expect(subs(sent)).toEqual([]);
+  // the same folder with a conversation: that one carries it on
+  act(() => t.push(live([{ ...demo, id: "again", pid: 9, started: 9 }])));
+  expect(subs(sent).pop()).toMatchObject({ session: "again" });
+});
+
+test("a tab whose process goes on under another id leaves no ENDED tab (note 34)", () => {
+  const { t } = board();
+  act(() =>
+    t.push(
+      live([
+        { ...demo, started: 1 },
+        { ...api1, started: 2, pid: 5 },
+      ]),
+    ),
+  );
+  // api1's process carries on under a new id (/clear there): not an end
+  act(() =>
+    t.push(
+      live([
+        { ...demo, started: 1 },
+        { ...api1, id: "api2", started: 3, pid: 5 },
+      ]),
+    ),
+  );
+  expect(useBoard.getState().endedTabs).toEqual([]);
+});

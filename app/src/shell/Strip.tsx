@@ -11,7 +11,12 @@ import { sendPaneKey } from "../lib/paneKeys";
 import { useUi } from "../store/ui";
 import { entries } from "../store/slices";
 import { useBoard } from "../store/store";
-import type { ClientFrame, LiveSession, LiveState } from "../store/types";
+import {
+  hasLog,
+  type ClientFrame,
+  type LiveSession,
+  type LiveState,
+} from "../store/types";
 import { liveSubscribe } from "../transport/live";
 import { useBoardApi } from "./context";
 
@@ -286,11 +291,13 @@ function NewSessionQuestion() {
 
 /** The running session started last. */
 export function newestStarted(live: LiveSession[]): LiveSession | null {
-  return live.reduce<LiveSession | null>(
-    (best, r) =>
-      best == null || (r.started ?? 0) > (best.started ?? 0) ? r : best,
-    null,
-  );
+  return live
+    .filter(hasLog)
+    .reduce<LiveSession | null>(
+      (best, r) =>
+        best == null || (r.started ?? 0) > (best.started ?? 0) ? r : best,
+      null,
+    );
 }
 
 /** "Follow newest" (`F`): the board picks the running session started last itself and
@@ -358,7 +365,8 @@ export function SessionRows({ now }: { now: number }) {
       useBoard.setState({ pinned: lock });
     }
   }, [known, api]);
-  const tabs = byStart([...live, ...endedTabs]);
+  // a running session gets a tab once it has a conversation (owner's note 34)
+  const tabs = byStart([...live.filter(hasLog), ...endedTabs]);
   if (!showsRows(tabs, current)) return null;
   const show = (r: LiveSession) => {
     if (r.id !== current) follow(r.id, api.send, "tab");
@@ -442,7 +450,7 @@ export function newestRunning(
 ): LiveSession | null {
   const when = (r: LiveSession) => r.since ?? r.started ?? 0;
   return live
-    .filter((r) => r.id !== but)
+    .filter((r) => r.id !== but && hasLog(r))
     .reduce<LiveSession | null>(
       (best, r) => (best == null || when(r) > when(best) ? r : best),
       null,

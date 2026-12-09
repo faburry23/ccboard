@@ -117,7 +117,8 @@ If a step seems to need one of these, stop and ask the owner.
   colour, how long in that state, what Claude is doing right now (the running
   command, the file being edited, or "thinking"), the project name, the turn number.
   While a running session is not the one on the board, one row per running session, the
-  oldest on the left; clicking a row puts that session on the board. A session that ends
+  oldest on the left, each once it has a conversation (a log: `claude --resume`'s picker never
+  gets one, note 34); clicking a row puts that session on the board. A session that ends
   keeps its row, marked ended, until closed with × (owner's note 24). A restart reopens on
   the session shown last while it runs. The lock is a toggle before the project (🔓 / 🔒,
   also on its row): it never moves the window, and a locked window is never moved by

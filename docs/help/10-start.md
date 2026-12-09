@@ -59,7 +59,9 @@ focused pane. After a while without a key or a scroll the panes follow again by 
 
 At start the window shows the session it showed last, while that one still runs; else the
 running one most recently active. A click on a strip row, or **Follow** in Sessions
-({key:sessions}), puts that session on the board. The rows run oldest on the left, a new
+({key:sessions}), puts that session on the board. A session gets its row once you typed its
+first prompt (so `claude --resume`'s list of sessions leaves nothing behind). The rows run
+oldest on the left, a new
 session added on the right. When a session ends its row stays, marked **ENDED**, until you
 close it with **×**: a click on it shows its conversation; closing the one on the board
 puts the newest running session there. After a replay, "back to live" returns to the

@@ -549,7 +549,11 @@ not work on them). Causes marked "likely" were read from the code, not reproduce
   tab; the hub knows whether its log exists and can say so in the `live` frame; and (a)
   a session whose process goes on under another id is a continuation for any tab, not
   only the board's (the `/clear` rule), where the pids allow it.
-- **Decided by the owner, 2026-12-09:** (b) and (a), as suggested. Not built yet.
+- **Decided by the owner, 2026-12-09:** (b) and (a), as suggested. Built the same day: the
+  hub's `live` frame says `has_log`; a session is asked about and gets its tab once it has
+  a log; one that never had one leaves no ENDED tab; the same-folder continuation needs a
+  log, the same-process one does not, and a process going on under another id leaves no
+  ENDED tab for any tab. `F` and "go to" pass over a session without a log.
 
 ## 35. A "Home" tab: every session at a glance, and tabs opened from the board (owner, 2026-12-09)
 

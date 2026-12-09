@@ -63,7 +63,8 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   owner's "Home" tab (note 35) before building.
 - [x] **Bug:** "stay" on an ended tab is asked again on return (owner-notes.md 33). Fixed
   2026-12-09: the board remembers the sessions answered "stay".
-- [ ] **Note 34:** no tab for a session that never had a log; continuations for any tab.
+- [x] **Note 34:** no tab for a session that never had a log; continuations for any tab.
+  Done 2026-12-09 (`has_log` in the `live` frame). The owner checks a resume in the app.
 - [ ] **Bug:** an empty board at some starts (owner-notes.md 33).
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
 - [ ] **React 18 → 19, react-markdown 10** (§10; same as below). Owner checks the board after.
@@ -228,7 +229,7 @@ worked on yet):
 34. `claude --resume` leaves empty ENDED tabs (the picker runs under a temporary session
     id); two resumes of one session show as one tab (one log; a "×2" idea). The owner
     chose the fix (2026-12-09): no tab for a session that never had a log, and
-    continuations for any tab. Not built yet.
+    continuations for any tab. Built 2026-12-09; the owner's check is left.
 35. A "Home" tab (owner, 2026-12-09; decided, not built): cards of every session, tabs
     opened from it, + goes there; × hides a running tab; replays as tabs; "Copy resume
     command" on ended ones; the menu-bar dot shows the most urgent (or a slice per session).

@@ -309,6 +309,27 @@ fn an_ended_session_is_not_running_never_inferred() {
 }
 
 #[test]
+fn live_sessions_say_whether_a_session_has_a_log_yet() {
+    // owner's note 34: `claude --resume` first runs under a temporary session id (the
+    // picker) that never writes a log; a fresh `claude` has none until its first prompt
+    let s = setup();
+    let me = std::process::id();
+    s.live_file(json!({"pid": me, "sessionId": "s", "cwd": "/p", "status": "idle"}));
+    let has = |s: &Setup| live_sessions(&s.dirs)[0].has_log;
+    assert!(!has(&s), "no log yet");
+    let folder =
+        s.dirs
+            .claude
+            .join("projects")
+            .join(ccboard_core::follow::locator::encode_project(
+                std::path::Path::new("/p"),
+            ));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("s.jsonl"), b"{}\n").unwrap();
+    assert!(has(&s), "its log is written");
+}
+
+#[test]
 fn live_sessions_leave_out_an_ended_one_and_carry_the_pid() {
     // follow plan FLW-2: the strip and the tray show an `/exit`ed session as ended while
     // its process is still there; a pid reused after it cannot bring it back
