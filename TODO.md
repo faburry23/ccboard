@@ -5,6 +5,34 @@ Detail lives in the file an item links to; when an item is done, tick it (or del
 the same commit. What each document is for: CLAUDE.md, "The documents". Work happens on
 `dev`; `main` changes through a pull request.
 
+## Before every commit, Claude: keep every file current (read this each time)
+
+The owner found on 2026-12-09 that a whole session kept only this file and the owner's
+notes current, while `docs/plans/next.md` and CLAUDE.md still said to push after each
+commit (a rule the owner replaced: commit at every step; push only when the owner asks,
+and a push opens the pull request with it; merge only when told), a closed issue stayed open and done notes stayed. CLAUDE.md had the
+docs rules; they were not applied. So, at every commit, not only at the end of a session:
+
+1. **Re-read CLAUDE.md** "The documents", "Before each commit, the docs checklist" and
+   "Rules that are never broken". The owner's word in this conversation wins over any
+   file; a file that says otherwise is fixed in the same commit.
+2. **The checklist, every line, every time:** this file (tick, add, or delete a done
+   line); `docs/SPEC.md` if behaviour changed; one `docs/DECISIONS.md` line if something
+   was chosen; `docs/help/` if the user sees it; `CHANGELOG.md` if a user would notice.
+3. **`docs/plans/`, every file, not only owner-notes:**
+   - `next.md`: its order matches "Next for Claude" below; a done phase's section is
+     deleted; its working rules match CLAUDE.md's (push only when asked, and then push
+     and open the pull request together; merge only when told).
+   - `steps.md`: a done step is deleted (its record goes to `docs/archive/phases.md`).
+   - `owner-notes.md`: a note done and checked by the owner is deleted; links to it fixed.
+   - `issues.md`: an issue the owner confirmed gone moves to `docs/archive/issues.md`.
+   - A plan file whose work is all done moves to `docs/archive/` with the archive header.
+4. **The owner's checks:** when the owner reports a test, record each result here the
+   same day (ticked, or what is left), not only in the notes.
+5. **Before saying "done" to the owner,** run
+   `git diff --stat origin/dev` and look at each plan file once: is anything in it no
+   longer true?
+
 ## Next for Claude, in order
 
 - [x] **FLW-4 The window's lock** (owner's notes 12 and 13): [archive/follow.md](docs/archive/follow.md),
@@ -41,12 +69,12 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
 - [ ] **Note 22** a new session neither asks nor switches. Cause found and fixed 2026-12-08:
   the board wiped the hub's first list of running sessions, so a new session became the
   baseline. Left: the owner checks it in the app (start `claude` in another folder: it
-  asks). The owner's decision is built (2026-12-08): a locked window still asks, and asks
-  instead of switching; the lock shows as 🔒; rows oldest on the left. Left: the owner's
-  check in the app; if it still does not ask, the debug lines (next) say why.
+  asks). Rows oldest on the left. (The lock it mentioned then is gone: the pin replaced
+  it, and the settings apply pinned or not.) Left: the owner's check in the app; if it
+  still does not ask, the debug log's `board:` lines say why.
 - [x] **Following decided on the board** (2026-12-09, from the owner's debug log): `F`, back
-  to live and the restart pick the session themselves, not the hub's `any`; the lock is a
-  🔓/🔒 toggle that never moves; a pick does not lock. The owner checks it in the app.
+  to live and the restart pick the session themselves, not the hub's `any`. (The 🔓/🔒
+  toggle of then became the pin.) `F` and the restart checked by the owner 2026-12-09.
 - [x] **Note 20, the following decisions** in the debug log (the owner moved it first,
   2026-12-08: "not even able to know if F is working"): the board's `log` frame and the
   hub's list of running sessions. Done 2026-12-08.
@@ -58,22 +86,33 @@ the same commit. What each document is for: CLAUDE.md, "The documents". Work hap
   setup) (owner-notes.md 20). Done 2026-12-09. Left of note 20: one file per start with
   the last 10 kept, `ccboard debug on/send`, and the heartbeat.
 - Accepted by the owner (2026-12-09), to start **only when the owner asks**, in this order:
-- [x] **A pinned tab instead of the lock** (owner, 2026-12-09; owner-notes.md 33): the window
+- [x] **A pinned tab instead of the lock** (owner, 2026-12-09; note 33, done): the window
   returns to it after 60 s without activity on the board; `F` unpins. Built 2026-12-09;
-  the owner tests it (with the three bug fixes) before Home is built.
-- [x] **The pin's countdown and pop-up** (owner-notes.md 33). Done 2026-12-09, in the same
+  the owner tests it (with the three bug fixes) before Home is built. Checked by the owner
+  2026-12-09 in the build of PR #26 (note 37).
+- [x] **The pin's countdown and pop-up** (note 33, done). Done 2026-12-09, in the same
   build as the pin for the owner's test; measured: ~0.03 ms a tick, no memory growth.
 - [ ] **Home** (note 35): the first tab, cards of every session; + goes there; × hides a
-  running tab; replays as tabs; Copy resume command; the menu-bar dot. After the owner's
-  test of the pin.
-- [x] **Bug:** "stay" on an ended tab is asked again on return (owner-notes.md 33). Fixed
-  2026-12-09: the board remembers the sessions answered "stay".
+  running tab; replays as tabs; Copy resume command; the menu-bar dot. The owner tested
+  the pin (2026-12-09): Home is next after the two small steps below. Restate the design
+  to the owner and confirm before any code; stop when Home is first visible.
+- [x] **Bug:** "stay" on an ended tab is asked again on return (note 33, done). Fixed
+  2026-12-09: the board remembers the sessions answered "stay". Checked by the owner
+  2026-12-09.
 - [x] **Note 34:** no tab for a session that never had a log; continuations for any tab.
-  Done 2026-12-09 (`has_log` in the `live` frame). The owner checks a resume in the app.
-- [x] **Bug:** an empty board at some starts (owner-notes.md 33). Worked around 2026-12-09:
+  Done 2026-12-09 (`has_log` in the `live` frame). Checked by the owner 2026-12-09: the
+  picker leaves no tab, a resume with a prompt reconnects with its history.
+- [x] **Bug:** an empty board at some starts (note 33, done). Worked around 2026-12-09:
   the board follows its session by id at every start (the owner's log: empty on the hub's
   pick, fine by id); the cause is not confirmed, a `board: shows` line now says what the
-  board held. The owner checks a few restarts.
+  board held. Checked by the owner 2026-12-09 over several restarts: no empty board.
+- Then, in this order (the owner, 2026-12-09; Home, above, comes after these two):
+- [ ] **Note 37** the zip of `ccboard debug send` holds macOS `._` files: `ditto --norsrc`
+  in crates/cli/src/debug.rs.
+- [ ] **Note 39** Help → Save debug logs…: `debug send` from the menu, a save dialog for
+  where the zip goes.
+- [ ] **Note 38** the linked board: one place in time, one paused state for the reading
+  panes, "⏸ paused · f to catch up"; four steps; ask the owner before rewriting SPEC 3.3.
 - [ ] **notify 7 → 9** (§9; the line under "Major upgrades" below is the same item).
 - [ ] **React 18 → 19, react-markdown 10** (§10; same as below). Owner checks the board after.
 - After these, ask the owner which backlog item comes next.
@@ -106,7 +145,8 @@ Steps of the old PLAN section 14; each one's full text is in
   docs/USER_PANES.md without reading the app's code.
 - [ ] **9.13 Tester kit.** `make tester` gives the zip (13 MB, checked 2026-12-04). After
   the owner checks below: Help →
-  Debug log ticks and a restart writes debug.log; unzip the kit on a Mac without Rust (or a
+  Debug log ticks and a restart writes this run's file in debug-logs (checked by the owner
+  2026-12-09); unzip the kit on a Mac without Rust (or a
   fresh user) and double-click both `.command` files; then send the zip with TESTER.md.
 
 ## Owner checks (built and tested; only you can check these, in the built app)
@@ -145,7 +185,8 @@ Steps of the old PLAN section 14; each one's full text is in
 - [ ] **9.8** panes that fit: cost smallest and zoomed, system zoomed, no pane spills on the
   iPad screen.
 - [ ] **9.9** find in a pane: the Done-when ([archive/phases.md](docs/archive/phases.md), 9.9) on the Mac (zoomed messages and commands).
-- [ ] **FLW-4** the window's lock, in the built app: click a strip row, then `/exit` that
+- [x] **FLW-4** (the lock, since replaced by the pin): the pin checked by the owner
+  2026-12-09 (note 37). The old steps, for the record: click a strip row, then `/exit` that
   session: the board stays and the strip says "This session ended · go to … · stay"; Sessions
   → Follow on a running session follows it live; replay another, "back to live" comes back to
   the locked one; quit and reopen while it runs: the app opens on it; `F` lets go.
@@ -165,7 +206,7 @@ Steps of the old PLAN section 14; each one's full text is in
 - [x] **1. The app froze while quitting, and the Mac with it** (2026-11-29). Fixed in code
   2026-11-30 (the server stops within 2 s). Closed 2026-12-08: the owner quit with Cmd+Q on
   a live session and it closed quickly, and reopened on that session. The whole-Mac freeze
-  was never explained; reopen this if it comes back.
+  was never explained; reopen this if it comes back. Detail: [archive/issues.md](docs/archive/issues.md).
 
 ## Backlog: the owner's notes of 2026-12-05
 
@@ -208,15 +249,11 @@ worked on yet):
 20. The debug log: done 2026-12-09 (one file per run, kept 7 days / 50 MB in Settings;
     `ccboard debug on|off|send`; crashes; the header; following lines; a heartbeat once a
     minute). Left: the notice decision lines.
-21. Built 2026-12-09: turning the debug log on asks to restart the app (Restart now /
-    Later), and does. The owner's check in the app is left.
-22. Fixed 2026-12-08/09 (the first list kept; a locked window asks; rows oldest first;
-    the lock a toggle): the owner's check in the app is left.
+22. Fixed 2026-12-08/09 (the first list kept; a locked window asks; rows oldest first):
+    the owner's check in the app is left (start `claude` in another folder, type a prompt:
+    it asks).
 23. Done 2026-12-08: a session followed before its log exists is read once the log comes.
 24. Done 2026-12-09: an ended session's tab stays until closed with ×. Open: a +.
-25. "Follow newest session" and "Follow all" are confusing; a clear way to follow one.
-    Done 2026-12-09: the panes' action is Catch up (`catch_up`, `f`; View → Catch up
-    (every pane)), their state `atLatest`; "follow" is only for sessions.
 26. Someday: better notifications: their text, colours, different sounds; and the plain
     "Claude needs your approval" that follows the dangerous-command one (a duplicate).
 27. Someday: a tour on first launch (the board darkened but one part, step by step);
@@ -227,27 +264,37 @@ worked on yet):
     (the `.ended` mark names the process that ended). The owner checks it in the app.
 30. The debug log filled with "another process records this session": said once per
     session since 2026-12-09; the cause (the same session followed twice, `any` and by id,
-    for the 30 s an idle follower lives) is left.
+    for the 30 s an idle follower lives) is left. Two fixes noted (share the follower, or
+    the board subscribes by id from the start): ask the advisor which before starting.
 31. The webhook never worked for the owner (ntfy) and nothing tells a user how to use it:
     find out why, then keep it, made usable (a test button, an ntfy example, the help), or
     take it out. Settings → Send a test and the ntfy steps in the help built 2026-12-09;
-    the owner's try with ntfy, then keep or take out, is left.
+    the owner's try with ntfy, then keep or take out, is left. The owner's try (2026-12-09):
+    ntfy never arrived, Tailscale worked; proposed rework: Tailscale the default (perhaps
+    the only) way to get alerts off the Mac.
 32. Updates: the owner chose for v1 (2026-12-09) a Help item that opens the releases page
     in the browser (built 2026-12-09); someday, perhaps an opt-in, signed update check.
-33. **The build of PR #25** (owner's full test, 2026-12-09): most steps pass. Left: stay
-    on an ended tab is asked again on return (bug); does a lock stay with its session when
-    you look at another tab (owner's call); an empty board at some starts; the resume test
-    with a throwaway session. `F` is Shift+F (note 25).
-34. `claude --resume` leaves empty ENDED tabs (the picker runs under a temporary session
-    id); two resumes of one session show as one tab (one log; a "×2" idea). The owner
-    chose the fix (2026-12-09): no tab for a session that never had a log, and
-    continuations for any tab. Built 2026-12-09; the owner's check is left.
 35. A "Home" tab (owner, 2026-12-09; decided, not built): cards of every session, tabs
     opened from it, + goes there; × hides a running tab; replays as tabs; "Copy resume
     command" on ended ones; the menu-bar dot shows the most urgent (or a slice per session).
 36. `serve` and Tailscale from the desktop app: no menu for it; the command is inside
     the app. Noted (owner, 2026-12-09); the help's line on the command inside the app
     written 2026-12-09 (help 70); a menu item is still only an idea.
+37. **The build of PR #26** (owner's test, 2026-12-09): restart, debug log by run,
+    heartbeat, pin and countdown, stay, resume, no empty board, Check for updates, Catch
+    up, help all pass. To do: `debug send`'s zip holds macOS `._` files (`ditto
+    --norsrc`); `debug send` in the menu too (to confirm); the webhook to rework. Closed:
+    the debug-off notification was delivered; times stay UTC; the countdown ignores mouse
+    moves; the paused tile is by design. Left for the owner: a new session right after
+    start, running `serve`.
+39. Help → "Save debug logs…" (owner, 2026-12-09): `debug send` from the menu, with a save
+    dialog to pick where the zip goes (not always the Desktop).
+40. macOS asks for access to the user's files at each new install (owner, 2026-12-09): a
+    usage text in Info.plist, a help line; Linux and Windows do not ask. Not decided.
+38. Catching up selects the last turn (the turns pane highlights it); scrolling a pane
+    such as messages moves the turns pane's highlight with it (owner, 2026-12-09). Decided,
+    not built ("soon"): the linked board, one place in time and one paused state for all
+    panes; the strip says "⏸ paused · f to catch up", no count.
 
 ## Deferred by the owner
 

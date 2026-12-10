@@ -1,13 +1,15 @@
-# The next phases: FLW-4 to React 19
+# The next phases: note 37 to React 19
 
-> **Live plan**, written 2026-12-07 for the sessions that come next, in the order the owner
-> set. Status lives only in [TODO.md](../../TODO.md) ("Next for Claude"); this file says how.
-> When a phase is done, delete its section here and tick its line there, in the same commit.
+> **Live plan**, written 2026-12-07, order updated 2026-12-09 for the sessions that come
+> next, in the order the owner set. Status lives only in [TODO.md](../../TODO.md) ("Next for
+> Claude"); this file says how. When a phase is done, delete its section here and tick its
+> line there, in the same commit.
 
-Ten phases, in the owner's order. Done by 2026-12-08 and deleted here: FLW-4, FLW-5, the
-merge to main, notes 6, 5, 4, 8 and 9. The owner then put notes 23, 22 and 20 (steps 1
-and 2) before the upgrades (TODO.md, owner-notes.md); left here: **notify 9** and
-**React 19**.
+Done and deleted here: FLW-4, FLW-5, the merge to main, notes 6, 5, 4, 8, 9, 23, 22's fix,
+20, 24, 34, the pin and its countdown, 31's test button, 21, B, 36, 25 (merged in PR #26,
+2026-12-09). The owner's order now (2026-12-09): **note 37** (the zip's `._` files),
+**note 39** (Save debug logs…), **Home** (note 35), **the linked board** (note 38),
+**notify 9**, **React 19**. Note 22 waits on the owner's check only.
 Each phase is one or more commits; each commit is green (`make lint && make test`) and
 carries its documents (CLAUDE.md, "Before each commit, the docs checklist").
 
@@ -29,8 +31,9 @@ carries its documents (CLAUDE.md, "Before each commit, the docs checklist").
 5. Commit subjects: `Follow: FLW-4a <what>`, `Notes: 6 <what>`, `Deps: notify 9 <what>`. Body:
    what was done, what the tests cover, what was left out and why. End with the
    attribution line the session's reminder gives.
-6. `git push` after each green commit: `dev` is the branch; pull request #23 (draft) runs
-   CI on every push. **Never push to `main`; never merge #23 except in phase 3.**
+6. **Commit after each green step; push only when the owner says so**, and then push and
+   open the pull request from `dev` to `main` together (CLAUDE.md, "Work on `dev`"). Never
+   push to `main`; merge only when the owner says so (a merge commit, never a squash).
 7. **Stop and write to the owner** (in your reply, not in a file) when: a Done-when item
    cannot be met after a real try; a test fails sometimes; a real log differs from
    `docs/LOG_FORMAT.md`; a step says "owner decides"; you would need to read anything under
@@ -41,6 +44,34 @@ carries its documents (CLAUDE.md, "Before each commit, the docs checklist").
 8. Do not redesign, do not refactor around a step, do not add dependencies outside
    `docs/SPEC.md` section 4 (a Decisions line if you must). Small, boring code; functions
    under 50 lines; comments say why.
+
+## 37. The zip of `ccboard debug send` holds macOS `._` files
+
+`crates/cli/src/debug.rs`, the `ditto -c -k --keepParent` call: add `--norsrc` (it implies
+`--noextattr` and `--noacl`; `man ditto`). A test if one fits without macOS-only flakiness.
+- Done when: a zip made by `debug send` has no `._` entries (`unzip -l`); TODO ticked.
+
+## 39. Help → Save debug logs…
+
+Detail: [owner-notes.md](owner-notes.md) 39. The app gathers what `debug send` gathers and
+saves the zip through the save dialog (the Shell's `save_file`), so the gathering moves
+where both the command and the app reach it. SECURITY.md's zip row, help 90, CHANGELOG.
+- Done when: the item asks where, the zip lands there with the logs and run marks and no
+  `._` files; `debug send` still puts it on the Desktop; TODO ticked.
+
+## 35. Home
+
+Detail: [owner-notes.md](owner-notes.md) 35 (decided 2026-12-09). **Before any code,
+restate the decided design to the owner in one paragraph and wait for the yes.** Then
+build it in steps, one commit each, and **stop when Home is first visible** for the
+owner's test. Use the advisor before the first step.
+
+## 38. The linked board
+
+Detail and steps: [owner-notes.md](owner-notes.md) 38 (decided 2026-12-09, "soon"). The
+open questions listed there are the owner's at build time: ask them first. Ask the owner
+before rewriting SPEC 3.3 (it says the per-pane behaviour is kept); the Decisions line
+goes in that commit.
 
 ## 9. notify 7 → 9 (the file watcher)
 
@@ -60,8 +91,8 @@ and ~498 hold a `RecommendedWatcher`.
    inotify both deliver on a file written in a watched folder.
 4. Tests that prove it: `crates/core/tests/follower.rs`
    `file_system_notifications_report_a_growing_log`, `status_is_read_once_a_second_unless_woken`,
-   and the hub tests; CI's three systems through #23's successor (push and watch
-   `gh pr checks`). Windows is the one to watch: ReadDirectoryChanges quirks.
+   and the hub tests; CI's three systems on the next pull request (opened when the owner
+   asks; watch `gh pr checks`). Windows is the one to watch: ReadDirectoryChanges quirks.
 - Done when: `make lint && make test` green here, CI green on the three systems, a
   Decisions line (the version and what changed). Tick the line in TODO.md.
 
@@ -94,5 +125,7 @@ already supports 19). The SDK (`sdk/pane-sdk`) has no React.
 
 ## After this plan
 
-The remaining backlog (notes 1, 3, 7, 10, 11, 15, 16, 17, 18, 19), the other upgrades and
-the owner's own checks are in TODO.md. The owner picks what comes next.
+The remaining backlog (TODO.md "Backlog"; open questions for the owner: the webhook
+reworked as Tailscale (31), macOS file access (40), note 30's fix, ask the advisor which),
+the other upgrades and the owner's own checks are in TODO.md. The owner picks what comes
+next.
